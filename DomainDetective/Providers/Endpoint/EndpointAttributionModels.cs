@@ -144,4 +144,7 @@ public sealed class EndpointAttributionInput {
 
     /// <summary>Optional Azure service-tag catalog used for current range matching.</summary>
     public AzureServiceTagCatalog? AzureServiceTags { get; set; }
+
+    /// <summary>Published cloud and CDN ranges for <c>hosting-provider</c> rules; the bundled catalog when not set.</summary>
+    public DomainDetective.Providers.Hosting.HostingRangeCatalog? HostingRanges { get; set; }
 }

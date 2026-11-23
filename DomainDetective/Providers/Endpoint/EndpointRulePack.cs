@@ -28,7 +28,9 @@ public enum EndpointMatcherType {
     /// <summary>An address inside an externally supplied Azure service tag.</summary>
     AzureServiceTag,
     /// <summary>A bounded regular expression over an observed CNAME target.</summary>
-    CnameRegex
+    CnameRegex,
+    /// <summary>An observed address inside a cloud or CDN provider's published ranges; values name the provider or its kind (cloud, cdn).</summary>
+    HostingProvider
 }
 
 /// <summary>Presentation effects carried by rules; applying organizational policy belongs to the consumer.</summary>
@@ -113,6 +115,8 @@ public static class EndpointRuleCategories {
     public const string Infrastructure = "infrastructure";
     /// <summary>Names used for security-awareness or phishing simulation; never built in, because such domains are organization-specific.</summary>
     public const string SecurityAwareness = "security-awareness";
+    /// <summary>A certificate from a free automated CA (ACME) on hosting no platform rule recognises, so the organization runs the automation itself.</summary>
+    public const string Automated = "automated";
 
     /// <summary>Returns the rule's own category, otherwise the pack's, otherwise an empty string.</summary>
     public static string Resolve(EndpointRulePack pack, EndpointPackRule rule) {
@@ -165,6 +169,7 @@ public sealed class EndpointMatcherTypeConverter : JsonConverter<EndpointMatcher
             "live-issuer" => EndpointMatcherType.LiveIssuer,
             "ip-embedded-label" => EndpointMatcherType.IpEmbeddedLabel,
             "azure-service-tag" => EndpointMatcherType.AzureServiceTag,
+            "hosting-provider" => EndpointMatcherType.HostingProvider,
             _ => throw new JsonException("Unsupported endpoint matcher type.")
         };
     }
@@ -180,6 +185,7 @@ public sealed class EndpointMatcherTypeConverter : JsonConverter<EndpointMatcher
             EndpointMatcherType.LiveIssuer => "live-issuer",
             EndpointMatcherType.IpEmbeddedLabel => "ip-embedded-label",
             EndpointMatcherType.AzureServiceTag => "azure-service-tag",
+            EndpointMatcherType.HostingProvider => "hosting-provider",
             _ => throw new JsonException("Unsupported endpoint matcher type.")
         });
 }

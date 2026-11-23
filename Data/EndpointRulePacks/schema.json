@@ -26,12 +26,12 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "category": {
-      "description": "Reporting category id. Built-ins use vendor-managed, third-party and infrastructure; deployments may add their own, such as security-awareness. Presentation only; it never changes the effect.",
+      "description": "Reporting category id. Built-ins use vendor-managed, third-party, infrastructure and automated; deployments may add their own, such as security-awareness. Presentation only; it never changes the effect.",
       "anyOf": [
         { "const": "" },
         { "$ref": "#/$defs/id" }
       ],
-      "examples": ["vendor-managed", "third-party", "infrastructure", "security-awareness"]
+      "examples": ["vendor-managed", "third-party", "infrastructure", "automated", "security-awareness"]
     },
     "effect": {
       "enum": [
@@ -57,7 +57,8 @@
             "cname-regex",
             "live-issuer",
             "ip-embedded-label",
-            "azure-service-tag"
+            "azure-service-tag",
+            "hosting-provider"
           ]
         },
         "attributionEnabled": {
