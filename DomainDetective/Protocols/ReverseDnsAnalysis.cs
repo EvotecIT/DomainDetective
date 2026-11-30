@@ -80,12 +80,39 @@ namespace DomainDetective {
             public bool IsValid => string.Equals(PtrRecord, ExpectedHost, StringComparison.Ordinal);
             /// <summary>True when any PTR hostname resolves back to <see cref="IpAddress"/>.</summary>
             public bool FcrDnsValid { get; set; }
+            /// <summary>
+            /// True when the PTR lookup returned no records and no conclusive answer (for example SERVFAIL or a timeout),
+            /// so a missing PTR record is unknown rather than confirmed.
+            /// </summary>
+            public bool PtrLookupFailed { get; set; }
         }
+
+        private static bool IsConclusive(DnsResponse response) =>
+            string.IsNullOrEmpty(response.Error) && (response.Status == DnsResponseCode.NoError || response.Status == DnsResponseCode.NXDomain);
 
         /// <summary>Gets the collection of PTR results.</summary>
         public List<ReverseDnsResult> Results { get; private set; } = new();
         /// <summary>Indicates whether all MX hosts have matching PTR records.</summary>
         public bool AllValid => Results?.All(r => r.IsValid) == true;
+
+        /// <summary>
+        /// True when an A or AAAA lookup for a host did not answer conclusively (for example SERVFAIL or a timeout), so
+        /// some of its addresses were never checked.
+        /// </summary>
+        public bool DiscoveryIncomplete { get; private set; }
+
+        // An empty answer alone cannot tell a host without addresses from a failed lookup, so keep the status.
+        private async Task<DnsAnswer[]> QueryHostAddresses(string name, DnsRecordType type, CancellationToken ct) {
+            if (QueryDnsOverride != null) {
+                return await QueryDnsOverride(name, type).WaitWithCancellation(ct);
+            }
+
+            DnsResponse response = await DnsConfiguration.QueryDNSResponse(name, type, cancellationToken: ct);
+            if (!IsConclusive(response)) {
+                DiscoveryIncomplete = true;
+            }
+            return response.Answers ?? Array.Empty<DnsAnswer>();
+        }
 
         private async Task<DnsAnswer[]> QueryDns(string name, DnsRecordType type, CancellationToken ct) {
             if (QueryDnsOverride != null) {
@@ -112,6 +139,7 @@ namespace DomainDetective {
 
         internal async Task AnalyzeHosts(IEnumerable<string> hosts, InternalLogger? logger, CancellationToken cancellationToken) {
             var bag = new ConcurrentBag<ReverseDnsResult>();
+            DiscoveryIncomplete = false;
             var hostList = hosts?.Where(h => !string.IsNullOrWhiteSpace(h)).ToList() ?? new List<string>();
             using var semaphore = new SemaphoreSlim(ParallelLookupLimit);
             var tasks = hostList.Select(async host => {
@@ -136,8 +164,8 @@ namespace DomainDetective {
             }
 
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDNS", target: host) : null;
-            var aTask = QueryDns(host, DnsRecordType.A, cancellationToken);
-            var aaaaTask = QueryDns(host, DnsRecordType.AAAA, cancellationToken);
+            var aTask = QueryHostAddresses(host, DnsRecordType.A, cancellationToken);
+            var aaaaTask = QueryHostAddresses(host, DnsRecordType.AAAA, cancellationToken);
             await Task.WhenAll(aTask, aaaaTask);
             var aRecords = aTask.Result;
             var aaaaRecords = aaaaTask.Result ?? Array.Empty<DnsAnswer>();
@@ -150,10 +178,12 @@ namespace DomainDetective {
                 var ptrName = ip.ToPtrFormat() + (ip.AddressFamily == AddressFamily.InterNetworkV6 ? ".ip6.arpa" : ".in-addr.arpa");
                 DnsAnswer[] ptrAnswers;
                 bool truncated = false;
+                bool lookupFailed = false;
                 if (ip.AddressFamily == AddressFamily.InterNetworkV6) {
-                    var resp = await QueryDnsFull(ptrName, DnsRecordType.PTR, cancellationToken);
+                    var resp = (await QueryDnsFull(ptrName, DnsRecordType.PTR, cancellationToken)).ToArray();
                     truncated = resp.Any(r => r.IsTruncated);
                     ptrAnswers = resp.SelectMany(r => r.Answers).ToArray();
+                    lookupFailed = !resp.Any(IsConclusive);
                     if (truncated) {
                         if (QueryDnsOverride != null) {
                             ptrAnswers = await QueryDnsOverride(ptrName, DnsRecordType.PTR).WaitWithCancellation(cancellationToken);
@@ -162,12 +192,18 @@ namespace DomainDetective {
                             ptrAnswers = await tcpConfig.QueryDNS(ptrName, DnsRecordType.PTR, cancellationToken: cancellationToken);
                         }
                         if (ptrAnswers.Length == 0) {
+                            lookupFailed = true;
                             logger?.WriteWarningCode(ReverseDnsCodes.TruncatedNoRecords, $"PTR query for {ip} was truncated and returned no records after TCP retry");
                         }
                     }
-                } else {
+                } else if (QueryDnsOverride != null) {
                     ptrAnswers = await QueryDns(ptrName, DnsRecordType.PTR, cancellationToken);
+                } else {
+                    var response = await DnsConfiguration.QueryDNSResponse(ptrName, DnsRecordType.PTR, cancellationToken: cancellationToken);
+                    ptrAnswers = response.Answers ?? Array.Empty<DnsAnswer>();
+                    lookupFailed = !IsConclusive(response);
                 }
+                lookupFailed &= ptrAnswers.Length == 0;
 
                 var ptrs = new List<string>();
                 foreach (var ans in ptrAnswers) {
@@ -186,7 +222,8 @@ namespace DomainDetective {
                 var result = new ReverseDnsResult {
                     IpAddress = ip.ToString(),
                     PtrRecord = ptr,
-                    ExpectedHost = NormalizeHost(host)
+                    ExpectedHost = NormalizeHost(host),
+                    PtrLookupFailed = lookupFailed
                 };
                 result.PtrRecords.AddRange(ptrs);
 
