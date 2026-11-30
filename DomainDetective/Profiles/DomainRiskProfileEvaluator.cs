@@ -365,7 +365,9 @@ public static class DomainRiskProfileEvaluator {
             }
         }
         // A burst: more than five certificates this week and more than half of the month's issuance.
-        if (e.IssuedLast7Days > 5 && e.IssuedLast7Days * 2 > e.IssuedLast30Days) {
+        // The ratio needs the whole month: a capped, partly failed or undated answer can hide most of it.
+        bool monthComplete = e.CtState == EvidenceState.Observed && !e.CtCapped && e.UndatedCertificates == 0;
+        if (monthComplete && e.IssuedLast7Days > 5 && e.IssuedLast7Days * 2 > e.IssuedLast30Days) {
             signals.Add(new RiskSignal {
                 Id = "certificates.burst", Facet = ProfileFacetKind.Certificates, Points = 5,
                 Reason = e.IssuedLast7Days.ToString(CultureInfo.InvariantCulture) + " certificates logged in the last 7 days (" +

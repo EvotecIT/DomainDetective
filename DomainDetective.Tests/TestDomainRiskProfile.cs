@@ -139,6 +139,22 @@ public class TestDomainRiskProfile {
         Assert.Contains(profile.Gaps, g => g.EvidenceId == "registration.status");
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void AnIssuanceBurstIsScoredOnlyFromACompleteMonth(bool capped, bool scored) {
+        DomainRiskEvidence evidence = Answered();
+        evidence.CtSource = "crt.sh";
+        evidence.UniqueCertificates = 6;
+        evidence.IssuedLast7Days = 6;
+        evidence.IssuedLast30Days = 6;
+        evidence.CtCapped = capped;
+
+        DomainRiskProfile profile = DomainRiskProfileEvaluator.Evaluate(evidence, Now);
+
+        Assert.Equal(scored, profile.Signals.Any(s => s.Id == "certificates.burst"));
+    }
+
     [Fact]
     public void AnUndatedCertificateKeepsARecentFirstSeenUnscored() {
         DomainRiskEvidence evidence = Answered();
