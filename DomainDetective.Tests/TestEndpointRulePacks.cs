@@ -70,7 +70,7 @@ public sealed class TestEndpointRulePacks {
     [InlineData("Amazon", null, "my-alb-123.eu-west-1.elb.amazonaws.com", "aws-certificate-manager")]
     [InlineData("Microsoft Corporation", null, null, "microsoft-platform")]
     [InlineData("Google Trust Services", "203.0.113.7", null, "cdn-edge")]
-    [InlineData("Google Trust Services", "198.51.100.7", null, "google-cloud")]
+    [InlineData("Google Trust Services", null, "example.run.app", "saas-platform")]
     [InlineData("Let's Encrypt", null, "example.squarespace.com", "saas-platform")]
     public void APlatformIssuedCertificateIsVendorManaged(string issuer, string? address, string? cname, string rule) {
         EndpointAttributionInput input = Input();
@@ -100,11 +100,16 @@ public sealed class TestEndpointRulePacks {
         Assert.DoesNotContain(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.Category is EndpointRuleCategories.VendorManaged or EndpointRuleCategories.Automated);
     }
 
-    [Fact]
-    public void AnExportedAmazonCertificateOnTheOrganizationsOwnServerIsNotPlatformManaged() {
+    [Theory]
+    [InlineData("Amazon", "192.0.2.7", null)]
+    [InlineData("Amazon", "203.0.113.7", "accelerator.awsglobalaccelerator.com")]
+    [InlineData("Amazon", null, "example.cloudflare.net")]
+    [InlineData("Google Trust Services", "198.51.100.7", null)]
+    public void AnIssuerOnHostingThatDoesNotTerminateTlsIsNotPlatformManaged(string issuer, string? address, string? cname) {
         EndpointAttributionInput input = Input();
-        input.CertificateIssuer = "Amazon";
-        input.IpAddresses = new[] { "192.0.2.7" };
+        input.CertificateIssuer = issuer;
+        input.IpAddresses = address == null ? Array.Empty<string>() : new[] { address };
+        input.CnameChain = cname == null ? Array.Empty<string>() : new[] { cname };
         input.HostingRanges = SyntheticRanges();
 
         Assert.DoesNotContain(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.PackId == "platform-managed");

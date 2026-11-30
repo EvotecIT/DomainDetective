@@ -437,7 +437,6 @@
               "values": [
                 "amplifyapp.com",
                 "awsapprunner.com",
-                "awsglobalaccelerator.com",
                 "cloudfront.net",
                 "elasticbeanstalk.com",
                 "elb.amazonaws.com"
@@ -481,31 +480,7 @@
               "values": [
                 "Let's Encrypt",
                 "Google Trust Services",
-
-                "ZeroSSL",
-                "Amazon"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "google-cloud",
-          "label": "Google-managed certificate",
-          "reason": "The address is in Google Cloud's published ranges and Google Trust Services issued the certificate.",
-          "effect": "tag-only",
-          "providerId": "google",
-          "serviceId": "google-managed-certificate",
-          "allOf": [
-            {
-              "type": "hosting-provider",
-              "values": [
-                "Google Cloud"
-              ]
-            },
-            {
-              "type": "live-issuer",
-              "values": [
-                "Google Trust Services"
+                "ZeroSSL"
               ]
             }
           ]
@@ -524,8 +499,6 @@
                 "Let's Encrypt",
                 "Google Trust Services",
                 "ZeroSSL",
-
-                "Amazon",
                 "Microsoft Corporation"
               ]
             }
@@ -539,7 +512,6 @@
                 "azurestaticapps.net",
                 "azurewebsites.net",
                 "cloudflare.net",
-                "cloudfront.net",
                 "edgekey.net",
                 "edgesuite.net",
                 "fastly.net",
