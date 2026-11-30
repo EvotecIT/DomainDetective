@@ -258,7 +258,11 @@ public static class DomainRiskProfileBuilder {
             // a defect: it lowers coverage. Only a conclusive missing PTR or a forward answer that misses the address
             // counts against the domain.
             int settled = fcrdns.Count(SettledPtr);
-            evidence.PtrState = fcrdns.Count == 0 ? EvidenceState.Clean : EvidenceCoverage.From(fcrdns.Count, settled, found: true);
+            // Mail-host addresses whose lookup failed were never checked at all.
+            bool discoveryIncomplete = health.ReverseDnsAnalysis?.DiscoveryIncomplete == true;
+            evidence.PtrState = fcrdns.Count == 0
+                ? discoveryIncomplete ? EvidenceState.Failed : EvidenceState.Clean
+                : EvidenceCoverage.From(fcrdns.Count, settled, found: true, capped: discoveryIncomplete);
             evidence.MailHostsWithoutFcrDns = fcrdns.Count(static r => !r.ForwardConfirmed && SettledPtr(r));
         } else {
             evidence.PtrState = NotAnswered(health, HealthCheckType.FCRDNS);

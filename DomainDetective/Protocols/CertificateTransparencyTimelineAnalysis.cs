@@ -98,6 +98,9 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     /// <summary>True when processing was capped to protect performance.</summary>
     public bool ResultsCapped { get; private set; }
 
+    /// <summary>True when <see cref="Timeline"/> shows only the most recent <see cref="MaxTimelineBuckets"/> months; the counts still cover every certificate read.</summary>
+    public bool TimelineTruncated { get; private set; }
+
     /// <summary>
     /// True when one of the CT queries failed while another answered (for example the subdomain query failed but the
     /// exact-name query succeeded). The timeline then covers only part of the history, like a capped answer.
@@ -392,6 +395,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         IssuedLast30Days = 0;
         UndatedCertificateCount = 0;
         ResultsCapped = false;
+        TimelineTruncated = false;
         PartialResults = false;
         Timeline = Array.Empty<CtTimelineBucket>();
         RecentCertificates = Array.Empty<CtCertificateSample>();
@@ -801,7 +805,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         IEnumerable<CtBucketAggregate> buckets = agg.Values.OrderBy(x => x.YearMonthKey);
         if (MaxTimelineBuckets > 0 && agg.Count > MaxTimelineBuckets)
         {
-            ResultsCapped = true;
+            // Only the displayed months are trimmed; every certificate was still read and counted.
+            TimelineTruncated = true;
             buckets = buckets.Skip(agg.Count - MaxTimelineBuckets);
         }
 

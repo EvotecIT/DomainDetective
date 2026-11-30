@@ -474,6 +474,22 @@ public class TestDomainRiskProfile {
     }
 
     [Theory]
+    [InlineData(DnsClientX.DnsResponseCode.NoError, false)]
+    [InlineData(DnsClientX.DnsResponseCode.ServerFailure, true)]
+    public async System.Threading.Tasks.Task AFailedMailHostAddressLookupIsAReverseDnsGap(DnsClientX.DnsResponseCode aStatus, bool incomplete) {
+        var analysis = new ReverseDnsAnalysis();
+        analysis.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => System.Threading.Tasks.Task.FromResult(new DnsClientX.DnsResponse {
+            Status = type == DnsClientX.DnsRecordType.A ? aStatus : DnsClientX.DnsResponseCode.NoError,
+            Answers = Array.Empty<DnsClientX.DnsAnswer>()
+        });
+
+        await analysis.AnalyzeHosts(new[] { "mx.example.test" });
+
+        Assert.Empty(analysis.Results);
+        Assert.Equal(incomplete, analysis.DiscoveryIncomplete);
+    }
+
+    [Theory]
     [InlineData(DnsClientX.DnsResponseCode.NXDomain, true)]
     [InlineData(DnsClientX.DnsResponseCode.ServerFailure, false)]
     public async System.Threading.Tasks.Task APtrNameThatDoesNotResolveIsASettledMismatch(DnsClientX.DnsResponseCode forwardStatus, bool settled) {

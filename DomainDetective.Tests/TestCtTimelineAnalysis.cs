@@ -253,4 +253,28 @@ public class TestCtTimelineAnalysis
         Assert.Equal(1, analysis.CertificateObservationCount);
         Assert.Single(analysis.RecentCertificates);
     }
+
+    [Fact]
+    public async Task TrimmingTheDisplayedMonthsLeavesTheHistoryComplete()
+    {
+        var now = DateTimeOffset.UtcNow;
+        string Row(int id, DateTimeOffset entry) =>
+            $@"{{ ""id"": {id}, ""issuer_name"": ""Issuer A"", ""entry_timestamp"": ""{entry.ToString("O", CultureInfo.InvariantCulture)}"", ""not_before"": ""{entry.ToString("O", CultureInfo.InvariantCulture)}"", ""not_after"": ""{entry.AddDays(90).ToString("O", CultureInfo.InvariantCulture)}"", ""common_name"": ""example.com"", ""name_value"": ""example.com"" }}";
+        string json = "[" + Row(1, now.AddDays(-5)) + "," + Row(2, now.AddDays(-70)) + "," + Row(3, now.AddDays(-140)) + "]";
+
+        var analysis = new CertificateTransparencyTimelineAnalysis
+        {
+            CrtShExactUrlTemplate = string.Empty,
+            MaxTimelineBuckets = 1,
+            QueryOverride = (_, _) => Task.FromResult(json)
+        };
+
+        await analysis.AnalyzeAsync("example.com", new InternalLogger(), CancellationToken.None);
+
+        Assert.Single(analysis.Timeline);
+        Assert.True(analysis.TimelineTruncated);
+        Assert.False(analysis.ResultsCapped);
+        Assert.Equal(3, analysis.UniqueCertificateCount);
+        Assert.Equal(1, analysis.IssuedLast30Days);
+    }
 }

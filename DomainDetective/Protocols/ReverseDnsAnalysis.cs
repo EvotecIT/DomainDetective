@@ -95,6 +95,25 @@ namespace DomainDetective {
         /// <summary>Indicates whether all MX hosts have matching PTR records.</summary>
         public bool AllValid => Results?.All(r => r.IsValid) == true;
 
+        /// <summary>
+        /// True when an A or AAAA lookup for a host did not answer conclusively (for example SERVFAIL or a timeout), so
+        /// some of its addresses were never checked.
+        /// </summary>
+        public bool DiscoveryIncomplete { get; private set; }
+
+        // An empty answer alone cannot tell a host without addresses from a failed lookup, so keep the status.
+        private async Task<DnsAnswer[]> QueryHostAddresses(string name, DnsRecordType type, CancellationToken ct) {
+            if (QueryDnsOverride != null) {
+                return await QueryDnsOverride(name, type).WaitWithCancellation(ct);
+            }
+
+            DnsResponse response = await DnsConfiguration.QueryDNSResponse(name, type, cancellationToken: ct);
+            if (!IsConclusive(response)) {
+                DiscoveryIncomplete = true;
+            }
+            return response.Answers ?? Array.Empty<DnsAnswer>();
+        }
+
         private async Task<DnsAnswer[]> QueryDns(string name, DnsRecordType type, CancellationToken ct) {
             if (QueryDnsOverride != null) {
                 return await QueryDnsOverride(name, type).WaitWithCancellation(ct);
@@ -120,6 +139,7 @@ namespace DomainDetective {
 
         internal async Task AnalyzeHosts(IEnumerable<string> hosts, InternalLogger? logger, CancellationToken cancellationToken) {
             var bag = new ConcurrentBag<ReverseDnsResult>();
+            DiscoveryIncomplete = false;
             var hostList = hosts?.Where(h => !string.IsNullOrWhiteSpace(h)).ToList() ?? new List<string>();
             using var semaphore = new SemaphoreSlim(ParallelLookupLimit);
             var tasks = hostList.Select(async host => {
@@ -144,8 +164,8 @@ namespace DomainDetective {
             }
 
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDNS", target: host) : null;
-            var aTask = QueryDns(host, DnsRecordType.A, cancellationToken);
-            var aaaaTask = QueryDns(host, DnsRecordType.AAAA, cancellationToken);
+            var aTask = QueryHostAddresses(host, DnsRecordType.A, cancellationToken);
+            var aaaaTask = QueryHostAddresses(host, DnsRecordType.AAAA, cancellationToken);
             await Task.WhenAll(aTask, aaaaTask);
             var aRecords = aTask.Result;
             var aaaaRecords = aaaaTask.Result ?? Array.Empty<DnsAnswer>();
