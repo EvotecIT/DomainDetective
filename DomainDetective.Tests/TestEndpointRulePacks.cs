@@ -67,7 +67,7 @@ public sealed class TestEndpointRulePacks {
         "198.51.100.0/24\tGoogle Cloud\tCloud\t\t\n"));
 
     [Theory]
-    [InlineData("Amazon", null, null, "aws-certificate-manager")]
+    [InlineData("Amazon", null, "my-alb-123.eu-west-1.elb.amazonaws.com", "aws-certificate-manager")]
     [InlineData("Microsoft Corporation", null, null, "microsoft-platform")]
     [InlineData("Google Trust Services", "203.0.113.7", null, "cdn-edge")]
     [InlineData("Google Trust Services", "198.51.100.7", null, "google-cloud")]
@@ -87,15 +87,27 @@ public sealed class TestEndpointRulePacks {
         Assert.False(hit.Expected);
     }
 
-    [Fact]
-    public void ACertificateBoughtFromAnotherCaStaysUncategorizedOnACdn() {
+    [Theory]
+    [InlineData("DigiCert Inc")]
+    [InlineData("SSL.com")]
+    public void ACertificateBoughtFromAnotherCaStaysUncategorizedOnACdn(string issuer) {
         EndpointAttributionInput input = Input();
-        input.CertificateIssuer = "DigiCert Inc";
+        input.CertificateIssuer = issuer;
         input.IpAddresses = new[] { "203.0.113.7" };
         input.CnameChain = new[] { "example.cloudflare.net" };
         input.HostingRanges = SyntheticRanges();
 
         Assert.DoesNotContain(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.Category is EndpointRuleCategories.VendorManaged or EndpointRuleCategories.Automated);
+    }
+
+    [Fact]
+    public void AnExportedAmazonCertificateOnTheOrganizationsOwnServerIsNotPlatformManaged() {
+        EndpointAttributionInput input = Input();
+        input.CertificateIssuer = "Amazon";
+        input.IpAddresses = new[] { "192.0.2.7" };
+        input.HostingRanges = SyntheticRanges();
+
+        Assert.DoesNotContain(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.PackId == "platform-managed");
     }
 
     [Theory]

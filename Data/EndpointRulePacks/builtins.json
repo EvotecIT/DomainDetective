@@ -419,7 +419,7 @@
         {
           "id": "aws-certificate-manager",
           "label": "AWS Certificate Manager",
-          "reason": "Amazon issues these certificates only for AWS services, which renew them automatically.",
+          "reason": "The name points to an AWS service that terminates TLS and Amazon issued the certificate, so AWS renews and deploys it. An exported ACM certificate on the organization's own server does not match.",
           "effect": "tag-only",
           "providerId": "amazon",
           "serviceId": "aws-certificate-manager",
@@ -428,6 +428,19 @@
               "type": "live-issuer",
               "values": [
                 "Amazon"
+              ]
+            }
+          ],
+          "anyOf": [
+            {
+              "type": "cname-suffix",
+              "values": [
+                "amplifyapp.com",
+                "awsapprunner.com",
+                "awsglobalaccelerator.com",
+                "cloudfront.net",
+                "elasticbeanstalk.com",
+                "elb.amazonaws.com"
               ]
             }
           ]
@@ -468,7 +481,7 @@
               "values": [
                 "Let's Encrypt",
                 "Google Trust Services",
-                "SSL.com",
+
                 "ZeroSSL",
                 "Amazon"
               ]
@@ -511,7 +524,7 @@
                 "Let's Encrypt",
                 "Google Trust Services",
                 "ZeroSSL",
-                "SSL.com",
+
                 "Amazon",
                 "Microsoft Corporation"
               ]
@@ -561,7 +574,7 @@
     {
       "id": "automated-issuance",
       "version": "1.0.0",
-      "description": "Certificates from free automated (ACME) CAs; platform rules take precedence, so what remains runs on the organization's own automation.",
+      "description": "Certificates from free automated (ACME) CAs. This names the issuer, not who runs the automation: a platform rule can match the same endpoint.",
       "category": "automated",
       "rules": [
         {

@@ -115,7 +115,7 @@ public static class EndpointRuleCategories {
     public const string Infrastructure = "infrastructure";
     /// <summary>Names used for security-awareness or phishing simulation; never built in, because such domains are organization-specific.</summary>
     public const string SecurityAwareness = "security-awareness";
-    /// <summary>A certificate from a free automated CA (ACME) on hosting no platform rule recognises, so the organization runs the automation itself.</summary>
+    /// <summary>A certificate from a free automated CA (ACME). It names the issuer, not who runs the automation; a platform rule can match the same endpoint.</summary>
     public const string Automated = "automated";
 
     /// <summary>Returns the rule's own category, otherwise the pack's, otherwise an empty string.</summary>
