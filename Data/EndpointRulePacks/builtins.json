@@ -419,7 +419,7 @@
         {
           "id": "aws-certificate-manager",
           "label": "AWS Certificate Manager",
-          "reason": "The name points to an AWS service that terminates TLS and Amazon issued the certificate, so AWS renews and deploys it. An exported ACM certificate on the organization's own server does not match.",
+          "reason": "The name points to an AWS service that always terminates TLS itself (CloudFront, Amplify, App Runner) and Amazon issued the certificate, so AWS renews and deploys it. Load balancers and Beanstalk can pass TLS through to the organization's own servers, so they do not count.",
           "effect": "tag-only",
           "providerId": "amazon",
           "serviceId": "aws-certificate-manager",
@@ -437,9 +437,7 @@
               "values": [
                 "amplifyapp.com",
                 "awsapprunner.com",
-                "cloudfront.net",
-                "elasticbeanstalk.com",
-                "elb.amazonaws.com"
+                "cloudfront.net"
               ]
             }
           ]

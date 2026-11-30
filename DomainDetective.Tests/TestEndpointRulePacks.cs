@@ -67,7 +67,7 @@ public sealed class TestEndpointRulePacks {
         "198.51.100.0/24\tGoogle Cloud\tCloud\t\t\n"));
 
     [Theory]
-    [InlineData("Amazon", null, "my-alb-123.eu-west-1.elb.amazonaws.com", "aws-certificate-manager")]
+    [InlineData("Amazon", null, "d111111abcdef8.cloudfront.net", "aws-certificate-manager")]
     [InlineData("Microsoft Corporation", null, null, "microsoft-platform")]
     [InlineData("Google Trust Services", "203.0.113.7", null, "cdn-edge")]
     [InlineData("Google Trust Services", null, "example.run.app", "saas-platform")]
@@ -103,6 +103,8 @@ public sealed class TestEndpointRulePacks {
     [Theory]
     [InlineData("Amazon", "192.0.2.7", null)]
     [InlineData("Amazon", "203.0.113.7", "accelerator.awsglobalaccelerator.com")]
+    [InlineData("Amazon", null, "my-nlb-123.elb.eu-west-1.amazonaws.com")]
+    [InlineData("Amazon", null, "env.eu-west-1.elasticbeanstalk.com")]
     [InlineData("Amazon", null, "example.cloudflare.net")]
     [InlineData("Google Trust Services", "198.51.100.7", null)]
     public void AnIssuerOnHostingThatDoesNotTerminateTlsIsNotPlatformManaged(string issuer, string? address, string? cname) {
