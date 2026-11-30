@@ -140,6 +140,21 @@ public class TestDomainRiskProfile {
     }
 
     [Fact]
+    public void AnUndatedCertificateKeepsARecentFirstSeenUnscored() {
+        DomainRiskEvidence evidence = Answered();
+        evidence.CtSource = "crt.sh";
+        evidence.CtFirstSeenUtc = Now.AddDays(-11);
+        evidence.UniqueCertificates = 2;
+        evidence.UndatedCertificates = 1;
+
+        DomainRiskProfile profile = DomainRiskProfileEvaluator.Evaluate(evidence, Now);
+
+        Assert.DoesNotContain(profile.Signals, s => s.Id == "certificates.first-seen.under30d");
+        EvidenceItem firstSeen = profile.Facets.Single(f => f.Kind == ProfileFacetKind.Certificates).Evidence.Single(e => e.Id == "certificates.first-seen");
+        Assert.Equal(EvidenceState.Partial, firstSeen.State);
+    }
+
+    [Fact]
     public void ADdctFirstSeenIsNotScoredBecauseDdctMayNotHoldTheWholeHistory() {
         DomainRiskEvidence evidence = Answered();
         evidence.CtSource = "ddct-api";

@@ -348,7 +348,9 @@ public static class DomainRiskProfileEvaluator {
 
     // Cert Spotter's issuance API lists recent issuances, not the whole history, so its earliest entry is not a first-seen
     // date. DDCT's earliest entry is the first one it ingested, which can be later than the first certificate.
-    private static bool FirstSeenIsHistory(DomainRiskEvidence e) => !e.CtCapped && e.CtSource is not ("certspotter" or "ddct-api");
+    // An undated certificate could be older than every dated one, so it leaves the first-seen date open too.
+    private static bool FirstSeenIsHistory(DomainRiskEvidence e)
+        => !e.CtCapped && e.UndatedCertificates == 0 && e.CtSource is not ("certspotter" or "ddct-api");
 
     private static void CertificateSignals(DomainRiskEvidence e, DateTimeOffset now, List<RiskSignal> signals) {
         if (e.CtState is not (EvidenceState.Observed or EvidenceState.Partial)) return;
