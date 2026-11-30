@@ -409,6 +409,163 @@
           "classificationEnabled": false
         }
       ]
+    },
+    {
+      "id": "platform-managed",
+      "version": "1.0.0",
+      "description": "Certificates a cloud, CDN or SaaS platform issues and renews itself, recognised from the issuing CA, published ranges and CNAME targets.",
+      "category": "vendor-managed",
+      "rules": [
+        {
+          "id": "aws-certificate-manager",
+          "label": "AWS Certificate Manager",
+          "reason": "The name points to an AWS service that always terminates TLS itself (CloudFront, Amplify, App Runner) and Amazon issued the certificate, so AWS renews and deploys it. Load balancers and Beanstalk can pass TLS through to the organization's own servers, so they do not count.",
+          "effect": "tag-only",
+          "providerId": "amazon",
+          "serviceId": "aws-certificate-manager",
+          "allOf": [
+            {
+              "type": "live-issuer",
+              "values": [
+                "Amazon"
+              ]
+            }
+          ],
+          "anyOf": [
+            {
+              "type": "cname-suffix",
+              "values": [
+                "amplifyapp.com",
+                "awsapprunner.com",
+                "cloudfront.net"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "microsoft-platform",
+          "label": "Microsoft-managed certificate",
+          "reason": "Microsoft issues these certificates for Azure and Microsoft 365 services, which renew them automatically.",
+          "effect": "tag-only",
+          "providerId": "microsoft",
+          "serviceId": "microsoft-managed-certificate",
+          "allOf": [
+            {
+              "type": "live-issuer",
+              "values": [
+                "Microsoft Corporation",
+                "Microsoft Azure"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cdn-edge",
+          "label": "CDN-managed certificate",
+          "reason": "The address is in a CDN's published ranges and the certificate comes from a CA the CDN automates.",
+          "effect": "tag-only",
+          "providerId": "cdn",
+          "serviceId": "cdn-managed-certificate",
+          "allOf": [
+            {
+              "type": "hosting-provider",
+              "values": [
+                "cdn"
+              ]
+            },
+            {
+              "type": "live-issuer",
+              "values": [
+                "Let's Encrypt",
+                "Google Trust Services",
+                "ZeroSSL"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "saas-platform",
+          "label": "SaaS or hosting platform certificate",
+          "reason": "The name points to a hosting, SaaS or CDN platform and the certificate comes from a CA such platforms automate.",
+          "effect": "tag-only",
+          "providerId": "saas-platform",
+          "serviceId": "platform-managed-certificate",
+          "allOf": [
+            {
+              "type": "live-issuer",
+              "values": [
+                "Let's Encrypt",
+                "Google Trust Services",
+                "ZeroSSL",
+                "Microsoft Corporation"
+              ]
+            }
+          ],
+          "anyOf": [
+            {
+              "type": "cname-suffix",
+              "values": [
+                "akamaiedge.net",
+                "appspot.com",
+                "azurestaticapps.net",
+                "azurewebsites.net",
+                "cloudflare.net",
+                "edgekey.net",
+                "edgesuite.net",
+                "fastly.net",
+                "firebaseapp.com",
+                "freshdesk.com",
+                "ghost.io",
+                "github.io",
+                "googlehosted.com",
+                "herokudns.com",
+                "hs-sites.com",
+                "hubspot.net",
+                "mailgun.org",
+                "myshopify.com",
+                "netlify.app",
+                "netlify.com",
+                "pantheonsite.io",
+                "run.app",
+                "sendgrid.net",
+                "squarespace.com",
+                "vercel-dns.com",
+                "web.app",
+                "webflow.com",
+                "wixdns.net",
+                "wpengine.com",
+                "zendesk.com"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "automated-issuance",
+      "version": "1.0.0",
+      "description": "Certificates from free automated (ACME) CAs. This names the issuer, not who runs the automation: a platform rule can match the same endpoint.",
+      "category": "automated",
+      "rules": [
+        {
+          "id": "acme",
+          "label": "Automated (ACME) certificate",
+          "reason": "The certificate comes from a free CA that issues through the ACME protocol.",
+          "effect": "tag-only",
+          "providerId": "acme",
+          "serviceId": "automated-certificate",
+          "allOf": [
+            {
+              "type": "live-issuer",
+              "values": [
+                "Let's Encrypt",
+                "ZeroSSL",
+                "Google Trust Services"
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

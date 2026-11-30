@@ -97,7 +97,7 @@ public sealed class EndpointRulePackEvaluator {
             string host = (input.HostName ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant();
             IEnumerable<string> observed = matcher.Type switch {
                 EndpointMatcherType.CnameSuffix or EndpointMatcherType.CnameRegex => input.CnameChain ?? Array.Empty<string>(),
-                EndpointMatcherType.IpCidr or EndpointMatcherType.AzureServiceTag => input.IpAddresses ?? Array.Empty<string>(),
+                EndpointMatcherType.IpCidr or EndpointMatcherType.AzureServiceTag or EndpointMatcherType.HostingProvider => input.IpAddresses ?? Array.Empty<string>(),
                 EndpointMatcherType.LiveIssuer => new[] { input.CertificateIssuer ?? string.Empty },
                 _ => new[] { host }
             };
@@ -120,6 +120,7 @@ public sealed class EndpointRulePackEvaluator {
                         EndpointMatcherType.LiveIssuer => raw.IndexOf(values[i], StringComparison.OrdinalIgnoreCase) >= 0,
                         EndpointMatcherType.IpCidr => IPAddress.TryParse(raw, out IPAddress? address) && ranges[i].Contains(address),
                         EndpointMatcherType.AzureServiceTag => IPAddress.TryParse(raw, out IPAddress? ip) && input.AzureServiceTags != null && input.AzureServiceTags.Entries.Any(e => string.Equals(e.Name, values[i], StringComparison.OrdinalIgnoreCase) && e.AddressPrefixes.Any(p => p.Contains(ip))),
+                        EndpointMatcherType.HostingProvider => HostingMatches(input, raw, values[i]),
                         _ => false
                     };
                     if (matches) return Signal(matcher.Type, raw, values[i]);
@@ -127,6 +128,13 @@ public sealed class EndpointRulePackEvaluator {
             }
             return null;
         };
+    }
+
+    // A value names the provider ("Cloudflare") or the kind of range ("cdn", "cloud").
+    private static bool HostingMatches(EndpointAttributionInput input, string address, string value) {
+        DomainDetective.Providers.Hosting.HostingAttribution? hosting = (input.HostingRanges ?? DomainDetective.Providers.Hosting.HostingRangeCatalog.Default).Match(address);
+        return hosting != null && (string.Equals(hosting.Provider, value, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(hosting.Kind.ToString(), value, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool MatchesWithinBudget(Regex regex, string value) {

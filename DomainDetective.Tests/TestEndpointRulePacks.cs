@@ -62,6 +62,94 @@ public sealed class TestEndpointRulePacks {
         Assert.Throws<ArgumentException>(() => evaluator.Evaluate(input, Identity(port: 8443), Observed));
     }
 
+    private static DomainDetective.Providers.Hosting.HostingRangeCatalog SyntheticRanges() => DomainDetective.Providers.Hosting.HostingRangeCatalog.Parse(new System.IO.StringReader(
+        "203.0.113.0/24\tExample Edge\tCdn\t\t\n" +
+        "198.51.100.0/24\tGoogle Cloud\tCloud\t\t\n"));
+
+    [Theory]
+    [InlineData("Amazon", null, "d111111abcdef8.cloudfront.net", "aws-certificate-manager")]
+    [InlineData("Microsoft Corporation", null, null, "microsoft-platform")]
+    [InlineData("Google Trust Services", "203.0.113.7", null, "cdn-edge")]
+    [InlineData("Google Trust Services", null, "example.run.app", "saas-platform")]
+    [InlineData("Let's Encrypt", null, "example.squarespace.com", "saas-platform")]
+    public void APlatformIssuedCertificateIsVendorManaged(string issuer, string? address, string? cname, string rule) {
+        EndpointAttributionInput input = Input();
+        input.CertificateIssuer = issuer;
+        input.IpAddresses = address == null ? Array.Empty<string>() : new[] { address };
+        input.CnameChain = cname == null ? Array.Empty<string>() : new[] { cname };
+        input.HostingRanges = SyntheticRanges();
+
+        EndpointRuleHit hit = Assert.Single(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.PackId == "platform-managed");
+
+        Assert.Equal(rule, hit.RuleId);
+        Assert.Equal(EndpointRuleCategories.VendorManaged, hit.Category);
+        Assert.Equal(EndpointRuleEffect.TagOnly, hit.Effect);
+        Assert.False(hit.Expected);
+    }
+
+    [Theory]
+    [InlineData("DigiCert Inc")]
+    [InlineData("SSL.com")]
+    public void ACertificateBoughtFromAnotherCaStaysUncategorizedOnACdn(string issuer) {
+        EndpointAttributionInput input = Input();
+        input.CertificateIssuer = issuer;
+        input.IpAddresses = new[] { "203.0.113.7" };
+        input.CnameChain = new[] { "example.cloudflare.net" };
+        input.HostingRanges = SyntheticRanges();
+
+        Assert.DoesNotContain(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.Category is EndpointRuleCategories.VendorManaged or EndpointRuleCategories.Automated);
+    }
+
+    [Theory]
+    [InlineData("Amazon", "192.0.2.7", null)]
+    [InlineData("Amazon", "203.0.113.7", "accelerator.awsglobalaccelerator.com")]
+    [InlineData("Amazon", null, "my-nlb-123.elb.eu-west-1.amazonaws.com")]
+    [InlineData("Amazon", null, "env.eu-west-1.elasticbeanstalk.com")]
+    [InlineData("Amazon", null, "example.cloudflare.net")]
+    [InlineData("Google Trust Services", "198.51.100.7", null)]
+    public void AnIssuerOnHostingThatDoesNotTerminateTlsIsNotPlatformManaged(string issuer, string? address, string? cname) {
+        EndpointAttributionInput input = Input();
+        input.CertificateIssuer = issuer;
+        input.IpAddresses = address == null ? Array.Empty<string>() : new[] { address };
+        input.CnameChain = cname == null ? Array.Empty<string>() : new[] { cname };
+        input.HostingRanges = SyntheticRanges();
+
+        Assert.DoesNotContain(new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed), h => h.PackId == "platform-managed");
+    }
+
+    [Theory]
+    [InlineData("192.0.2.7", false)]
+    [InlineData("203.0.113.7", true)]
+    public void AnAcmeCertificateIsAutomatedAndAlsoPlatformManagedOnlyOnAPlatform(string address, bool platform) {
+        EndpointAttributionInput input = Input();
+        input.CertificateIssuer = "Let's Encrypt";
+        input.IpAddresses = new[] { address };
+        input.HostingRanges = SyntheticRanges();
+
+        var hits = new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed);
+
+        Assert.Equal(EndpointRuleCategories.Automated, Assert.Single(hits, h => h.PackId == "automated-issuance").Category);
+        Assert.Equal(platform, hits.Any(h => h.PackId == "platform-managed"));
+    }
+
+    [Theory]
+    [InlineData("Example Edge", true)]
+    [InlineData("cdn", true)]
+    [InlineData("cloud", false)]
+    [InlineData("Other Provider", false)]
+    public void AHostingProviderConditionMatchesTheProviderOrItsKind(string value, bool matches) {
+        var options = new EndpointRulePackOptions { UseBuiltInPacks = false };
+        options.Packs.Add(new EndpointRulePack {
+            Id = "edge", Version = "1.0.0", Category = EndpointRuleCategories.VendorManaged,
+            Rules = { new EndpointPackRule { Id = "edge", Label = "Edge", AllOf = { new EndpointRuleMatcher { Type = EndpointMatcherType.HostingProvider, Values = { value } } } } }
+        });
+        EndpointAttributionInput input = Input();
+        input.IpAddresses = new[] { "::ffff:203.0.113.7" };
+        input.HostingRanges = SyntheticRanges();
+
+        Assert.Equal(matches, new EndpointRulePackEvaluator(options).Evaluate(input, Identity(), Observed).Any());
+    }
+
     [Fact]
     public void DeploymentCanDisableOverrideAndExpectPacksWithoutMutatingBuiltIns() {
         var options = new EndpointRulePackOptions();

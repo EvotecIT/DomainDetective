@@ -23,7 +23,7 @@ public sealed class TestEndpointRulePackReviewContracts {
 
     [Fact]
     public void DocumentedMatcherTokensRoundTripThroughJsonAndConfiguration() {
-        string[] tokens = { "label-prefix", "hostname-suffix", "hostname-regex", "ip-cidr", "cname-suffix", "cname-regex", "live-issuer", "ip-embedded-label", "azure-service-tag" };
+        string[] tokens = { "label-prefix", "hostname-suffix", "hostname-regex", "ip-cidr", "cname-suffix", "cname-regex", "live-issuer", "ip-embedded-label", "azure-service-tag", "hosting-provider" };
         foreach (string token in tokens) {
             var parsed = JsonSerializer.Deserialize<EndpointMatcherType>(JsonSerializer.Serialize(token));
             Assert.Equal(JsonSerializer.Serialize(token), JsonSerializer.Serialize(parsed));
