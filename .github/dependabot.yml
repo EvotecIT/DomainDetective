@@ -16,6 +16,13 @@ updates:
       - dependency-name: System.Security.Cryptography.*
         update-types:
           - version-update:semver-major
+      # The source generator must load in the installed compiler and its runtime.
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
+        versions:
+          - '>= 5.10.0'
+      - dependency-name: System.Text.Json
+        versions:
+          - '>= 11.0.0'
       - dependency-name: Microsoft.PowerShell.SDK
         versions:
           - '>= 7.7.0'
