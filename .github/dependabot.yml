@@ -6,6 +6,19 @@ updates:
       - dependency-name: SixLabors.ImageSharp
         update-types:
           - version-update:semver-major
+      # The projects target net10.0; .NET 11 packages and the PowerShell SDK built on it wait for that move.
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.Extensions.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: System.Security.Cryptography.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.PowerShell.SDK
+        versions:
+          - '>= 7.7.0'
     schedule:
       interval: daily
     cooldown:
