@@ -1,5 +1,7 @@
 namespace DomainDetective
 {
+using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 /// <summary>
@@ -8,6 +10,11 @@ using System.Text.Json.Serialization;
 public sealed class RdapIpNetwork
 {
     private string? _cidr;
+
+    /// <summary>Registry handle of the network, for example <c>NET-192-0-2-0-1</c>.</summary>
+    [JsonPropertyName("handle")]
+    public string? Handle { get; set; }
+
     /// <summary>Starting IP address.</summary>
     [JsonPropertyName("startAddress")]
     public string? StartAddress { get; set; }
@@ -16,13 +23,28 @@ public sealed class RdapIpNetwork
     [JsonPropertyName("endAddress")]
     public string? EndAddress { get; set; }
 
+    /// <summary><c>v4</c> or <c>v6</c>.</summary>
+    [JsonPropertyName("ipVersion")]
+    public string? IpVersion { get; set; }
+
+    /// <summary>
+    /// Registry allocation type, for example <c>DIRECT ALLOCATION</c> or <c>REASSIGNED</c> (ARIN),
+    /// <c>ALLOCATED PA</c> or <c>ASSIGNED PI</c> (RIPE NCC).
+    /// </summary>
+    [JsonPropertyName("type")]
+    public string? Type { get; set; }
+
+    /// <summary>Handle of the enclosing network, when the registry publishes one.</summary>
+    [JsonPropertyName("parentHandle")]
+    public string? ParentHandle { get; set; }
+
     /// <summary>CIDR notation for the network.</summary>
     [JsonPropertyName("cidr")]
     public string? Cidr {
         get {
             if (!string.IsNullOrEmpty(_cidr)) return _cidr;
             if (Cidr0Cidrs != null && Cidr0Cidrs.Length > 0) {
-                var parts = new System.Collections.Generic.List<string>();
+                var parts = new List<string>();
                 foreach (var c in Cidr0Cidrs) {
                     if (!string.IsNullOrEmpty(c.V4Prefix) && c.Length.HasValue) parts.Add($"{c.V4Prefix}/{c.Length.Value}");
                     else if (!string.IsNullOrEmpty(c.V6Prefix) && c.Length.HasValue) parts.Add($"{c.V6Prefix}/{c.Length.Value}");
@@ -49,6 +71,26 @@ public sealed class RdapIpNetwork
     /// <summary>Entities associated with this IP network (may include ASN orgs).</summary>
     [JsonPropertyName("entities")]
     public RdapEntity[]? Entities { get; set; }
+
+    /// <summary>Registration, last-changed and other events.</summary>
+    [JsonPropertyName("events")]
+    public List<RdapEvent> Events { get; set; } = new();
+
+    /// <summary>When the registry recorded the network, from the <c>registration</c> event.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? Registered => RdapEvent.FindDate(Events, RdapEventAction.Registration);
+
+    /// <summary>When the registration last changed, from the <c>last changed</c> event.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? LastChanged => RdapEvent.FindDate(Events, RdapEventAction.LastChanged);
+
+    /// <summary>The organisation or person holding the network (the <c>registrant</c> entity).</summary>
+    [JsonIgnore]
+    public RdapEntity? Registrant => RdapEntity.FindByRole(Entities, "registrant");
+
+    /// <summary>Contact for abuse reports, from the <c>abuse</c> entity at any nesting level.</summary>
+    [JsonIgnore]
+    public RdapContact? AbuseContact => RdapEntity.FindByRole(Entities, "abuse")?.Contact;
 }
 
 /// <summary>
