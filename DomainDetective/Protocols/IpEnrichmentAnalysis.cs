@@ -1,3 +1,4 @@
+using DomainDetective.IpIntelligence;
 using DomainDetective.Providers.Hosting;
 using DomainDetective.Helpers;
 using DnsClientX;
@@ -84,6 +85,22 @@ public sealed class IpEnrichmentRow
     public string Hosting { get; init; } = string.Empty;
     /// <summary>The hosting match behind <see cref="Hosting"/>: provider, kind, service, region and the range or network.</summary>
     public HostingAttribution? HostingAttribution { get; init; }
+    /// <summary>City, when a geolocation dataset with cities is configured.</summary>
+    public string City { get; init; } = string.Empty;
+    /// <summary>Provider that supplied <see cref="Country"/>, for example "DB-IP IP to City Lite" or "RDAP registration".</summary>
+    public string LocationSource { get; init; } = string.Empty;
+    /// <summary>Provider that supplied <see cref="Asn"/>, for example "DB-IP IP to ASN Lite" or "RDAP registration".</summary>
+    public string AsnSource { get; init; } = string.Empty;
+    /// <summary>Registered network name from RDAP.</summary>
+    public string NetworkName { get; init; } = string.Empty;
+    /// <summary>Registry allocation type from RDAP, for example "ASSIGNED PI" or "DIRECT ALLOCATION".</summary>
+    public string NetworkType { get; init; } = string.Empty;
+    /// <summary>Organisation holding the network, from RDAP.</summary>
+    public string NetworkHolder { get; init; } = string.Empty;
+    /// <summary>Where to report abuse for the network, from the RDAP abuse contact.</summary>
+    public string AbuseEmail { get; init; } = string.Empty;
+    /// <summary>Cloud, CDN, hosting, enterprise, ISP or education, with the evidence that decided it.</summary>
+    public IpNetworkClassification? Classification { get; init; }
 }
 
 /// <summary>Source of an IP enrichment country value.</summary>
@@ -139,6 +156,18 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
 
     /// <summary>Published hosting and CDN ranges used to name the provider of each address. Defaults to the bundled catalog.</summary>
     public HostingRangeCatalog? HostingRanges { get; set; }
+
+    /// <summary>
+    /// Providers for location and autonomous system, asked before the RDAP registration data, for example DB-IP Lite
+    /// city and ASN datasets loaded with <see cref="IpDatasets.Load"/>. When null, the bundled sample GeoIP data is used.
+    /// </summary>
+    public IpIntelligenceResolver? IpIntelligence { get; set; }
+
+    /// <summary>Rules that classify each network. Defaults to <see cref="IpNetworkClassifier.Default"/>.</summary>
+    public IpNetworkClassifier? NetworkClassifier { get; set; }
+
+    /// <summary>Notices of the data providers whose values appear in <see cref="Rows"/>; reports must show them.</summary>
+    public IReadOnlyList<IpDataAttribution> Attributions { get; private set; } = Array.Empty<IpDataAttribution>();
 
     /// <summary>True when processing was capped to protect performance.</summary>
     public bool ResultsCapped { get; private set; }
@@ -346,7 +375,15 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
                 Region = d.Region ?? string.Empty,
                 CountrySource = d.CountrySource,
                 Hosting = d.Hosting == null ? string.Empty : d.Hosting + " · " + d.Hosting.MatchedBy,
-                HostingAttribution = d.Hosting
+                HostingAttribution = d.Hosting,
+                City = d.City ?? string.Empty,
+                LocationSource = d.LocationSource ?? string.Empty,
+                AsnSource = d.AsnSource ?? string.Empty,
+                NetworkName = d.NetworkName ?? string.Empty,
+                NetworkType = d.NetworkType ?? string.Empty,
+                NetworkHolder = d.NetworkHolder ?? string.Empty,
+                AbuseEmail = d.AbuseEmail ?? string.Empty,
+                Classification = d.Classification
             });
         }
 
@@ -360,6 +397,7 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
 
         // Summaries (unique IPs only)
         var uniqDetails = uniqueIpsAll.Select(ip => enriched.TryGetValue(ip, out var d) ? d : new IpEnrichmentDetails { IpAddress = ip }).ToList();
+        Attributions = uniqDetails.SelectMany(static d => d.Attributions).Distinct().ToList();
         AsnCounts = uniqDetails
             .Where(d => d.Asn.HasValue)
             .GroupBy(d => d.Asn!.Value)
@@ -417,6 +455,7 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
         AsnCounts = new Dictionary<int, int>();
         CountryCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         Rows = Array.Empty<IpEnrichmentRow>();
+        Attributions = Array.Empty<IpDataAttribution>();
         Assessments.Clear();
     }
 
@@ -572,6 +611,15 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
         public string? Region { get; init; }
         public IpCountrySource CountrySource { get; init; }
         public HostingAttribution? Hosting { get; init; }
+        public string? City { get; init; }
+        public string? LocationSource { get; init; }
+        public string? AsnSource { get; init; }
+        public string? NetworkName { get; init; }
+        public string? NetworkType { get; init; }
+        public string? NetworkHolder { get; init; }
+        public string? AbuseEmail { get; init; }
+        public IpNetworkClassification? Classification { get; init; }
+        public IReadOnlyList<IpDataAttribution> Attributions { get; init; } = Array.Empty<IpDataAttribution>();
         public bool ReverseDnsAttempted { get; init; }
         public bool ReverseDnsSucceeded { get; init; }
         public bool RdapAttempted { get; init; }
@@ -610,35 +658,49 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
             logger?.WriteVerbose("PTR lookup failed for {0}: {1}", canonical, ex.Message);
         }
 
+        IpIntelligenceResult? intelligence = null;
         GeoLocationInfo? geo = null;
-        try
+        if (IpIntelligence != null)
         {
-            geo = _geo.Lookup(canonical);
+            try
+            {
+                intelligence = await IpIntelligence.LookupAsync(parsed, ct).ConfigureAwait(false);
+                foreach (var error in intelligence.Errors)
+                {
+                    logger?.WriteVerbose("IP intelligence lookup for {0}: {1}", canonical, error);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger?.WriteVerbose("IP intelligence lookup failed for {0}: {1}", canonical, ex.Message);
+            }
         }
-        catch
+        else
         {
+            try
+            {
+                geo = _geo.Lookup(canonical);
+            }
+            catch
+            {
+            }
         }
 
+        RdapIpNetwork? rdap = null;
         int? asn = null;
         string? asName = null;
-        string? cidr = null;
-        string? rdapCountry = null;
-        string? rdapName = null;
         bool rdapAttempted = true;
         bool rdapOk = false;
         try
         {
-            var rdap = await QueryRdapIpAsync(canonical, ct).ConfigureAwait(false);
+            rdap = await QueryRdapIpAsync(canonical, ct).ConfigureAwait(false);
             if (rdap != null)
             {
-                cidr = rdap.Cidr;
-                rdapCountry = rdap.Country;
-                rdapName = rdap.Name;
                 (asn, asName) = TryExtractAsn(rdap);
-                if (string.IsNullOrWhiteSpace(asName))
-                {
-                    asName = rdapName;
-                }
             }
             rdapOk = true;
         }
@@ -647,15 +709,61 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
             logger?.WriteVerbose("RDAP lookup failed for {0}: {1}", canonical, ex.Message);
         }
 
-        var country = geo?.Country;
-        var region = geo?.Region;
-        var countrySource = string.IsNullOrWhiteSpace(country) ? IpCountrySource.None : IpCountrySource.GeoIp;
-        if (string.IsNullOrWhiteSpace(country) && !string.IsNullOrWhiteSpace(rdapCountry))
+        // Location: the configured providers, then the bundled sample, then the country the network is registered in.
+        string? country = null, region = null, city = null, locationSource = null;
+        var countrySource = IpCountrySource.None;
+        if (!string.IsNullOrEmpty(intelligence?.CountryCode))
         {
-            country = rdapCountry;
+            country = intelligence!.CountryCode;
+            region = intelligence.Region;
+            city = intelligence.City;
+            locationSource = intelligence.LocationSource;
+            countrySource = intelligence.LocationBasis == IpLocationBasis.Registration ? IpCountrySource.RdapRegistration : IpCountrySource.GeoIp;
+        }
+        else if (!string.IsNullOrWhiteSpace(geo?.Country))
+        {
+            country = geo!.Country;
+            region = geo.Region;
+            locationSource = geo.Source;
+            countrySource = IpCountrySource.GeoIp;
+        }
+        if (string.IsNullOrWhiteSpace(country) && !string.IsNullOrWhiteSpace(rdap?.Country))
+        {
+            country = rdap!.Country;
+            locationSource = "RDAP registration";
             countrySource = IpCountrySource.RdapRegistration;
         }
+
+        string? asnSource = asn.HasValue ? "RDAP registration" : null;
+        if (intelligence?.Asn != null)
+        {
+            asn = intelligence.Asn;
+            asName = intelligence.AsOrganization.Length > 0 ? intelligence.AsOrganization : asName;
+            asnSource = intelligence.AsnSource;
+        }
+
         var hosting = (HostingRanges ?? HostingRangeCatalog.Default).Match(canonical, asn);
+        var holder = rdap?.Registrant?.Contact;
+        string? holderName = holder == null ? null : holder.Organization.Length > 0 ? holder.Organization : holder.Name;
+        var classification = (NetworkClassifier ?? IpNetworkClassifier.Default).Classify(new IpNetworkClassificationInput
+        {
+            Hosting = hosting,
+            Asn = asn,
+            AsOrganization = asName,
+            NetworkName = rdap?.Name,
+            NetworkType = rdap?.Type,
+            Organization = holderName
+        });
+
+        var attributions = new List<IpDataAttribution>();
+        if (intelligence != null)
+        {
+            attributions.AddRange(intelligence.Attributions);
+        }
+        if (rdap != null && !attributions.Contains(IpDataAttribution.Rdap))
+        {
+            attributions.Add(IpDataAttribution.Rdap);
+        }
 
         return new IpEnrichmentDetails
         {
@@ -663,12 +771,22 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
             AddressFamily = family,
             PtrRecords = ptrRecords,
             Asn = asn,
-            AsName = asName,
-            Cidr = cidr,
+            // Without an AS organisation the RDAP network name is the closest description of who runs the address.
+            AsName = string.IsNullOrWhiteSpace(asName) ? rdap?.Name : asName,
+            Cidr = rdap?.Cidr,
             Country = country,
             Region = region,
+            City = city,
             CountrySource = countrySource,
+            LocationSource = locationSource,
+            AsnSource = asnSource,
             Hosting = hosting,
+            NetworkName = rdap?.Name,
+            NetworkType = rdap?.Type,
+            NetworkHolder = holderName,
+            AbuseEmail = rdap?.AbuseContact?.Email,
+            Classification = classification,
+            Attributions = attributions,
             ReverseDnsAttempted = rdnsAttempted,
             ReverseDnsSucceeded = rdnsOk,
             RdapAttempted = rdapAttempted,

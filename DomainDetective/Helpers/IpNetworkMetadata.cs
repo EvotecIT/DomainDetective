@@ -25,6 +25,18 @@ internal static class IpNetworkMetadata {
         }, token);
     }
 
+    /// <summary>The origin AS of the prefix announcing <paramref name="ip"/>, or null when RIPEstat cannot say.</summary>
+    internal static async Task<int?> OriginAsnAsync(HttpClient client, string ip, CancellationToken token) {
+        try {
+            return (await PrefixAsync(client, ip, token).ConfigureAwait(false)).Asn;
+        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+            throw;
+        } catch (Exception ex) when (ex is HttpRequestException || ex is InvalidOperationException || ex is ArgumentException ||
+                                     ex is JsonException || ex is System.Collections.Generic.KeyNotFoundException || ex is OperationCanceledException) {
+            return null;
+        }
+    }
+
     internal static Task<string?> RpkiStatusAsync(HttpClient client, string prefix, int asn, CancellationToken token) =>
         ShareAsync(("rpki", client, prefix, asn), async requestToken => {
             using var response = await client.GetAsync(

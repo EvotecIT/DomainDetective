@@ -319,12 +319,8 @@ namespace DomainDetective {
             catch { }
         }
 
-        private static async Task<int?> LookupAsnAsync(string ip, CancellationToken ct)
-        {
-            try {
-                return (await Helpers.IpNetworkMetadata.PrefixAsync(SharedHttpClient.Instance, ip, ct).ConfigureAwait(false)).Asn;
-            } catch { return null; }
-        }
+        private static Task<int?> LookupAsnAsync(string ip, CancellationToken ct)
+            => Helpers.IpNetworkMetadata.OriginAsnAsync(SharedHttpClient.Instance, ip, ct);
 
         /// <summary>
         /// Analyzes delegation information from the parent zone.
