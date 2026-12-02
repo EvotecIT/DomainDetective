@@ -34,11 +34,20 @@ public class TestHostDnsStateResolver {
 
     [Fact]
     public async Task PublicAddressesResolve() {
+        await AssertPublicAddressesResolve("WWW.Example.Test.");
+    }
+
+    [Fact]
+    public async Task UnicodeRootSeparatorIsDropped() {
+        await AssertPublicAddressesResolve("www.example.test\u3002");
+    }
+
+    private static async Task AssertPublicAddressesResolve(string hostName) {
         var resolver = Create((name, type) => type == DnsRecordType.A
             ? Response(DnsResponseCode.NoError, Record(name, type, "192.0.2.10", 600), Record(name, type, "198.51.100.10", 120))
             : Response(DnsResponseCode.NoError, Record(name, type, "2001:db8::10", 900)));
 
-        HostDnsStateResult result = await resolver.ResolveAsync("WWW.Example.Test.");
+        HostDnsStateResult result = await resolver.ResolveAsync(hostName);
 
         Assert.Equal(HostDnsState.Resolves, result.State);
         Assert.Equal("resolves", result.StateCode);

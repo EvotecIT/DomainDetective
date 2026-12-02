@@ -350,9 +350,9 @@ public sealed class HostDnsStateResolver {
     private static string Describe(DnsRecordType recordType, DnsResponse response, string what) =>
         string.IsNullOrEmpty(response.Error) ? $"{recordType} query {what}." : $"{recordType} query {what}: {response.Error}";
 
-    /// <summary>Lowercase ASCII (IDNA) form, so Unicode input and punycode owner names compare equal.</summary>
+    /// <summary>Lowercase ASCII (IDNA) form without the root dot, which IDNA can produce from a Unicode full stop.</summary>
     private static string Normalize(string? value) =>
-        DomainHelper.NormalizeForComparison(EndpointHostNormalizer.Normalize(value, lowercase: true)).ToLowerInvariant();
+        DomainHelper.NormalizeForComparison(EndpointHostNormalizer.Normalize(value, lowercase: true)).TrimEnd('.').ToLowerInvariant();
 
     private enum OutcomeKind {
         Answered,
