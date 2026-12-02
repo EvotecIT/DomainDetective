@@ -1,7 +1,7 @@
 # Host DNS state
 
 `HostDnsStateResolver` (namespace `DomainDetective.Network`) gives each host name a short DNS state that can be
-stored and explained. It is meant for inventories that already know many names, for example from certificates or
+stored and explained. Internationalized names are looked up and reported in their ASCII (punycode) form. It is meant for inventories that already know many names, for example from certificates or
 probing, and need to tell apart "the name is gone", "it only points at an internal network" and "it is an alias for
 something that no longer exists" without running a full domain health check.
 
@@ -21,7 +21,7 @@ providers do).
 | `DanglingCname` | `dangling-cname` | The name is a CNAME, and the last target in the chain does not exist (NXDOMAIN). |
 | `ServerFailure` | `server-failure` | The resolver answered SERVFAIL or REFUSED. |
 | `Timeout` | `timeout` | No answer arrived within `QueryTimeout`. |
-| `Unknown` | `unknown` | Not a valid host name (for example a wildcard), a CNAME chain longer than `MaxCnameDepth`, or an unexpected lookup error. |
+| `Unknown` | `unknown` | Not a valid host name (for example a wildcard), a CNAME chain longer than `MaxCnameDepth`, a name with more than one CNAME target, or an unexpected lookup error. |
 
 Store the code (`HostDnsStateResult.StateCode` or `HostDnsStateCodes.GetCode`), not the enum number.
 `HostDnsStateCodes.TryParse` reads a stored code back. `HostDnsStateCodes.GetDescription` returns a short neutral

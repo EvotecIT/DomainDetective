@@ -76,7 +76,7 @@ public sealed class HostDnsStateResolver {
 
     private async Task<HostDnsStateResult> ResolveCoreAsync(string? hostName, CancellationToken cancellationToken) {
         cancellationToken.ThrowIfCancellationRequested();
-        string host = EndpointHostNormalizer.Normalize(hostName, lowercase: true);
+        string host = Normalize(hostName);
 
         if (IPAddress.TryParse(host, out IPAddress? literal) && literal != null) {
             var address = CreateAddress(literal, literal.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
@@ -127,9 +127,10 @@ public sealed class HostDnsStateResolver {
         }
         bool loop = chain.Loop || secondaryAgrees && secondaryChain?.Loop == true;
         bool tooLong = chain.TooLong || secondaryAgrees && secondaryChain?.TooLong == true;
+        bool ambiguous = chain.Ambiguous || secondaryAgrees && secondaryChain?.Ambiguous == true;
 
         var addresses = new List<HostDnsAddress>();
-        if (!loop && !tooLong) {
+        if (!loop && !tooLong && !ambiguous) {
             foreach (QueryOutcome outcome in new[] { a, aaaa }) {
                 if (outcome.Kind != OutcomeKind.Answered || ReferenceEquals(outcome, secondary) && !secondaryAgrees) {
                     continue;
@@ -159,7 +160,7 @@ public sealed class HostDnsStateResolver {
 
         HostDnsState state;
         DnsResponseCode? code;
-        if (tooLong) {
+        if (tooLong || ambiguous) {
 
             state = HostDnsState.Unknown;
             code = primary.Response?.Status;
@@ -215,6 +216,7 @@ public sealed class HostDnsStateResolver {
         string cursor = host;
         bool loop = false;
         bool tooLong = false;
+        bool ambiguous = false;
         int? ttl = null;
         DnsAnswer[] answers = response?.Answers ?? Array.Empty<DnsAnswer>();
 
@@ -232,6 +234,7 @@ public sealed class HostDnsStateResolver {
             }
             if (next.Length > 1) {
                 errors?.Add($"'{cursor}' has more than one CNAME target; the chain stops there.");
+                ambiguous = true;
                 break;
             }
             if (targets.Count == MaxCnameDepth) {
@@ -249,7 +252,7 @@ public sealed class HostDnsStateResolver {
             cursor = next[0];
         }
 
-        return new ChainWalk(targets, cursor, loop, tooLong, ttl);
+        return new ChainWalk(targets, cursor, loop, tooLong, ambiguous, ttl);
     }
 
     private async Task<QueryOutcome> QueryAsync(string host, DnsRecordType recordType, CancellationToken cancellationToken) {
@@ -347,7 +350,9 @@ public sealed class HostDnsStateResolver {
     private static string Describe(DnsRecordType recordType, DnsResponse response, string what) =>
         string.IsNullOrEmpty(response.Error) ? $"{recordType} query {what}." : $"{recordType} query {what}: {response.Error}";
 
-    private static string Normalize(string? value) => EndpointHostNormalizer.Normalize(value, lowercase: true);
+    /// <summary>Lowercase ASCII (IDNA) form, so Unicode input and punycode owner names compare equal.</summary>
+    private static string Normalize(string? value) =>
+        DomainHelper.NormalizeForComparison(EndpointHostNormalizer.Normalize(value, lowercase: true)).ToLowerInvariant();
 
     private enum OutcomeKind {
         Answered,
@@ -372,11 +377,12 @@ public sealed class HostDnsStateResolver {
     }
 
     private sealed class ChainWalk {
-        internal ChainWalk(List<string> targets, string finalTarget, bool loop, bool tooLong, int? ttl) {
+        internal ChainWalk(List<string> targets, string finalTarget, bool loop, bool tooLong, bool ambiguous, int? ttl) {
             Targets = targets;
             FinalTarget = finalTarget;
             Loop = loop;
             TooLong = tooLong;
+            Ambiguous = ambiguous;
             Ttl = ttl;
         }
 
@@ -384,6 +390,7 @@ public sealed class HostDnsStateResolver {
         internal string FinalTarget { get; }
         internal bool Loop { get; }
         internal bool TooLong { get; }
+        internal bool Ambiguous { get; }
         internal int? Ttl { get; }
     }
 }

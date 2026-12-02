@@ -352,6 +352,31 @@ public class TestHostDnsStateResolver {
     }
 
     [Fact]
+    public async Task UnicodeNamesMatchPunycodeOwners() {
+        var resolver = Create((name, type) => Response(DnsResponseCode.NoError,
+            Record("xn--bcher-kva.example.test", DnsRecordType.CNAME, "edge.example.test."),
+            Record("edge.example.test", type, type == DnsRecordType.A ? "192.0.2.3" : "2001:db8::3")));
+
+        HostDnsStateResult result = await resolver.ResolveAsync("bücher.example.test");
+
+        Assert.Equal(HostDnsState.Resolves, result.State);
+        Assert.Equal("xn--bcher-kva.example.test", result.HostName);
+        Assert.Equal(new[] { "edge.example.test" }, result.CnameChain);
+    }
+
+    [Fact]
+    public async Task AmbiguousCnameIsUnknown() {
+        var resolver = Create((name, _) => Response(DnsResponseCode.NoError,
+            Record(name, DnsRecordType.CNAME, "one.example.test."),
+            Record(name, DnsRecordType.CNAME, "two.example.test.")));
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.Unknown, result.State);
+        Assert.Contains(result.Errors, error => error.Contains("more than one CNAME"));
+    }
+
+    [Fact]
     public async Task AgreeingChainTtlsUseTheShorterOne() {
         var resolver = Create((name, type) => Response(DnsResponseCode.NoError,
             Record(name, DnsRecordType.CNAME, "edge.example.test.", type == DnsRecordType.A ? 3600 : 30),
