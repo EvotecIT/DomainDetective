@@ -66,7 +66,7 @@ public class TestHostingRangeCatalog {
         HostingRangeCatalog catalog = HostingRangeCatalog.Default;
 
         Assert.True(catalog.RangeCount > 1000);
-        foreach (string provider in new[] { "Amazon Web Services", "Google Cloud", "Cloudflare", "Fastly", "Akamai" }) {
+        foreach (string provider in new[] { "Amazon Web Services", "Google Cloud", "Microsoft Azure", "Oracle Cloud", "Cloudflare", "Fastly", "Akamai", "DigitalOcean", "Linode (Akamai Cloud)" }) {
             Assert.Contains(provider, catalog.Providers);
         }
         Assert.Contains(catalog.Notes, n => n.Contains("Update-HostingRanges.ps1"));
