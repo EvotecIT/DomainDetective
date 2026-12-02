@@ -152,38 +152,36 @@ public class TestRdapClientPoliteness {
 
     [Fact]
     public async Task ARequestAlreadyWaitingForItsTurnStillHonoursAPauseRecordedMeanwhile() {
-        var handler = new SlowThrottleHandler();
+        var clock = new ManualClock();
+        DateTimeOffset start = clock.UtcNow;
+        var handler = new GatedThrottleHandler(clock);
         var client = new RdapClient(new RdapClientOptions {
             HttpClient = new HttpClient(handler), Bootstrap = Bootstrap(), Cache = null,
-            RateLimiter = new RdapRateLimiter(maxConcurrencyPerHost: 2, minimumInterval: TimeSpan.FromMilliseconds(300))
+            RateLimiter = new RdapRateLimiter(clock, maxConcurrencyPerHost: 2, minimumInterval: TimeSpan.FromMilliseconds(300))
         });
 
-        // The second lookup reserves its start 300 ms out; the first one's 429 arrives 150 ms in, while it waits.
-        await Task.WhenAll(client.QueryIpAsync("192.0.2.1"), client.QueryIpAsync("192.0.2.2"));
+        // One lookup goes out at once; the other reserves its start 300 ms out and waits for it.
+        Task lookups = Task.WhenAll(client.QueryIpAsync("192.0.2.1"), client.QueryIpAsync("192.0.2.2"));
+        await Within(handler.FirstSent);
+        await Within(clock.WhenWaiting(1));
 
-        DateTimeOffset[] times = handler.Sent.ToArray();
-        Assert.Equal(3, times.Length);
-        TimeSpan first = times[1] - times[0], second = times[2] - times[0];
-        Assert.True(first >= TimeSpan.FromMilliseconds(950), $"first request after the 429 was sent {first.TotalMilliseconds:0} ms after it");
-        Assert.True(second - first >= TimeSpan.FromMilliseconds(250), $"requests after the pause were {(second - first).TotalMilliseconds:0} ms apart");
-    }
+        // 150 ms in, while the other lookup waits, the first one is throttled with Retry-After 1 s and waits for its retry.
+        clock.Advance(TimeSpan.FromMilliseconds(150));
+        handler.AnswerFirst();
+        await Within(clock.WhenWaiting(2));
 
-    /// <summary>Answers the first request with a 429 (Retry-After 1 s) after 150 ms and every later one at once.</summary>
-    private sealed class SlowThrottleHandler : HttpMessageHandler {
-        private int _calls;
+        // The waiting lookup's reserved start comes before the pause ends, so it takes a new start after the pause.
+        clock.Advance(TimeSpan.FromMilliseconds(150));
+        await Within(clock.WhenWaiting(2));
+        Assert.Equal(1, handler.Requests);
 
-        public ConcurrentQueue<DateTimeOffset> Sent { get; } = new();
+        // The pause ends: the retry goes first, then the other lookup one interval later.
+        clock.Advance(TimeSpan.FromMilliseconds(850));
+        await Within(handler.SecondSent);
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        await Within(lookups);
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
-            Sent.Enqueue(DateTimeOffset.UtcNow);
-            if (Interlocked.Increment(ref _calls) > 1) {
-                return Json(NetworkJson);
-            }
-            await Task.Delay(150, cancellationToken).ConfigureAwait(false);
-            var throttled = new HttpResponseMessage((HttpStatusCode)429);
-            throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1));
-            return throttled;
-        }
+        Assert.Equal(new[] { 0, 1150, 1450 }, handler.Sent.Select(t => (int)(t - start).TotalMilliseconds).ToArray());
     }
 
     [Fact]
@@ -194,13 +192,117 @@ public class TestRdapClientPoliteness {
             RateLimiter = new RdapRateLimiter(maxConcurrencyPerHost: 2, minimumInterval: TimeSpan.Zero)
         });
 
-        await Task.WhenAll(Enumerable.Range(1, 8).Select(i => noCache.QueryIpAsync("192.0.2." + i)));
+        Task lookups = Task.WhenAll(Enumerable.Range(1, 8).Select(i => noCache.QueryIpAsync("192.0.2." + i)));
+
+        // Two requests are held in flight; the other six must stay queued behind them until they are answered.
+        await Within(handler.BothInFlight);
+        await Task.Delay(100);
+        Assert.Equal(2, handler.Requests);
+        handler.Release();
+        await Within(lookups);
 
         Assert.Equal(8, handler.Requests);
         Assert.Equal(2, handler.MaxInFlight);
     }
 
+    /// <summary>Fails the test instead of hanging when the limiter never gets to the expected point.</summary>
+    private static async Task Within(Task task) {
+        if (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10))).ConfigureAwait(false) != task) {
+            throw new TimeoutException("The RDAP limiter did not reach the expected point.");
+        }
+        await task.ConfigureAwait(false);
+    }
+
+    /// <summary>A clock that only moves when the test advances it, completing the delays that fall due.</summary>
+    private sealed class ManualClock : RdapClock {
+        private readonly object _sync = new();
+        private readonly List<(DateTimeOffset Due, TaskCompletionSource<bool> Done)> _delays = new();
+        private readonly List<(int Count, TaskCompletionSource<bool> Done)> _watchers = new();
+        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        internal override DateTimeOffset UtcNow {
+            get { lock (_sync) { return _now; } }
+        }
+
+        internal override Task Delay(TimeSpan delay, CancellationToken cancellationToken) {
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_sync) {
+                _delays.Add((_now + delay, done));
+                Notify();
+            }
+            return done.Task;
+        }
+
+        /// <summary>Completes once exactly <paramref name="count"/> delays are pending.</summary>
+        internal Task WhenWaiting(int count) {
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_sync) {
+                _watchers.Add((count, done));
+                Notify();
+            }
+            return done.Task;
+        }
+
+        internal void Advance(TimeSpan by) {
+            var due = new List<TaskCompletionSource<bool>>();
+            lock (_sync) {
+                _now += by;
+                foreach (var delay in _delays.Where(d => d.Due <= _now).ToList()) {
+                    _delays.Remove(delay);
+                    due.Add(delay.Done);
+                }
+            }
+            foreach (var done in due) done.SetResult(true);
+        }
+
+        private void Notify() {
+            foreach (var watcher in _watchers.Where(w => w.Count == _delays.Count).ToList()) {
+                _watchers.Remove(watcher);
+                watcher.Done.SetResult(true);
+            }
+        }
+    }
+
+    /// <summary>Holds the first request until the test answers it with a 429 (Retry-After 1 s); answers later ones at once.</summary>
+    private sealed class GatedThrottleHandler : HttpMessageHandler {
+        private readonly ManualClock _clock;
+        private readonly TaskCompletionSource<bool> _firstSent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _answerFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _secondSent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ConcurrentQueue<DateTimeOffset> _sent = new();
+        private int _calls;
+
+        internal GatedThrottleHandler(ManualClock clock) => _clock = clock;
+
+        internal Task FirstSent => _firstSent.Task;
+
+        internal int Requests => Volatile.Read(ref _calls);
+
+        internal IEnumerable<DateTimeOffset> Sent => _sent;
+
+        internal Task SecondSent => _secondSent.Task;
+
+        internal void AnswerFirst() => _answerFirst.SetResult(true);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+            int calls = Interlocked.Increment(ref _calls);
+            _sent.Enqueue(_clock.UtcNow);
+            if (calls > 1) {
+                if (calls == 2) _secondSent.SetResult(true);
+                return Json(NetworkJson);
+            }
+            _firstSent.SetResult(true);
+            await _answerFirst.Task.ConfigureAwait(false);
+            var throttled = new HttpResponseMessage((HttpStatusCode)429);
+            throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1));
+            return throttled;
+        }
+    }
+
+    /// <summary>Holds every request until <see cref="Release"/> and records how many were in flight at once.</summary>
     private sealed class ConcurrencyHandler : HttpMessageHandler {
+        private readonly TaskCompletionSource<bool> _bothInFlight = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _inFlight;
         private int _max;
         private int _requests;
@@ -209,13 +311,18 @@ public class TestRdapClientPoliteness {
 
         public int Requests => _requests;
 
+        public Task BothInFlight => _bothInFlight.Task;
+
+        public void Release() => _release.SetResult(true);
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
             Interlocked.Increment(ref _requests);
             int now = Interlocked.Increment(ref _inFlight);
             int seen;
             while (now > (seen = _max) && Interlocked.CompareExchange(ref _max, now, seen) != seen) {
             }
-            await Task.Delay(30, cancellationToken).ConfigureAwait(false);
+            if (now >= 2) _bothInFlight.TrySetResult(true);
+            await _release.Task.ConfigureAwait(false);
             Interlocked.Decrement(ref _inFlight);
             return Json(NetworkJson);
         }

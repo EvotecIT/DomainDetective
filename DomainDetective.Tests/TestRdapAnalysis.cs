@@ -55,6 +55,8 @@ namespace DomainDetective.Tests {
             Assert.Equal(2, hitCount);
         }
 
+        // The error tests query names no other test caches: the analysis cache is static and test classes run in
+        // parallel, so a test that caches example.com between ClearCache and Analyze would answer from the cache.
         [Fact]
         public async Task NotFoundResponseLogged() {
             RdapAnalysis.ClearCache();
@@ -74,12 +76,12 @@ namespace DomainDetective.Tests {
                 RdapClient = new RdapClient("http://localhost")
             };
 
-            await analysis.Analyze("example.com", logger);
+            await analysis.Analyze("rdap-not-found.example", logger);
 
             Assert.Null(analysis.DomainData);
             Assert.NotNull(error);
             Assert.Contains("404", error!.FullMessage);
-            Assert.Contains("http://localhost/domain/example.com", error.FullMessage);
+            Assert.Contains("http://localhost/domain/rdap-not-found.example", error.FullMessage);
         }
 
         [Fact]
@@ -102,11 +104,11 @@ namespace DomainDetective.Tests {
             };
 
             await Assert.ThrowsAsync<HttpRequestException>(
-                () => analysis.Analyze("example.com", logger));
+                () => analysis.Analyze("rdap-server-error.example", logger));
 
             Assert.NotNull(error);
             Assert.Contains("500", error!.FullMessage);
-            Assert.Contains("http://localhost/domain/example.com", error.FullMessage);
+            Assert.Contains("http://localhost/domain/rdap-server-error.example", error.FullMessage);
         }
     }
 }
