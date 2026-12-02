@@ -69,8 +69,8 @@ public sealed class HostDnsStateResolver {
         if (MaxCnameDepth < 1 || MaxCnameDepth > 128) {
             throw new ArgumentOutOfRangeException(nameof(MaxCnameDepth), "MaxCnameDepth must be between 1 and 128.");
         }
-        if (QueryTimeout <= TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(QueryTimeout), "QueryTimeout must be positive.");
+        if (QueryTimeout <= TimeSpan.Zero || QueryTimeout.TotalMilliseconds > int.MaxValue) {
+            throw new ArgumentOutOfRangeException(nameof(QueryTimeout), "QueryTimeout must be positive and at most int.MaxValue milliseconds.");
         }
     }
 
@@ -115,19 +115,27 @@ public sealed class HostDnsStateResolver {
             }
         }
 
-        // Both answers carry the same alias chain; prefer one that completed.
+        // Both answers should carry the same alias chain. The A answer leads when it completed; an AAAA answer
+        // whose chain differs is reported and does not contribute addresses for a target it does not share.
         QueryOutcome primary = Completed(a) || !Completed(aaaa) ? a : aaaa;
+        QueryOutcome secondary = ReferenceEquals(primary, a) ? aaaa : a;
         ChainWalk chain = WalkChain(host, primary.Response, errors);
+        ChainWalk? secondaryChain = Completed(secondary) ? WalkChain(host, secondary.Response, null) : null;
+        bool secondaryAgrees = secondaryChain == null || chain.Targets.SequenceEqual(secondaryChain.Targets, StringComparer.OrdinalIgnoreCase);
+        if (!secondaryAgrees) {
+            errors.Add($"The A and AAAA answers disagree on the CNAME chain; only the {primary.RecordType} chain is reported.");
+        }
+        bool loop = chain.Loop || secondaryAgrees && secondaryChain?.Loop == true;
+        bool tooLong = chain.TooLong || secondaryAgrees && secondaryChain?.TooLong == true;
 
         var addresses = new List<HostDnsAddress>();
-        if (!chain.Loop && !chain.TooLong) {
+        if (!loop && !tooLong) {
             foreach (QueryOutcome outcome in new[] { a, aaaa }) {
-                if (outcome.Kind != OutcomeKind.Answered) {
+                if (outcome.Kind != OutcomeKind.Answered || ReferenceEquals(outcome, secondary) && !secondaryAgrees) {
                     continue;
                 }
-                ChainWalk walk = ReferenceEquals(outcome, primary) ? chain : WalkChain(host, outcome.Response, null);
                 foreach (DnsAnswer answer in outcome.Response!.Answers ?? Array.Empty<DnsAnswer>()) {
-                    if (answer.Type != outcome.RecordType || !OwnedBy(answer, walk.FinalTarget, allowOwnerless: true)) {
+                    if (answer.Type != outcome.RecordType || !OwnedBy(answer, chain.FinalTarget, allowOwnerless: true)) {
                         continue;
                     }
                     string value = (answer.Data ?? answer.DataRaw ?? string.Empty).Trim();
@@ -145,7 +153,8 @@ public sealed class HostDnsStateResolver {
 
         HostDnsState state;
         DnsResponseCode? code;
-        if (chain.TooLong) {
+        if (tooLong) {
+
             state = HostDnsState.Unknown;
             code = primary.Response?.Status;
         } else if (addresses.Count > 0) {
@@ -157,11 +166,14 @@ public sealed class HostDnsStateResolver {
         } else if (a.Kind == OutcomeKind.NxDomain || aaaa.Kind == OutcomeKind.NxDomain) {
             state = chain.Targets.Count > 0 ? HostDnsState.DanglingCname : HostDnsState.NxDomain;
             code = DnsResponseCode.NXDomain;
-            ttl = MinTtl(ttl, NegativeTtl(a.Kind == OutcomeKind.NxDomain ? a.Response : aaaa.Response));
-        } else if (chain.Loop || a.Kind == OutcomeKind.Answered && aaaa.Kind == OutcomeKind.Answered) {
+            ttl = MinTtl(ttl, MinTtl(
+                a.Kind == OutcomeKind.NxDomain ? NegativeTtl(a.Response) : null,
+                aaaa.Kind == OutcomeKind.NxDomain ? NegativeTtl(aaaa.Response) : null));
+        } else if (a.Kind == OutcomeKind.Answered && aaaa.Kind == OutcomeKind.Answered) {
+            // A failure in either family takes precedence, so a loop is only reported when both families answered.
             state = HostDnsState.NoAddress;
             code = DnsResponseCode.NoError;
-            ttl = MinTtl(ttl, NegativeTtl(a.Response));
+            ttl = MinTtl(ttl, MinTtl(NegativeTtl(a.Response), NegativeTtl(aaaa.Response)));
         } else if (a.Kind == OutcomeKind.Timeout || aaaa.Kind == OutcomeKind.Timeout) {
             state = HostDnsState.Timeout;
             code = null;
@@ -181,8 +193,8 @@ public sealed class HostDnsStateResolver {
             FinalTarget = finalTarget,
             Addresses = addresses,
             ResponseCode = code,
-            CnameLoopDetected = chain.Loop,
-            CnameChainTooLong = chain.TooLong,
+            CnameLoopDetected = loop,
+            CnameChainTooLong = tooLong,
             PlatformSuffix = platform,
             TtlSeconds = ttl,
             ObservedAtUtc = DateTimeOffset.UtcNow,

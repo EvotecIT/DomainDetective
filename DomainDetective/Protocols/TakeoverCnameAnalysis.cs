@@ -69,18 +69,14 @@ public class TakeoverCnameAnalysis : IHasAssessments
     internal static string? MatchProviderSuffix(string target) => MatchSuffix(target, _providerDomains);
 
     /// <summary>Returns the most specific suffix from <paramref name="suffixes"/> that contains <paramref name="target"/>.</summary>
-    internal static string? MatchSuffix(string target, IEnumerable<string> suffixes)
-    {
+    internal static string? MatchSuffix(string target, IEnumerable<string> suffixes) {
         string? match = null;
-        foreach (string suffix in suffixes)
-        {
+        foreach (string suffix in suffixes) {
             string normalized = (suffix ?? string.Empty).Trim().Trim('.');
-            if (normalized.Length == 0 || !DomainHelper.IsDomainOrSubdomainOf(target, normalized))
-            {
+            if (normalized.Length == 0 || !DomainHelper.IsDomainOrSubdomainOf(target, normalized)) {
                 continue;
             }
-            if (match == null || normalized.Length > match.Length)
-            {
+            if (match == null || normalized.Length > match.Length) {
                 match = normalized.ToLowerInvariant();
             }
         }

@@ -17,7 +17,7 @@ providers do).
 | `ResolvesInternalOnly` | `resolves-internal-only` | Every returned address is internal (see below). |
 | `ResolvesMixed` | `resolves-mixed` | Both public and internal addresses were returned. |
 | `NxDomain` | `nxdomain` | The name does not exist, and it is not an alias. |
-| `NoAddress` | `no-address` | The name exists (NOERROR) but has no A or AAAA records. This includes a CNAME to an existing name without addresses, and a CNAME loop. |
+| `NoAddress` | `no-address` | The name exists (NOERROR) but has no A or AAAA records. Both families must have answered. This includes a CNAME to an existing name without addresses, and a CNAME loop. |
 | `DanglingCname` | `dangling-cname` | The name is a CNAME, and the last target in the chain does not exist (NXDOMAIN). |
 | `ServerFailure` | `server-failure` | The resolver answered SERVFAIL or REFUSED. |
 | `Timeout` | `timeout` | No answer arrived within `QueryTimeout`. |
@@ -28,7 +28,9 @@ Store the code (`HostDnsStateResult.StateCode` or `HostDnsStateCodes.GetCode`), 
 sentence; the wording shown to people belongs to the consuming application.
 
 When one family answers and the other fails, any returned addresses still decide the state and the failure is listed
-in `Errors`. An empty answer next to a failure is reported as the failure, not as `NoAddress`.
+in `Errors`. An empty answer, or a CNAME loop, next to a failure is reported as the failure, not as `NoAddress`. If
+the A and AAAA answers disagree on the CNAME chain, the A chain is reported, the AAAA addresses are left out and the
+disagreement is listed in `Errors`.
 
 ## Internal addresses
 

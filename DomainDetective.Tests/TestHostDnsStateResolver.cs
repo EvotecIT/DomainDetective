@@ -306,6 +306,65 @@ public class TestHostDnsStateResolver {
     }
 
     [Fact]
+    public async Task CnameLoopBesideFailureIsTheFailure() {
+        var resolver = Create((name, type) => type == DnsRecordType.A
+            ? Response(DnsResponseCode.NoError,
+                Record(name, DnsRecordType.CNAME, "a.example.test."),
+                Record("a.example.test", DnsRecordType.CNAME, name + "."))
+            : Response(DnsResponseCode.ServerFailure));
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.ServerFailure, result.State);
+        Assert.True(result.CnameLoopDetected);
+    }
+
+    [Fact]
+    public async Task DisagreeingChainsKeepOnlyTheAddressesOfTheReportedTarget() {
+        var resolver = Create((name, type) => type == DnsRecordType.A
+            ? Response(DnsResponseCode.NoError,
+                Record(name, DnsRecordType.CNAME, "v4.example.test."),
+                Record("v4.example.test", type, "192.0.2.4"))
+            : Response(DnsResponseCode.NoError,
+                Record(name, DnsRecordType.CNAME, "v6.example.test."),
+                Record("v6.example.test", type, "2001:db8::6")));
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.Resolves, result.State);
+        Assert.Equal("v4.example.test", result.FinalTarget);
+        Assert.Equal("192.0.2.4", Assert.Single(result.Addresses).Address);
+        Assert.Contains(result.Errors, error => error.Contains("disagree"));
+    }
+
+    [Fact]
+    public async Task NoAddressTtlUsesTheShorterNegativeAnswer() {
+        var resolver = Create((_, type) => new DnsResponse {
+            Status = DnsResponseCode.NoError,
+            Answers = Array.Empty<DnsAnswer>(),
+            Authorities = new[] {
+                Record("example.test", DnsRecordType.SOA,
+                    $"ns1.example.test. hostmaster.example.test. 1 7200 3600 1209600 {(type == DnsRecordType.A ? 3600 : 60)}", 7200)
+            },
+            Additional = Array.Empty<DnsAnswer>()
+        });
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.NoAddress, result.State);
+        Assert.Equal(60, result.TtlSeconds);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30)]
+    public async Task OutOfRangeQueryTimeoutIsRejected(int days) {
+        var resolver = new HostDnsStateResolver { QueryTimeout = TimeSpan.FromDays(days) };
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => resolver.ResolveAsync(Host));
+    }
+
+    [Fact]
     public async Task OverlongCnameChainIsUnknown() {
         var resolver = Create((name, type) => {
             var answers = new List<DnsAnswer>();
