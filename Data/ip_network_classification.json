@@ -1,0 +1,27 @@
+{
+  "description": "Rules IpNetworkClassifier applies after the hosting range catalog. Keywords match whole words of the AS organisation, network name and holder, case-insensitively; a trailing * matches a word prefix. The network holder and name are checked first, then an end-user registry type, then the AS organisation, then the remaining types. Network types are RDAP allocation types.",
+  "keywords": [
+    {
+      "category": "Education",
+      "words": [ "univ*", "college*", "school*", "academ*", "edu", "education*", "research", "campus", "polytechnic*", "hochschule*" ]
+    },
+    {
+      "category": "Hosting",
+      "words": [ "hosting", "webhosting", "datacenter*", "datacentre*", "colocation", "colo", "server*", "vps", "dedicated", "cloud" ]
+    },
+    {
+      "category": "Isp",
+      "words": [ "telecom*", "telekom*", "telecommunication*", "broadband", "cable*", "mobile", "wireless", "dsl", "adsl", "vdsl", "fibre", "fiber", "ftth", "isp", "residential", "dynamic", "pool", "subscriber*", "dialup" ]
+    }
+  ],
+  "networkTypes": [
+    {
+      "category": "Enterprise",
+      "types": [ "ASSIGNED PI", "DIRECT ASSIGNMENT", "ASSIGNED PORTABLE", "ASSIGNED ANYCAST" ]
+    },
+    {
+      "category": "Isp",
+      "types": [ "ALLOCATED PA", "DIRECT ALLOCATION", "ALLOCATED PORTABLE", "ALLOCATED-BY-RIR" ]
+    }
+  ]
+}

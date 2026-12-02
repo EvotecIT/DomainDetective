@@ -395,25 +395,7 @@ namespace DomainDetective {
                 return await BgpLookupOverride(ip, ct).ConfigureAwait(false);
             }
 
-            var url = $"https://stat.ripe.net/data/prefix-overview/data.json?resource={ip}";
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            using var response = await SharedHttpClient.Instance.SendAsync(request, ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) {
-                return null;
-            }
-#if NET8_0_OR_GREATER
-            using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-#else
-            using var stream = await response.Content.ReadAsStreamAsync().WaitWithCancellation(ct).ConfigureAwait(false);
-#endif
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-            if (!doc.RootElement.TryGetProperty("data", out var data) || !data.TryGetProperty("asns", out var asns)) {
-                return null;
-            }
-            if (asns.GetArrayLength() == 0) {
-                return null;
-            }
-            return asns[0].GetProperty("asn").GetInt32();
+            return await Helpers.IpNetworkMetadata.OriginAsnAsync(SharedHttpClient.Instance, ip, ct).ConfigureAwait(false);
         }
 
         /// <summary>Validates server asns async.</summary>

@@ -19,7 +19,9 @@ public enum HostingKind {
     /// <summary>Cloud compute, storage or platform services.</summary>
     Cloud,
     /// <summary>A content delivery network or edge proxy.</summary>
-    Cdn
+    Cdn,
+    /// <summary>Dedicated, virtual or shared server hosting.</summary>
+    Hosting
 }
 
 /// <summary>How a hosting attribution was made.</summary>
@@ -34,7 +36,7 @@ public enum HostingMatchKind {
 public sealed class HostingAttribution {
     /// <summary>Provider name, for example "Cloudflare" or "Amazon Web Services".</summary>
     public string Provider { get; init; } = string.Empty;
-    /// <summary>Cloud or CDN.</summary>
+    /// <summary>Cloud, CDN or hosting.</summary>
     public HostingKind Kind { get; init; }
     /// <summary>Provider services published for the matching range, for example "EC2" or "CLOUDFRONT".</summary>
     public string Service { get; init; } = string.Empty;
@@ -60,9 +62,10 @@ public sealed class HostingAttribution {
 }
 
 /// <summary>
-/// Address ranges published by hosting and CDN providers (AWS, Google Cloud, Cloudflare, Fastly and Akamai), bundled
-/// as <c>Data/hosting_ranges.tsv.gz</c> and refreshed by <c>Scripts/Update-HostingRanges.ps1</c>. A lookup returns the
-/// most specific published range; when none matches, a known provider autonomous system gives a weaker match.
+/// Address ranges published by cloud, CDN and hosting providers, bundled as <c>Data/hosting_ranges.tsv.gz</c> and
+/// rebuilt by <see cref="HostingRangeUpdater"/> (<c>Scripts/Update-HostingRanges.ps1</c> in the repository). A lookup
+/// returns the most specific published range; when none matches, a known provider autonomous system gives a weaker
+/// match. Load a newer file at run time with <see cref="LoadFile"/>.
 /// </summary>
 public sealed class HostingRangeCatalog {
     private const string ResourceName = "DomainDetective.hosting_ranges.tsv.gz";

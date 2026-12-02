@@ -10,4 +10,10 @@ public sealed class GeoLocationInfo {
 
     /// <summary>Region where the IP is located.</summary>
     public string? Region { get; init; }
+
+    /// <summary>City where the IP is located, when the source has one.</summary>
+    public string? City { get; init; }
+
+    /// <summary>Provider or file that supplied the location.</summary>
+    public string? Source { get; init; }
 }
