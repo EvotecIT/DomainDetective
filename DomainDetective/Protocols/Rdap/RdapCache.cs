@@ -114,7 +114,7 @@ public sealed class RdapMemoryCache : IRdapCache
         }
         lock (_sync)
         {
-            _items[key] = new RdapCacheEntry { Kind = entry.Kind, Key = entry.Key, Json = entry.Json, RetrievedUtc = entry.RetrievedUtc };
+            _items[key] = Copy(entry);
             if (_items.Count > Capacity)
             {
                 // Trim a tenth at a time so a full cache does not sort on every store.
@@ -132,9 +132,7 @@ public sealed class RdapMemoryCache : IRdapCache
     {
         lock (_sync)
         {
-            return _items.Values
-                .Select(static e => new RdapCacheEntry { Kind = e.Kind, Key = e.Key, Json = e.Json, RetrievedUtc = e.RetrievedUtc })
-                .ToList();
+            return _items.Values.Select(Copy).ToList();
         }
     }
 
@@ -165,9 +163,13 @@ public sealed class RdapMemoryCache : IRdapCache
     {
         lock (_sync)
         {
-            return _items.TryGetValue(kind + "|" + key, out RdapCacheEntry? entry) ? entry : null;
+            return _items.TryGetValue(kind + "|" + key, out RdapCacheEntry? entry) ? Copy(entry) : null;
         }
     }
+
+    // Entries are copied in and out so a caller changing an entry it holds cannot change the cache.
+    private static RdapCacheEntry Copy(RdapCacheEntry entry) =>
+        new() { Kind = entry.Kind, Key = entry.Key, Json = entry.Json, RetrievedUtc = entry.RetrievedUtc };
 
     private static string? Normalize(RdapCacheEntry entry)
     {

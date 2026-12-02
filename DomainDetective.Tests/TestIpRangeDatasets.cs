@@ -47,6 +47,7 @@ public class TestIpRangeDatasets {
     [Theory]
     [InlineData("invalid,invalid,invalid")]
     [InlineData("198.51.100.0,198.51.100.255,ZZ")]
+    [InlineData("198.51.100.255,198.51.100.0,DE")]
     public void TheEditionComesFromTheFirstUsableRow(string firstRow) {
         IpRangeDataset asn = IpRangeDataset.ReadDbIpLite(new StringReader(firstRow + "\n192.0.2.0,192.0.2.255,64500,Example\n"), string.Empty);
 

@@ -170,8 +170,7 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
                         City = strings.Get(fields.Count > 5 ? fields[5] : string.Empty)
                     };
             }
-            builder.Add(first, last, value);
-            if (columns == 0) {
+            if (builder.Add(first, last, value) && columns == 0) {
                 columns = rowColumns;
                 edition = columns switch {
                     3 => "DB-IP IP to Country Lite",
