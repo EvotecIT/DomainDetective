@@ -32,7 +32,8 @@ internal static class IpNetworkMetadata {
         } catch (OperationCanceledException) when (token.IsCancellationRequested) {
             throw;
         } catch (Exception ex) when (ex is HttpRequestException || ex is InvalidOperationException || ex is ArgumentException ||
-                                     ex is JsonException || ex is System.Collections.Generic.KeyNotFoundException || ex is OperationCanceledException) {
+                                     ex is JsonException || ex is FormatException || ex is System.Collections.Generic.KeyNotFoundException ||
+                                     ex is OperationCanceledException) {
             return null;
         }
     }

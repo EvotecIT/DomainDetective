@@ -170,8 +170,9 @@ public sealed class RdapClient
         => QueryTldAsync(tld, ct);
 
     /// <summary>
-    /// Queries IP network information. A response is cached for its whole address range, so later lookups of any
-    /// address in the same network within <see cref="CacheTtl"/> are answered without a request.
+    /// Queries IP network information. A response for a single address is cached for that address for
+    /// <see cref="CacheTtl"/>. It is not reused for other addresses in the same network: a registry answers each
+    /// address with its most specific registration, and a block reassigned inside the network has its own holder.
     /// </summary>
     public async Task<RdapIpNetwork?> QueryIpAsync(string ipOrCidr, CancellationToken ct = default)
     {
@@ -197,9 +198,9 @@ public sealed class RdapClient
         }
 
         var (network, json) = await QueryWithJsonAsync<RdapIpNetwork>(path, registry, addressText, ct).ConfigureAwait(false);
-        if (Cache != null && network != null && json != null && TryGetRange(network, out string first, out string last))
+        if (Cache != null && singleAddress && network != null && json != null)
         {
-            Cache.Store(new RdapCacheEntry { Kind = RdapCacheKind.IpNetwork, First = first, Last = last, Json = json, RetrievedUtc = DateTimeOffset.UtcNow });
+            Cache.Store(new RdapCacheEntry { Kind = RdapCacheKind.IpNetwork, Key = address!.ToString(), Json = json, RetrievedUtc = DateTimeOffset.UtcNow });
         }
         return network;
     }
@@ -233,14 +234,10 @@ public sealed class RdapClient
         var (autnum, json) = await QueryWithJsonAsync<RdapAutnum>(path, RdapBootstrapRegistry.Asn, digits, ct).ConfigureAwait(false);
         if (Cache != null && autnum != null && json != null && numeric)
         {
-            long first = autnum.Start ?? asn;
-            long last = autnum.End ?? first;
-            if (asn < first || asn > last) first = last = asn;
             Cache.Store(new RdapCacheEntry
             {
                 Kind = RdapCacheKind.Autnum,
-                First = first.ToString(CultureInfo.InvariantCulture),
-                Last = last.ToString(CultureInfo.InvariantCulture),
+                Key = asn.ToString(CultureInfo.InvariantCulture),
                 Json = json,
                 RetrievedUtc = DateTimeOffset.UtcNow
             });
@@ -275,25 +272,4 @@ public sealed class RdapClient
     /// <summary>Gets nameserver.</summary>
     public Task<RdapNameserver?> GetNameserver(string host, CancellationToken ct = default)
         => QueryNameserverAsync(host, ct);
-
-    private static bool TryGetRange(RdapIpNetwork network, out string first, out string last)
-    {
-        first = last = string.Empty;
-        if (IPAddress.TryParse(network.StartAddress ?? string.Empty, out IPAddress? start) &&
-            IPAddress.TryParse(network.EndAddress ?? string.Empty, out IPAddress? end) &&
-            start.AddressFamily == end.AddressFamily)
-        {
-            first = start.ToString();
-            last = end.ToString();
-            return true;
-        }
-        string? cidr = network.Cidr?.Split(',')[0].Trim();
-        if (IpNumber.TryParseCidr(cidr, out var low, out var high))
-        {
-            first = low.ToString();
-            last = high.ToString();
-            return true;
-        }
-        return false;
-    }
 }

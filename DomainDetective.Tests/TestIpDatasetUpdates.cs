@@ -1,3 +1,5 @@
+using DomainDetective.IpIntelligence;
+using DomainDetective.Providers.Hosting;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -8,8 +10,6 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
-using DomainDetective.IpIntelligence;
-using DomainDetective.Providers.Hosting;
 
 namespace DomainDetective.Tests;
 
@@ -151,7 +151,9 @@ public class TestHostingRangeUpdater {
         aws.Append("{\"ip_prefix\":\"198.18.0.0/24\",\"service\":\"AMAZON\",\"region\":\"eu-west-1\"},");
         aws.Append("{\"ip_prefix\":\"198.18.0.0/24\",\"service\":\"EC2\",\"region\":\"eu-west-1\"},");
         aws.Append("{\"ip_prefix\":\"198.18.1.0/24\",\"service\":\"CLOUDFRONT\",\"region\":\"GLOBAL\"}");
-        for (int i = 0; i < 1000; i++) aws.Append($",{{\"ip_prefix\":\"10.{i / 256}.{i % 256}.0/24\",\"service\":\"AMAZON\",\"region\":\"us-east-1\"}}");
+        for (int i = 0; i < 1000; i++) {
+            aws.Append($",{{\"ip_prefix\":\"10.{i / 256}.{i % 256}.0/24\",\"service\":\"AMAZON\",\"region\":\"us-east-1\"}}");
+        }
         aws.Append("],\"ipv6_prefixes\":[{\"ipv6_prefix\":\"2001:db8:a::/48\",\"service\":\"S3\",\"region\":\"eu-west-1\"}]}");
 
         string google = "{\"prefixes\":[" + string.Join(",", Enumerable.Range(0, 100).Select(i => $"{{\"ipv4Prefix\":\"100.64.{i}.0/24\",\"scope\":\"europe-west1\"}}")) + "]}";
@@ -195,6 +197,15 @@ public class TestHostingRangeUpdater {
 
         var error = Assert.Throws<InvalidDataException>(() => HostingRangeUpdater.Build(sources, DateTimeOffset.UtcNow, out _));
         Assert.Contains("Oracle Cloud", error.Message);
+    }
+
+    [Fact]
+    public void EachAddressFamilyListMustHoldPrefixesOfThatFamily() {
+        Assert.Equal("2001:db8::/32\n", HostingRangeUpdater.RequirePrefixList("2001:db8::/32\n", "v6", ipv6: true));
+
+        var error = Assert.Throws<InvalidDataException>(() => HostingRangeUpdater.RequirePrefixList("<html>Service unavailable</html>", "https://example.net/ips-v6", ipv6: true));
+        Assert.Contains("IPv6", error.Message);
+        Assert.Throws<InvalidDataException>(() => HostingRangeUpdater.RequirePrefixList("192.0.2.0/24\n", "v6", ipv6: true));
     }
 
     [Fact]

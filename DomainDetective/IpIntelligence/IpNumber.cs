@@ -85,7 +85,9 @@ internal readonly struct IpNumber : IComparable<IpNumber>, IEquatable<IpNumber> 
     }
 
     public int CompareTo(IpNumber other) {
-        if (IsIPv6 != other.IsIPv6) return IsIPv6 ? 1 : -1;
+        if (IsIPv6 != other.IsIPv6) {
+            return IsIPv6 ? 1 : -1;
+        }
         int high = High.CompareTo(other.High);
         return high != 0 ? high : Low.CompareTo(other.Low);
     }

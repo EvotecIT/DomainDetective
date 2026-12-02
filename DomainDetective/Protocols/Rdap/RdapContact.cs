@@ -56,13 +56,22 @@ public sealed class RdapContact
             switch (property[0].GetString()?.ToLowerInvariant())
             {
                 case "fn":
-                    if (name.Length == 0) name = value;
+                    if (name.Length == 0)
+                    {
+                        name = value;
+                    }
                     break;
                 case "kind":
-                    if (kind.Length == 0) kind = value;
+                    if (kind.Length == 0)
+                    {
+                        kind = value;
+                    }
                     break;
                 case "org":
-                    if (organization.Length == 0) organization = value;
+                    if (organization.Length == 0)
+                    {
+                        organization = value;
+                    }
                     break;
                 case "email":
                     AddDistinct(emails, StripScheme(value, "mailto:"));
@@ -95,7 +104,10 @@ public sealed class RdapContact
                 foreach (JsonElement part in value.EnumerateArray())
                 {
                     string text = ReadValue(part);
-                    if (text.Length > 0) parts.Add(text);
+                    if (text.Length > 0)
+                    {
+                        parts.Add(text);
+                    }
                 }
                 return string.Join(", ", parts);
             default:

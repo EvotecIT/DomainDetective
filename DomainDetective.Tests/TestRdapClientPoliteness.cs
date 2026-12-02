@@ -70,7 +70,7 @@ public class TestRdapClientPoliteness {
     }
 
     [Fact]
-    public async Task OneNetworkResponseAnswersEveryAddressInsideItUntilItExpires() {
+    public async Task AnAddressIsAnsweredFromTheCacheUntilItExpiresButNeighboursAreAskedAgain() {
         int requests = 0;
         var handler = new HttpStubMessageHandler((_, _) => {
             Interlocked.Increment(ref requests);
@@ -80,21 +80,23 @@ public class TestRdapClientPoliteness {
         RdapClient client = Client(handler, cache);
 
         RdapIpNetwork? first = await client.QueryIpAsync("192.0.2.10");
-        RdapIpNetwork? second = await client.QueryIpAsync("192.0.2.200");
-        await client.QueryIpAsync("192.0.3.1");
+        RdapIpNetwork? again = await client.QueryIpAsync("192.0.2.10");
+        Assert.Equal(("EXAMPLE", "EXAMPLE"), (first!.Name, again!.Name));
+        Assert.Equal(1, requests);
 
-        Assert.Equal(("EXAMPLE", "EXAMPLE"), (first!.Name, second!.Name));
+        // Another address in the same network may sit in a block reassigned to someone else, so the registry is asked.
+        await client.QueryIpAsync("192.0.2.200");
         Assert.Equal(2, requests);
 
         // A snapshot persisted by the caller and loaded later is reused while fresh and refetched once older than the TTL.
         var restored = new RdapMemoryCache();
         restored.Import(cache.Export());
-        await Client(handler, restored).QueryIpAsync("192.0.2.77");
+        await Client(handler, restored).QueryIpAsync("192.0.2.10");
         Assert.Equal(2, requests);
 
         var stale = new RdapMemoryCache();
-        stale.Import(cache.Export().Select(e => new RdapCacheEntry { Kind = e.Kind, First = e.First, Last = e.Last, Json = e.Json, RetrievedUtc = DateTimeOffset.UtcNow.AddDays(-31) }));
-        await Client(handler, stale).QueryIpAsync("192.0.2.77");
+        stale.Import(cache.Export().Select(e => new RdapCacheEntry { Kind = e.Kind, Key = e.Key, Json = e.Json, RetrievedUtc = DateTimeOffset.UtcNow.AddDays(-31) }));
+        await Client(handler, stale).QueryIpAsync("192.0.2.10");
         Assert.Equal(3, requests);
     }
 
@@ -138,9 +140,40 @@ public class TestRdapClientPoliteness {
             throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(10));
             return throttled;
         });
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Client(slow).QueryIpAsync("192.0.2.1"));
+        RdapClient slowClient = Client(slow, cache: new RdapMemoryCache());
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => slowClient.QueryIpAsync("192.0.2.1"));
         Assert.Contains("throttled", error.Message);
         Assert.Equal(1, slowCalls);
+
+        // The registry's pause outlives the failed request: the next lookup to that host is not sent at all.
+        await Assert.ThrowsAsync<HttpRequestException>(() => slowClient.QueryIpAsync("192.0.2.2"));
+        Assert.Equal(1, slowCalls);
+    }
+
+    [Fact]
+    public async Task ARequestAlreadyWaitingForItsTurnStillHonoursAPauseRecordedMeanwhile() {
+        var sent = new ConcurrentQueue<DateTimeOffset>();
+        int calls = 0;
+        var handler = new HttpStubMessageHandler((_, _) => {
+            sent.Enqueue(DateTimeOffset.UtcNow);
+            if (Interlocked.Increment(ref calls) == 1) {
+                var throttled = new HttpResponseMessage((HttpStatusCode)429);
+                throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1));
+                return throttled;
+            }
+            return Json(NetworkJson);
+        });
+        var client = new RdapClient(new RdapClientOptions {
+            HttpClient = new HttpClient(handler), Bootstrap = Bootstrap(), Cache = null,
+            RateLimiter = new RdapRateLimiter(maxConcurrencyPerHost: 2, minimumInterval: TimeSpan.FromMilliseconds(200))
+        });
+
+        // The second lookup is scheduled 200 ms after the first, before the first one's 429 arrives.
+        await Task.WhenAll(client.QueryIpAsync("192.0.2.1"), client.QueryIpAsync("192.0.2.2"));
+
+        DateTimeOffset[] times = sent.ToArray();
+        Assert.Equal(3, times.Length);
+        Assert.All(times.Skip(1), t => Assert.True(t - times[0] >= TimeSpan.FromMilliseconds(900), $"sent {(t - times[0]).TotalMilliseconds:0} ms after the 429"));
     }
 
     [Fact]

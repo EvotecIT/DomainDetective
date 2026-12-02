@@ -1,6 +1,6 @@
+using DomainDetective.IpIntelligence;
 using System;
 using System.Text.Json;
-using DomainDetective.IpIntelligence;
 
 namespace DomainDetective.Tests;
 
@@ -85,5 +85,23 @@ public class TestRdapNetworkData {
 
         Assert.Equal(("SE", "Example AB", "noc@example.se"), (autnum.Country, autnum.Registrant!.Contact!.Name, autnum.AbuseContact!.Email));
         Assert.Equal(2001, autnum.Registered!.Value.Year);
+    }
+
+    [Fact]
+    public void ExplicitNullRolesAndEntitiesDoNotBreakTheContactSearch() {
+        const string json = """
+            {
+              "startAddress": "192.0.2.0", "endAddress": "192.0.2.255",
+              "entities": [
+                { "roles": null, "entities": null },
+                { "roles": [ "registrant" ], "entities": null, "vcardArray": [ "vcard", [ [ "fn", {}, "text", "Example Ltd" ] ] ] }
+              ]
+            }
+            """;
+
+        RdapIpNetwork network = JsonSerializer.Deserialize<RdapIpNetwork>(json, RdapJson.Options)!;
+
+        Assert.Equal("Example Ltd", network.Registrant!.Contact!.Name);
+        Assert.Null(network.AbuseContact);
     }
 }

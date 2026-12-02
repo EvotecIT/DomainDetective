@@ -42,7 +42,7 @@ public sealed class RdapEntity
     /// <param name="role">RDAP role such as <c>abuse</c>, <c>registrant</c> or <c>technical</c>.</param>
     public bool HasRole(string role)
     {
-        foreach (string value in Roles)
+        foreach (string value in Roles ?? new List<string>())
         {
             if (string.Equals(value, role, StringComparison.OrdinalIgnoreCase))
             {
@@ -85,7 +85,7 @@ public sealed class RdapEntity
             {
                 return entity;
             }
-            foreach (RdapEntity nested in entity.Entities)
+            foreach (RdapEntity nested in entity.Entities ?? new List<RdapEntity>())
             {
                 if (nested != null)
                 {

@@ -1,12 +1,12 @@
+using DomainDetective.IpIntelligence;
+using DomainDetective.Providers.Endpoint;
+using DomainDetective.Providers.Hosting;
 using System;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using DomainDetective.IpIntelligence;
-using DomainDetective.Providers.Endpoint;
-using DomainDetective.Providers.Hosting;
 
 namespace DomainDetective.Tests;
 
@@ -70,6 +70,15 @@ public class TestIpNetworkClassifier {
 
         Assert.Equal((IpNetworkCategory.Cloud, "Example Cloud", EndpointAttributionConfidence.High), (result.Category, result.Provider, result.Confidence));
         Assert.Contains("192.0.2.0/24", result.Evidence);
+    }
+
+    [Fact]
+    public void AProviderRangeWithoutAKindLeavesTheDecisionToTheOtherSignals() {
+        var hosting = new HostingAttribution { Provider = "Example Operator", MatchedBy = "192.0.2.0/24", MatchKind = HostingMatchKind.PublishedRange };
+
+        IpNetworkClassification result = Classify(new IpNetworkClassificationInput { Hosting = hosting, Organization = "Example State University" });
+
+        Assert.Equal(IpNetworkCategory.Education, result.Category);
     }
 
     [Theory]

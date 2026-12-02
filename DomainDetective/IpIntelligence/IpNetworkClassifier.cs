@@ -1,3 +1,5 @@
+using DomainDetective.Providers.Endpoint;
+using DomainDetective.Providers.Hosting;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -6,8 +8,6 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using DomainDetective.Providers.Endpoint;
-using DomainDetective.Providers.Hosting;
 
 namespace DomainDetective.IpIntelligence;
 
@@ -92,7 +92,9 @@ public sealed class IpNetworkClassifier {
     /// <summary>Loads rules from a JSON file in the bundled format.</summary>
     /// <param name="path">Path to the rules file.</param>
     public static IpNetworkClassifier LoadFile(string path) {
-        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path));
+        if (string.IsNullOrWhiteSpace(path)) {
+            throw new ArgumentNullException(nameof(path));
+        }
         return Parse(File.ReadAllText(path));
     }
 
@@ -102,7 +104,9 @@ public sealed class IpNetworkClassifier {
     /// </summary>
     /// <param name="json">Rules JSON.</param>
     public static IpNetworkClassifier Parse(string json) {
-        if (string.IsNullOrWhiteSpace(json)) throw new ArgumentNullException(nameof(json));
+        if (string.IsNullOrWhiteSpace(json)) {
+            throw new ArgumentNullException(nameof(json));
+        }
         using JsonDocument document = JsonDocument.Parse(json);
         var keywords = new List<(IpNetworkCategory, string[])>();
         var types = new Dictionary<string, IpNetworkCategory>(StringComparer.OrdinalIgnoreCase);
@@ -114,7 +118,9 @@ public sealed class IpNetworkClassifier {
         if (document.RootElement.TryGetProperty("networkTypes", out JsonElement typeRules)) {
             foreach (JsonElement rule in typeRules.EnumerateArray()) {
                 IpNetworkCategory category = ReadCategory(rule);
-                foreach (string type in ReadStrings(rule, "types")) types[Normalize(type)] = category;
+                foreach (string type in ReadStrings(rule, "types")) {
+                    types[Normalize(type)] = category;
+                }
             }
         }
         return new IpNetworkClassifier(keywords, types);
@@ -123,14 +129,20 @@ public sealed class IpNetworkClassifier {
     /// <summary>Classifies one address.</summary>
     /// <param name="input">Signals known about the address.</param>
     public IpNetworkClassification Classify(IpNetworkClassificationInput input) {
-        if (input == null) throw new ArgumentNullException(nameof(input));
+        if (input == null) {
+            throw new ArgumentNullException(nameof(input));
+        }
 
-        if (input.Hosting != null) {
-            IpNetworkCategory category = input.Hosting.Kind switch {
-                HostingKind.Cdn => IpNetworkCategory.Cdn,
-                HostingKind.Hosting => IpNetworkCategory.Hosting,
-                _ => IpNetworkCategory.Cloud
-            };
+        // A catalog entry without a kind says who runs the range but not what kind of network it is, so the other
+        // signals decide.
+        IpNetworkCategory hostingCategory = input.Hosting?.Kind switch {
+            HostingKind.Cloud => IpNetworkCategory.Cloud,
+            HostingKind.Cdn => IpNetworkCategory.Cdn,
+            HostingKind.Hosting => IpNetworkCategory.Hosting,
+            _ => IpNetworkCategory.Unknown
+        };
+        if (input.Hosting != null && hostingCategory != IpNetworkCategory.Unknown) {
+            IpNetworkCategory category = hostingCategory;
             bool range = input.Hosting.MatchKind == HostingMatchKind.PublishedRange;
             return new IpNetworkClassification {
                 Category = category,
@@ -159,7 +171,9 @@ public sealed class IpNetworkClassifier {
     }
 
     private IpNetworkClassification? MatchWords(string field, string? value, EndpointAttributionConfidence confidence) {
-        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (string.IsNullOrWhiteSpace(value)) {
+            return null;
+        }
         HashSet<string> words = Words(value!);
         foreach (var (category, keywords) in _keywords) {
             string? hit = keywords.FirstOrDefault(k => Matches(words, k));
@@ -199,7 +213,9 @@ public sealed class IpNetworkClassifier {
                 current.Clear();
             }
         }
-        if (current.Length > 0) words.Add(current.ToString());
+        if (current.Length > 0) {
+            words.Add(current.ToString());
+        }
         return words;
     }
 
@@ -214,16 +230,22 @@ public sealed class IpNetworkClassifier {
     }
 
     private static IEnumerable<string> ReadStrings(JsonElement rule, string property) {
-        if (!rule.TryGetProperty(property, out JsonElement values) || values.ValueKind != JsonValueKind.Array) yield break;
+        if (!rule.TryGetProperty(property, out JsonElement values) || values.ValueKind != JsonValueKind.Array) {
+            yield break;
+        }
         foreach (JsonElement value in values.EnumerateArray()) {
             string text = value.GetString()?.Trim() ?? string.Empty;
-            if (text.Length > 0) yield return text;
+            if (text.Length > 0) {
+                yield return text;
+            }
         }
     }
 
     private static IpNetworkClassifier LoadBundled() {
         using Stream? resource = typeof(IpNetworkClassifier).Assembly.GetManifestResourceStream(ResourceName);
-        if (resource == null) return new IpNetworkClassifier(new List<(IpNetworkCategory, string[])>(), new Dictionary<string, IpNetworkCategory>());
+        if (resource == null) {
+            return new IpNetworkClassifier(new List<(IpNetworkCategory, string[])>(), new Dictionary<string, IpNetworkCategory>());
+        }
         using var reader = new StreamReader(resource, Encoding.UTF8);
         return Parse(reader.ReadToEnd());
     }

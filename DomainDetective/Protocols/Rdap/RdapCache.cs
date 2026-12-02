@@ -2,9 +2,9 @@ namespace DomainDetective;
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
-using DomainDetective.IpIntelligence;
 
 /// <summary>Kind of RDAP object held in an <see cref="IRdapCache"/>.</summary>
 public enum RdapCacheKind
@@ -24,11 +24,8 @@ public sealed class RdapCacheEntry
     /// <summary>Kind of object.</summary>
     public RdapCacheKind Kind { get; set; }
 
-    /// <summary>First address of the network, or the first AS number as text.</summary>
-    public string First { get; set; } = string.Empty;
-
-    /// <summary>Last address of the network, or the last AS number as text.</summary>
-    public string Last { get; set; } = string.Empty;
+    /// <summary>The address or AS number that was looked up, as text.</summary>
+    public string Key { get; set; } = string.Empty;
 
     /// <summary>The RDAP response body.</summary>
     public string Json { get; set; } = string.Empty;
@@ -38,20 +35,22 @@ public sealed class RdapCacheEntry
 }
 
 /// <summary>
-/// Storage for RDAP network and autonomous-system responses. A network entry answers every address inside it, so one
-/// lookup covers a whole block. <see cref="RdapClient"/> decides freshness from <see cref="RdapCacheEntry.RetrievedUtc"/>.
+/// Storage for RDAP network and autonomous-system responses, keyed by the address or AS number that was looked up.
+/// A response is not reused for other addresses in the same network, because a registry answers each address with
+/// its most specific registration. <see cref="RdapClient"/> decides freshness from
+/// <see cref="RdapCacheEntry.RetrievedUtc"/>.
 /// </summary>
 public interface IRdapCache
 {
-    /// <summary>Returns the most specific cached network containing <paramref name="address"/>, or null.</summary>
-    /// <param name="address">Address to look up.</param>
+    /// <summary>Returns the cached response for <paramref name="address"/>, or null.</summary>
+    /// <param name="address">Address that was looked up.</param>
     RdapCacheEntry? FindNetwork(IPAddress address);
 
-    /// <summary>Returns the cached autonomous system covering <paramref name="asn"/>, or null.</summary>
-    /// <param name="asn">AS number.</param>
+    /// <summary>Returns the cached response for <paramref name="asn"/>, or null.</summary>
+    /// <param name="asn">AS number that was looked up.</param>
     RdapCacheEntry? FindAutnum(long asn);
 
-    /// <summary>Adds an entry, replacing one with the same kind and range.</summary>
+    /// <summary>Adds an entry, replacing one with the same kind and key.</summary>
     /// <param name="entry">Entry to store.</param>
     void Store(RdapCacheEntry entry);
 }
@@ -63,13 +62,16 @@ public interface IRdapCache
 public sealed class RdapMemoryCache : IRdapCache
 {
     private readonly object _sync = new();
-    private readonly Dictionary<string, Item> _items = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RdapCacheEntry> _items = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates a cache.</summary>
     /// <param name="capacity">Maximum number of entries kept.</param>
     public RdapMemoryCache(int capacity = 20000)
     {
-        if (capacity < 1) throw new ArgumentOutOfRangeException(nameof(capacity));
+        if (capacity < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(capacity));
+        }
         Capacity = capacity;
     }
 
@@ -82,51 +84,42 @@ public sealed class RdapMemoryCache : IRdapCache
         get { lock (_sync) { return _items.Count; } }
     }
 
-    /// <inheritdoc />
-    public RdapCacheEntry? FindNetwork(IPAddress address)
+    // Canonical text of the address, with IPv4-mapped IPv6 as IPv4.
+    internal static string KeyOf(IPAddress address)
     {
-        if (address == null) throw new ArgumentNullException(nameof(address));
-        IpNumber value = IpNumber.From(address);
-        Item? best = null;
-        lock (_sync)
+        if (address == null)
         {
-            foreach (Item item in _items.Values)
-            {
-                if (item.Entry.Kind != RdapCacheKind.IpNetwork || item.First.IsIPv6 != value.IsIPv6) continue;
-                if (value.CompareTo(item.First) < 0 || value.CompareTo(item.Last) > 0) continue;
-                if (best == null || IsNarrower(item, best)) best = item;
-            }
+            throw new ArgumentNullException(nameof(address));
         }
-        return best?.Entry;
+        return (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
     }
 
     /// <inheritdoc />
-    public RdapCacheEntry? FindAutnum(long asn)
-    {
-        lock (_sync)
-        {
-            foreach (Item item in _items.Values)
-            {
-                if (item.Entry.Kind == RdapCacheKind.Autnum && asn >= item.FirstNumber && asn <= item.LastNumber) return item.Entry;
-            }
-        }
-        return null;
-    }
+    public RdapCacheEntry? FindNetwork(IPAddress address) => Find(RdapCacheKind.IpNetwork, KeyOf(address));
+
+    /// <inheritdoc />
+    public RdapCacheEntry? FindAutnum(long asn) => Find(RdapCacheKind.Autnum, asn.ToString(CultureInfo.InvariantCulture));
 
     /// <inheritdoc />
     public void Store(RdapCacheEntry entry)
     {
-        if (entry == null) throw new ArgumentNullException(nameof(entry));
-        Item? item = Item.Create(entry);
-        if (item == null) return;
+        if (entry == null)
+        {
+            throw new ArgumentNullException(nameof(entry));
+        }
+        string? key = Normalize(entry);
+        if (key == null)
+        {
+            return;
+        }
         lock (_sync)
         {
-            _items[item.Key] = item;
+            _items[key] = entry;
             if (_items.Count > Capacity)
             {
                 // Trim a tenth at a time so a full cache does not sort on every store.
                 int target = Capacity - Capacity / 10;
-                foreach (Item old in _items.Values.OrderBy(static i => i.Entry.RetrievedUtc).Take(_items.Count - target).ToList())
+                foreach (KeyValuePair<string, RdapCacheEntry> old in _items.OrderBy(static i => i.Value.RetrievedUtc).Take(_items.Count - target).ToList())
                 {
                     _items.Remove(old.Key);
                 }
@@ -139,7 +132,7 @@ public sealed class RdapMemoryCache : IRdapCache
     {
         lock (_sync)
         {
-            return _items.Values.Select(static i => i.Entry).ToList();
+            return _items.Values.ToList();
         }
     }
 
@@ -147,10 +140,16 @@ public sealed class RdapMemoryCache : IRdapCache
     /// <param name="entries">Entries to add.</param>
     public void Import(IEnumerable<RdapCacheEntry> entries)
     {
-        if (entries == null) throw new ArgumentNullException(nameof(entries));
+        if (entries == null)
+        {
+            throw new ArgumentNullException(nameof(entries));
+        }
         foreach (RdapCacheEntry entry in entries)
         {
-            if (entry != null) Store(entry);
+            if (entry != null)
+            {
+                Store(entry);
+            }
         }
     }
 
@@ -160,31 +159,23 @@ public sealed class RdapMemoryCache : IRdapCache
         lock (_sync) { _items.Clear(); }
     }
 
-    private static bool IsNarrower(Item candidate, Item current)
+    private RdapCacheEntry? Find(RdapCacheKind kind, string key)
     {
-        // Narrower when it starts later or ends earlier inside the current best range.
-        return candidate.First.CompareTo(current.First) >= 0 && candidate.Last.CompareTo(current.Last) <= 0;
+        lock (_sync)
+        {
+            return _items.TryGetValue(kind + "|" + key, out RdapCacheEntry? entry) ? entry : null;
+        }
     }
 
-    private sealed class Item
+    private static string? Normalize(RdapCacheEntry entry)
     {
-        internal RdapCacheEntry Entry = null!;
-        internal string Key = string.Empty;
-        internal IpNumber First;
-        internal IpNumber Last;
-        internal long FirstNumber;
-        internal long LastNumber;
-
-        internal static Item? Create(RdapCacheEntry entry)
+        string text = (entry.Key ?? string.Empty).Trim();
+        if (entry.Kind == RdapCacheKind.Autnum)
         {
-            var item = new Item { Entry = entry, Key = entry.Kind + "|" + entry.First + "|" + entry.Last };
-            if (entry.Kind == RdapCacheKind.Autnum)
-            {
-                if (!long.TryParse(entry.First, out item.FirstNumber) || !long.TryParse(entry.Last, out item.LastNumber)) return null;
-                return item;
-            }
-            if (!IpNumber.TryParse(entry.First, out item.First) || !IpNumber.TryParse(entry.Last, out item.Last)) return null;
-            return item.First.IsIPv6 == item.Last.IsIPv6 ? item : null;
+            return long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out long asn)
+                ? entry.Kind + "|" + asn.ToString(CultureInfo.InvariantCulture)
+                : null;
         }
+        return IPAddress.TryParse(text, out IPAddress? address) ? entry.Kind + "|" + KeyOf(address) : null;
     }
 }

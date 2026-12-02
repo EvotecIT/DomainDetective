@@ -51,12 +51,16 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
     /// <param name="address">Address to look up.</param>
     /// <returns>The record for the most specific matching range, or null.</returns>
     public IpIntelligenceRecord? Lookup(IPAddress address) {
-        if (address == null) throw new ArgumentNullException(nameof(address));
+        if (address == null) {
+            throw new ArgumentNullException(nameof(address));
+        }
         IpRangeValue? value = _table.Find(IpNumber.From(address), out IpNumber first, out IpNumber last);
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         return new IpIntelligenceRecord {
             Source = Name,
-            LocationBasis = value.CountryCode.Length > 0 ? LocationBasis : IpLocationBasis.None,
+            LocationBasis = value.CountryCode.Length == 0 ? IpLocationBasis.None : value.RegisteredCountry ? IpLocationBasis.Registration : LocationBasis,
             CountryCode = value.CountryCode,
             CountryName = value.CountryName.Length > 0 ? value.CountryName : CountryNames.Lookup(value.CountryCode),
             Region = value.Region,
@@ -97,21 +101,31 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
     /// <param name="directory">Folder with the extracted CSV files.</param>
     /// <param name="version">Release to report, for example "20261128".</param>
     public static IpRangeDataset LoadGeoLite2(string directory, string? version = null) {
-        if (string.IsNullOrWhiteSpace(directory)) throw new ArgumentNullException(nameof(directory));
-        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(directory);
+        if (string.IsNullOrWhiteSpace(directory)) {
+            throw new ArgumentNullException(nameof(directory));
+        }
+        if (!Directory.Exists(directory)) {
+            throw new DirectoryNotFoundException(directory);
+        }
         string[] blocks = Directory.GetFiles(directory, "*-Blocks-IPv*.csv").OrderBy(static p => p, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (blocks.Length == 0) throw new FormatException("No GeoLite2 *-Blocks-IPv4.csv or *-Blocks-IPv6.csv file was found in " + directory + ".");
+        if (blocks.Length == 0) {
+            throw new FormatException("No GeoLite2 *-Blocks-IPv4.csv or *-Blocks-IPv6.csv file was found in " + directory + ".");
+        }
         string? locationsPath = Directory.GetFiles(directory, "*-Locations-en.csv").FirstOrDefault();
         TextReader? locations = locationsPath == null ? null : OpenText(locationsPath);
         var readers = new List<TextReader>();
         try {
-            foreach (string block in blocks) readers.Add(OpenText(block));
+            foreach (string block in blocks) {
+                readers.Add(OpenText(block));
+            }
             string edition = Path.GetFileName(blocks[0]);
             edition = edition.Substring(0, edition.IndexOf("-Blocks-", StringComparison.OrdinalIgnoreCase));
             return ReadGeoLite2(edition, readers, locations, version ?? string.Empty);
         } finally {
             locations?.Dispose();
-            foreach (TextReader reader in readers) reader.Dispose();
+            foreach (TextReader reader in readers) {
+                reader.Dispose();
+            }
         }
     }
 
@@ -123,7 +137,9 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
         var fields = new List<string>(8);
         string? line;
         while ((line = reader.ReadLine()) != null) {
-            if (!Csv.Split(line, fields) || fields.Count < 3) continue;
+            if (!Csv.Split(line, fields) || fields.Count < 3) {
+                continue;
+            }
             if (columns == 0) {
                 columns = fields.Count;
                 edition = columns switch {
@@ -132,15 +148,25 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
                     _ => "DB-IP IP to City Lite"
                 };
             }
-            if (!IpNumber.TryParse(fields[0], out IpNumber first) || !IpNumber.TryParse(fields[1], out IpNumber last)) continue;
+            // A row shorter than its edition needs (ASN and city rows need four fields) is skipped, not fatal.
+            if (fields.Count < Math.Min(columns, 4)) {
+                continue;
+            }
+            if (!IpNumber.TryParse(fields[0], out IpNumber first) || !IpNumber.TryParse(fields[1], out IpNumber last)) {
+                continue;
+            }
             IpRangeValue value;
             if (columns == 4) {
                 int? asn = ParseAsn(fields[2]);
-                if (asn == null) continue;
+                if (asn == null) {
+                    continue;
+                }
                 value = new IpRangeValue { Asn = asn, AsOrganization = strings.Get(fields[3]) };
             } else {
                 string country = Country(fields[columns == 3 ? 2 : 3]);
-                if (country.Length == 0) continue;
+                if (country.Length == 0) {
+                    continue;
+                }
                 value = columns == 3
                     ? new IpRangeValue { CountryCode = strings.Get(country) }
                     : new IpRangeValue {
@@ -151,28 +177,38 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
             }
             builder.Add(first, last, value);
         }
-        if (columns == 0) throw new FormatException("The DB-IP file contained no rows.");
+        if (columns == 0) {
+            throw new FormatException("The DB-IP file contained no rows.");
+        }
         return new IpRangeDataset(edition, IpDataAttribution.DbIp, IpLocationBasis.Geolocation, builder.Build(), version);
     }
 
     internal static IpRangeDataset ReadIpinfoLite(TextReader reader, string version) {
         var fields = new List<string>(10);
         string? header = reader.ReadLine();
-        if (header == null || !Csv.Split(header, fields)) throw new FormatException("The IPinfo file has no header row.");
+        if (header == null || !Csv.Split(header, fields)) {
+            throw new FormatException("The IPinfo file has no header row.");
+        }
         var columns = Columns(fields);
         int network = Column(columns, "network"), start = Column(columns, "start_ip"), end = Column(columns, "end_ip");
         int countryCode = Column(columns, "country_code"), country = Column(columns, "country");
         int asnColumn = Column(columns, "asn"), asName = Column(columns, "as_name");
-        if (network < 0 && (start < 0 || end < 0)) throw new FormatException("The IPinfo file has no network or start_ip/end_ip column.");
+        if (network < 0 && (start < 0 || end < 0)) {
+            throw new FormatException("The IPinfo file has no network or start_ip/end_ip column.");
+        }
 
         var builder = new IpRangeTableBuilder<IpRangeValue>();
         var strings = new StringPool();
         string? line;
         while ((line = reader.ReadLine()) != null) {
-            if (!Csv.Split(line, fields)) continue;
+            if (!Csv.Split(line, fields)) {
+                continue;
+            }
             IpNumber first, last;
             if (network >= 0) {
-                if (!IpNumber.TryParseCidr(Field(fields, network), out first, out last)) continue;
+                if (!IpNumber.TryParseCidr(Field(fields, network), out first, out last)) {
+                    continue;
+                }
             } else if (!IpNumber.TryParse(Field(fields, start), out first) || !IpNumber.TryParse(Field(fields, end), out last)) {
                 continue;
             }
@@ -182,7 +218,9 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
                 Asn = ParseAsn(Field(fields, asnColumn)),
                 AsOrganization = strings.Get(Field(fields, asName))
             };
-            if (value.CountryCode.Length == 0 && value.Asn == null) continue;
+            if (value.CountryCode.Length == 0 && value.Asn == null) {
+                continue;
+            }
             builder.Add(first, last, value);
         }
         return new IpRangeDataset("IPinfo Lite", IpDataAttribution.Ipinfo, IpLocationBasis.Geolocation, builder.Build(), version);
@@ -200,7 +238,9 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
                 int region = Column(columns, "subdivision_1_name"), city = Column(columns, "city_name");
                 string? line;
                 while ((line = locations.ReadLine()) != null) {
-                    if (!Csv.Split(line, fields) || Field(fields, id).Length == 0) continue;
+                    if (!Csv.Split(line, fields) || Field(fields, id).Length == 0) {
+                        continue;
+                    }
                     places[Field(fields, id)] = new IpRangeValue {
                         CountryCode = strings.Get(Country(Field(fields, code))),
                         CountryName = strings.Get(Field(fields, name)),
@@ -212,33 +252,57 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
         }
 
         var builder = new IpRangeTableBuilder<IpRangeValue>();
+        var registeredPlaces = new Dictionary<string, IpRangeValue>(StringComparer.Ordinal);
         bool isAsn = false;
         foreach (TextReader reader in blocks) {
             string? header = reader.ReadLine();
-            if (header == null || !Csv.Split(header, fields)) continue;
+            if (header == null || !Csv.Split(header, fields)) {
+                continue;
+            }
             var columns = Columns(fields);
             int network = Column(columns, "network");
             int geoname = Column(columns, "geoname_id"), registered = Column(columns, "registered_country_geoname_id");
             int asnColumn = Column(columns, "autonomous_system_number"), asOrg = Column(columns, "autonomous_system_organization");
             isAsn |= asnColumn >= 0;
-            if (network < 0) throw new FormatException("The GeoLite2 blocks file has no network column.");
+            if (network < 0) {
+                throw new FormatException("The GeoLite2 blocks file has no network column.");
+            }
             string? line;
             while ((line = reader.ReadLine()) != null) {
-                if (!Csv.Split(line, fields) || !IpNumber.TryParseCidr(Field(fields, network), out IpNumber first, out IpNumber last)) continue;
+                if (!Csv.Split(line, fields) || !IpNumber.TryParseCidr(Field(fields, network), out IpNumber first, out IpNumber last)) {
+                    continue;
+                }
                 IpRangeValue? value;
                 if (asnColumn >= 0) {
                     int? asn = ParseAsn(Field(fields, asnColumn));
-                    if (asn == null) continue;
+                    if (asn == null) {
+                        continue;
+                    }
                     value = new IpRangeValue { Asn = asn, AsOrganization = strings.Get(Field(fields, asOrg)) };
                 } else {
                     string id = Field(fields, geoname);
-                    if (id.Length == 0) id = Field(fields, registered);
-                    if (id.Length == 0 || !places.TryGetValue(id, out value)) continue;
+                    if (id.Length > 0) {
+                        if (!places.TryGetValue(id, out value)) {
+                            continue;
+                        }
+                    } else {
+                        // No geolocation for the block: fall back to the holder's registered country, marked as such.
+                        id = Field(fields, registered);
+                        if (id.Length == 0 || !places.TryGetValue(id, out IpRangeValue? place)) {
+                            continue;
+                        }
+                        if (!registeredPlaces.TryGetValue(id, out value)) {
+                            value = new IpRangeValue { CountryCode = place.CountryCode, CountryName = place.CountryName, RegisteredCountry = true };
+                            registeredPlaces[id] = value;
+                        }
+                    }
                 }
                 builder.Add(first, last, value);
             }
         }
-        if (!isAsn && places.Count == 0) throw new FormatException("The GeoLite2 " + edition + " locations file is missing or empty.");
+        if (!isAsn && places.Count == 0) {
+            throw new FormatException("The GeoLite2 " + edition + " locations file is missing or empty.");
+        }
         return new IpRangeDataset("MaxMind " + edition, IpDataAttribution.MaxMind, IpLocationBasis.Geolocation, builder.Build(), version);
     }
 
@@ -252,12 +316,16 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
         reader.ReadLine();
         string? line;
         while ((line = reader.ReadLine()) != null) {
-            if (!Csv.Split(line, fields) || fields.Count < 2) continue;
+            if (!Csv.Split(line, fields) || fields.Count < 2) {
+                continue;
+            }
             string target = fields[0];
             IpNumber first, last;
             int dash = target.IndexOf('-');
             if (dash > 0) {
-                if (!IpNumber.TryParse(target.Substring(0, dash), out first) || !IpNumber.TryParse(target.Substring(dash + 1), out last)) continue;
+                if (!IpNumber.TryParse(target.Substring(0, dash), out first) || !IpNumber.TryParse(target.Substring(dash + 1), out last)) {
+                    continue;
+                }
             } else if (!IpNumber.TryParseCidr(target, out first, out last)) {
                 continue;
             }
@@ -269,9 +337,13 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
     }
 
     internal static TextReader OpenText(string path) {
-        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path));
+        if (string.IsNullOrWhiteSpace(path)) {
+            throw new ArgumentNullException(nameof(path));
+        }
         Stream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
-        if (path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)) stream = new GZipStream(stream, CompressionMode.Decompress);
+        if (path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)) {
+            stream = new GZipStream(stream, CompressionMode.Decompress);
+        }
         return new StreamReader(stream, Encoding.UTF8, true, 1 << 16);
     }
 
@@ -279,7 +351,9 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < header.Count; i++) {
             string name = header[i].Trim().TrimStart('﻿');
-            if (!map.ContainsKey(name)) map[name] = i;
+            if (!map.ContainsKey(name)) {
+                map[name] = i;
+            }
         }
         return map;
     }
@@ -296,7 +370,9 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
 
     private static int? ParseAsn(string text) {
         text = text.Trim();
-        if (text.StartsWith("AS", StringComparison.OrdinalIgnoreCase)) text = text.Substring(2);
+        if (text.StartsWith("AS", StringComparison.OrdinalIgnoreCase)) {
+            text = text.Substring(2);
+        }
         return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int asn) && asn > 0 ? asn : null;
     }
 
@@ -305,8 +381,12 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
 
         internal string Get(string value) {
             value = value.Trim();
-            if (value.Length == 0) return string.Empty;
-            if (_values.TryGetValue(value, out string? existing)) return existing;
+            if (value.Length == 0) {
+                return string.Empty;
+            }
+            if (_values.TryGetValue(value, out string? existing)) {
+                return existing;
+            }
             _values[value] = value;
             return value;
         }
@@ -322,8 +402,11 @@ internal sealed class IpRangeValue : IEquatable<IpRangeValue> {
     internal int? Asn { get; init; }
     internal string AsOrganization { get; init; } = string.Empty;
 
+    /// <summary>The country is the holder's registered country, not a geolocation of the range.</summary>
+    internal bool RegisteredCountry { get; init; }
+
     public bool Equals(IpRangeValue? other) =>
-        other != null && Asn == other.Asn &&
+        other != null && Asn == other.Asn && RegisteredCountry == other.RegisteredCountry &&
         string.Equals(CountryCode, other.CountryCode, StringComparison.Ordinal) &&
         string.Equals(CountryName, other.CountryName, StringComparison.Ordinal) &&
         string.Equals(Region, other.Region, StringComparison.Ordinal) &&
@@ -348,7 +431,9 @@ internal sealed class IpRangeValue : IEquatable<IpRangeValue> {
 internal static class Csv {
     internal static bool Split(string line, List<string> fields) {
         fields.Clear();
-        if (line.Length == 0 || line[0] == '#') return false;
+        if (line.Length == 0 || line[0] == '#') {
+            return false;
+        }
         var current = new StringBuilder();
         bool quoted = false;
         for (int i = 0; i < line.Length; i++) {
@@ -383,7 +468,9 @@ internal static class CountryNames {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     internal static string Lookup(string code) {
-        if (string.IsNullOrEmpty(code)) return string.Empty;
+        if (string.IsNullOrEmpty(code)) {
+            return string.Empty;
+        }
         return Cache.GetOrAdd(code, static c => {
             try {
                 return new RegionInfo(c).EnglishName;

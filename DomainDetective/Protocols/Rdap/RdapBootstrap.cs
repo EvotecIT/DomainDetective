@@ -1,5 +1,6 @@
 namespace DomainDetective;
 
+using DomainDetective.IpIntelligence;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -7,7 +8,6 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using DomainDetective.IpIntelligence;
 
 /// <summary>The IANA RDAP bootstrap registries (RFC 9224).</summary>
 public enum RdapBootstrapRegistry
@@ -170,11 +170,12 @@ public sealed class RdapBootstrap
         {
             if (string.IsNullOrWhiteSpace(json))
             {
-                throw new ArgumentNullException(nameof(json));
+                throw new FormatException("RDAP bootstrap JSON is empty.");
             }
             var table = new ServiceTable(registry, retrievedUtc);
             using JsonDocument document = JsonDocument.Parse(json);
-            if (!document.RootElement.TryGetProperty("services", out JsonElement services) || services.ValueKind != JsonValueKind.Array)
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                !document.RootElement.TryGetProperty("services", out JsonElement services) || services.ValueKind != JsonValueKind.Array)
             {
                 throw new FormatException("RDAP bootstrap JSON has no services array.");
             }

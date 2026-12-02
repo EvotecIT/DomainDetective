@@ -1,9 +1,9 @@
+using DomainDetective.IpIntelligence;
 using System;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
-using DomainDetective.IpIntelligence;
 
 namespace DomainDetective.Tests;
 
@@ -42,6 +42,17 @@ public class TestIpRangeDatasets {
         IpIntelligenceRecord system = Find(asn, "203.0.113.9")!;
         Assert.Equal((64500, "Example Networks, Inc."), (system.Asn!.Value, system.AsOrganization));
         Assert.Same(IpDataAttribution.DbIp, asn.Attribution);
+    }
+
+    [Fact]
+    public void AShortRowIsSkippedInsteadOfFailingTheLoad() {
+        IpRangeDataset asn = IpRangeDataset.ReadDbIpLite(new StringReader(
+            "203.0.113.0,203.0.113.255,64500,Example Networks\n" +
+            "198.51.100.0,198.51.100.255,64501\n" +
+            "192.0.2.0,192.0.2.255,64502,Example Hosting\n"), string.Empty);
+
+        Assert.Null(Find(asn, "198.51.100.1"));
+        Assert.Equal(64502, Find(asn, "192.0.2.1")!.Asn);
     }
 
     [Fact]
@@ -115,8 +126,9 @@ public class TestIpRangeDatasets {
 
             Assert.Equal("MaxMind GeoLite2-City", dataset.Name);
             IpIntelligenceRecord berlin = Find(dataset, "192.0.2.1")!;
-            Assert.Equal(("DE", "Land Berlin", "Berlin"), (berlin.CountryCode, berlin.Region, berlin.City));
-            Assert.Equal("GB", Find(dataset, "198.51.100.1")!.CountryCode);
+            Assert.Equal(("DE", "Land Berlin", "Berlin", IpLocationBasis.Geolocation), (berlin.CountryCode, berlin.Region, berlin.City, berlin.LocationBasis));
+            IpIntelligenceRecord registeredOnly = Find(dataset, "198.51.100.1")!;
+            Assert.Equal(("GB", IpLocationBasis.Registration), (registeredOnly.CountryCode, registeredOnly.LocationBasis));
             Assert.Equal("Berlin", Find(dataset, "2001:db8::42")!.City);
             Assert.Same(IpDataAttribution.MaxMind, dataset.Attribution);
         } finally {

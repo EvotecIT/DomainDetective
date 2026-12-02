@@ -1,3 +1,5 @@
+using DomainDetective.IpIntelligence;
+using DomainDetective.Providers.Endpoint;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -10,8 +12,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using DomainDetective.IpIntelligence;
-using DomainDetective.Providers.Endpoint;
 
 namespace DomainDetective.Providers.Hosting;
 
@@ -82,7 +82,9 @@ public static class HostingRangeUpdater {
     /// <param name="options">Download settings.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public static async Task<HostingRangeUpdateResult> UpdateAsync(string outputPath, HostingRangeUpdateOptions? options = null, CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(outputPath)) throw new ArgumentNullException(nameof(outputPath));
+        if (string.IsNullOrWhiteSpace(outputPath)) {
+            throw new ArgumentNullException(nameof(outputPath));
+        }
         HttpClient client = options?.HttpClient ?? SharedHttpClient.Instance;
         string azureUrl = options?.AzureServiceTagsUrl ?? await ResolveAzureServiceTagsUrlAsync(client, cancellationToken).ConfigureAwait(false);
 
@@ -92,9 +94,11 @@ public static class HostingRangeUpdater {
             Azure = await GetAsync(client, azureUrl, cancellationToken).ConfigureAwait(false),
             AzureUrl = azureUrl,
             Oracle = await GetAsync(client, Oracle, cancellationToken).ConfigureAwait(false),
-            Cloudflare = await GetAsync(client, CloudflareV4, cancellationToken).ConfigureAwait(false) + "\n" + await GetAsync(client, CloudflareV6, cancellationToken).ConfigureAwait(false),
+            Cloudflare = await GetPrefixListAsync(client, CloudflareV4, ipv6: false, cancellationToken).ConfigureAwait(false) + "\n" +
+                await GetPrefixListAsync(client, CloudflareV6, ipv6: true, cancellationToken).ConfigureAwait(false),
             Fastly = await GetAsync(client, Fastly, cancellationToken).ConfigureAwait(false),
-            Akamai = await GetAsync(client, AkamaiV4, cancellationToken).ConfigureAwait(false) + "\n" + await GetAsync(client, AkamaiV6, cancellationToken).ConfigureAwait(false),
+            Akamai = await GetPrefixListAsync(client, AkamaiV4, ipv6: false, cancellationToken).ConfigureAwait(false) + "\n" +
+                await GetPrefixListAsync(client, AkamaiV6, ipv6: true, cancellationToken).ConfigureAwait(false),
             DigitalOcean = await GetAsync(client, DigitalOcean, cancellationToken).ConfigureAwait(false),
             Linode = await GetAsync(client, Linode, cancellationToken).ConfigureAwait(false)
         };
@@ -113,7 +117,9 @@ public static class HostingRangeUpdater {
             }
             IpDatasets.Swap(staging, outputPath, directory: false);
         } finally {
-            if (File.Exists(staging)) File.Delete(staging);
+            if (File.Exists(staging)) {
+                File.Delete(staging);
+            }
         }
         return new HostingRangeUpdateResult { Path = outputPath, RangesByProvider = counts, Catalog = catalog };
     }
@@ -122,7 +128,9 @@ public static class HostingRangeUpdater {
     /// <param name="client">HTTP client.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public static async Task<string> ResolveAzureServiceTagsUrlAsync(HttpClient client, CancellationToken cancellationToken = default) {
-        if (client == null) throw new ArgumentNullException(nameof(client));
+        if (client == null) {
+            throw new ArgumentNullException(nameof(client));
+        }
         string page = await GetAsync(client, AzureServiceTagsPage, cancellationToken).ConfigureAwait(false);
         return FindAzureServiceTagsUrl(page)
             ?? throw new InvalidDataException($"{AzureServiceTagsPage} no longer links a ServiceTags_Public file; pass {nameof(HostingRangeUpdateOptions.AzureServiceTagsUrl)}.");
@@ -152,7 +160,9 @@ public static class HostingRangeUpdater {
         var lines = new List<string>();
         var perProvider = new Dictionary<string, int>(StringComparer.Ordinal);
         void Add(string cidr, string provider, HostingKind kind, string service, string region) {
-            if (!IpCidrRange.TryParse(cidr, out _)) return;
+            if (!IpCidrRange.TryParse(cidr, out _)) {
+                return;
+            }
             lines.Add(string.Join("\t", cidr.Trim(), provider, kind.ToString(), Clean(service), Clean(region)));
             perProvider[provider] = perProvider.TryGetValue(provider, out int n) ? n + 1 : 1;
         }
@@ -166,7 +176,9 @@ public static class HostingRangeUpdater {
         using (JsonDocument aws = JsonDocument.Parse(sources.Aws)) {
             var entries = new List<(string Cidr, string Service, string Region)>();
             foreach (var (array, field) in new[] { ("prefixes", "ip_prefix"), ("ipv6_prefixes", "ipv6_prefix") }) {
-                if (!aws.RootElement.TryGetProperty(array, out JsonElement items)) continue;
+                if (!aws.RootElement.TryGetProperty(array, out JsonElement items)) {
+                    continue;
+                }
                 foreach (JsonElement item in items.EnumerateArray()) {
                     entries.Add((Text(item, field), Text(item, "service"), Text(item, "region")));
                 }
@@ -187,7 +199,9 @@ public static class HostingRangeUpdater {
         using (JsonDocument google = JsonDocument.Parse(sources.GoogleCloud)) {
             foreach (JsonElement prefix in google.RootElement.GetProperty("prefixes").EnumerateArray()) {
                 string cidr = Text(prefix, "ipv4Prefix");
-                if (cidr.Length == 0) cidr = Text(prefix, "ipv6Prefix");
+                if (cidr.Length == 0) {
+                    cidr = Text(prefix, "ipv6Prefix");
+                }
                 Add(cidr, "Google Cloud", HostingKind.Cloud, string.Empty, Text(prefix, "scope"));
             }
         }
@@ -198,7 +212,9 @@ public static class HostingRangeUpdater {
         foreach (AzureServiceTagEntry tag in azure.Entries.OrderBy(static t => t.Name, StringComparer.Ordinal)) {
             bool cloud = string.Equals(tag.Name, "AzureCloud", StringComparison.OrdinalIgnoreCase) || tag.Name.StartsWith("AzureCloud.", StringComparison.OrdinalIgnoreCase);
             bool frontDoor = string.Equals(tag.Name, "AzureFrontDoor.Frontend", StringComparison.OrdinalIgnoreCase);
-            if (!cloud && !frontDoor) continue;
+            if (!cloud && !frontDoor) {
+                continue;
+            }
             foreach (IpCidrRange prefix in tag.AddressPrefixes) {
                 Add(prefix.ToString(), "Microsoft Azure", frontDoor ? HostingKind.Cdn : HostingKind.Cloud, frontDoor ? "FrontDoor" : string.Empty, tag.Region);
             }
@@ -215,24 +231,36 @@ public static class HostingRangeUpdater {
         }
         Require("Oracle Cloud", 100);
 
-        foreach (string cidr in Cidrs(sources.Cloudflare)) Add(cidr, "Cloudflare", HostingKind.Cdn, string.Empty, string.Empty);
+        foreach (string cidr in Cidrs(sources.Cloudflare)) {
+            Add(cidr, "Cloudflare", HostingKind.Cdn, string.Empty, string.Empty);
+        }
         Require("Cloudflare", 10);
 
         using (JsonDocument fastly = JsonDocument.Parse(sources.Fastly)) {
             foreach (string array in new[] { "addresses", "ipv6_addresses" }) {
-                if (!fastly.RootElement.TryGetProperty(array, out JsonElement items)) continue;
-                foreach (JsonElement item in items.EnumerateArray()) Add(item.GetString() ?? string.Empty, "Fastly", HostingKind.Cdn, string.Empty, string.Empty);
+                if (!fastly.RootElement.TryGetProperty(array, out JsonElement items)) {
+                    continue;
+                }
+                foreach (JsonElement item in items.EnumerateArray()) {
+                    Add(item.GetString() ?? string.Empty, "Fastly", HostingKind.Cdn, string.Empty, string.Empty);
+                }
             }
         }
         Require("Fastly", 10);
 
-        foreach (string cidr in Cidrs(sources.Akamai)) Add(cidr, "Akamai", HostingKind.Cdn, string.Empty, string.Empty);
+        foreach (string cidr in Cidrs(sources.Akamai)) {
+            Add(cidr, "Akamai", HostingKind.Cdn, string.Empty, string.Empty);
+        }
         Require("Akamai", 3);
 
         // DigitalOcean and Linode publish RFC 8805 geofeeds: prefix, country, region, city, postal code.
-        foreach (var (prefix, city) in Geofeed(sources.DigitalOcean)) Add(prefix, "DigitalOcean", HostingKind.Cloud, string.Empty, city);
+        foreach (var (prefix, city) in Geofeed(sources.DigitalOcean)) {
+            Add(prefix, "DigitalOcean", HostingKind.Cloud, string.Empty, city);
+        }
         Require("DigitalOcean", 100);
-        foreach (var (prefix, city) in Geofeed(sources.Linode)) Add(prefix, "Linode (Akamai Cloud)", HostingKind.Cloud, string.Empty, city);
+        foreach (var (prefix, city) in Geofeed(sources.Linode)) {
+            Add(prefix, "Linode (Akamai Cloud)", HostingKind.Cloud, string.Empty, city);
+        }
         Require("Linode (Akamai Cloud)", 50);
 
         foreach (var (asn, provider, kind) in AutonomousSystems) {
@@ -245,7 +273,9 @@ public static class HostingRangeUpdater {
             .Append(generated.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(".\n");
         text.Append("# Azure service tags change number ").Append(azure.ChangeNumber).Append(".\n");
         text.Append("# Sources: ").Append(string.Join(" ", Aws, GoogleCloud, AzureServiceTagsPage, Oracle, CloudflareV4, CloudflareV6, Fastly, AkamaiV4, AkamaiV6, DigitalOcean, Linode)).Append('\n');
-        foreach (string line in lines) text.Append(line).Append('\n');
+        foreach (string line in lines) {
+            text.Append(line).Append('\n');
+        }
         return text.ToString();
     }
 
@@ -258,6 +288,20 @@ public static class HostingRangeUpdater {
         return Encoding.UTF8.GetString(body);
     }
 
+    // Plain prefix lists are fetched per address family; each one must hold prefixes of that family, so an error
+    // page served for one of them fails the update instead of silently dropping that family.
+    private static async Task<string> GetPrefixListAsync(HttpClient client, string url, bool ipv6, CancellationToken cancellationToken) {
+        string text = await GetAsync(client, url, cancellationToken).ConfigureAwait(false);
+        return RequirePrefixList(text, url, ipv6);
+    }
+
+    internal static string RequirePrefixList(string text, string url, bool ipv6) {
+        if (!Cidrs(text).Any(cidr => (cidr.IndexOf(':') >= 0) == ipv6)) {
+            throw new InvalidDataException($"{url} did not return a list of IPv{(ipv6 ? 6 : 4)} prefixes.");
+        }
+        return text;
+    }
+
     private static IEnumerable<string> Cidrs(string text) =>
         text.Split('\n').Select(static l => l.Trim()).Where(static l => l.Length > 0 && l[0] != '#' && l.IndexOf('/') > 0 && IpCidrRange.TryParse(l, out _));
 
@@ -265,7 +309,9 @@ public static class HostingRangeUpdater {
         var fields = new List<string>(6);
         foreach (string raw in text.Split('\n')) {
             string line = raw.Trim();
-            if (!Csv.Split(line, fields) || fields.Count < 1) continue;
+            if (!Csv.Split(line, fields) || fields.Count < 1) {
+                continue;
+            }
             yield return (fields[0].Trim(), fields.Count > 3 ? fields[3].Trim() : string.Empty);
         }
     }

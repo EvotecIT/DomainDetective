@@ -25,8 +25,14 @@ public sealed class RdapRateLimiter
     /// <param name="maxAttempts">Attempts per request when the server keeps answering 429 or 503.</param>
     public RdapRateLimiter(int maxConcurrencyPerHost = 2, TimeSpan? minimumInterval = null, TimeSpan? maxRetryAfter = null, int maxAttempts = 3)
     {
-        if (maxConcurrencyPerHost < 1) throw new ArgumentOutOfRangeException(nameof(maxConcurrencyPerHost));
-        if (maxAttempts < 1) throw new ArgumentOutOfRangeException(nameof(maxAttempts));
+        if (maxConcurrencyPerHost < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxConcurrencyPerHost));
+        }
+        if (maxAttempts < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxAttempts));
+        }
         MaxConcurrencyPerHost = maxConcurrencyPerHost;
         MinimumInterval = minimumInterval ?? TimeSpan.FromMilliseconds(100);
         MaxRetryAfter = maxRetryAfter ?? TimeSpan.FromMinutes(1);
@@ -58,7 +64,10 @@ public sealed class RdapRateLimiter
     /// <exception cref="HttpRequestException">The server returned an error, or kept throttling the request.</exception>
     public async Task<string> GetStringAsync(HttpClient client, string url, CancellationToken cancellationToken = default)
     {
-        if (client == null) throw new ArgumentNullException(nameof(client));
+        if (client == null)
+        {
+            throw new ArgumentNullException(nameof(client));
+        }
         var uri = new Uri(url);
         HostState host = _hosts.GetOrAdd(uri.Host, _ => new HostState(MaxConcurrencyPerHost));
 
@@ -68,7 +77,7 @@ public sealed class RdapRateLimiter
             TimeSpan? retryAfter;
             try
             {
-                await host.WaitTurnAsync(MinimumInterval, cancellationToken).ConfigureAwait(false);
+                await host.WaitTurnAsync(uri.Host, MinimumInterval, MaxRetryAfter, cancellationToken).ConfigureAwait(false);
                 HttpResponseMessage sent;
                 try
                 {
@@ -87,12 +96,12 @@ public sealed class RdapRateLimiter
                     return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
                 retryAfter = ReadRetryAfter(response) ?? TimeSpan.FromSeconds(attempt * 2);
+                // Every request to the host honours the pause, including ones started after this request gives up.
+                host.PauseUntil(DateTimeOffset.UtcNow + retryAfter.Value);
                 if (retryAfter.Value > MaxRetryAfter || attempt >= MaxAttempts)
                 {
-                    throw new HttpRequestException(string.Format(CultureInfo.InvariantCulture,
-                        "{0} throttled the RDAP request ({1}); retry after {2:0} s.", uri.Host, (int)response.StatusCode, retryAfter.Value.TotalSeconds));
+                    throw Throttled(uri.Host, (int)response.StatusCode, retryAfter.Value);
                 }
-                host.PauseUntil(DateTimeOffset.UtcNow + retryAfter.Value);
             }
             finally
             {
@@ -101,11 +110,21 @@ public sealed class RdapRateLimiter
         }
     }
 
+    private static HttpRequestException Throttled(string host, int? status, TimeSpan wait) =>
+        new(string.Format(CultureInfo.InvariantCulture, "{0} throttled the RDAP request{1}; retry after {2:0} s.",
+            host, status.HasValue ? " (" + status.Value.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty, wait.TotalSeconds));
+
     private static TimeSpan? ReadRetryAfter(HttpResponseMessage response)
     {
         var header = response.Headers.RetryAfter;
-        if (header == null) return null;
-        if (header.Delta.HasValue) return header.Delta.Value < TimeSpan.Zero ? TimeSpan.Zero : header.Delta.Value;
+        if (header == null)
+        {
+            return null;
+        }
+        if (header.Delta.HasValue)
+        {
+            return header.Delta.Value < TimeSpan.Zero ? TimeSpan.Zero : header.Delta.Value;
+        }
         if (header.Date.HasValue)
         {
             TimeSpan wait = header.Date.Value - DateTimeOffset.UtcNow;
@@ -118,29 +137,63 @@ public sealed class RdapRateLimiter
     {
         private readonly object _sync = new();
         private DateTimeOffset _nextStart = DateTimeOffset.MinValue;
+        private DateTimeOffset _pausedUntil = DateTimeOffset.MinValue;
 
         internal HostState(int slots) => Slots = new SemaphoreSlim(slots, slots);
 
         internal SemaphoreSlim Slots { get; }
 
-        internal Task WaitTurnAsync(TimeSpan interval, CancellationToken cancellationToken)
+        internal async Task WaitTurnAsync(string host, TimeSpan interval, TimeSpan maxPause, CancellationToken cancellationToken)
         {
             TimeSpan wait;
             lock (_sync)
             {
                 DateTimeOffset now = DateTimeOffset.UtcNow;
+                if (_pausedUntil - now > maxPause)
+                {
+                    throw Throttled(host, null, _pausedUntil - now);
+                }
                 DateTimeOffset start = _nextStart > now ? _nextStart : now;
                 _nextStart = start + interval;
                 wait = start - now;
             }
-            return wait > TimeSpan.Zero ? Task.Delay(wait, cancellationToken) : Task.CompletedTask;
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+            }
+
+            // A pause recorded while this request waited for its turn still applies before it is sent.
+            while (true)
+            {
+                TimeSpan pause;
+                lock (_sync)
+                {
+                    pause = _pausedUntil - DateTimeOffset.UtcNow;
+                }
+                if (pause <= TimeSpan.Zero)
+                {
+                    return;
+                }
+                if (pause > maxPause)
+                {
+                    throw Throttled(host, null, pause);
+                }
+                await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         internal void PauseUntil(DateTimeOffset until)
         {
             lock (_sync)
             {
-                if (until > _nextStart) _nextStart = until;
+                if (until > _pausedUntil)
+                {
+                    _pausedUntil = until;
+                }
+                if (until > _nextStart)
+                {
+                    _nextStart = until;
+                }
             }
         }
     }

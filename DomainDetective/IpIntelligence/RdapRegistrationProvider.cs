@@ -28,7 +28,9 @@ public sealed class RdapRegistrationProvider : IIpIntelligenceProvider {
 
     /// <inheritdoc />
     public async Task<IpIntelligenceRecord?> LookupAsync(IPAddress address, CancellationToken cancellationToken = default) {
-        if (address == null) throw new ArgumentNullException(nameof(address));
+        if (address == null) {
+            throw new ArgumentNullException(nameof(address));
+        }
         RdapIpNetwork? network = await Client.QueryIpAsync(address.ToString(), cancellationToken).ConfigureAwait(false);
         return network == null ? null : FromNetwork(network, Name);
     }
@@ -37,7 +39,9 @@ public sealed class RdapRegistrationProvider : IIpIntelligenceProvider {
     /// <param name="network">RDAP network response.</param>
     /// <param name="source">Source name for the record.</param>
     public static IpIntelligenceRecord FromNetwork(RdapIpNetwork network, string source = "RDAP registration") {
-        if (network == null) throw new ArgumentNullException(nameof(network));
+        if (network == null) {
+            throw new ArgumentNullException(nameof(network));
+        }
         string country = (network.Country ?? string.Empty).Trim().ToUpperInvariant();
         RdapContact? holder = network.Registrant?.Contact;
         return new IpIntelligenceRecord {

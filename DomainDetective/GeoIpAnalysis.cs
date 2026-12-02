@@ -67,33 +67,57 @@ public sealed class GeoIpAnalysis {
     /// <returns>Geolocation info or null if not found.</returns>
     /// <remarks>Providers that are not offline datasets are waited on synchronously; prefer <see cref="LookupAsync"/> for those.</remarks>
     public GeoLocationInfo? Lookup(string ip) {
-        if (!TryParse(ip, out IPAddress? address)) return null;
+        if (!TryParse(ip, out IPAddress? address)) {
+            return null;
+        }
+        IpIntelligenceRecord? registered = null;
         foreach (IIpIntelligenceProvider provider in _providers) {
             IpIntelligenceRecord? record = provider is IpRangeDataset dataset
                 ? dataset.Lookup(address!)
                 : provider.LookupAsync(address!).ConfigureAwait(false).GetAwaiter().GetResult();
-            GeoLocationInfo? info = ToInfo(record);
-            if (info != null) return info;
+            if (IsGeolocation(record, ref registered)) {
+                return ToInfo(record!);
+            }
         }
-        return LookupCsv(address!);
+        return LookupCsv(address!) ?? ToInfo(registered);
     }
 
     /// <summary>Asynchronously looks up geolocation information.</summary>
     /// <param name="ip">IP address to query.</param>
     /// <param name="ct">Cancellation token.</param>
     public async Task<GeoLocationInfo?> LookupAsync(string ip, CancellationToken ct = default) {
-        if (!TryParse(ip, out IPAddress? address)) return null;
-        foreach (IIpIntelligenceProvider provider in _providers) {
-            GeoLocationInfo? info = ToInfo(await provider.LookupAsync(address!, ct).ConfigureAwait(false));
-            if (info != null) return info;
+        if (!TryParse(ip, out IPAddress? address)) {
+            return null;
         }
-        return LookupCsv(address!);
+        IpIntelligenceRecord? registered = null;
+        foreach (IIpIntelligenceProvider provider in _providers) {
+            IpIntelligenceRecord? record = await provider.LookupAsync(address!, ct).ConfigureAwait(false);
+            if (IsGeolocation(record, ref registered)) {
+                return ToInfo(record!);
+            }
+        }
+        return LookupCsv(address!) ?? ToInfo(registered);
+    }
+
+    // A registered country (RDAP, GeoLite2 fallback) is kept aside so a later provider can still supply a geolocation;
+    // it is returned only when nothing else knows the address.
+    private static bool IsGeolocation(IpIntelligenceRecord? record, ref IpIntelligenceRecord? registered) {
+        if (record == null || record.CountryCode.Length == 0) {
+            return false;
+        }
+        if (record.LocationBasis == IpLocationBasis.Registration) {
+            registered ??= record;
+            return false;
+        }
+        return true;
     }
 
     private GeoLocationInfo? LookupCsv(IPAddress address) {
         foreach (IpRangeDataset dataset in _csv) {
             GeoLocationInfo? info = ToInfo(dataset.Lookup(address));
-            if (info != null) return info;
+            if (info != null) {
+                return info;
+            }
         }
         return null;
     }

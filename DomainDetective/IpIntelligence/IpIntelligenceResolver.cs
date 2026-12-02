@@ -17,7 +17,9 @@ public sealed class IpIntelligenceResolver {
     /// <summary>Creates a resolver.</summary>
     /// <param name="providers">Providers in order of preference.</param>
     public IpIntelligenceResolver(IEnumerable<IIpIntelligenceProvider> providers) {
-        if (providers == null) throw new ArgumentNullException(nameof(providers));
+        if (providers == null) {
+            throw new ArgumentNullException(nameof(providers));
+        }
         Providers = providers.Where(static p => p != null).ToArray();
     }
 
@@ -39,15 +41,21 @@ public sealed class IpIntelligenceResolver {
     /// <param name="address">Address to look up.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task<IpIntelligenceResult> LookupAsync(IPAddress address, CancellationToken cancellationToken = default) {
-        if (address == null) throw new ArgumentNullException(nameof(address));
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (address == null) {
+            throw new ArgumentNullException(nameof(address));
+        }
+        if (address.IsIPv4MappedToIPv6) {
+            address = address.MapToIPv4();
+        }
 
         var records = new List<(IIpIntelligenceProvider Provider, IpIntelligenceRecord Record)>();
         var errors = new List<string>();
         foreach (IIpIntelligenceProvider provider in Providers) {
             try {
                 IpIntelligenceRecord? record = await provider.LookupAsync(address, cancellationToken).ConfigureAwait(false);
-                if (record != null) records.Add((provider, record));
+                if (record != null) {
+                    records.Add((provider, record));
+                }
             } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;
             } catch (Exception ex) {
@@ -87,8 +95,12 @@ public sealed class IpIntelligenceResolver {
     private static IpIntelligenceRecord? First(List<(IIpIntelligenceProvider Provider, IpIntelligenceRecord Record)> records,
         Func<IpIntelligenceRecord, bool> has, List<IIpIntelligenceProvider> used) {
         foreach (var (provider, record) in records) {
-            if (!has(record)) continue;
-            if (!used.Contains(provider)) used.Add(provider);
+            if (!has(record)) {
+                continue;
+            }
+            if (!used.Contains(provider)) {
+                used.Add(provider);
+            }
             return record;
         }
         return null;

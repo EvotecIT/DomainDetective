@@ -110,7 +110,9 @@ public static class IpDatasets {
     /// <param name="folder">Dataset folder.</param>
     public static IpDatasetManifest? ReadManifest(IpDatasetKind kind, string folder) {
         string path = ManifestPath(kind, folder);
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(path)) {
+            return null;
+        }
         try {
             return JsonSerializer.Deserialize<IpDatasetManifest>(File.ReadAllText(path));
         } catch (JsonException) {
@@ -130,7 +132,9 @@ public static class IpDatasets {
     /// <param name="kind">Dataset kind.</param>
     /// <param name="folder">Dataset folder.</param>
     public static IpRangeDataset Load(IpDatasetKind kind, string folder) {
-        if (string.IsNullOrWhiteSpace(folder)) throw new ArgumentNullException(nameof(folder));
+        if (string.IsNullOrWhiteSpace(folder)) {
+            throw new ArgumentNullException(nameof(folder));
+        }
         return LoadFrom(kind, Path.Combine(folder, FileName(kind)), ReadManifest(kind, folder)?.Version);
     }
 
@@ -145,7 +149,9 @@ public static class IpDatasets {
     /// <param name="options">Credentials and settings.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public static async Task<IpDatasetUpdateResult> UpdateAsync(IpDatasetKind kind, string folder, IpDatasetUpdateOptions? options = null, CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(folder)) throw new ArgumentNullException(nameof(folder));
+        if (string.IsNullOrWhiteSpace(folder)) {
+            throw new ArgumentNullException(nameof(folder));
+        }
         options ??= new IpDatasetUpdateOptions();
         List<Source> sources = Sources(kind, options, DateTimeOffset.UtcNow);
         Directory.CreateDirectory(folder);
@@ -172,7 +178,9 @@ public static class IpDatasets {
             }
 
             IpRangeDataset dataset = LoadFrom(kind, staging, version);
-            if (dataset.RangeCount == 0) throw new InvalidDataException($"The downloaded {kind} dataset contains no ranges.");
+            if (dataset.RangeCount == 0) {
+                throw new InvalidDataException($"The downloaded {kind} dataset contains no ranges.");
+            }
 
             Swap(staging, target, IsDirectory(kind));
             var manifest = new IpDatasetManifest {
@@ -223,7 +231,9 @@ public static class IpDatasets {
             return list;
         }
         if (kind == IpDatasetKind.IpinfoLite) {
-            if (string.IsNullOrWhiteSpace(options.IpinfoToken)) throw new ArgumentException("IPinfo Lite needs an IPinfo token.", nameof(options));
+            if (string.IsNullOrWhiteSpace(options.IpinfoToken)) {
+                throw new ArgumentException("IPinfo Lite needs an IPinfo token.", nameof(options));
+            }
             const string url = "https://ipinfo.io/data/ipinfo_lite.csv.gz";
             list.Add(new Source { Url = url + "?token=" + Uri.EscapeDataString(options.IpinfoToken!.Trim()), DisplayUrl = url, Version = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
             return list;
@@ -242,11 +252,17 @@ public static class IpDatasets {
     private static async Task<Source?> DownloadAsync(HttpClient client, List<Source> sources, string path, string? present, CancellationToken cancellationToken) {
         for (int i = 0; i < sources.Count; i++) {
             Source source = sources[i];
-            if (present != null && string.Equals(source.Version, present, StringComparison.Ordinal)) return null;
+            if (present != null && string.Equals(source.Version, present, StringComparison.Ordinal)) {
+                return null;
+            }
             using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
-            if (source.Authorization != null) request.Headers.Authorization = source.Authorization;
+            if (source.Authorization != null) {
+                request.Headers.Authorization = source.Authorization;
+            }
             using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotFound && i < sources.Count - 1) continue;
+            if (response.StatusCode == HttpStatusCode.NotFound && i < sources.Count - 1) {
+                continue;
+            }
             if (!response.IsSuccessStatusCode) {
                 throw new HttpRequestException($"Downloading {source.DisplayUrl} failed with {(int)response.StatusCode} {response.ReasonPhrase}.");
             }
@@ -267,15 +283,23 @@ public static class IpDatasets {
         using ZipArchive zip = ZipFile.OpenRead(archive);
         foreach (ZipArchiveEntry entry in zip.Entries) {
             string name = Path.GetFileName(entry.FullName);
-            if (!name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!name.Contains("-Blocks-") && !name.EndsWith("-Locations-en.csv", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) {
+                continue;
+            }
+            if (!name.Contains("-Blocks-") && !name.EndsWith("-Locations-en.csv", StringComparison.OrdinalIgnoreCase)) {
+                continue;
+            }
             string destination = Path.GetFullPath(Path.Combine(root, name));
-            if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase)) {
+                continue;
+            }
             entry.ExtractToFile(destination, overwrite: true);
             // Entries sit in a folder such as "GeoLite2-City-CSV_20261128/".
             int underscore = entry.FullName.IndexOf('_');
             int slash = entry.FullName.IndexOf('/');
-            if (version.Length == 0 && underscore > 0 && slash > underscore) version = entry.FullName.Substring(underscore + 1, slash - underscore - 1);
+            if (version.Length == 0 && underscore > 0 && slash > underscore) {
+                version = entry.FullName.Substring(underscore + 1, slash - underscore - 1);
+            }
         }
         return version;
     }
@@ -298,10 +322,14 @@ public static class IpDatasets {
         try {
             Directory.Move(staging, target);
         } catch {
-            if (previous != null) Directory.Move(previous, target);
+            if (previous != null) {
+                Directory.Move(previous, target);
+            }
             throw;
         }
-        if (previous != null) TryDelete(previous);
+        if (previous != null) {
+            TryDelete(previous);
+        }
     }
 
     internal static void WriteAllTextAtomic(string path, string text) {
@@ -315,14 +343,20 @@ public static class IpDatasets {
         using FileStream stream = File.OpenRead(path);
         byte[] hash = sha.ComputeHash(stream);
         var builder = new StringBuilder(hash.Length * 2);
-        foreach (byte b in hash) builder.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+        foreach (byte b in hash) {
+            builder.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+        }
         return builder.ToString();
     }
 
     private static void TryDelete(string path) {
         try {
-            if (File.Exists(path)) File.Delete(path);
-            else if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            if (File.Exists(path)) {
+                File.Delete(path);
+            }
+            else if (Directory.Exists(path)) {
+                Directory.Delete(path, recursive: true);
+            }
         } catch (IOException) {
         } catch (UnauthorizedAccessException) {
         }

@@ -53,7 +53,9 @@ internal sealed class IpRangeTable<T> where T : class {
             while (index >= 0 && _v4End[index] < value) {
                 index = _v4Parent == null ? -1 : _v4Parent[index];
             }
-            if (index < 0) return null;
+            if (index < 0) {
+                return null;
+            }
             first = new IpNumber(0, _v4Start[index], false);
             last = new IpNumber(0, _v4End[index], false);
             return _values[_v4Value[index]];
@@ -63,7 +65,9 @@ internal sealed class IpRangeTable<T> where T : class {
         while (i >= 0 && Less(_v6EndHigh[i], _v6EndLow[i], address.High, address.Low)) {
             i = _v6Parent == null ? -1 : _v6Parent[i];
         }
-        if (i < 0) return null;
+        if (i < 0) {
+            return null;
+        }
         first = new IpNumber(_v6StartHigh[i], _v6StartLow[i], true);
         last = new IpNumber(_v6EndHigh[i], _v6EndLow[i], true);
         return _values[_v6Value[i]];
@@ -73,7 +77,11 @@ internal sealed class IpRangeTable<T> where T : class {
         int low = 0, high = starts.Length;
         while (low < high) {
             int mid = low + ((high - low) >> 1);
-            if (starts[mid] <= value) low = mid + 1; else high = mid;
+            if (starts[mid] <= value) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
         }
         return low;
     }
@@ -82,7 +90,11 @@ internal sealed class IpRangeTable<T> where T : class {
         int lo = 0, hi = highs.Length;
         while (lo < hi) {
             int mid = lo + ((hi - lo) >> 1);
-            if (!Less(high, low, highs[mid], lows[mid])) lo = mid + 1; else hi = mid;
+            if (!Less(high, low, highs[mid], lows[mid])) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
         }
         return lo;
     }
@@ -109,7 +121,9 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
 
     /// <summary>Adds a range. Ranges whose ends are reversed or mix address families are ignored.</summary>
     internal bool Add(IpNumber first, IpNumber last, T value) {
-        if (first.IsIPv6 != last.IsIPv6 || first.CompareTo(last) > 0) return false;
+        if (first.IsIPv6 != last.IsIPv6 || first.CompareTo(last) > 0) {
+            return false;
+        }
         if (!_valueIndex.TryGetValue(value, out int index)) {
             index = _values.Count;
             _values.Add(value);
@@ -148,7 +162,9 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
         bool overlaps = false;
         foreach (int i in order) {
             int n = s.Count;
-            if (n > 0 && _v4Start[i] <= e[n - 1]) overlaps = true;
+            if (n > 0 && _v4Start[i] <= e[n - 1]) {
+                overlaps = true;
+            }
             // Adjacent ranges with the same value become one while the table has no overlaps.
             if (!overlaps && n > 0 && v[n - 1] == _v4Value[i] && e[n - 1] != uint.MaxValue && e[n - 1] + 1 == _v4Start[i]) {
                 e[n - 1] = _v4End[i];
@@ -171,7 +187,9 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
             int c = Compare(_v6StartHigh[a], _v6StartLow[a], _v6StartHigh[b], _v6StartLow[b]);
             return c != 0 ? c : Compare(_v6EndHigh[b], _v6EndLow[b], _v6EndHigh[a], _v6EndLow[a]);
         }, i => {
-            if (i == 0) return true;
+            if (i == 0) {
+                return true;
+            }
             int c = Compare(_v6StartHigh[i - 1], _v6StartLow[i - 1], _v6StartHigh[i], _v6StartLow[i]);
             return c < 0 || c == 0 && Compare(_v6EndHigh[i - 1], _v6EndLow[i - 1], _v6EndHigh[i], _v6EndLow[i]) >= 0;
         });
@@ -184,7 +202,9 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
         bool overlaps = false;
         foreach (int i in order) {
             int n = sh.Count;
-            if (n > 0 && Compare(_v6StartHigh[i], _v6StartLow[i], eh[n - 1], el[n - 1]) <= 0) overlaps = true;
+            if (n > 0 && Compare(_v6StartHigh[i], _v6StartLow[i], eh[n - 1], el[n - 1]) <= 0) {
+                overlaps = true;
+            }
             if (!overlaps && n > 0 && v[n - 1] == _v6Value[i] && IsNext(eh[n - 1], el[n - 1], _v6StartHigh[i], _v6StartLow[i])) {
                 eh[n - 1] = _v6EndHigh[i];
                 el[n - 1] = _v6EndLow[i];
@@ -211,9 +231,13 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
         bool sorted = true;
         for (int i = 0; i < count; i++) {
             order[i] = i;
-            if (sorted && !inOrderWithPrevious(i)) sorted = false;
+            if (sorted && !inOrderWithPrevious(i)) {
+                sorted = false;
+            }
         }
-        if (!sorted) Array.Sort(order, compare);
+        if (!sorted) {
+            Array.Sort(order, compare);
+        }
         return order;
     }
 
@@ -224,7 +248,9 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
         var parent = new int[count];
         var open = new Stack<int>();
         for (int i = 0; i < count; i++) {
-            while (open.Count > 0 && !endsAtOrAfterStartOf(open.Peek(), i)) open.Pop();
+            while (open.Count > 0 && !endsAtOrAfterStartOf(open.Peek(), i)) {
+                open.Pop();
+            }
             parent[i] = open.Count > 0 ? open.Peek() : -1;
             open.Push(i);
         }
@@ -237,7 +263,9 @@ internal sealed class IpRangeTableBuilder<T> where T : class {
     }
 
     private static bool IsNext(ulong endHigh, ulong endLow, ulong startHigh, ulong startLow) {
-        if (endLow == ulong.MaxValue) return endHigh != ulong.MaxValue && startHigh == endHigh + 1 && startLow == 0;
+        if (endLow == ulong.MaxValue) {
+            return endHigh != ulong.MaxValue && startHigh == endHigh + 1 && startLow == 0;
+        }
         return startHigh == endHigh && startLow == endLow + 1;
     }
 }

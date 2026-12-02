@@ -1,10 +1,10 @@
+using DnsClientX;
+using DomainDetective.IpIntelligence;
 using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using DnsClientX;
-using DomainDetective.IpIntelligence;
 
 namespace DomainDetective.Tests;
 

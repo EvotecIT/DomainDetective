@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
 using DomainDetective.IpIntelligence;
 
 namespace DomainDetective.Tests;
@@ -39,5 +42,29 @@ public class TestGeoIpAnalysis {
         } finally {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task ARegisteredCountryAnswersOnlyWhenNoProviderGeolocatesTheAddress() {
+        var analysis = new GeoIpAnalysis();
+        analysis.AddProvider(new RegisteredCountryProvider("NL"));
+        analysis.AddProvider(IpRangeDataset.ReadDbIpLite(new StringReader("198.51.100.0,198.51.100.127,DE\n"), string.Empty));
+
+        Assert.Equal("DE", (await analysis.LookupAsync("198.51.100.1"))!.Country);
+        Assert.Equal("DE", analysis.Lookup("198.51.100.1")!.Country);
+        Assert.Equal(("NL", "registry"), ((await analysis.LookupAsync("198.51.100.200"))!.Country, (await analysis.LookupAsync("198.51.100.200"))!.Source));
+    }
+
+    private sealed class RegisteredCountryProvider : IIpIntelligenceProvider {
+        private readonly string _country;
+
+        public RegisteredCountryProvider(string country) => _country = country;
+
+        public string Name => "registry";
+
+        public IpDataAttribution Attribution => IpDataAttribution.Rdap;
+
+        public Task<IpIntelligenceRecord?> LookupAsync(IPAddress address, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IpIntelligenceRecord?>(new IpIntelligenceRecord { Source = Name, CountryCode = _country, LocationBasis = IpLocationBasis.Registration });
     }
 }

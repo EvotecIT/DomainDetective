@@ -737,8 +737,9 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
         string? asnSource = asn.HasValue ? "RDAP registration" : null;
         if (intelligence?.Asn != null)
         {
+            // A name found earlier belongs to the AS reported then; keep it only when it is the same AS.
+            asName = intelligence.AsOrganization.Length > 0 ? intelligence.AsOrganization : asn == intelligence.Asn ? asName : null;
             asn = intelligence.Asn;
-            asName = intelligence.AsOrganization.Length > 0 ? intelligence.AsOrganization : asName;
             asnSource = intelligence.AsnSource;
         }
 

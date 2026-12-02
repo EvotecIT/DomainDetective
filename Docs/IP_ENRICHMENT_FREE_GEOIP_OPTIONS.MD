@@ -99,9 +99,11 @@ IPinfo and MaxMind are downloaded on every call; schedule those to the provider'
   (`https://data.iana.org/rdap/{dns,ipv4,ipv6,asn}.json`), downloaded on first use and refreshed daily, and falls back to
   rdap.org when the bootstrap has no match or cannot be downloaded. `RdapBootstrap.Load` seeds a registry from a stored
   copy. A client built with an explicit base URL keeps querying that server only.
-- caches IP network and autonomous-system responses for 30 days (`RdapClientOptions.CacheTtl`). A network response
-  answers every address inside it. `RdapMemoryCache.Export()` and `Import()` move the entries to and from storage the
-  caller owns; `IRdapCache` lets a caller keep them in a database instead.
+- caches IP network and autonomous-system responses for 30 days (`RdapClientOptions.CacheTtl`), keyed by the address
+  or AS number looked up. A response is not reused for neighbouring addresses: registries answer each address with
+  its most specific registration, and a block reassigned inside a network has its own holder and abuse contact.
+  `RdapMemoryCache.Export()` and `Import()` move the entries to and from storage the caller owns; `IRdapCache` lets a
+  caller keep them in a database instead.
 - limits requests per registry host (two at a time, 100 ms apart by default) and honours `429` and `503` responses with
   `Retry-After`, pausing every request to that host. A server asking for a wait longer than a minute fails the request at
   once instead of blocking. One `RdapRateLimiter` is shared by all clients unless a client is given its own.
