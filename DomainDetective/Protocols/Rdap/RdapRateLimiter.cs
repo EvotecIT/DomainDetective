@@ -17,6 +17,7 @@ using System.Threading.Tasks;
 public sealed class RdapRateLimiter
 {
     private readonly ConcurrentDictionary<string, HostState> _hosts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RdapClock _clock;
 
     /// <summary>Creates a limiter.</summary>
     /// <param name="maxConcurrencyPerHost">Requests allowed in flight to one host at a time.</param>
@@ -24,7 +25,14 @@ public sealed class RdapRateLimiter
     /// <param name="maxRetryAfter">Longest <c>Retry-After</c> the limiter waits for; longer requests fail at once.</param>
     /// <param name="maxAttempts">Attempts per request when the server keeps answering 429 or 503.</param>
     public RdapRateLimiter(int maxConcurrencyPerHost = 2, TimeSpan? minimumInterval = null, TimeSpan? maxRetryAfter = null, int maxAttempts = 3)
+        : this(RdapClock.System, maxConcurrencyPerHost, minimumInterval, maxRetryAfter, maxAttempts)
     {
+    }
+
+    /// <summary>Creates a limiter that reads time and waits through <paramref name="clock"/>.</summary>
+    internal RdapRateLimiter(RdapClock clock, int maxConcurrencyPerHost = 2, TimeSpan? minimumInterval = null, TimeSpan? maxRetryAfter = null, int maxAttempts = 3)
+    {
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         if (maxConcurrencyPerHost < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(maxConcurrencyPerHost));
@@ -69,7 +77,7 @@ public sealed class RdapRateLimiter
             throw new ArgumentNullException(nameof(client));
         }
         var uri = new Uri(url);
-        HostState host = _hosts.GetOrAdd(uri.Host, _ => new HostState(MaxConcurrencyPerHost));
+        HostState host = _hosts.GetOrAdd(uri.Host, _ => new HostState(MaxConcurrencyPerHost, _clock));
 
         for (int attempt = 1; ; attempt++)
         {
@@ -86,7 +94,7 @@ public sealed class RdapRateLimiter
                 catch (Exception ex) when ((ex is HttpRequestException || ex is IOException) && attempt < MaxAttempts)
                 {
                     // Connection failures get the same bounded retries as throttling, after a short pause.
-                    host.PauseUntil(DateTimeOffset.UtcNow + TimeSpan.FromSeconds(attempt));
+                    host.PauseUntil(_clock.UtcNow + TimeSpan.FromSeconds(attempt));
                     continue;
                 }
                 using HttpResponseMessage response = sent;
@@ -95,9 +103,9 @@ public sealed class RdapRateLimiter
                     response.EnsureSuccessStatusCode();
                     return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
-                retryAfter = ReadRetryAfter(response) ?? TimeSpan.FromSeconds(attempt * 2);
+                retryAfter = ReadRetryAfter(response, _clock.UtcNow) ?? TimeSpan.FromSeconds(attempt * 2);
                 // Every request to the host honours the pause, including ones started after this request gives up.
-                host.PauseUntil(DateTimeOffset.UtcNow + retryAfter.Value);
+                host.PauseUntil(_clock.UtcNow + retryAfter.Value);
                 if (retryAfter.Value > MaxRetryAfter || attempt >= MaxAttempts)
                 {
                     throw Throttled(uri.Host, (int)response.StatusCode, retryAfter.Value);
@@ -114,7 +122,7 @@ public sealed class RdapRateLimiter
         new(string.Format(CultureInfo.InvariantCulture, "{0} throttled the RDAP request{1}; retry after {2:0} s.",
             host, status.HasValue ? " (" + status.Value.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty, wait.TotalSeconds));
 
-    private static TimeSpan? ReadRetryAfter(HttpResponseMessage response)
+    private static TimeSpan? ReadRetryAfter(HttpResponseMessage response, DateTimeOffset now)
     {
         var header = response.Headers.RetryAfter;
         if (header == null)
@@ -127,7 +135,7 @@ public sealed class RdapRateLimiter
         }
         if (header.Date.HasValue)
         {
-            TimeSpan wait = header.Date.Value - DateTimeOffset.UtcNow;
+            TimeSpan wait = header.Date.Value - now;
             return wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
         }
         return null;
@@ -136,10 +144,15 @@ public sealed class RdapRateLimiter
     private sealed class HostState
     {
         private readonly object _sync = new();
+        private readonly RdapClock _clock;
         private DateTimeOffset _nextStart = DateTimeOffset.MinValue;
         private DateTimeOffset _pausedUntil = DateTimeOffset.MinValue;
 
-        internal HostState(int slots) => Slots = new SemaphoreSlim(slots, slots);
+        internal HostState(int slots, RdapClock clock)
+        {
+            Slots = new SemaphoreSlim(slots, slots);
+            _clock = clock;
+        }
 
         internal SemaphoreSlim Slots { get; }
 
@@ -151,7 +164,7 @@ public sealed class RdapRateLimiter
                 DateTimeOffset start;
                 lock (_sync)
                 {
-                    DateTimeOffset now = DateTimeOffset.UtcNow;
+                    DateTimeOffset now = _clock.UtcNow;
                     if (_pausedUntil - now > maxPause)
                     {
                         throw Throttled(host, null, _pausedUntil - now);
@@ -163,7 +176,7 @@ public sealed class RdapRateLimiter
                 }
                 if (wait > TimeSpan.Zero)
                 {
-                    await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+                    await _clock.Delay(wait, cancellationToken).ConfigureAwait(false);
                 }
                 lock (_sync)
                 {
@@ -192,4 +205,17 @@ public sealed class RdapRateLimiter
             }
         }
     }
+}
+
+/// <summary>Time source and delay of <see cref="RdapRateLimiter"/>; tests replace it to step time by hand.</summary>
+internal class RdapClock
+{
+    /// <summary>The system clock and <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.</summary>
+    internal static RdapClock System { get; } = new();
+
+    /// <summary>The current time.</summary>
+    internal virtual DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+
+    /// <summary>Completes after <paramref name="delay"/> has passed on this clock.</summary>
+    internal virtual Task Delay(TimeSpan delay, CancellationToken cancellationToken) => Task.Delay(delay, cancellationToken);
 }
