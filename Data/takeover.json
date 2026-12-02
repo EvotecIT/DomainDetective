@@ -1,7 +1,21 @@
 [
     "azurewebsites.net",
+    "cloudapp.net",
+    "cloudapp.azure.com",
+    "trafficmanager.net",
+    "blob.core.windows.net",
+    "azure-api.net",
+    "azurecontainer.io",
     "cloudfront.net",
+    "elasticbeanstalk.com",
     "herokudns.com",
+    "herokuapp.com",
     "github.io",
-    "amazonaws.com"
+    "bitbucket.io",
+    "amazonaws.com",
+    "ghost.io",
+    "pantheonsite.io",
+    "surge.sh",
+    "readthedocs.io",
+    "helpscoutdocs.com"
 ]
