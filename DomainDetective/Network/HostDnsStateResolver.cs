@@ -148,6 +148,12 @@ public sealed class HostDnsStateResolver {
         }
 
         int? ttl = MinTtl(chain.Ttl, addresses.Count > 0 ? addresses.Min(address => address.Ttl) : null);
+        if (secondaryAgrees) {
+            ttl = MinTtl(ttl, secondaryChain?.Ttl);
+        }
+        // Negative evidence counts only when it belongs to the reported chain.
+        bool aNx = a.Kind == OutcomeKind.NxDomain && (ReferenceEquals(a, primary) || secondaryAgrees);
+        bool aaaaNx = aaaa.Kind == OutcomeKind.NxDomain && (ReferenceEquals(aaaa, primary) || secondaryAgrees);
         string finalTarget = chain.FinalTarget;
         string? platform = chain.Targets.Count > 0 ? MatchPlatform(finalTarget) : null;
 
@@ -163,13 +169,11 @@ public sealed class HostDnsStateResolver {
                 : internalCount == addresses.Count ? HostDnsState.ResolvesInternalOnly
                 : HostDnsState.ResolvesMixed;
             code = DnsResponseCode.NoError;
-        } else if (a.Kind == OutcomeKind.NxDomain || aaaa.Kind == OutcomeKind.NxDomain) {
+        } else if (aNx || aaaaNx) {
             state = chain.Targets.Count > 0 ? HostDnsState.DanglingCname : HostDnsState.NxDomain;
             code = DnsResponseCode.NXDomain;
-            ttl = MinTtl(ttl, MinTtl(
-                a.Kind == OutcomeKind.NxDomain ? NegativeTtl(a.Response) : null,
-                aaaa.Kind == OutcomeKind.NxDomain ? NegativeTtl(aaaa.Response) : null));
-        } else if (a.Kind == OutcomeKind.Answered && aaaa.Kind == OutcomeKind.Answered) {
+            ttl = MinTtl(ttl, MinTtl(aNx ? NegativeTtl(a.Response) : null, aaaaNx ? NegativeTtl(aaaa.Response) : null));
+        } else if (a.Kind == OutcomeKind.Answered && aaaa.Kind == OutcomeKind.Answered && secondaryAgrees) {
             // A failure in either family takes precedence, so a loop is only reported when both families answered.
             state = HostDnsState.NoAddress;
             code = DnsResponseCode.NoError;

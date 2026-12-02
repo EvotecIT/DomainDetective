@@ -28,9 +28,10 @@ Store the code (`HostDnsStateResult.StateCode` or `HostDnsStateCodes.GetCode`), 
 sentence; the wording shown to people belongs to the consuming application.
 
 When one family answers and the other fails, any returned addresses still decide the state and the failure is listed
-in `Errors`. An empty answer, or a CNAME loop, next to a failure is reported as the failure, not as `NoAddress`. If
-the A and AAAA answers disagree on the CNAME chain, the A chain is reported, the AAAA addresses are left out and the
-disagreement is listed in `Errors`.
+in `Errors`. NXDOMAIN in either family is conclusive and wins over a failure in the other one. An empty NOERROR answer,
+or a CNAME loop, next to a failure is reported as the failure, not as `NoAddress`. If the A and AAAA answers disagree
+on the CNAME chain, the A chain is reported, the AAAA answer contributes neither addresses nor NXDOMAIN evidence, and
+the disagreement is listed in `Errors`. When the remaining evidence cannot decide, the state is `Unknown`.
 
 ## Internal addresses
 

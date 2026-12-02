@@ -338,6 +338,31 @@ public class TestHostDnsStateResolver {
     }
 
     [Fact]
+    public async Task NxDomainFromADisagreeingChainIsNotAppliedToTheReportedTarget() {
+        var resolver = Create((name, type) => type == DnsRecordType.A
+            ? Response(DnsResponseCode.NoError, Record(name, DnsRecordType.CNAME, "live.platform.example."))
+            : Response(DnsResponseCode.NXDomain, Record(name, DnsRecordType.CNAME, "gone.example.test.")));
+        resolver.PlatformSuffixes = new[] { "platform.example" };
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.Unknown, result.State);
+        Assert.Equal("live.platform.example", result.FinalTarget);
+        Assert.False(result.PossibleTakeover);
+    }
+
+    [Fact]
+    public async Task AgreeingChainTtlsUseTheShorterOne() {
+        var resolver = Create((name, type) => Response(DnsResponseCode.NoError,
+            Record(name, DnsRecordType.CNAME, "edge.example.test.", type == DnsRecordType.A ? 3600 : 30),
+            Record("edge.example.test", type, type == DnsRecordType.A ? "192.0.2.9" : "2001:db8::9", 600)));
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(30, result.TtlSeconds);
+    }
+
+    [Fact]
     public async Task NoAddressTtlUsesTheShorterNegativeAnswer() {
         var resolver = Create((_, type) => new DnsResponse {
             Status = DnsResponseCode.NoError,
