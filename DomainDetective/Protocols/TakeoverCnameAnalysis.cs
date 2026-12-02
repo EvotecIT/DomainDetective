@@ -65,6 +65,24 @@ public class TakeoverCnameAnalysis : IHasAssessments
         }
     }
 
+    /// <summary>Returns the most specific suffix from the active provider list that contains <paramref name="target"/>.</summary>
+    internal static string? MatchProviderSuffix(string target) => MatchSuffix(target, _providerDomains);
+
+    /// <summary>Returns the most specific suffix from <paramref name="suffixes"/> that contains <paramref name="target"/>.</summary>
+    internal static string? MatchSuffix(string target, IEnumerable<string> suffixes) {
+        string? match = null;
+        foreach (string suffix in suffixes) {
+            string normalized = (suffix ?? string.Empty).Trim().Trim('.');
+            if (normalized.Length == 0 || !DomainHelper.IsDomainOrSubdomainOf(target, normalized)) {
+                continue;
+            }
+            if (match == null || normalized.Length > match.Length) {
+                match = normalized.ToLowerInvariant();
+            }
+        }
+        return match;
+    }
+
     private async Task<DnsAnswer[]> QueryDns(string name, DnsRecordType type, CancellationToken cancellationToken)
     {
         if (QueryDnsOverride != null)

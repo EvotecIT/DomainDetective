@@ -50,6 +50,9 @@ Direct TLS, SMTP STARTTLS and FTP TLS collection with independent endpoint/profi
 ### 16. [DOMAIN_RISK_PROFILE.MD](DOMAIN_RISK_PROFILE.MD)
 Risk score and confidence per domain from registration, reputation, CT, DNS and network evidence; hosting and CDN ranges; CT from DDCT.
 
+### 17. [HOST_DNS_STATE.MD](HOST_DNS_STATE.MD)
+Per-name DNS state for large host inventories: public or internal addresses, missing names, dangling CNAMEs and resolver failures, with stable codes.
+
 ## Main TODO
 The comprehensive TODO for the reporting system is located at:
 **[../TODO.md](../TODO.md)**

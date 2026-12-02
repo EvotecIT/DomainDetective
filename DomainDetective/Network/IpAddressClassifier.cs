@@ -181,6 +181,16 @@ public static class IpAddressClassifier
         return IpAddressVisibility.Public;
     }
 
+    /// <summary>
+    /// Returns true when an address in this scope cannot be a public unicast host: private, loopback, link-local,
+    /// unique-local, shared (CGNAT), multicast or reserved space. Documentation ranges are not counted as internal
+    /// because they are not used by any network; <see cref="IsNonPublic"/> still treats them as non-public.
+    /// </summary>
+    public static bool IsInternal(IpAddressVisibility visibility)
+    {
+        return IsNonPublic(visibility) && visibility != IpAddressVisibility.Documentation;
+    }
+
     /// <summary>Returns true when the classification is not globally routable public space.</summary>
     public static bool IsNonPublic(IpAddressVisibility visibility)
     {
