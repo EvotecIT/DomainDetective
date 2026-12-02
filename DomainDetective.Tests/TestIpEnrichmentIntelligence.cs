@@ -49,6 +49,19 @@ public class TestIpEnrichmentIntelligence {
     }
 
     [Fact]
+    public async Task AnAsnWithoutAnOrganisationIsNotNamedAfterTheRdapNetwork() {
+        var intelligence = new IpIntelligenceResolver(new IIpIntelligenceProvider[] {
+            IpRangeDataset.ReadDbIpLite(new StringReader("192.0.2.0,192.0.2.255,64500,\n"), "2026-12")
+        });
+        IpEnrichmentAnalysis analysis = Analysis(intelligence);
+
+        await analysis.AnalyzeAsync("example.com");
+
+        IpEnrichmentRow row = Assert.Single(analysis.Rows);
+        Assert.Equal((64500, string.Empty, "EXAMPLE-MFG"), (row.Asn, row.AsName, row.NetworkName));
+    }
+
+    [Fact]
     public async Task WithoutConfiguredProvidersTheRegisteredCountryIsReportedAsRegistration() {
         IpEnrichmentAnalysis analysis = Analysis(null);
 

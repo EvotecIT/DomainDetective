@@ -152,28 +152,38 @@ public class TestRdapClientPoliteness {
 
     [Fact]
     public async Task ARequestAlreadyWaitingForItsTurnStillHonoursAPauseRecordedMeanwhile() {
-        var sent = new ConcurrentQueue<DateTimeOffset>();
-        int calls = 0;
-        var handler = new HttpStubMessageHandler((_, _) => {
-            sent.Enqueue(DateTimeOffset.UtcNow);
-            if (Interlocked.Increment(ref calls) == 1) {
-                var throttled = new HttpResponseMessage((HttpStatusCode)429);
-                throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1));
-                return throttled;
-            }
-            return Json(NetworkJson);
-        });
+        var handler = new SlowThrottleHandler();
         var client = new RdapClient(new RdapClientOptions {
             HttpClient = new HttpClient(handler), Bootstrap = Bootstrap(), Cache = null,
-            RateLimiter = new RdapRateLimiter(maxConcurrencyPerHost: 2, minimumInterval: TimeSpan.FromMilliseconds(200))
+            RateLimiter = new RdapRateLimiter(maxConcurrencyPerHost: 2, minimumInterval: TimeSpan.FromMilliseconds(300))
         });
 
-        // The second lookup is scheduled 200 ms after the first, before the first one's 429 arrives.
+        // The second lookup reserves its start 300 ms out; the first one's 429 arrives 150 ms in, while it waits.
         await Task.WhenAll(client.QueryIpAsync("192.0.2.1"), client.QueryIpAsync("192.0.2.2"));
 
-        DateTimeOffset[] times = sent.ToArray();
+        DateTimeOffset[] times = handler.Sent.ToArray();
         Assert.Equal(3, times.Length);
-        Assert.All(times.Skip(1), t => Assert.True(t - times[0] >= TimeSpan.FromMilliseconds(900), $"sent {(t - times[0]).TotalMilliseconds:0} ms after the 429"));
+        TimeSpan first = times[1] - times[0], second = times[2] - times[0];
+        Assert.True(first >= TimeSpan.FromMilliseconds(950), $"first request after the 429 was sent {first.TotalMilliseconds:0} ms after it");
+        Assert.True(second - first >= TimeSpan.FromMilliseconds(250), $"requests after the pause were {(second - first).TotalMilliseconds:0} ms apart");
+    }
+
+    /// <summary>Answers the first request with a 429 (Retry-After 1 s) after 150 ms and every later one at once.</summary>
+    private sealed class SlowThrottleHandler : HttpMessageHandler {
+        private int _calls;
+
+        public ConcurrentQueue<DateTimeOffset> Sent { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+            Sent.Enqueue(DateTimeOffset.UtcNow);
+            if (Interlocked.Increment(ref _calls) > 1) {
+                return Json(NetworkJson);
+            }
+            await Task.Delay(150, cancellationToken).ConfigureAwait(false);
+            var throttled = new HttpResponseMessage((HttpStatusCode)429);
+            throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(1));
+            return throttled;
+        }
     }
 
     [Fact]

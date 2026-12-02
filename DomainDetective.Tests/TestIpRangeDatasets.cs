@@ -44,6 +44,16 @@ public class TestIpRangeDatasets {
         Assert.Same(IpDataAttribution.DbIp, asn.Attribution);
     }
 
+    [Theory]
+    [InlineData("invalid,invalid,invalid")]
+    [InlineData("198.51.100.0,198.51.100.255,ZZ")]
+    public void TheEditionComesFromTheFirstUsableRow(string firstRow) {
+        IpRangeDataset asn = IpRangeDataset.ReadDbIpLite(new StringReader(firstRow + "\n192.0.2.0,192.0.2.255,64500,Example\n"), string.Empty);
+
+        Assert.Equal("DB-IP IP to ASN Lite", asn.Name);
+        Assert.Equal(64500, Find(asn, "192.0.2.1")!.Asn);
+    }
+
     [Fact]
     public void AShortRowIsSkippedInsteadOfFailingTheLoad() {
         IpRangeDataset asn = IpRangeDataset.ReadDbIpLite(new StringReader(

@@ -108,7 +108,10 @@ public enum IpCountrySource
 {
     /// <summary>No country is known.</summary>
     None,
-    /// <summary>The country registered for the network in RDAP: where the holder is registered, not where the server is.</summary>
+    /// <summary>
+    /// The country the network is registered in: where the holder is registered, not where the server is. It comes from
+    /// RDAP or from a dataset's registered-country fallback; <see cref="IpEnrichmentRow.LocationSource"/> names which.
+    /// </summary>
     RdapRegistration,
     /// <summary>The offline GeoIP data.</summary>
     GeoIp
@@ -735,6 +738,7 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
         }
 
         string? asnSource = asn.HasValue ? "RDAP registration" : null;
+        int? rdapAsn = asn;
         if (intelligence?.Asn != null)
         {
             // A name found earlier belongs to the AS reported then; keep it only when it is the same AS.
@@ -772,8 +776,9 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
             AddressFamily = family,
             PtrRecords = ptrRecords,
             Asn = asn,
-            // Without an AS organisation the RDAP network name is the closest description of who runs the address.
-            AsName = string.IsNullOrWhiteSpace(asName) ? rdap?.Name : asName,
+            // Without an AS organisation the RDAP network name is the closest description of who runs the address,
+            // as long as the AS is the one RDAP reported.
+            AsName = string.IsNullOrWhiteSpace(asName) && asn == rdapAsn ? rdap?.Name : asName,
             Cidr = rdap?.Cidr,
             Country = country,
             Region = region,

@@ -145,40 +145,35 @@ public sealed class RdapRateLimiter
 
         internal async Task WaitTurnAsync(string host, TimeSpan interval, TimeSpan maxPause, CancellationToken cancellationToken)
         {
-            TimeSpan wait;
-            lock (_sync)
-            {
-                DateTimeOffset now = DateTimeOffset.UtcNow;
-                if (_pausedUntil - now > maxPause)
-                {
-                    throw Throttled(host, null, _pausedUntil - now);
-                }
-                DateTimeOffset start = _nextStart > now ? _nextStart : now;
-                _nextStart = start + interval;
-                wait = start - now;
-            }
-            if (wait > TimeSpan.Zero)
-            {
-                await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
-            }
-
-            // A pause recorded while this request waited for its turn still applies before it is sent.
             while (true)
             {
-                TimeSpan pause;
+                TimeSpan wait;
+                DateTimeOffset start;
                 lock (_sync)
                 {
-                    pause = _pausedUntil - DateTimeOffset.UtcNow;
+                    DateTimeOffset now = DateTimeOffset.UtcNow;
+                    if (_pausedUntil - now > maxPause)
+                    {
+                        throw Throttled(host, null, _pausedUntil - now);
+                    }
+                    // A pause moves _nextStart past its end, so a start reserved now is already after any pause.
+                    start = _nextStart > now ? _nextStart : now;
+                    _nextStart = start + interval;
+                    wait = start - now;
                 }
-                if (pause <= TimeSpan.Zero)
+                if (wait > TimeSpan.Zero)
                 {
-                    return;
+                    await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
                 }
-                if (pause > maxPause)
+                lock (_sync)
                 {
-                    throw Throttled(host, null, pause);
+                    // A pause recorded while this request waited ends after its reserved start: take a new, spaced
+                    // start after the pause instead of going out together with the other waiting requests.
+                    if (_pausedUntil <= start)
+                    {
+                        return;
+                    }
                 }
-                await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
             }
         }
 

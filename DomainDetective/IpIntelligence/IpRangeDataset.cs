@@ -140,34 +140,29 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
             if (!Csv.Split(line, fields) || fields.Count < 3) {
                 continue;
             }
-            if (columns == 0) {
-                columns = fields.Count;
-                edition = columns switch {
-                    3 => "DB-IP IP to Country Lite",
-                    4 => "DB-IP IP to ASN Lite",
-                    _ => "DB-IP IP to City Lite"
-                };
-            }
+            // The edition follows from the column count of the first usable row; a malformed row before it must not
+            // decide it.
+            int rowColumns = columns != 0 ? columns : fields.Count;
             // A row shorter than its edition needs (ASN and city rows need four fields) is skipped, not fatal.
-            if (fields.Count < Math.Min(columns, 4)) {
+            if (fields.Count < Math.Min(rowColumns, 4)) {
                 continue;
             }
             if (!IpNumber.TryParse(fields[0], out IpNumber first) || !IpNumber.TryParse(fields[1], out IpNumber last)) {
                 continue;
             }
             IpRangeValue value;
-            if (columns == 4) {
+            if (rowColumns == 4) {
                 int? asn = ParseAsn(fields[2]);
                 if (asn == null) {
                     continue;
                 }
                 value = new IpRangeValue { Asn = asn, AsOrganization = strings.Get(fields[3]) };
             } else {
-                string country = Country(fields[columns == 3 ? 2 : 3]);
+                string country = Country(fields[rowColumns == 3 ? 2 : 3]);
                 if (country.Length == 0) {
                     continue;
                 }
-                value = columns == 3
+                value = rowColumns == 3
                     ? new IpRangeValue { CountryCode = strings.Get(country) }
                     : new IpRangeValue {
                         CountryCode = strings.Get(country),
@@ -176,9 +171,17 @@ public sealed class IpRangeDataset : IIpIntelligenceProvider {
                     };
             }
             builder.Add(first, last, value);
+            if (columns == 0) {
+                columns = rowColumns;
+                edition = columns switch {
+                    3 => "DB-IP IP to Country Lite",
+                    4 => "DB-IP IP to ASN Lite",
+                    _ => "DB-IP IP to City Lite"
+                };
+            }
         }
         if (columns == 0) {
-            throw new FormatException("The DB-IP file contained no rows.");
+            throw new FormatException("The DB-IP file contained no usable rows.");
         }
         return new IpRangeDataset(edition, IpDataAttribution.DbIp, IpLocationBasis.Geolocation, builder.Build(), version);
     }

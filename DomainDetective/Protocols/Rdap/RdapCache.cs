@@ -114,7 +114,7 @@ public sealed class RdapMemoryCache : IRdapCache
         }
         lock (_sync)
         {
-            _items[key] = entry;
+            _items[key] = new RdapCacheEntry { Kind = entry.Kind, Key = entry.Key, Json = entry.Json, RetrievedUtc = entry.RetrievedUtc };
             if (_items.Count > Capacity)
             {
                 // Trim a tenth at a time so a full cache does not sort on every store.
@@ -132,7 +132,9 @@ public sealed class RdapMemoryCache : IRdapCache
     {
         lock (_sync)
         {
-            return _items.Values.ToList();
+            return _items.Values
+                .Select(static e => new RdapCacheEntry { Kind = e.Kind, Key = e.Key, Json = e.Json, RetrievedUtc = e.RetrievedUtc })
+                .ToList();
         }
     }
 
