@@ -42,17 +42,18 @@ public static partial class AssessmentHtmlReport {
                     });
                 }
             });
+        });
+        if (renewal.Manual == 0) return;
+        // The flush panel above has no padding for loose text, so the domain line and the history note go here.
+        section.ReportPanel(panel => {
+            panel.Title("What to do").TitleIcon(TablerIconType.Bulb).Settings(s => s.Muted()).Text(renewal.OwnerAction);
             if (renewal.ByDomain.Count > 1) {
-                panel.Text("By domain: " + CertificateRenewalSummary.DomainLine(renewal.ByDomain, RenewalNamesPerIssuer));
+                panel.Text("Renewed by hand per domain: " + CertificateRenewalSummary.DomainLine(renewal.ByDomain, RenewalNamesPerIssuer));
             }
             if (renewal.HistoryPartial) {
                 panel.Text("Some certificate transparency answers were capped or partial, so a few series may show fewer renewals than they had.");
             }
         });
-        if (renewal.Manual == 0) return;
-        section.ReportPanel(panel => panel
-            .Title("What to do").TitleIcon(TablerIconType.Bulb).Settings(s => s.Muted())
-            .Text(renewal.OwnerAction));
     }
 
     private const int RenewalNamesPerIssuer = 10;
