@@ -131,6 +131,15 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     /// <summary>Most recent unique certificates (sample) sorted by entry timestamp descending.</summary>
     public IReadOnlyList<CtCertificateSample> RecentCertificates { get; private set; } = Array.Empty<CtCertificateSample>();
 
+    /// <summary>Thresholds for <see cref="RenewalSeries"/>; the defaults when null.</summary>
+    public CertificateRenewalCadenceOptions? RenewalCadenceOptions { get; set; }
+
+    /// <summary>
+    /// Certificate series in use under the domain (the certificates issued for one name over time) and how each one is
+    /// renewed, from every certificate read rather than only <see cref="RecentCertificates"/>.
+    /// </summary>
+    public IReadOnlyList<CertificateRenewalSeries> RenewalSeries { get; private set; } = Array.Empty<CertificateRenewalSeries>();
+
     /// <summary>Assessment collection for report-friendly output.</summary>
     public List<Assessment> Assessments { get; } = new();
 
@@ -355,6 +364,20 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             });
         }
 
+        int manualSeries = RenewalSeries.Count(static series => series.Cadence == CertificateRenewalCadence.Manual);
+        if (manualSeries > 0)
+        {
+            var summary = CertificateRenewalSummary.Summarize(RenewalSeries, now);
+            Assessments.Add(new Assessment
+            {
+                Severity = AssessmentSeverity.Warning,
+                Category = "CT Timeline",
+                Code = CtTimelineCodes.ManualRenewal,
+                Target = Subject,
+                Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static series => series.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. {summary.Impact}"
+            });
+        }
+
         const int issuanceVelocityThreshold7d = 25;
         if (IssuedLast7Days >= issuanceVelocityThreshold7d)
         {
@@ -399,6 +422,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         PartialResults = false;
         Timeline = Array.Empty<CtTimelineBucket>();
         RecentCertificates = Array.Empty<CtCertificateSample>();
+        RenewalSeries = Array.Empty<CertificateRenewalSeries>();
     }
 
     private List<string> BuildQueryUrls(string domain)
@@ -699,6 +723,18 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         UniqueCertificateCount = certs.Count;
         Timeline = BuildTimeline(bucketAgg);
         RecentCertificates = BuildRecent(certs, MaxRecentCertificates);
+        RenewalSeries = CertificateRenewalCadenceAnalyzer.Analyze(
+            certs.Select(cert => new CertificateIssuance
+            {
+                Name = cert.CommonName.Length > 0 ? cert.CommonName : cert.FirstName,
+                Issuer = cert.IssuerName,
+                NotBeforeUtc = cert.NotBeforeUtc,
+                NotAfterUtc = cert.NotAfterUtc,
+                LoggedUtc = cert.EntryTimestampUtc,
+                Domain = Subject
+            }),
+            nowUtc,
+            RenewalCadenceOptions);
     }
 
     private static void UpdateIssuerCounts(Dictionary<string, int> issuerCounts, string? issuerName)
@@ -858,6 +894,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         public DateTimeOffset? NotAfterUtc { get; private set; }
         public CtCertificateValidityStatus ValidityStatus { get; set; }
         public bool Wildcard { get; private set; }
+        public string FirstName { get; private set; } = string.Empty;
+        private static readonly char[] NameSeparator = { '\n' };
         public List<string> EntryIds { get; } = new();
 
         public void Merge(CtRow row)
@@ -884,6 +922,10 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             NotBeforeUtc ??= row.NotBeforeUtc;
             NotAfterUtc ??= row.NotAfterUtc;
             Wildcard |= DetectWildcard(row.CommonName, row.NameValue);
+            if (FirstName.Length == 0 && !string.IsNullOrWhiteSpace(row.NameValue))
+            {
+                FirstName = row.NameValue!.Split(NameSeparator).Select(static name => name.Trim()).FirstOrDefault(static name => name.Length > 0) ?? string.Empty;
+            }
 
             var id = (row.Id ?? string.Empty).Trim();
             if (id.Length > 0 && !EntryIds.Contains(id, StringComparer.OrdinalIgnoreCase))

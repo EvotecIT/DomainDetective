@@ -10,5 +10,6 @@ internal static class CtTimelineCodes
     public const string NoActiveCertificates = "CTTL.NoActiveCertificates";
     public const string HighIssuerDiversity = "CTTL.HighIssuerDiversity";
     public const string HighIssuanceVelocity = "CTTL.HighIssuanceVelocity";
+    public const string ManualRenewal = "CTTL.ManualRenewal";
 }
 
