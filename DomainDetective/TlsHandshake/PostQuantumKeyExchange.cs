@@ -17,7 +17,7 @@ public sealed class PostQuantumKeyExchange {
         PostQuantumKeyExchangeStatus.Supported => $"supported ({SelectedGroup})",
         PostQuantumKeyExchangeStatus.NotSupported when HybridHelloRejected => "not supported (hybrid ClientHello rejected)",
         PostQuantumKeyExchangeStatus.NotSupported when NegotiatedVersion != null && NegotiatedVersion != "TLS 1.3" => $"not supported ({NegotiatedVersion} only)",
-        PostQuantumKeyExchangeStatus.NotSupported when SelectedGroup != null => $"not supported (server chose {SelectedGroup})",
+        PostQuantumKeyExchangeStatus.NotSupported when SelectedGroup != null => $"not supported (server chose {TlsNamedGroups.Label(SelectedGroup)})",
         PostQuantumKeyExchangeStatus.NotSupported => "not supported",
         PostQuantumKeyExchangeStatus.Unknown => "unknown",
         _ => "not checked"

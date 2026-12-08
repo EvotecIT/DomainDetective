@@ -24,6 +24,8 @@ public class TestAssessmentPostQuantum {
         // The per-domain chip reads the nested status fact, which a view-only member filter used to drop.
         Assert.Contains("Post-quantum X25519MLKEM768", html);
         Assert.Contains("no post-quantum · X25519", html);
+        // NIST curves use the names the certificate key labels use, not the TLS registry names.
+        Assert.Contains("no post-quantum · P-256", html);
     }
 
     [Fact]

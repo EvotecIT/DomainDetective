@@ -58,6 +58,18 @@ public static class TlsNamedGroups {
         _ => "0x" + group.ToString("X4", CultureInfo.InvariantCulture)
     };
 
+    /// <summary>
+    /// Returns the label reports use for a group name, matching certificate key names elsewhere: <c>P-256</c>, <c>P-384</c> and
+    /// <c>P-521</c> for the NIST curves; other names, such as <c>X25519</c> or <c>DHE 2048-bit</c>, are returned unchanged.
+    /// </summary>
+    /// <param name="name">Group name as <see cref="Name"/> returns it.</param>
+    public static string? Label(string? name) => name switch {
+        "secp256r1" => "P-256",
+        "secp384r1" => "P-384",
+        "secp521r1" => "P-521",
+        _ => name
+    };
+
     /// <summary>Returns whether a group includes a post-quantum KEM (ML-KEM or the Kyber draft), alone or in a hybrid.</summary>
     /// <param name="group">Group code point.</param>
     public static bool IsPostQuantum(int group) =>

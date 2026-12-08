@@ -69,7 +69,7 @@ public sealed class PostQuantumReadinessSummary {
 
     private static string Reason(PostQuantumKeyExchange result) =>
         result.NegotiatedVersion != null && result.NegotiatedVersion != "TLS 1.3" ? result.NegotiatedVersion + " only"
-        : result.SelectedGroup ?? "classical";
+        : TlsNamedGroups.Label(result.SelectedGroup) ?? "classical";
 
     private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }
