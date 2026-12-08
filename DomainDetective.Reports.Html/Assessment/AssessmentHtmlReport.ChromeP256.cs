@@ -18,7 +18,7 @@ public static partial class AssessmentHtmlReport {
                 stats.Stat(N(p256.Affected), "Served through a P-256 CA key", p256.Affected > 0 ? Severity.High : Severity.Good);
                 stats.Stat(N(p256.NotAffected), "Not affected", p256.NotAffected > 0 ? Severity.Good : Severity.Skipped);
                 if (p256.NotPublic > 0) stats.Stat(N(p256.NotPublic), "Chain does not end in a public root", Severity.Skipped);
-                if (p256.NotEvaluated > 0) stats.Stat(N(p256.NotEvaluated), "No chain observed", Severity.Skipped);
+                if (p256.NotEvaluated > 0) stats.Stat(N(p256.NotEvaluated), "No complete chain observed", Severity.Skipped);
             });
             if (p256.Groups.Count == 0) return;
             // Each card reads name, then facts, then the domains; what to do is the same for every CA, so it is said once.

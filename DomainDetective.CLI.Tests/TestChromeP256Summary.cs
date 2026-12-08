@@ -2,6 +2,8 @@ using Spectre.Console;
 
 namespace DomainDetective.CLI.Tests;
 
+// Swaps the global console, so it runs with the other console-capturing tests rather than beside them.
+[Collection("HttpListener")]
 public class TestChromeP256Summary {
     [Fact]
     public void WriteChromeP256Summary_LeadsWithTheAnswerAndGroupsAffectedDomainsByCa() {
@@ -28,7 +30,7 @@ public class TestChromeP256Summary {
         // At 80 columns every domain stays on one line.
         string[] lines = text.Split('\n');
         Assert.All(new[] { "storefront-checkout.example.com", "customer-identity-portal.example.net" }, domain => Assert.Contains(lines, line => line.Contains(domain, StringComparison.Ordinal)));
-        Assert.Contains("1 not affected (no P-256 CA key) · 1 without an observed chain", text);
+        Assert.Contains("1 not affected (no P-256 CA key) · 1 without a complete chain", text);
     }
 
     private static ChromeP256Site Site(string domain, ChromeP256Verdict verdict, string? ca = null, string? thumbprint = null) => new() {

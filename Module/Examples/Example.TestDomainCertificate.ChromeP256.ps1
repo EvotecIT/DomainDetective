@@ -10,11 +10,12 @@ $certificates = foreach ($url in $urls) { Test-DDDomainCertificate -Url $url }
 $certificates | Select-Object Url, ChromeP256Verdict, ChromeP256Ca | Format-Table -AutoSize
 
 # Only the affected sites, grouped by the CA certificate to raise with the CA or hosting provider.
+# Grouping on the thumbprint keeps two CA certificates with the same name apart.
 $certificates |
     Where-Object ChromeP256Verdict -eq 'Affected' |
-    Group-Object { $_.ChromeP256Ca.Name } |
+    Group-Object { $_.ChromeP256Ca.Thumbprint } |
     Select-Object Count,
-        @{ Name = 'CA'; Expression = { $_.Name } },
+        @{ Name = 'CA'; Expression = { $_.Group[0].ChromeP256Ca.Name } },
         @{ Name = 'Expires'; Expression = { $_.Group[0].ChromeP256Ca.NotAfter.ToString('yyyy-MM-dd') } },
         @{ Name = 'Sites'; Expression = { $_.Group.Url -join ', ' } } |
     Format-Table -AutoSize -Wrap

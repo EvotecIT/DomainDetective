@@ -49,11 +49,11 @@ public static class CertificateChainKeyInspector {
     /// Requiring both keeps an enterprise root pushed into the local store from being treated as public.
     /// </summary>
     /// <param name="chain">Certificates, server certificate first.</param>
-    /// <returns><c>null</c> when the chain does not reach a self-signed root.</returns>
+    /// <returns><c>null</c> when the chain does not reach a self-signed root, so public trust is unknown.</returns>
     public static bool? ChainsToPublicRoot(IReadOnlyList<X509Certificate2> chain) {
         if (chain == null || chain.Count < 2) return null;
         X509Certificate2 root = chain[chain.Count - 1];
-        if (!IsSelfIssued(root)) return null;
+        if (!IsSelfSigned(root)) return null;
         return HasEmbeddedScts(chain[0]) && IsInSystemTrustStore(root);
     }
 
@@ -121,11 +121,34 @@ public static class CertificateChainKeyInspector {
 
     private static CertificateChainRole RoleOf(X509Certificate2 certificate, int index, int count) {
         if (index == 0) return CertificateChainRole.Leaf;
-        return index == count - 1 && IsSelfIssued(certificate) ? CertificateChainRole.Root : CertificateChainRole.Intermediate;
+        return index == count - 1 && IsSelfSigned(certificate) ? CertificateChainRole.Root : CertificateChainRole.Intermediate;
     }
 
     private static bool IsSelfIssued(X509Certificate2 certificate) =>
         certificate.SubjectName.RawData.SequenceEqual(certificate.IssuerName.RawData);
+
+    /// <summary>
+    /// Self-issued and signed with its own key. A rollover CA has the same subject and issuer but is signed by the
+    /// previous key, which its authority key identifier names; a root either omits that identifier or repeats its own.
+    /// </summary>
+    private static bool IsSelfSigned(X509Certificate2 certificate) {
+        if (!IsSelfIssued(certificate)) return false;
+        byte[]? authorityKeyId = null;
+        string? subjectKeyId = null;
+        foreach (System.Security.Cryptography.X509Certificates.X509Extension extension in certificate.Extensions) {
+            if (extension is X509SubjectKeyIdentifierExtension subjectKey) {
+                subjectKeyId = subjectKey.SubjectKeyIdentifier;
+            } else if (extension.Oid?.Value == "2.5.29.35") {
+                try {
+                    authorityKeyId = AuthorityKeyIdentifier.GetInstance(Asn1Object.FromByteArray(extension.RawData)).KeyIdentifier?.GetOctets();
+                } catch (Exception ex) when (ex is ArgumentException or InvalidCastException or System.IO.IOException) {
+                    authorityKeyId = null;
+                }
+            }
+        }
+        if (authorityKeyId == null || authorityKeyId.Length == 0 || string.IsNullOrEmpty(subjectKeyId)) return true;
+        return string.Equals(BitConverter.ToString(authorityKeyId).Replace("-", string.Empty), subjectKeyId, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool HasEmbeddedScts(X509Certificate2 certificate) =>
         certificate.Extensions.Cast<System.Security.Cryptography.X509Certificates.X509Extension>().Any(extension => extension.Oid?.Value == EmbeddedSctOid);

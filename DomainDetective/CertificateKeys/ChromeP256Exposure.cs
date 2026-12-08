@@ -7,7 +7,7 @@ namespace DomainDetective;
 
 /// <summary>Whether a website's served chain is affected by Chrome's distrust of P-256 CA keys.</summary>
 public enum ChromeP256Verdict {
-    /// <summary>No chain was observed, so nothing can be said.</summary>
+    /// <summary>No chain was observed, or it stopped before a root, so public trust and the verdict are unknown.</summary>
     NotEvaluated,
     /// <summary>The chain does not end in a publicly trusted root; Chrome Root Store policy does not apply.</summary>
     NotPublic,
@@ -50,8 +50,9 @@ public static class ChromeP256Exposure {
     /// <param name="ca">The P-256 CA certificate nearest the leaf, when affected.</param>
     public static ChromeP256Verdict Evaluate(IReadOnlyList<CertificateChainKey> chainKeys, bool? chainsToPublicRoot, out CertificateChainKey? ca) {
         ca = null;
-        if (chainKeys == null || chainKeys.Count == 0) return ChromeP256Verdict.NotEvaluated;
-        if (chainsToPublicRoot != true) return ChromeP256Verdict.NotPublic;
+        // An incomplete chain says nothing about public trust, so it is not evidence of a private chain either.
+        if (chainKeys == null || chainKeys.Count == 0 || chainsToPublicRoot == null) return ChromeP256Verdict.NotEvaluated;
+        if (chainsToPublicRoot == false) return ChromeP256Verdict.NotPublic;
         ca = chainKeys.FirstOrDefault(key => CertificateChainKeyInspector.IsPublicP256CaKey(key, chainsToPublicRoot));
         return ca == null ? ChromeP256Verdict.NotAffected : ChromeP256Verdict.Affected;
     }
@@ -159,10 +160,24 @@ public sealed class ChromeP256Summary {
     /// <summary>Affected domains by the CA certificate nearest their leaf.</summary>
     public List<ChromeP256CaGroup> Groups { get; set; } = new();
 
-    /// <summary>The answer in one line, such as "3 of 10 domains are served through a P-256 CA key".</summary>
-    public string Headline => Affected == 0
-        ? $"None of {Domains.ToString("N0", CultureInfo.InvariantCulture)} {(Domains == 1 ? "domain is" : "domains are")} served through a P-256 CA key"
-        : $"{Affected.ToString("N0", CultureInfo.InvariantCulture)} of {Domains.ToString("N0", CultureInfo.InvariantCulture)} {(Domains == 1 ? "domain is" : "domains are")} served through a P-256 CA key";
+    /// <summary>
+    /// The answer in one line, such as "3 of 10 domains are served through a P-256 CA key". A definite "none" counts only
+    /// the domains whose chain was evaluated; the rest are reported separately.
+    /// </summary>
+    public string Headline {
+        get {
+            int evaluated = Domains - NotEvaluated;
+            if (Affected > 0) {
+                return $"{N(Affected)} of {N(Domains)} {(Domains == 1 ? "domain is" : "domains are")} served through a P-256 CA key";
+            }
+            if (evaluated == 0) {
+                return $"No complete chain observed for {(Domains == 1 ? "the domain" : $"any of {N(Domains)} domains")}, so P-256 CA exposure is unknown";
+            }
+            return $"None of {N(evaluated)} evaluated {(evaluated == 1 ? "domain is" : "domains are")} served through a P-256 CA key";
+        }
+    }
+
+    private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }
 
 /// <summary>A CA certificate with an EC P-256 key and the domains served through it.</summary>

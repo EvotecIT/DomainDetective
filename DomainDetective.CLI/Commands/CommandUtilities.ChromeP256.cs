@@ -41,7 +41,7 @@ internal static partial class CommandUtilities {
         }
         var counts = new List<string> { $"{summary.NotAffected.ToString("N0", CultureInfo.InvariantCulture)} not affected (no P-256 CA key)" };
         if (summary.NotPublic > 0) counts.Add($"{summary.NotPublic.ToString("N0", CultureInfo.InvariantCulture)} on a chain that does not end in a public root");
-        if (summary.NotEvaluated > 0) counts.Add($"{summary.NotEvaluated.ToString("N0", CultureInfo.InvariantCulture)} without an observed chain");
+        if (summary.NotEvaluated > 0) counts.Add($"{summary.NotEvaluated.ToString("N0", CultureInfo.InvariantCulture)} without a complete chain");
         rows.Add(new Markup(Markup.Escape(string.Join(" · ", counts))));
         AnsiConsole.Write(new Panel(new Rows(rows)) {
             Header = new PanelHeader("CHROME P-256 CA KEYS"),

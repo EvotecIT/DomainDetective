@@ -45,6 +45,55 @@ namespace DomainDetective.Tests {
             Assert.Equal(ChromeP256Verdict.NotAffected, ChromeP256Exposure.Evaluate(rsaChain, chainsToPublicRoot: true, out _));
             Assert.Equal(ChromeP256Verdict.NotPublic, ChromeP256Exposure.Evaluate(eccChain, chainsToPublicRoot: false, out _));
             Assert.Equal(ChromeP256Verdict.NotEvaluated, ChromeP256Exposure.Evaluate(new List<CertificateChainKey>(), chainsToPublicRoot: null, out _));
+            // A chain that stops before a root leaves public trust unknown rather than private.
+            Assert.Equal(ChromeP256Verdict.NotEvaluated, ChromeP256Exposure.Evaluate(eccChain, chainsToPublicRoot: null, out _));
+        }
+
+        [Fact]
+        public void Describe_Sha1RolloverCaAtTopOfPartialChain_IsIntermediateAndFlagged() {
+            using var oldKey = RSA.Create(2048);
+            using var oldCa = CreateRoot("CN=Test Rollover CA", oldKey, HashAlgorithmName.SHA256);
+            using var newKey = RSA.Create(2048);
+            // Same subject and issuer, but signed by the previous key, which its authority key identifier names.
+            using var rollover = CreateIssued("CN=Test Rollover CA", newKey, oldCa, oldKey, HashAlgorithmName.SHA1, isCa: true,
+                new X509SubjectKeyIdentifierExtension(Repeat(0x11), false),
+                new X509Extension("2.5.29.35", Concat(new byte[] { 0x30, 0x16, 0x80, 0x14 }, Repeat(0x22)), false));
+            using var leafKey = RSA.Create(2048);
+            using var leaf = CreateIssued("CN=www.example.test", leafKey, rollover, newKey, HashAlgorithmName.SHA256, isCa: false);
+
+            List<CertificateChainKey> keys = CertificateChainKeyInspector.Describe(new[] { leaf, rollover });
+
+            Assert.Equal(CertificateChainRole.Intermediate, keys[1].Role);
+            Assert.True(keys[1].WeakSignatureHash);
+            Assert.Null(CertificateChainKeyInspector.ChainsToPublicRoot(new[] { leaf, rollover }));
+        }
+
+        [Fact]
+        public void Headline_UnevaluatedDomains_AreNotReportedAsUnaffected() {
+            ChromeP256Summary noneEvaluated = ChromeP256Exposure.Summarize(new[] {
+                new ChromeP256Site { Domain = "a.example", Verdict = ChromeP256Verdict.NotEvaluated },
+                new ChromeP256Site { Domain = "b.example", Verdict = ChromeP256Verdict.NotEvaluated }
+            });
+            ChromeP256Summary oneEvaluated = ChromeP256Exposure.Summarize(new[] {
+                new ChromeP256Site { Domain = "a.example", Verdict = ChromeP256Verdict.NotAffected },
+                new ChromeP256Site { Domain = "b.example", Verdict = ChromeP256Verdict.NotEvaluated }
+            });
+
+            Assert.Equal("No complete chain observed for any of 2 domains, so P-256 CA exposure is unknown", noneEvaluated.Headline);
+            Assert.Equal("None of 1 evaluated domain is served through a P-256 CA key", oneEvaluated.Headline);
+        }
+
+        private static byte[] Repeat(byte value) {
+            var bytes = new byte[20];
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = value;
+            return bytes;
+        }
+
+        private static byte[] Concat(byte[] first, byte[] second) {
+            var bytes = new byte[first.Length + second.Length];
+            Buffer.BlockCopy(first, 0, bytes, 0, first.Length);
+            Buffer.BlockCopy(second, 0, bytes, first.Length, second.Length);
+            return bytes;
         }
 
         [Fact]
