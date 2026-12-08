@@ -11,6 +11,10 @@ namespace DomainDetective.PowerShell {
     ///   <code>Test-DDEmailSmtpTls -HostName mail.example.com -Port 587</code>
     /// </example>
     /// <example>
+    ///   <summary>Show whether each mail server negotiates post-quantum key exchange after STARTTLS.</summary>
+    ///   <code>(Test-DDEmailSmtpTls -HostName mail.example.com -Port 25).Servers | Select-Object HostName, Protocol, PostQuantumKeyExchange</code>
+    /// </example>
+    /// <example>
     ///   <summary>Test a specific backend while preserving the public SMTP hostname for TLS validation.</summary>
     ///   <code>Test-DDEmailSmtpTls -HostName mail.example.com -Port 587 -ConnectAddress 192.0.2.10 -AddressFamily IPv4</code>
     /// </example>

@@ -9,6 +9,10 @@ namespace DomainDetective.PowerShell {
     ///   <code>Test-DDDomainCertificate -Url https://example.com</code>
     /// </example>
     /// <example>
+    ///   <summary>Check which websites negotiate post-quantum key exchange (X25519MLKEM768) and which still accept TLS 1.2 or older.</summary>
+    ///   <code>'https://example.com', 'https://example.org' | ForEach-Object { Test-DDDomainCertificate -Url $_ } | Select-Object Url, PostQuantumKeyExchange, @{ Name = 'Tls12OrOlder'; Expression = { $_.PostQuantumKeyExchange.Tls12OrOlderOffered } }</code>
+    /// </example>
+    /// <example>
     ///   <summary>Find websites served through a P-256 CA key.</summary>
     ///   <code>'https://example.com', 'https://example.org' | ForEach-Object { Test-DDDomainCertificate -Url $_ } | Where-Object ChromeP256Verdict -eq 'Affected' | Select-Object Url, ChromeP256Ca</code>
     /// </example>

@@ -35,6 +35,7 @@ public static partial class Converters
                 CertificateValid = r.CertificateValid,
                 ChainValid = r.ChainValid,
                 ChainKeys = CertificateChainKeyInspector.DescribeKeys(r.Chain),
+                PostQuantumKeyExchange = r.PostQuantumKeyExchange,
                 DaysToExpire = r.DaysToExpire,
                 IsExpired = r.IsExpired,
                 Protocol = r.Protocol.ToString(),
@@ -147,6 +148,8 @@ public class MailTlsServerInfo
     public bool ChainValid { get; set; }
     /// <summary>Keys of the presented chain, server certificate first, such as "RSA 2048 › EC P-256". Information only: the Chrome P-256 CA key verdict applies to HTTPS website certificates, not to this protocol.</summary>
     public string ChainKeys { get; set; } = string.Empty;
+    /// <summary>Post-quantum readiness: whether the server negotiates X25519MLKEM768, the TLS versions it accepts and whether its certificate key is classical. Information only.</summary>
+    public PostQuantumKeyExchange PostQuantumKeyExchange { get; set; } = PostQuantumKeyExchange.NotEvaluated;
     /// <summary>Days until certificate expiration (negative when expired).</summary>
     public int DaysToExpire { get; set; }
     /// <summary>True when the certificate is expired.</summary>

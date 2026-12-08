@@ -96,8 +96,11 @@ public static partial class AssessmentHtmlReport {
         }
 
         CheckAssessment? dnssec = Check("dnssec"), ns = Check("ns"), caa = Check("caa"), cert = Check("cert"), http = Check("http"), ttl = Check("ttl");
+        // A website-only run carries the post-quantum result on the website check instead of a certificate check, and a
+        // certificate check collected without the probe leaves it there too.
+        CheckAssessment? site = HasReadiness(cert) ? null : Check("website");
         bool dns = dnssec != null || ns != null || caa != null;
-        bool web = cert != null || http != null;
+        bool web = cert != null || http != null || site != null;
         if (dns || web) {
             section.ReportSplit(split => {
                 split.Ratio(ReportSplitRatio.Equal);
@@ -141,7 +144,7 @@ public static partial class AssessmentHtmlReport {
                     if (cert != null && ParseUtc(Fact(cert, "Valid from")) is { } from && ParseUtc(Fact(cert, "Valid to")) is { } to) {
                         panel.AssessmentLifetime("Certificate lifetime", from, to, generatedAt, lifetime => lifetime
                             .Caption(JoinText(ListItems(cert, "Subject alternative names").Take(3).DefaultIfEmpty(Fact(cert, "Certificate subject") ?? string.Empty).ToArray().Aggregate((a, b) => a + ", " + b),
-                                ServedIssuer(cert), JoinText(Fact(cert, "Key algorithm"), Fact(cert, "Key size"))))
+                                ServedIssuer(cert), LeafKey(cert) ?? JoinText(Fact(cert, "Key algorithm"), Fact(cert, "Key size"))))
                             .Link(Link(cert)));
                     }
                     if (cert != null) {
@@ -153,6 +156,13 @@ public static partial class AssessmentHtmlReport {
                             ProtocolChip(chips, cert, "Supports tls13", "TLS 1.3", legacy: false, Link(cert));
                             ProtocolChip(chips, cert, "Http2 supported", "HTTP/2", legacy: false, Link(cert));
                             ProtocolChip(chips, cert, "Http3 supported", "HTTP/3", legacy: false, Link(cert));
+                            PostQuantumChip(chips, cert, Link(cert));
+                        });
+                    }
+                    if (site != null && HasReadiness(site)) {
+                        panel.AssessmentChips(chips => {
+                            chips.Label("Key exchange");
+                            PostQuantumChip(chips, site, Link(site));
                         });
                     }
                     if (http != null) {
@@ -218,6 +228,22 @@ public static partial class AssessmentHtmlReport {
         else chips.Chip(on ? text : "no " + text, on ? Severity.Good : null, link);
     }
 
+    // Readiness, not a protocol defect: only a server that fails the hybrid ClientHello gets a warning colour.
+    private static void PostQuantumChip(AssessmentChipList chips, CheckAssessment cert, string? link) {
+        string? group = TlsNamedGroups.Label(Fact(cert, "Key exchange group"));
+        switch (Fact(cert, "Post-quantum status")) {
+            case nameof(PostQuantumKeyExchangeStatus.Supported):
+                chips.Chip("Post-quantum " + group, Severity.Good, link);
+                break;
+            case nameof(PostQuantumKeyExchangeStatus.NotSupported) when string.Equals(Fact(cert, "Fails a ClientHello offering X25519MLKEM768"), "Yes", StringComparison.OrdinalIgnoreCase):
+                chips.Chip("Fails post-quantum ClientHello", Severity.Elevated, link);
+                break;
+            case nameof(PostQuantumKeyExchangeStatus.NotSupported):
+                chips.Chip(group == null ? "no post-quantum" : "no post-quantum · " + group, null, link);
+                break;
+        }
+    }
+
     private static string? ServedIssuer(CheckAssessment cert) {
         string? issuer = Fact(cert, "Certificate issuer");
         if (issuer == null) return null;
@@ -238,6 +264,17 @@ public static partial class AssessmentHtmlReport {
 
     private static List<List<string>> TableRows(CheckAssessment check, string title)
         => check.Evidence.FirstOrDefault(e => string.Equals(e.Title, title, StringComparison.OrdinalIgnoreCase))?.Rows ?? new List<List<string>>();
+
+    private static bool HasReadiness(CheckAssessment? check) =>
+        check != null && Fact(check, "Post-quantum status") is nameof(PostQuantumKeyExchangeStatus.Supported) or nameof(PostQuantumKeyExchangeStatus.NotSupported);
+
+    // The leaf's key as the chain table describes it ("EC P-256", "RSA 2048"), so the card and the findings use one label.
+    private static string? LeafKey(CheckAssessment cert) {
+        CheckEvidence? chain = cert.Evidence.FirstOrDefault(static e => string.Equals(e.Title, "Chain certificates", StringComparison.OrdinalIgnoreCase));
+        int column = chain?.Columns.FindIndex(static c => string.Equals(c, "Key", StringComparison.OrdinalIgnoreCase)) ?? -1;
+        string? key = column < 0 || chain!.Rows.Count == 0 ? null : Cell(chain.Rows[0], column);
+        return string.IsNullOrWhiteSpace(key) ? null : key;
+    }
 
     private static string Cell(List<string> row, int index) => index < row.Count ? row[index] ?? string.Empty : string.Empty;
 

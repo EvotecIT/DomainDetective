@@ -50,6 +50,7 @@ public static class DomainAssessmentBuilder {
         var renewalSeries = new List<CertificateRenewalSeries>();
         bool renewalHistoryPartial = false;
         bool renewalEvaluated = false;
+        var postQuantum = new List<(string Domain, PostQuantumKeyExchange Result)>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -89,7 +90,12 @@ public static class DomainAssessmentBuilder {
                 firstSeen.Add(domain);
             }
             AddView(assessment, item, reader);
-            if (WebsiteCertificate(item) is { } certificate) websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
+            if (WebsiteCertificate(item) is { } certificate) {
+                websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
+            }
+            if (WebsiteReadiness(item) is { } readiness) {
+                postQuantum.Add((domain, readiness));
+            }
             // The view shows a compact row per series; the summary reads the full results from the analysis behind it.
             if (item is DomainDetective.Views.CtTimelineInfo { QuerySucceeded: true, Raw: { } analysis } timeline) {
                 renewalEvaluated = true;
@@ -121,6 +127,8 @@ public static class DomainAssessmentBuilder {
             report.RenewalCadence = CertificateRenewalSummary.Summarize(renewalSeries, report.GeneratedAtUtc);
             report.RenewalCadence.HistoryPartial = renewalHistoryPartial;
         }
+        PostQuantumReadinessSummary pq = PostQuantumReadinessSummary.Summarize(postQuantum);
+        report.PostQuantum = pq.Evaluated + pq.Unknown == 0 ? null : pq;
         return report;
     }
 
@@ -128,6 +136,15 @@ public static class DomainAssessmentBuilder {
     private static DomainDetective.Views.CertificateInfo? WebsiteCertificate(object item) => item switch {
         DomainDetective.Views.CertificateInfo certificate => certificate,
         DomainDetective.Views.WebsiteInfo website => website.Certificate,
+        _ => null
+    };
+
+    // A website view carries its own readiness result, also when it holds no nested certificate view.
+    private static PostQuantumKeyExchange? WebsiteReadiness(object item) => item switch {
+        DomainDetective.Views.CertificateInfo certificate => certificate.PostQuantumKeyExchange,
+        DomainDetective.Views.WebsiteInfo website when website.PostQuantumKeyExchange.Status != PostQuantumKeyExchangeStatus.NotEvaluated
+            => website.PostQuantumKeyExchange,
+        DomainDetective.Views.WebsiteInfo website => website.Certificate?.PostQuantumKeyExchange,
         _ => null
     };
 

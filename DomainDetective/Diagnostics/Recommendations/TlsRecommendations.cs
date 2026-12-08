@@ -184,5 +184,43 @@ internal sealed class TlsRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Medium,
             Verify = "Every certificate below the root reports a SHA-256 or stronger signature."
         };
+        map[TlsCodes.PostQuantumNotSupported] = new RecommendationAdvice {
+            Code = TlsCodes.PostQuantumNotSupported,
+            Title = "Post-quantum key exchange not negotiated",
+            Why = "Traffic recorded today could be decrypted later if a quantum computer breaks X25519 and ECDH. Current browsers offer the hybrid X25519MLKEM768 group, which keeps the classical exchange and adds ML-KEM.",
+            How = "Enable X25519MLKEM768 on the TLS endpoint: a TLS library that implements it (for example OpenSSL 3.5 or later), or a CDN or load balancer that offers it. It needs TLS 1.3.",
+            Links = new [] { "https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "post-quantum", "kex" },
+            Impact = "Readiness only: no client fails today.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "A ClientHello offering X25519MLKEM768 gets a ServerHello that selects it."
+        };
+
+        map[TlsCodes.PostQuantumHelloRejected] = new RecommendationAdvice {
+            Code = TlsCodes.PostQuantumHelloRejected,
+            Title = "Server fails a ClientHello that offers post-quantum key exchange",
+            Why = "A ClientHello with an X25519MLKEM768 key share is over 1,200 bytes and usually spans two TCP segments. Some servers, load balancers and firewalls fail it, so clients that offer the group by default cannot connect.",
+            How = "Update the TLS endpoint or the device in front of it so it accepts the larger ClientHello and ignores groups it does not support, or enable X25519MLKEM768.",
+            Links = new [] { "https://tldr.fail/" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "post-quantum", "compatibility" },
+            Impact = "Browsers that offer X25519MLKEM768 may fail to connect.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "A ClientHello offering X25519MLKEM768 gets a ServerHello or HelloRetryRequest."
+        };
+
+        // Positive signal (informational)
+        map[TlsCodes.PostQuantumSupported] = new RecommendationAdvice {
+            Code = TlsCodes.PostQuantumSupported,
+            Title = "Post-quantum key exchange negotiated",
+            Why = "The hybrid X25519MLKEM768 exchange protects session keys against later decryption by a quantum computer while keeping classical security.",
+            How = "Keep X25519MLKEM768 enabled when upgrading the TLS endpoint.",
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "post-quantum", "kex" },
+            Impact = "Session keys are protected against harvest-now, decrypt-later attacks.",
+            Effort = RecommendationEffort.Low,
+            Verify = "A ClientHello offering X25519MLKEM768 gets a ServerHello that selects it."
+        };
     }
 }

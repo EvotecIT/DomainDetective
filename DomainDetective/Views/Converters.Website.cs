@@ -37,6 +37,7 @@ public static partial class Converters
             CertificateGrade = cert?.Grade ?? GradeLevel.Unknown,
             ChromeP256Verdict = cert?.ChromeP256Verdict ?? ChromeP256Verdict.NotEvaluated,
             ChromeP256Ca = cert?.ChromeP256Ca,
+            PostQuantumKeyExchange = cert?.PostQuantumKeyExchange ?? PostQuantumKeyExchange.NotEvaluated,
             HttpGrade = http?.Grade ?? GradeLevel.Unknown,
             HstsPresent = hsts,
             MixedContentDetected = mixed,
@@ -71,6 +72,8 @@ public class WebsiteInfo
     public ChromeP256Verdict ChromeP256Verdict { get; set; }
     /// <summary>When affected: the P-256 CA certificate nearest the leaf, with its key, SHA-1 thumbprint and expiry.</summary>
     public ChromeP256CaInfo? ChromeP256Ca { get; set; }
+    /// <summary>Post-quantum readiness of the HTTPS endpoint: whether it negotiates X25519MLKEM768 and which TLS versions it accepts. Information only.</summary>
+    public PostQuantumKeyExchange PostQuantumKeyExchange { get; set; } = PostQuantumKeyExchange.NotEvaluated;
     /// <summary>Gets or sets the http grade value.</summary>
     public GradeLevel HttpGrade { get; set; }
     /// <summary>Gets or sets the hsts present value.</summary>

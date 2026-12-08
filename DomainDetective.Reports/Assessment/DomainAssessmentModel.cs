@@ -36,6 +36,8 @@ public sealed class DomainAssessmentReport {
 
     /// <summary>Certificate series across the report by how they are renewed; null without certificate transparency results.</summary>
     public CertificateRenewalSummary? RenewalCadence { get; set; }
+    /// <summary>Post-quantum key exchange readiness of the website endpoints; null when none was probed.</summary>
+    public PostQuantumReadinessSummary? PostQuantum { get; set; }
 }
 
 /// <summary>One domain and the checks that ran for it.</summary>

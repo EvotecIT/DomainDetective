@@ -44,6 +44,7 @@ internal static partial class CommandUtilities {
         if (outputJson) { return failure == null ? 0 : 1; }
         WriteChromeP256Summary(runs);
         WriteRenewalCadenceSummary(runs);
+        WritePostQuantumSummary(runs);
         failure?.Throw();
         return 0;
     }

@@ -75,6 +75,4 @@ internal static partial class CommandUtilities {
     }
 
     private static string SeriesCount(int count) => count == 1 ? "1 series" : N(count) + " series";
-
-    private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }
