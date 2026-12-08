@@ -406,7 +406,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             Target = subject,
             // The lifetime schedule is explained once with the renewal summary; the finding names the series and the next step.
             Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static item => item.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. " +
-                ReplacementStep(CertificateLifetimeSchedule.ForReplacements(summary.ManualSeries) ?? summary.CurrentStep, now)
+                ReplacementStep(CertificateLifetimeSchedule.ForReplacements(summary.ManualSeries, now) ?? summary.CurrentStep, now)
         };
     }
 

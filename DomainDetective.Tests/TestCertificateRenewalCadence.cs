@@ -109,12 +109,44 @@ public class TestCertificateRenewalCadence
     }
 
     [Fact]
+    public void Analyze_CertificatesIssuedDaysApart_KeepTheirOwnValidity()
+    {
+        // Each renewal is two 200-day certificates issued two days apart: still a 200-day certificate, not 202.
+        var history = Series(195, 200, 3).SelectMany(static entry => new[] { entry, (entry.IssuedDaysAgo + 2, entry.ValidityDays) });
+        var series = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "O=Example CA", history), Now));
+
+        Assert.Equal((3, 200.0), (series.RenewalCount, series.LastValidityDays));
+    }
+
+    [Fact]
+    public void Guidance_LimitAlreadyShorterToday_SaysNowAndNamesTodaysLimit()
+    {
+        // A 397-day certificate issued before 2026-03-15 and still valid: today's 200-day limit already applies to its replacement.
+        var longLived = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "O=DigiCert Inc", Series(365, 397, 4).Select(static e => (e.IssuedDaysAgo + 270, e.ValidityDays))), Now));
+        Assert.StartsWith("Automate these renewals now:", CertificateRenewalSummary.Summarize(new[] { longLived }, Now).OwnerAction, StringComparison.Ordinal);
+
+        // Checked on 2027-04-01, a series whose certificate expired on 2027-03-10 is replaced under today's 100-day limit.
+        var april = new DateTimeOffset(2027, 4, 1, 0, 0, 0, TimeSpan.Zero);
+        var lapsed = new CertificateRenewalSeries { NextExpiryUtc = new DateTimeOffset(2027, 3, 10, 0, 0, 0, TimeSpan.Zero) };
+        Assert.Equal(100, CertificateLifetimeSchedule.ForReplacements(new[] { lapsed }, april)!.MaximumValidityDays);
+    }
+
+    [Fact]
+    public void View_SeriesUnderADomain_UsesTheDomainAsSubject()
+    {
+        var series = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "O=Example CA", Series(60, 90, 6), "example.com"), Now));
+
+        Assert.Equal("example.com", DomainDetective.Views.CertificateRenewalInfo.From(series).Subject);
+    }
+
+    [Fact]
     public void Summarize_IssuerAsDisplayNameOrDistinguishedName_GroupsOnce()
     {
         var series = CertificateRenewalCadenceAnalyzer.Analyze(
             Issuances("a.example.com", "C=BE, O=GlobalSign nv-sa, CN=GlobalSign GCC R3 DV TLS CA 2020", Series(365, 397, 4))
                 .Concat(Issuances("b.example.com", "GlobalSign nv-sa", Series(365, 397, 4)))
-                .Concat(Issuances("c.example.com", "CN=GlobalSign nv-sa", Series(365, 397, 4))), Now);
+                .Concat(Issuances("c.example.com", "CN=GlobalSign nv-sa", Series(365, 397, 4)))
+                .Concat(Issuances("d.example.com", "CN=\"GlobalSign nv-sa\"", Series(365, 397, 4))), Now);
 
         Assert.Equal("GlobalSign", Assert.Single(CertificateRenewalSummary.Summarize(series, Now).ByIssuer).Name);
     }

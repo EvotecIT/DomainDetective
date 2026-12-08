@@ -31,7 +31,8 @@ public class TestAssessmentRenewalCadence {
         Assert.Contains("2 series renewed by hand · needs at least 4 renewals a year each from 2027-03-15 (100-day limit)", html);
         Assert.Contains("www.contoso.example · every 365 days", html);
         Assert.Contains("expires 2027-12-30", html);
-        Assert.Contains("Automate these renewals before 2027-03-15", html);
+        // 397-day certificates already need a 200-day replacement, so there is no later deadline.
+        Assert.Contains("Automate these renewals now", html);
         // Each domain's CT card lists its series as compact rows.
         Assert.Contains("Renewed every 60 days, 30 days before expiry", html);
 

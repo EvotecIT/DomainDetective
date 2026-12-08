@@ -101,8 +101,9 @@ public sealed class CertificateRenewalSummary {
             ByIssuer = Group(manual, static s => s.Issuer.Length == 0 ? "Unknown issuer" : s.Issuer),
             ByDomain = Group(manual, static s => s.Domain ?? "Unknown domain"),
             Impact = CertificateLifetimeSchedule.Impact(nowUtc),
-            OwnerAction = CertificateLifetimeSchedule.OwnerAction(nowUtc, manual.Any(s => s.NextRenewalUnderShorterLimit
-                && CertificateLifetimeSchedule.At(s.NextExpiryUtc!.Value).EffectiveUtc <= nowUtc.UtcDateTime))
+            // "Now" when today's limit is already shorter than a manual certificate it has to replace.
+            OwnerAction = CertificateLifetimeSchedule.OwnerAction(nowUtc, manual.Any(s => s.LastValidityDays is { } validity
+                && CertificateLifetimeSchedule.At(nowUtc).MaximumValidityDays < Math.Round(validity)))
         };
     }
 

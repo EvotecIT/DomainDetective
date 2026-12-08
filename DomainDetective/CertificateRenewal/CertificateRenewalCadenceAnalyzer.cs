@@ -173,9 +173,14 @@ public static class CertificateRenewalCadenceAnalyzer {
         public DateTimeOffset? NotAfterUtc { get; private set; }
         public string Issuer { get; private set; } = string.Empty;
 
-        public double? ValidityDays => NotAfterUtc.HasValue ? (NotAfterUtc.Value - IssuedUtc).TotalDays : null;
+        // The longest single certificate in the renewal, not the span from the first issuance to the last expiry.
+        public double? ValidityDays { get; private set; }
 
         public void Add(CertificateIssuance issuance) {
+            if (issuance.NotAfterUtc.HasValue && issuance.IssuedUtc.HasValue) {
+                double validity = (issuance.NotAfterUtc.Value - issuance.IssuedUtc.Value).TotalDays;
+                if (!ValidityDays.HasValue || validity > ValidityDays.Value) ValidityDays = validity;
+            }
             if (issuance.NotAfterUtc.HasValue && (!NotAfterUtc.HasValue || issuance.NotAfterUtc.Value > NotAfterUtc.Value)) {
                 NotAfterUtc = issuance.NotAfterUtc;
             }

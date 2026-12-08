@@ -76,13 +76,14 @@ public static class CertificateLifetimeSchedule {
         => Steps.FirstOrDefault(step => step.EffectiveUtc > whenUtc.UtcDateTime);
 
     /// <summary>
-    /// The limit the replacements of these certificates fall under: the step in effect when the last of them expires.
-    /// Null when none has an expiry.
+    /// The limit the replacements of these certificates fall under: the step in effect when the last of them expires,
+    /// or at <paramref name="whenUtc"/> when that is later. Null when none has an expiry.
     /// </summary>
     /// <param name="series">Series whose current certificates will be replaced.</param>
-    public static CertificateLifetimeStep? ForReplacements(IEnumerable<CertificateRenewalSeries> series) {
+    /// <param name="whenUtc">The analysis date.</param>
+    public static CertificateLifetimeStep? ForReplacements(IEnumerable<CertificateRenewalSeries> series, DateTimeOffset whenUtc) {
         DateTimeOffset? last = series.Where(static s => s.NextExpiryUtc.HasValue).Select(static s => s.NextExpiryUtc).Max();
-        return last.HasValue ? At(last.Value) : null;
+        return last.HasValue ? At(last.Value > whenUtc ? last.Value : whenUtc) : null;
     }
 
     /// <summary>

@@ -193,7 +193,7 @@ public static class DomainRiskProfileEvaluator {
         foreach (string part in issuer.Split(',')) {
             string trimmed = part.Trim();
             if (trimmed.StartsWith("O=", StringComparison.OrdinalIgnoreCase)) return TrimCompanySuffix(trimmed.Substring(2).Trim().Trim('"'));
-            if (trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase)) common = trimmed.Substring(3).Trim();
+            if (trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase)) common = trimmed.Substring(3).Trim().Trim('"');
         }
         // A common name or display name ("GlobalSign nv-sa") groups with the same organisation read from O=.
         return TrimCompanySuffix(common ?? issuer.Trim());

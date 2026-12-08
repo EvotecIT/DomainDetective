@@ -6,6 +6,8 @@ namespace DomainDetective.Views;
 public sealed class CertificateRenewalInfo {
     /// <summary>The name the certificates are issued for.</summary>
     public string Name { get; set; } = string.Empty;
+    /// <summary>The domain the series was found under, the same as <see cref="Domain"/>; null when issuances name no domain.</summary>
+    public string? Subject { get; set; }
     /// <summary>The domain it was found under.</summary>
     public string? Domain { get; set; }
     /// <summary>How the series is renewed: Automated, Manual, Irregular or InsufficientHistory.</summary>
@@ -38,6 +40,7 @@ public sealed class CertificateRenewalInfo {
         if (series == null) throw new ArgumentNullException(nameof(series));
         return new CertificateRenewalInfo {
             Name = series.Name,
+            Subject = series.Domain,
             Domain = series.Domain,
             Verdict = series.Cadence,
             Cadence = series.CadenceText,
