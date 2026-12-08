@@ -47,7 +47,7 @@ public static class CertificateChainKeyInspector {
         if (chain == null || chain.Count < 2) return null;
         X509Certificate2 root = chain[chain.Count - 1];
         if (!IsSelfIssued(root)) return null;
-        return HasEmbeddedScts(chain[0]) && IsInSystemRootStore(root);
+        return HasEmbeddedScts(chain[0]) && IsInSystemTrustStore(root);
     }
 
     /// <summary>
@@ -123,15 +123,26 @@ public static class CertificateChainKeyInspector {
     private static bool HasEmbeddedScts(X509Certificate2 certificate) =>
         certificate.Extensions.Cast<System.Security.Cryptography.X509Certificates.X509Extension>().Any(extension => extension.Oid?.Value == EmbeddedSctOid);
 
-    private static bool IsInSystemRootStore(X509Certificate2 root) {
-        foreach (StoreLocation location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine }) {
+    /// <summary>
+    /// Whether a self-signed root is in the system trust store: the trusted root stores of the current user and the
+    /// machine, and on Windows also the third-party root store that root auto-update fills.
+    /// </summary>
+    /// <param name="root">Root certificate.</param>
+    public static bool IsInSystemTrustStore(X509Certificate2 root) {
+        if (root == null) throw new ArgumentNullException(nameof(root));
+        if (!IsSelfIssued(root)) return false;
+        foreach ((StoreName name, StoreLocation location) in new[] {
+            (StoreName.Root, StoreLocation.CurrentUser),
+            (StoreName.Root, StoreLocation.LocalMachine),
+            (StoreName.AuthRoot, StoreLocation.LocalMachine)
+        }) {
             try {
-                using var store = new X509Store(StoreName.Root, location);
+                using var store = new X509Store(name, location);
                 store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
                 if (store.Certificates.Find(X509FindType.FindByThumbprint, root.Thumbprint, false).Count > 0) {
                     return true;
                 }
-            } catch (System.Security.Cryptography.CryptographicException) {
+            } catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or PlatformNotSupportedException) {
                 // A store that cannot be opened on this platform holds no evidence.
             }
         }
