@@ -32,8 +32,6 @@ public sealed class CertificateRenewalInfo {
     public CertificateLifetimeStep? NextStep { get; set; }
     /// <summary>Renewals a year the series needs at the next step.</summary>
     public int RenewalsPerYearAtNextStep { get; set; }
-    /// <summary>The engine result.</summary>
-    public CertificateRenewalSeries Raw { get; set; } = null!;
 
     /// <summary>Describes one series.</summary>
     public static CertificateRenewalInfo From(CertificateRenewalSeries series) {
@@ -52,8 +50,7 @@ public sealed class CertificateRenewalInfo {
             LapsedRenewals = series.LapsedRenewals,
             Renewals = series.RenewalCount,
             NextStep = series.NextStep,
-            RenewalsPerYearAtNextStep = series.RenewalsPerYearAtNextStep,
-            Raw = series
+            RenewalsPerYearAtNextStep = series.RenewalsPerYearAtNextStep
         };
     }
 }

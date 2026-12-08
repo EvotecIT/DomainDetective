@@ -364,18 +364,9 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             });
         }
 
-        int manualSeries = RenewalSeries.Count(static series => series.Cadence == CertificateRenewalCadence.Manual);
-        if (manualSeries > 0)
+        if (ManualRenewalAssessment(RenewalSeries, Subject, now) is { } manualRenewal)
         {
-            var summary = CertificateRenewalSummary.Summarize(RenewalSeries, now);
-            Assessments.Add(new Assessment
-            {
-                Severity = AssessmentSeverity.Warning,
-                Category = "CT Timeline",
-                Code = CtTimelineCodes.ManualRenewal,
-                Target = Subject,
-                Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static series => series.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. {summary.Impact}"
-            });
+            Assessments.Add(manualRenewal);
         }
 
         const int issuanceVelocityThreshold7d = 25;
@@ -390,6 +381,31 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
                 Message = $"High certificate issuance volume in last 7 days: {IssuedLast7Days}."
             });
         }
+    }
+
+    /// <summary>
+    /// The finding for series renewed by hand, or null when there are none. A warning when the next certificate of some
+    /// such series must already be shorter-lived; otherwise there is still one renewal at today's limit, and it is
+    /// reported for information.
+    /// </summary>
+    internal static Assessment? ManualRenewalAssessment(IReadOnlyList<CertificateRenewalSeries> series, string? subject, DateTimeOffset now)
+    {
+        int manualSeries = series.Count(static item => item.Cadence == CertificateRenewalCadence.Manual);
+        if (manualSeries == 0)
+        {
+            return null;
+        }
+
+        var summary = CertificateRenewalSummary.Summarize(series, now);
+        bool shorterNext = series.Any(static item => item.Cadence == CertificateRenewalCadence.Manual && item.NextRenewalUnderShorterLimit);
+        return new Assessment
+        {
+            Severity = shorterNext ? AssessmentSeverity.Warning : AssessmentSeverity.Info,
+            Category = "CT Timeline",
+            Code = CtTimelineCodes.ManualRenewal,
+            Target = subject,
+            Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static item => item.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. {summary.Impact}"
+        };
     }
 
     private void Reset()

@@ -34,6 +34,27 @@ public class TestAssessmentRenewalCadence {
         Assert.Contains("Automate these renewals before 2027-03-15", html);
         // Each domain's CT card lists its series as compact rows.
         Assert.Contains("Renewed every 60 days, 30 days before expiry", html);
+
+        // A yearly certificate renewed by hand next lands under the 100-day limit, so it needs attention next to the
+        // other certificate checks; the domain without one still passes.
+        CheckAssessment contoso = CtCheck(report, "contoso.example");
+        Assert.Equal((CheckOutcome.Warning, AnalysisArea.Web), (contoso.Outcome, contoso.Area));
+        Assert.Equal(CheckOutcome.Info, CtCheck(report, "tailspin.example").Outcome);
+        Assert.Equal("2 of 3 domains have warnings only and 1 passes every check.", AssessmentReportWording.ReportVerdict(report, 0, 2));
+        Assert.Contains(contoso, AssessmentReportWording.FixOrder(report.Domains.SelectMany(static d => d.Checks)));
+    }
+
+    [Fact]
+    public void Build_ManualSeriesExpiringBeforeTheNextStep_IsReportedForInformation() {
+        // Renewed after each 90-day certificate lapsed: by hand, but the current one expires before 2027-03-15.
+        object[] views = { Timeline("contoso.example", Series("www.contoso.example", "contoso.example", "O=Let's Encrypt", 97, 90, 5)) };
+
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(views, new DomainAssessmentOptions { GeneratedAtUtc = Now });
+
+        CheckAssessment check = CtCheck(report, "contoso.example");
+        Assert.Equal(CertificateRenewalCadence.Manual, Assert.Single(report.RenewalCadence!.ManualSeries).Cadence);
+        Assert.Equal(AssessmentSeverity.Info, Assert.Single(check.Findings, static f => f.Code == "CTTL.ManualRenewal").Severity);
+        Assert.Equal(CheckOutcome.Info, check.Outcome);
     }
 
     [Fact]
@@ -53,11 +74,15 @@ public class TestAssessmentRenewalCadence {
         var analysis = new CertificateTransparencyTimelineAnalysis {
             RenewalSeries = CertificateRenewalCadenceAnalyzer.Analyze(series.SelectMany(static s => s), Now)
         };
+        if (CertificateTransparencyTimelineAnalysis.ManualRenewalAssessment(analysis.RenewalSeries, domain, Now) is { } manual) analysis.Assessments.Add(manual);
         CtTimelineInfo view = Converters.Convert(analysis);
         view.Subject = domain;
         view.QuerySucceeded = true;
         return view;
     }
+
+    private static CheckAssessment CtCheck(DomainAssessmentReport report, string domain)
+        => report.Domains.Single(d => d.Domain == domain).Checks.Single(static c => c.Check == HealthCheckType.CTTIMELINE);
 
     private static IEnumerable<CertificateIssuance> Series(string name, string domain, string issuer, int intervalDays, int validityDays, int count)
         => Enumerable.Range(0, count).Select(index => new CertificateIssuance {

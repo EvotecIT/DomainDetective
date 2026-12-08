@@ -16,6 +16,7 @@ public static partial class AssessmentHtmlReport {
     // Tones map to the shell's status colours: good green, warn amber, bad red, neutral grey for missing evidence.
     private const string DesignCss = """
 .dd-tone-good{--dd-tone:var(--hfx-color-status-good-solid)}
+.hfx-as .hfx-as-finding .hfx-as-tag>b{font-family:inherit;font-weight:400;color:var(--hfx-color-text-muted)}
 .dd-tone-warn{--dd-tone:var(--hfx-color-status-warn-solid)}
 .dd-tone-bad{--dd-tone:var(--hfx-color-status-bad-solid)}
 .dd-tone-neutral{--dd-tone:var(--hfx-color-status-neutral-solid)}

@@ -69,13 +69,14 @@ public static partial class Converters
             case HealthCheckType.SITEMAP:
             case HealthCheckType.ROBOTS:
             case HealthCheckType.HPKP:
+            case HealthCheckType.CTTIMELINE:
                 return AnalysisArea.Web;
 
             case HealthCheckType.IDENTITYPROVIDER:
             case HealthCheckType.MICROSOFT365:
                 return AnalysisArea.Identity;
 
-            // Registration, reputation, certificate history and hosting: the risk profile's evidence.
+            // Registration, reputation and hosting: the risk profile's evidence.
             case HealthCheckType.RDAP:
             case HealthCheckType.WHOIS:
             case HealthCheckType.CONTACT:
@@ -83,7 +84,6 @@ public static partial class Converters
             case HealthCheckType.THREATINTEL:
             case HealthCheckType.THREATFEED:
             case HealthCheckType.TYPOSQUATTING:
-            case HealthCheckType.CTTIMELINE:
             case HealthCheckType.IPNEIGHBOR:
             case HealthCheckType.IPENRICHMENT:
                 return AnalysisArea.Reputation;

@@ -72,6 +72,12 @@ public sealed class CertificateRenewalSeries {
     /// <summary>Renewals a year the series needs at the next lifetime step, or at the current one once the schedule is complete.</summary>
     public int RenewalsPerYearAtNextStep { get; set; }
 
+    /// <summary>
+    /// Whether the certificate that replaces the current one must already be shorter-lived: the next lifetime step takes
+    /// effect before the current certificate expires, or the schedule has reached its final step.
+    /// </summary>
+    public bool NextRenewalUnderShorterLimit => NextStep == null || NextExpiryUtc is { } expiry && NextStep.EffectiveUtc < expiry.UtcDateTime;
+
     /// <summary>The cadence as people read it, such as "every 364 days" or "every 60 days".</summary>
     public string CadenceText => MedianIntervalDays.HasValue
         ? "every " + Math.Round(MedianIntervalDays.Value).ToString("N0", CultureInfo.InvariantCulture) + " days"

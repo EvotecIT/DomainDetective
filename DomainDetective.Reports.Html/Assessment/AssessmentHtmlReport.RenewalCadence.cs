@@ -33,7 +33,7 @@ public static partial class AssessmentHtmlReport {
                         // Soonest expiry first; past the cap the rest are counted so one large issuer does not bury the others.
                         foreach (CertificateRenewalSeries series in group.Series.OrderBy(static s => s.NextExpiryUtc ?? System.DateTimeOffset.MaxValue).Take(RenewalNamesPerIssuer)) {
                             DomainAssessment? target = report.Domains.FirstOrDefault(d => string.Equals(d.Domain, series.Domain, System.StringComparison.OrdinalIgnoreCase));
-                            // The name and cadence in the body font; the value slot is monospace and short, so it holds only the date.
+                            // The name and cadence, then the expiry date muted in the same font (see DesignCss).
                             finding.Scope(series.Name + " · " + series.CadenceText, Expiry(series), target == null ? null : ids.Domain(target));
                         }
                         if (group.Series.Count > RenewalNamesPerIssuer) {
