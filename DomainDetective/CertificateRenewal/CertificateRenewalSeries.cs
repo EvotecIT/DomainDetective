@@ -73,10 +73,11 @@ public sealed class CertificateRenewalSeries {
     public int RenewalsPerYearAtNextStep { get; set; }
 
     /// <summary>
-    /// Whether the certificate that replaces the current one must already be shorter-lived: the next lifetime step takes
-    /// effect before the current certificate expires, or the schedule has reached its final step.
+    /// Whether the certificate that replaces the current one must be shorter-lived than it: the limit in effect when the
+    /// current certificate expires is below its validity, whether that step takes effect before the expiry or already has.
     /// </summary>
-    public bool NextRenewalUnderShorterLimit => NextStep == null || NextExpiryUtc is { } expiry && NextStep.EffectiveUtc < expiry.UtcDateTime;
+    public bool NextRenewalUnderShorterLimit => NextExpiryUtc is { } expiry && LastValidityDays is { } validity
+        && CertificateLifetimeSchedule.At(expiry).MaximumValidityDays < Math.Round(validity);
 
     /// <summary>The cadence as people read it, such as "every 364 days" or "every 60 days".</summary>
     public string CadenceText => MedianIntervalDays.HasValue

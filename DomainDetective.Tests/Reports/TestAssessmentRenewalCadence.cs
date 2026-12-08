@@ -50,6 +50,17 @@ public class TestAssessmentRenewalCadence {
     }
 
     [Fact]
+    public void Json_RoundTrip_KeepsTheRenewalSummary() {
+        object[] views = { Timeline("contoso.example", Series("www.contoso.example", "contoso.example", "O=DigiCert Inc", 365, 397, 4)) };
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(views, new DomainAssessmentOptions { GeneratedAtUtc = Now });
+
+        CertificateRenewalSummary copy = DomainAssessmentJson.Deserialize(DomainAssessmentJson.Serialize(report))!.RenewalCadence!;
+
+        Assert.Equal((1, 1, "DigiCert", 100), (copy.Total, copy.Manual, Assert.Single(copy.ByIssuer).Name, copy.NextStep!.MaximumValidityDays));
+        Assert.Equal(report.RenewalCadence!.Headline, copy.Headline);
+    }
+
+    [Fact]
     public void Build_ManualSeriesExpiringBeforeTheNextStep_IsReportedForInformation() {
         // Renewed after each 90-day certificate lapsed: by hand, but the current one expires before 2027-03-15.
         object[] views = { Timeline("contoso.example", Series("www.contoso.example", "contoso.example", "O=Let's Encrypt", 97, 90, 5)) };

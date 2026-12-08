@@ -37,13 +37,16 @@ public static partial class AssessmentHtmlReport {
                             finding.Scope(series.Name + " · " + series.CadenceText, Expiry(series), target == null ? null : ids.Domain(target));
                         }
                         if (group.Series.Count > RenewalNamesPerIssuer) {
-                            finding.Scope($"and {N(group.Series.Count - RenewalNamesPerIssuer)} more, listed under each domain");
+                            finding.Scope($"and {N(group.Series.Count - RenewalNamesPerIssuer)} more");
                         }
                     });
                 }
             });
         });
-        if (renewal.Manual == 0) return;
+        if (renewal.Manual == 0) {
+            if (renewal.HistoryPartial) section.ReportPanel(panel => panel.Settings(s => s.Muted()).Text(PartialHistoryNote));
+            return;
+        }
         // The flush panel above has no padding for loose text, so the domain line and the history note go here.
         section.ReportPanel(panel => {
             panel.Title("What to do").TitleIcon(TablerIconType.Bulb).Settings(s => s.Muted()).Text(renewal.OwnerAction);
@@ -51,12 +54,14 @@ public static partial class AssessmentHtmlReport {
                 panel.Text("Renewed by hand per domain: " + CertificateRenewalSummary.DomainLine(renewal.ByDomain, RenewalNamesPerIssuer));
             }
             if (renewal.HistoryPartial) {
-                panel.Text("Some certificate transparency answers were capped or partial, so a few series may show fewer renewals than they had.");
+                panel.Text(PartialHistoryNote);
             }
         });
     }
 
     private const int RenewalNamesPerIssuer = 10;
+
+    private const string PartialHistoryNote = "Some certificate transparency answers were capped or partial, so a few series may show fewer renewals than they had.";
 
     private static string? Expiry(CertificateRenewalSeries series)
         => series.NextExpiryUtc.HasValue ? "expires " + series.NextExpiryUtc.Value.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;

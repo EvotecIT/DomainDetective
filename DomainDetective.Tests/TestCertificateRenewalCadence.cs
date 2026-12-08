@@ -87,6 +87,33 @@ public class TestCertificateRenewalCadence
     }
 
     [Fact]
+    public void Analyze_ShorterReplacement_ReportsTheNewestExpiryAndWhetherTheNextMustBeShorter()
+    {
+        // A 397-day certificate replaced after 60 days by a 90-day one: the older one outlasts the newest.
+        var series = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "C=US, O=DigiCert Inc, CN=CA", new[] { (40, 90), (100, 397) }), Now));
+        Assert.Equal(Now.AddDays(50), series.NextExpiryUtc);
+        // 90 days fits every limit until 2029, so the next certificate need not be shorter.
+        Assert.False(series.NextRenewalUnderShorterLimit);
+
+        // A 200-day certificate expiring in June 2027, checked after the 100-day limit took effect: the next step is
+        // 2029, but its replacement is already limited to 100 days.
+        var yearly = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "C=US, O=DigiCert Inc, CN=CA", new[] { (10, 200) }),
+            new DateTimeOffset(2027, 4, 1, 0, 0, 0, TimeSpan.Zero)));
+        Assert.Equal(2029, yearly.NextStep!.EffectiveUtc.Year);
+        Assert.True(yearly.NextRenewalUnderShorterLimit);
+    }
+
+    [Fact]
+    public void Summarize_IssuerAsDisplayNameOrDistinguishedName_GroupsOnce()
+    {
+        var series = CertificateRenewalCadenceAnalyzer.Analyze(
+            Issuances("a.example.com", "C=BE, O=GlobalSign nv-sa, CN=GlobalSign GCC R3 DV TLS CA 2020", Series(365, 397, 4))
+                .Concat(Issuances("b.example.com", "GlobalSign nv-sa", Series(365, 397, 4))), Now);
+
+        Assert.Equal("GlobalSign", Assert.Single(CertificateRenewalSummary.Summarize(series, Now).ByIssuer).Name);
+    }
+
+    [Fact]
     public void Analyze_StricterOptions_ChangeTheVerdict()
     {
         var history = Issuances("app.example.com", "O=Example CA", Series(120, 200, 4));

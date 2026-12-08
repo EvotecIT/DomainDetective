@@ -11,10 +11,10 @@ namespace DomainDetective;
 /// </summary>
 public sealed class CertificateRenewalSummary {
     /// <summary>Every series in use, manual ones first.</summary>
-    public IReadOnlyList<CertificateRenewalSeries> Series { get; private set; } = Array.Empty<CertificateRenewalSeries>();
+    public IReadOnlyList<CertificateRenewalSeries> Series { get; set; } = Array.Empty<CertificateRenewalSeries>();
 
     /// <summary>Series renewed by hand.</summary>
-    public IReadOnlyList<CertificateRenewalSeries> ManualSeries { get; private set; } = Array.Empty<CertificateRenewalSeries>();
+    public IReadOnlyList<CertificateRenewalSeries> ManualSeries { get; set; } = Array.Empty<CertificateRenewalSeries>();
 
     /// <summary>Series in use.</summary>
     public int Total => Series.Count;
@@ -23,34 +23,34 @@ public sealed class CertificateRenewalSummary {
     public int Manual => ManualSeries.Count;
 
     /// <summary>Series renewed automatically.</summary>
-    public int Automated { get; private set; }
+    public int Automated { get; set; }
 
     /// <summary>Series renewed too unevenly to classify.</summary>
-    public int Irregular { get; private set; }
+    public int Irregular { get; set; }
 
     /// <summary>Series with too little history to classify.</summary>
-    public int InsufficientHistory { get; private set; }
+    public int InsufficientHistory { get; set; }
 
     /// <summary>Domains with at least one series.</summary>
-    public int Domains { get; private set; }
+    public int Domains { get; set; }
 
     /// <summary>The next lifetime step after the analysis date, or null once the schedule is complete.</summary>
-    public CertificateLifetimeStep? NextStep { get; private set; }
+    public CertificateLifetimeStep? NextStep { get; set; }
 
     /// <summary>The step in effect at the analysis date.</summary>
-    public CertificateLifetimeStep CurrentStep { get; private set; } = CertificateLifetimeSchedule.Steps[0];
+    public CertificateLifetimeStep CurrentStep { get; set; } = CertificateLifetimeSchedule.Steps[0];
 
     /// <summary>Manual series by issuer organisation, largest group first.</summary>
-    public IReadOnlyList<CertificateRenewalGroup> ByIssuer { get; private set; } = Array.Empty<CertificateRenewalGroup>();
+    public IReadOnlyList<CertificateRenewalGroup> ByIssuer { get; set; } = Array.Empty<CertificateRenewalGroup>();
 
     /// <summary>Manual series by domain, largest group first.</summary>
-    public IReadOnlyList<CertificateRenewalGroup> ByDomain { get; private set; } = Array.Empty<CertificateRenewalGroup>();
+    public IReadOnlyList<CertificateRenewalGroup> ByDomain { get; set; } = Array.Empty<CertificateRenewalGroup>();
 
     /// <summary>What the lifetime schedule means for hand renewals, from the analysis date.</summary>
-    public string Impact { get; private set; } = string.Empty;
+    public string Impact { get; set; } = string.Empty;
 
     /// <summary>What to do about the manual series.</summary>
-    public string OwnerAction { get; private set; } = string.Empty;
+    public string OwnerAction { get; set; } = string.Empty;
 
     /// <summary>True when some domain's CT history was capped or partial, so a series may have more renewals than shown.</summary>
     public bool HistoryPartial { get; set; }

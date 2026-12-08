@@ -47,7 +47,8 @@ public static class CertificateRenewalCadenceAnalyzer {
     private static CertificateRenewalSeries? AnalyzeSeries(List<CertificateIssuance> issuances, DateTimeOffset nowUtc, CertificateRenewalCadenceOptions options) {
         List<Renewal> renewals = GroupRenewals(issuances, options.SameRenewalWindowDays);
         Renewal newest = renewals[renewals.Count - 1];
-        DateTimeOffset? newestExpiry = renewals.Where(static r => r.NotAfterUtc.HasValue).Select(static r => r.NotAfterUtc).Max();
+        // The newest certificate's expiry, even when an older, longer-lived one would outlast it.
+        DateTimeOffset? newestExpiry = newest.NotAfterUtc ?? renewals.Where(static r => r.NotAfterUtc.HasValue).Select(static r => r.NotAfterUtc).Max();
         if (newestExpiry.HasValue && (nowUtc - newestExpiry.Value).TotalDays > options.RetiredAfterDays) {
             return null;
         }
