@@ -48,7 +48,8 @@ internal sealed class DomainAssessmentViewReader {
         _highlights = Find("Highlights");
         _errorCount = Find("ErrorCount") is { } errors && errors.PropertyType == typeof(int) ? errors : null;
         _warningCount = Find("WarningCount") is { } warnings && warnings.PropertyType == typeof(int) ? warnings : null;
-        _other = properties.Where(static p => !Conventional.Contains(p.Name)).ToArray();
+        // A nested object that is not a view (no Subject) keeps members such as Status and Summary as facts.
+        _other = _subject == null ? properties : properties.Where(static p => !Conventional.Contains(p.Name)).ToArray();
     }
 
     public Type Type { get; }
@@ -238,7 +239,20 @@ internal sealed class DomainAssessmentViewReader {
         ["HttpInfo.MixedContentDetected"] = ("HTTP text hint", null),
         // The bytes captured, which can be fewer than the body; whether it was cut short only means something once captured.
         ["HttpInfo.BodyLength"] = ("Captured body (bytes)", null),
-        ["HttpInfo.BodyTruncated"] = ("Body truncated", "BodyLength")
+        ["HttpInfo.BodyTruncated"] = ("Body truncated", "BodyLength"),
+        // The one-line answer leads the post-quantum facts; the rest keep their humanized names.
+        ["PostQuantumKeyExchange.Summary"] = ("Post-quantum key exchange", null),
+        ["PostQuantumKeyExchange.Status"] = ("Post-quantum status", null),
+        ["PostQuantumKeyExchange.SelectedGroup"] = ("Key exchange group", null),
+        ["PostQuantumKeyExchange.HelloRetryRequested"] = ("HelloRetryRequest sent", null),
+        ["PostQuantumKeyExchange.NegotiatedVersion"] = ("Version chosen from TLS 1.3 and 1.2", null),
+        ["PostQuantumKeyExchange.HybridHelloRejected"] = ("Fails a ClientHello offering X25519MLKEM768", null),
+        ["PostQuantumKeyExchange.TlsVersionsOffered"] = ("TLS versions accepted", null),
+        ["PostQuantumKeyExchange.TlsVersionsComplete"] = ("Every TLS version answered", null),
+        ["PostQuantumKeyExchange.Tls12OrOlderOffered"] = ("Accepts TLS 1.2 or older", null),
+        ["PostQuantumKeyExchange.CertificateKey"] = ("Certificate key", null),
+        ["PostQuantumKeyExchange.CertificateKeyPostQuantum"] = ("Post-quantum certificate key", null),
+        ["PostQuantumKeyExchange.Detail"] = ("Post-quantum detail", null)
     };
 
     // A boolean "<Name>Known" says whether <Name> was observed; it is read with <Name>, not shown on its own.

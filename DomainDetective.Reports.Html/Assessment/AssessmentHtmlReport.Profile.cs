@@ -153,6 +153,7 @@ public static partial class AssessmentHtmlReport {
                             ProtocolChip(chips, cert, "Supports tls13", "TLS 1.3", legacy: false, Link(cert));
                             ProtocolChip(chips, cert, "Http2 supported", "HTTP/2", legacy: false, Link(cert));
                             ProtocolChip(chips, cert, "Http3 supported", "HTTP/3", legacy: false, Link(cert));
+                            PostQuantumChip(chips, cert, Link(cert));
                         });
                     }
                     if (http != null) {
@@ -216,6 +217,22 @@ public static partial class AssessmentHtmlReport {
         bool on = string.Equals(value, "Yes", StringComparison.OrdinalIgnoreCase);
         if (legacy) chips.Chip(on ? text + " on" : text + " off", on ? Severity.High : Severity.Good, link);
         else chips.Chip(on ? text : "no " + text, on ? Severity.Good : null, link);
+    }
+
+    // Readiness, not a protocol defect: only a server that fails the hybrid ClientHello gets a warning colour.
+    private static void PostQuantumChip(AssessmentChipList chips, CheckAssessment cert, string? link) {
+        string? group = Fact(cert, "Key exchange group");
+        switch (Fact(cert, "Post-quantum status")) {
+            case nameof(PostQuantumKeyExchangeStatus.Supported):
+                chips.Chip("Post-quantum " + group, Severity.Good, link);
+                break;
+            case nameof(PostQuantumKeyExchangeStatus.NotSupported) when string.Equals(Fact(cert, "Fails a ClientHello offering X25519MLKEM768"), "Yes", StringComparison.OrdinalIgnoreCase):
+                chips.Chip("Fails post-quantum ClientHello", Severity.Elevated, link);
+                break;
+            case nameof(PostQuantumKeyExchangeStatus.NotSupported):
+                chips.Chip(group == null ? "no post-quantum" : "no post-quantum · " + group, null, link);
+                break;
+        }
     }
 
     private static string? ServedIssuer(CheckAssessment cert) {

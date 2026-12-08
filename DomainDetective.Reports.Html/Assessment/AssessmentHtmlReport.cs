@@ -200,6 +200,7 @@ public static partial class AssessmentHtmlReport {
         });
 
         if (report.Domains.Count > 1 && report.ChromeP256 is { Domains: > 0 } p256) RenderChromeP256(section, report, p256, ids);
+        if (report.Domains.Count > 1 && report.PostQuantum is { } postQuantum) RenderPostQuantum(section, report, postQuantum, ids);
         RenderAreas(section, report, ids);
         RenderControls(section, report, ids);
         if (report.Domains.Count > 1) RenderRiskByDomain(section, report, ids);

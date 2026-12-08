@@ -1,0 +1,36 @@
+using DomainDetective.Reports;
+using DomainDetective.Reports.Html;
+using DomainDetective.Views;
+
+namespace DomainDetective.Tests.Reports;
+
+public class TestAssessmentPostQuantum {
+    [Fact]
+    public void Build_SeveralDomains_SummarizesPostQuantumReadinessAndMarksEachDomain() {
+        object[] views = {
+            Website("a.example", "cloudflare-x25519mlkem768"),
+            Website("b.example", "github-x25519"),
+            Website("c.example", "badssl-tls12-ecdhe")
+        };
+
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(views);
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(report));
+
+        PostQuantumReadinessSummary pq = report.PostQuantum!;
+        Assert.Equal(new[] { "a.example" }, pq.Supported);
+        Assert.Equal(new[] { ("b.example", "X25519"), ("c.example", "TLS 1.2 only") }, pq.NotSupported);
+        Assert.Contains("1 of 3 domains negotiate post-quantum key exchange (X25519MLKEM768)", html);
+        Assert.Contains("Classical key exchange: TLS 1.2 only", html);
+        // The per-domain chip reads the nested status fact, which a view-only member filter used to drop.
+        Assert.Contains("Post-quantum X25519MLKEM768", html);
+        Assert.Contains("no post-quantum · X25519", html);
+    }
+
+    private static CertificateInfo Website(string domain, string recording) {
+        byte[] bytes = TestPostQuantumKeyExchange.Recorded(recording);
+        return new CertificateInfo {
+            Subject = domain, Check = HealthCheckType.CERT, Status = "Ok",
+            PostQuantumKeyExchange = PostQuantumKeyExchange.FromFlights(TlsServerFlight.TryParse(bytes, bytes.Length)!, null)
+        };
+    }
+}

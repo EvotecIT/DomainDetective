@@ -47,6 +47,7 @@ public static class DomainAssessmentBuilder {
         var firstSeen = new List<string>();
         var leftovers = new List<(string Domain, AssessmentEvidenceInfo Info)>();
         var websiteCertificates = new List<ChromeP256Site>();
+        var postQuantum = new List<(string Domain, PostQuantumKeyExchange Result)>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -86,7 +87,10 @@ public static class DomainAssessmentBuilder {
                 firstSeen.Add(domain);
             }
             AddView(assessment, item, reader);
-            if (WebsiteCertificate(item) is { } certificate) websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
+            if (WebsiteCertificate(item) is { } certificate) {
+                websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
+                postQuantum.Add((domain, certificate.PostQuantumKeyExchange));
+            }
         }
 
         IEnumerable<string> order = options.DomainOrder == DomainOrder.Alphabetical
@@ -108,6 +112,8 @@ public static class DomainAssessmentBuilder {
         report.Coverage = DomainAssessmentCatalog.ScoreCoverage(report.Domains.SelectMany(static d => d.Checks));
         report.Grade = DomainAssessmentCatalog.GradeFor(report.Score);
         report.ChromeP256 = websiteCertificates.Count == 0 ? null : ChromeP256Exposure.Summarize(websiteCertificates);
+        PostQuantumReadinessSummary pq = PostQuantumReadinessSummary.Summarize(postQuantum);
+        report.PostQuantum = pq.Evaluated + pq.Unknown == 0 ? null : pq;
         return report;
     }
 
