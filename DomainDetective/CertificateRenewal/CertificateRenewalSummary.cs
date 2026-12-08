@@ -101,7 +101,8 @@ public sealed class CertificateRenewalSummary {
             ByIssuer = Group(manual, static s => s.Issuer.Length == 0 ? "Unknown issuer" : s.Issuer),
             ByDomain = Group(manual, static s => s.Domain ?? "Unknown domain"),
             Impact = CertificateLifetimeSchedule.Impact(nowUtc),
-            OwnerAction = CertificateLifetimeSchedule.OwnerAction(nowUtc)
+            OwnerAction = CertificateLifetimeSchedule.OwnerAction(nowUtc, manual.Any(s => s.NextRenewalUnderShorterLimit
+                && CertificateLifetimeSchedule.At(s.NextExpiryUtc!.Value).EffectiveUtc <= nowUtc.UtcDateTime))
         };
     }
 

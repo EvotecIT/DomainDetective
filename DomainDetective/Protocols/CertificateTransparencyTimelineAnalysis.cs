@@ -406,11 +406,14 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             Target = subject,
             // The lifetime schedule is explained once with the renewal summary; the finding names the series and the next step.
             Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static item => item.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. " +
-                (summary.NextStep is { } next
-                    ? $"From {next.EffectiveText} each needs at least {next.MinimumRenewalsPerYear} renewals a year."
-                    : $"Each needs at least {summary.CurrentStep.MinimumRenewalsPerYear} renewals a year.")
+                ReplacementStep(CertificateLifetimeSchedule.ForReplacements(summary.ManualSeries) ?? summary.CurrentStep, now)
         };
     }
+
+    // The limit their next certificates fall under: a date while it is still ahead, otherwise the limit as it stands.
+    private static string ReplacementStep(CertificateLifetimeStep step, DateTimeOffset now) => step.EffectiveUtc > now.UtcDateTime
+        ? $"From {step.EffectiveText} each needs at least {step.MinimumRenewalsPerYear} renewals a year."
+        : $"Their next certificates last at most {step.MaximumValidityDays} days, so each needs at least {step.MinimumRenewalsPerYear} renewals a year.";
 
     private void Reset()
     {

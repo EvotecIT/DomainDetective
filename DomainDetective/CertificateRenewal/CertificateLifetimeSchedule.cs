@@ -76,6 +76,16 @@ public static class CertificateLifetimeSchedule {
         => Steps.FirstOrDefault(step => step.EffectiveUtc > whenUtc.UtcDateTime);
 
     /// <summary>
+    /// The limit the replacements of these certificates fall under: the step in effect when the last of them expires.
+    /// Null when none has an expiry.
+    /// </summary>
+    /// <param name="series">Series whose current certificates will be replaced.</param>
+    public static CertificateLifetimeStep? ForReplacements(IEnumerable<CertificateRenewalSeries> series) {
+        DateTimeOffset? last = series.Where(static s => s.NextExpiryUtc.HasValue).Select(static s => s.NextExpiryUtc).Max();
+        return last.HasValue ? At(last.Value) : null;
+    }
+
+    /// <summary>
     /// What the schedule means for a certificate renewed by hand, from <paramref name="whenUtc"/> on, such as
     /// "Public TLS certificates now last at most 200 days. From 2027-03-15 the limit is 100 days (at least 4 renewals a year), from 2029-03-15 47 days (at least 8)."
     /// </summary>
@@ -98,9 +108,11 @@ public static class CertificateLifetimeSchedule {
     }
 
     /// <summary>What the owner of a certificate renewed by hand has to do, given the next step after <paramref name="whenUtc"/>.</summary>
-    public static string OwnerAction(DateTimeOffset whenUtc) {
+    /// <param name="whenUtc">The analysis date.</param>
+    /// <param name="reductionInEffect">True when some replacement certificate already falls under a shorter limit that has taken effect, so there is no later deadline.</param>
+    public static string OwnerAction(DateTimeOffset whenUtc, bool reductionInEffect = false) {
         CertificateLifetimeStep? next = Next(whenUtc);
-        string deadline = next == null ? "now" : "before " + next.EffectiveText;
+        string deadline = next == null || reductionInEffect ? "now" : "before " + next.EffectiveText;
         return $"Automate these renewals {deadline}: use ACME (or your CA's automation) on the server, load balancer or hosting panel that serves each name, " +
             "and confirm the next certificate in each series arrives without anyone requesting it.";
     }

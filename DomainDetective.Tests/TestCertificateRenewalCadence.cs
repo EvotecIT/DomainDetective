@@ -97,9 +97,14 @@ public class TestCertificateRenewalCadence
 
         // A 200-day certificate expiring in June 2027, checked after the 100-day limit took effect: the next step is
         // 2029, but its replacement is already limited to 100 days.
-        var yearly = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "C=US, O=DigiCert Inc, CN=CA", new[] { (10, 200) }),
+        var yearly = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "C=US, O=DigiCert Inc, CN=CA", Series(190, 200, 4)),
             new DateTimeOffset(2027, 4, 1, 0, 0, 0, TimeSpan.Zero)));
-        Assert.Equal(2029, yearly.NextStep!.EffectiveUtc.Year);
+        Assert.Equal((CertificateRenewalCadence.Manual, 2029), (yearly.Cadence, yearly.NextStep!.EffectiveUtc.Year));
+        // The guidance names the limit already in effect, not the 2029 step.
+        var april = new DateTimeOffset(2027, 4, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.StartsWith("Automate these renewals now:", CertificateRenewalSummary.Summarize(new[] { yearly }, april).OwnerAction, StringComparison.Ordinal);
+        Assert.EndsWith("Their next certificates last at most 100 days, so each needs at least 4 renewals a year.",
+            CertificateTransparencyTimelineAnalysis.ManualRenewalAssessment(new[] { yearly }, "example.com", april)!.Message, StringComparison.Ordinal);
         Assert.True(yearly.NextRenewalUnderShorterLimit);
     }
 
@@ -108,7 +113,8 @@ public class TestCertificateRenewalCadence
     {
         var series = CertificateRenewalCadenceAnalyzer.Analyze(
             Issuances("a.example.com", "C=BE, O=GlobalSign nv-sa, CN=GlobalSign GCC R3 DV TLS CA 2020", Series(365, 397, 4))
-                .Concat(Issuances("b.example.com", "GlobalSign nv-sa", Series(365, 397, 4))), Now);
+                .Concat(Issuances("b.example.com", "GlobalSign nv-sa", Series(365, 397, 4)))
+                .Concat(Issuances("c.example.com", "CN=GlobalSign nv-sa", Series(365, 397, 4))), Now);
 
         Assert.Equal("GlobalSign", Assert.Single(CertificateRenewalSummary.Summarize(series, Now).ByIssuer).Name);
     }
