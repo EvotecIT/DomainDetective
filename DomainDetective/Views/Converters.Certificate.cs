@@ -11,6 +11,7 @@ public static partial class Converters {
         var recs = RecommendationEngine.FromProblems(analysis.Assessments);
         var positives = RecommendationEngine.FromPositives(analysis.Assessments);
         var narrative = DomainDetective.Narratives.CertificateHttpNarrative.Build(analysis, analysis.Assessments);
+        ChromeP256Verdict p256 = ChromeP256Exposure.Evaluate(analysis, out CertificateChainKey? p256Ca);
         return new CertificateInfo {
             Check = HealthCheckType.CERT,
             Area = AreaForKind(HealthCheckType.CERT),
@@ -20,6 +21,8 @@ public static partial class Converters {
             FailureReason = analysis.FailureReason,
             FailureKind = analysis.FailureKind.ToString(),
             IsValid = analysis.IsValid,
+            ChromeP256Verdict = p256,
+            ChromeP256Ca = p256Ca == null ? null : ChromeP256CaInfo.From(p256Ca),
             ChainValidationPerformed = analysis.ChainValidationPerformed,
             HostnameValidationPerformed = analysis.HostnameValidationPerformed,
             ProvidedCertificateInspection = analysis.ProvidedCertificateInspection,
@@ -59,6 +62,18 @@ public static partial class Converters {
             SecuresUnrelatedHosts = analysis.SecuresUnrelatedHosts,
             IsSelfSigned = analysis.IsSelfSigned,
             ChainLength = analysis.Chain.Count,
+            ChainsToPublicRoot = analysis.ChainsToPublicRoot,
+            ChainCertificates = analysis.ChainKeys.Select(key => new CertificateChainEntryInfo {
+                Position = key.Index,
+                Role = key.Role.ToString(),
+                Name = key.Name,
+                Key = key.Key.DisplayName,
+                Signature = key.SignatureHashName,
+                Expires = key.NotAfterUtc,
+                Thumbprint = key.Thumbprint,
+                IsP256CaKey = CertificateChainKeyInspector.IsPublicP256CaKey(key, analysis.ChainsToPublicRoot),
+                Concern = CertificateChainKeyInspector.DescribeConcern(key, analysis.ChainsToPublicRoot)
+            }).ToArray(),
             ChainSource = analysis.ChainSource,
             ChainSourceHistory = analysis.ChainSourceHistory.ToArray(),
             CertificateSubject = analysis.Certificate?.Subject,
@@ -82,7 +97,7 @@ public static partial class Converters {
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = $"{(analysis.ChainValidationPerformed ? analysis.IsValid ? "valid" : "invalid" : "chain not assessed")}; host {(analysis.HostnameValidationPerformed ? analysis.HostnameMatch ? "match" : "mismatch" : "not assessed")}; expires {analysis.DaysToExpire}d; grade {analysis.GradeLevel.ToLetter()}; {analysis.KeyAlgorithm} {analysis.KeySize}b",
+            Summary = $"{(analysis.ChainValidationPerformed ? analysis.IsValid ? "valid" : "invalid" : "chain not assessed")}; host {(analysis.HostnameValidationPerformed ? analysis.HostnameMatch ? "match" : "mismatch" : "not assessed")}; expires {analysis.DaysToExpire}d; grade {analysis.GradeLevel.ToLetter()}; {(analysis.ChainKeys.Count > 0 ? analysis.ChainKeys[0].Key.DisplayName : $"{analysis.KeyAlgorithm} {analysis.KeySize}b")}",
             Narrative = narrative,
             Highlights = narrative.Highlights,
             Details = narrative.Details,
@@ -115,6 +130,10 @@ public class CertificateInfo {
     public string FailureKind { get; set; } = string.Empty;
     /// <summary>Gets or sets the is valid value.</summary>
     public bool IsValid { get; set; }
+    /// <summary>Whether Chrome's P-256 CA key distrust affects this website's chain, from the observed chain only.</summary>
+    public ChromeP256Verdict ChromeP256Verdict { get; set; }
+    /// <summary>When affected: the P-256 CA certificate nearest the leaf, with its key, SHA-1 thumbprint and expiry.</summary>
+    public ChromeP256CaInfo? ChromeP256Ca { get; set; }
     /// <summary>Gets whether system chain trust was evaluated.</summary>
     public bool ChainValidationPerformed { get; set; }
     /// <summary>Gets whether a hostname was evaluated.</summary>
@@ -193,6 +212,10 @@ public class CertificateInfo {
     public bool IsSelfSigned { get; set; }
     /// <summary>Gets or sets the chain length value.</summary>
     public int ChainLength { get; set; }
+    /// <summary>Gets or sets whether the chain ends in a publicly trusted root; null when it does not reach a root.</summary>
+    public bool? ChainsToPublicRoot { get; set; }
+    /// <summary>Gets or sets the key and signature of every certificate in the chain, server certificate first.</summary>
+    public IReadOnlyList<CertificateChainEntryInfo> ChainCertificates { get; set; } = System.Array.Empty<CertificateChainEntryInfo>();
     /// <summary>Gets or sets the chain source value.</summary>
     public string ChainSource { get; set; } = string.Empty;
     /// <summary>Gets or sets the chain source history value.</summary>

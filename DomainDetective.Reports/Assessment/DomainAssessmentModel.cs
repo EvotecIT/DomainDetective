@@ -30,6 +30,9 @@ public sealed class DomainAssessmentReport {
 
     /// <summary>Input objects that could not be assigned to a domain and check, by type name. Diagnostic only.</summary>
     public List<string> UnassignedInputs { get; set; } = new();
+
+    /// <summary>Website certificates across the report by their Chrome P-256 CA key verdict; null without website certificate results.</summary>
+    public ChromeP256Summary? ChromeP256 { get; set; }
 }
 
 /// <summary>One domain and the checks that ran for it.</summary>

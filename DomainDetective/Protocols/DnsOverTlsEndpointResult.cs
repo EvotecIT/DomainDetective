@@ -28,6 +28,8 @@ public sealed record DnsOverTlsEndpointResult {
     public string ServerIp { get; init; } = string.Empty;
     /// <summary>Gets the target port.</summary>
     public int Port { get; init; }
+    /// <summary>Keys of the presented chain, server certificate first, such as "RSA 2048 › EC P-256". Information only: the Chrome P-256 CA key verdict applies to HTTPS website certificates, not to this protocol.</summary>
+    public string? ChainKeys { get; init; }
     /// <summary>True when DNS-over-TLS support was established by the probe.</summary>
     public bool Supported { get; init; }
     /// <summary>Gets the structured outcome.</summary>

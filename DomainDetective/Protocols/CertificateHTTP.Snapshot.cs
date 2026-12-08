@@ -23,6 +23,7 @@ public partial class CertificateAnalysis {
             throw;
         }
         clone.ChainSourceHistory = new(ChainSourceHistory);
+        clone.ChainKeys = new(ChainKeys);
         clone.OcspUrls = new(OcspUrls);
         clone.CrlUrls = new(CrlUrls);
         clone.RedirectTargets = new(RedirectTargets);

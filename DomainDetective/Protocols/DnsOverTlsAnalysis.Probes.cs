@@ -76,7 +76,8 @@ public sealed partial class DnsOverTlsAnalysis {
         using var tls = await TlsProbe.ProbeWithFailureEvidenceAsync(ip, host, Port, Timeout, deadline).ConfigureAwait(false);
         var evidence = new DnsOverTlsEndpointResult {
             TlsHandshakeSucceeded = true, Protocol = tls.Protocol.ToString(), CipherSuite = tls.CipherSuite,
-            HostnameMatch = tls.HostnameMatch, CertificateValid = tls.CertificateValid
+            HostnameMatch = tls.HostnameMatch, CertificateValid = tls.CertificateValid,
+            ChainKeys = CertificateChainKeyInspector.DescribeKeys(tls.Chain)
         };
         try {
             var configuration = new DnsClientX.Configuration(ip.ToString(), DnsRequestFormat.DnsOverTLS) {

@@ -42,6 +42,7 @@ internal static partial class CommandUtilities {
         }
         // Returning a JSON command status avoids Spectre appending a human error to stdout.
         if (outputJson) { return failure == null ? 0 : 1; }
+        WriteChromeP256Summary(runs);
         failure?.Throw();
         return 0;
     }
@@ -58,6 +59,9 @@ internal static partial class CommandUtilities {
             var desc = DomainHealthCheck.GetCheckDescription(check);
             var header = desc != null ? $"{check} for {domain} - {desc.Summary}" : $"{check} for {domain}";
             CliHelpers.ShowPropertiesTable(header, data, unicodeOutput);
+            if (data is CertificateAnalysis certificate) {
+                CliHelpers.ShowCertificateChainTable($"{check} CHAIN for {domain}", certificate);
+            }
             if (check == HealthCheckType.AUTODISCOVER && autodiscoverEndpoints) {
                 CliHelpers.ShowPropertiesTable($"AUTODISCOVER ENDPOINTS for {domain}", hc.AutodiscoverHttpAnalysis.Endpoints, unicodeOutput);
             }
@@ -69,6 +73,7 @@ internal static partial class CommandUtilities {
         if (checkHttp) { WriteSupplemental($"PLAIN HTTP for {domain}", hc.PlainHttpAnalysis, hc.VerificationPlainHttpCompleted); }
         if (checkWeb && OutputFormatters.HasCompletedCheck(hc, HealthCheckType.WEBSITE)) {
             CliHelpers.ShowPropertiesTable($"WEB CERT for {domain}", hc.CertificateAnalysis, unicodeOutput);
+            CliHelpers.ShowCertificateChainTable($"WEB CERT CHAIN for {domain}", hc.CertificateAnalysis);
             CliHelpers.ShowPropertiesTable($"HTTPS SECURITY for {domain}", hc.HttpAnalysis, unicodeOutput);
         }
         if (checkTakeover) { WriteSupplemental($"TAKEOVER for {domain}", hc.TakeoverCnameAnalysis, hc.VerificationTakeoverCompleted); }

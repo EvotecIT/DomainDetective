@@ -20,6 +20,9 @@ public partial class CertificateAnalysis {
         _ownedCertificates.Clear();
         Certificate = null;
         Chain.Clear();
+        ChainKeys = new();
+        ChainsToPublicRoot = null;
+        PublicChainHasP256CaKey = ChainHasWeakSignatureHash = false;
         Subject = null;
         Url = string.Empty;
         IsValid = IsReachable = HostnameMatch = false;
