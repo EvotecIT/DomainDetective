@@ -93,7 +93,7 @@ public class TestCertificateRenewalCadence
         var series = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "C=US, O=DigiCert Inc, CN=CA", new[] { (40, 90), (100, 397) }), Now));
         Assert.Equal(Now.AddDays(50), series.NextExpiryUtc);
         // 90 days fits every limit until 2029, so the next certificate need not be shorter.
-        Assert.False(series.NextRenewalUnderShorterLimit);
+        Assert.False(series.NextRenewalUnderShorterLimit(Now));
 
         // A 200-day certificate expiring in June 2027, checked after the 100-day limit took effect: the next step is
         // 2029, but its replacement is already limited to 100 days.
@@ -105,7 +105,14 @@ public class TestCertificateRenewalCadence
         Assert.StartsWith("Automate these renewals now:", CertificateRenewalSummary.Summarize(new[] { yearly }, april).OwnerAction, StringComparison.Ordinal);
         Assert.EndsWith("Their next certificates last at most 100 days, so each needs at least 4 renewals a year.",
             CertificateTransparencyTimelineAnalysis.ManualRenewalAssessment(new[] { yearly }, "example.com", april)!.Message, StringComparison.Ordinal);
-        Assert.True(yearly.NextRenewalUnderShorterLimit);
+        Assert.True(yearly.NextRenewalUnderShorterLimit(april));
+
+        // Expired on 2027-03-10 and still listed on 2027-04-01: its replacement faces the 100-day limit, not the 200 at expiry.
+        var lapsed = Assert.Single(CertificateRenewalCadenceAnalyzer.Analyze(Issuances("www.example.com", "C=US, O=DigiCert Inc, CN=CA",
+            new[] { (108, 200), (298, 200), (488, 200), (678, 200) }), april));
+        Assert.Equal((CertificateRenewalCadence.Manual, new DateTimeOffset(2027, 3, 10, 0, 0, 0, TimeSpan.Zero)), (lapsed.Cadence, lapsed.NextExpiryUtc));
+        Assert.True(lapsed.NextRenewalUnderShorterLimit(april));
+        Assert.Equal(AssessmentSeverity.Warning, CertificateTransparencyTimelineAnalysis.ManualRenewalAssessment(new[] { lapsed }, "example.com", april)!.Severity);
     }
 
     [Fact]

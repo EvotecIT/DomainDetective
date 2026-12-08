@@ -397,7 +397,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         }
 
         var summary = CertificateRenewalSummary.Summarize(series, now);
-        bool shorterNext = series.Any(static item => item.Cadence == CertificateRenewalCadence.Manual && item.NextRenewalUnderShorterLimit);
+        bool shorterNext = series.Any(item => item.Cadence == CertificateRenewalCadence.Manual && item.NextRenewalUnderShorterLimit(now));
         return new Assessment
         {
             Severity = shorterNext ? AssessmentSeverity.Warning : AssessmentSeverity.Info,
