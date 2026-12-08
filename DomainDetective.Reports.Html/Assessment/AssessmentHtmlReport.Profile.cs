@@ -96,8 +96,10 @@ public static partial class AssessmentHtmlReport {
         }
 
         CheckAssessment? dnssec = Check("dnssec"), ns = Check("ns"), caa = Check("caa"), cert = Check("cert"), http = Check("http"), ttl = Check("ttl");
+        // A website-only run carries the post-quantum result on the website check instead of a certificate check.
+        CheckAssessment? site = cert == null ? Check("website") : null;
         bool dns = dnssec != null || ns != null || caa != null;
-        bool web = cert != null || http != null;
+        bool web = cert != null || http != null || site != null;
         if (dns || web) {
             section.ReportSplit(split => {
                 split.Ratio(ReportSplitRatio.Equal);
@@ -154,6 +156,12 @@ public static partial class AssessmentHtmlReport {
                             ProtocolChip(chips, cert, "Http2 supported", "HTTP/2", legacy: false, Link(cert));
                             ProtocolChip(chips, cert, "Http3 supported", "HTTP/3", legacy: false, Link(cert));
                             PostQuantumChip(chips, cert, Link(cert));
+                        });
+                    }
+                    if (site != null && Fact(site, "Post-quantum status") != null) {
+                        panel.AssessmentChips(chips => {
+                            chips.Label("Key exchange");
+                            PostQuantumChip(chips, site, Link(site));
                         });
                     }
                     if (http != null) {

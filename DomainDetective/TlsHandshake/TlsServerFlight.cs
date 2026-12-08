@@ -40,7 +40,11 @@ internal sealed class TlsServerFlight {
     internal byte? AlertDescription { get; private set; }
     internal string? Failure { get; init; }
 
-    internal static TlsServerFlight Unanswered(TlsServerFlightKind kind, string? failure) => new() { Kind = kind, Failure = failure };
+    internal static TlsServerFlight Unanswered(TlsServerFlightKind kind, string? failure, bool helloSent = true) =>
+        new() { Kind = kind, Failure = failure, HelloSent = helloSent };
+
+    /// <summary>False when the connection failed before the ClientHello was written, so the server never saw it.</summary>
+    internal bool HelloSent { get; private set; } = true;
 
     /// <summary>
     /// Parses the bytes received so far. Returns null while more bytes are needed, so a caller can read until the

@@ -41,9 +41,17 @@ public partial class CertificateAnalysis {
                 SupportsTls11 ? (SupportsTls10 ? "/1.1" : "1.1") : string.Empty,
                 endpoint);
         }
-        PostQuantumKeyExchange = pq.WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
+        PostQuantumKeyExchange = WithConfirmedVersions(pq, SupportsTls13, SupportsTls12, SupportsTls11, SupportsTls10)
+            .WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
         LogPostQuantumKeyExchange(logger, PostQuantumKeyExchange, endpoint);
     }
+
+    /// <summary>
+    /// Adds the versions the SslStream probe negotiated. Either probe confirming a version is enough; a version neither probe
+    /// settled stays unknown, because a failed SslStream handshake does not prove the version is off.
+    /// </summary>
+    internal static PostQuantumKeyExchange WithConfirmedVersions(PostQuantumKeyExchange pq, bool tls13, bool tls12, bool tls11, bool tls10) =>
+        pq.WithVersions(tls13 ? true : pq.SupportsTls13, tls12 ? true : pq.SupportsTls12, tls11 ? true : pq.SupportsTls11, tls10 ? true : pq.SupportsTls10);
 
     internal static void LogPostQuantumKeyExchange(InternalLogger? logger, PostQuantumKeyExchange pq, string endpoint) {
         switch (pq.Status) {

@@ -121,6 +121,53 @@ public class TestPostQuantumKeyExchange {
         }
     }
 
+[Fact]
+    public void FromFlights_ConnectionFailedBeforeHybridHello_IsNotARejection() {
+        byte[] classical = Recorded("github-x25519");
+        var neverSent = TlsServerFlight.Unanswered(TlsServerFlightKind.None, "the connection failed: refused", helloSent: false);
+
+        PostQuantumKeyExchange result = PostQuantumKeyExchange.FromFlights(neverSent, TlsServerFlight.TryParse(classical, classical.Length));
+
+        Assert.Equal(PostQuantumKeyExchangeStatus.Unknown, result.Status);
+        Assert.False(result.HybridHelloRejected);
+    }
+
+    [Fact]
+    public async Task ProbeAsync_CancelledWhileWaitingForTheServer_ThrowsCancellation() {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var cancel = new CancellationTokenSource();
+        // The server accepts and never answers, so the probe is blocked reading when the caller cancels.
+        var server = Task.Run(async () => {
+            using var client = await listener.AcceptTcpClientAsync();
+            cancel.CancelAfter(200);
+            await Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(static _ => { });
+        });
+        try {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => TlsHelloProbe.ProbeAsync(async ct => {
+                var tcp = new TcpClient(AddressFamily.InterNetwork);
+                await tcp.ConnectAsync(IPAddress.Loopback, port).WaitWithCancellation(ct);
+                return (tcp, tcp.GetStream());
+            }, "localhost", TimeSpan.FromSeconds(30), probeVersions: false, cancel.Token));
+        } finally {
+            listener.Stop();
+        }
+    }
+
+    [Fact]
+    public void WithConfirmedVersions_SslStreamNegotiatedWhatTheRawProbeMissed_CountsIt() {
+        PostQuantumKeyExchange raw = PostQuantumKeyExchange.NotEvaluated.WithVersions(true, null, false, false);
+
+        PostQuantumKeyExchange merged = CertificateAnalysis.WithConfirmedVersions(raw, tls13: true, tls12: true, tls11: false, tls10: false);
+
+        Assert.Equal(new[] { "TLS 1.3", "TLS 1.2" }, merged.TlsVersionsOffered);
+        Assert.True(merged.Tls12OrOlderOffered);
+        Assert.True(merged.TlsVersionsComplete);
+        // A failed SslStream handshake proves nothing, so an unsettled raw answer stays unknown.
+        Assert.Null(CertificateAnalysis.WithConfirmedVersions(raw, tls13: true, tls12: false, tls11: false, tls10: false).Tls12OrOlderOffered);
+    }
+
 #if NET10_0_OR_GREATER
     [MlDsaFact]
     public void FromCertificate_MlDsaKey_IsPostQuantum() {

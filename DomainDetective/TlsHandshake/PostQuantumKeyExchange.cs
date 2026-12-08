@@ -87,7 +87,8 @@ public sealed class PostQuantumKeyExchange {
             return result;
         }
         string failure = Failure(hybrid);
-        if (classical != null && TlsHelloProbe.Answered(classical)) {
+        // A connection that failed before the hybrid ClientHello went out is no evidence against it.
+        if (classical != null && TlsHelloProbe.Answered(classical) && hybrid.HelloSent) {
             var result = Describe(classical);
             result.Status = PostQuantumKeyExchangeStatus.NotSupported;
             result.HybridHelloRejected = true;

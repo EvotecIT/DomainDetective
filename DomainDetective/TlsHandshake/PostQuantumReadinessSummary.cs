@@ -8,21 +8,22 @@ namespace DomainDetective;
 /// <summary>Post-quantum key exchange readiness across several domains, for batch output and reports.</summary>
 public sealed class PostQuantumReadinessSummary {
     /// <summary>Gets the domains whose endpoint negotiated a post-quantum group.</summary>
-    public List<string> Supported { get; } = new();
+    public List<string> Supported { get; set; } = new();
 
     /// <summary>Gets the domains whose endpoint answered with a classical group or an older TLS version, with the short reason.</summary>
-    public List<(string Domain, string Reason)> NotSupported { get; } = new();
+    public List<PostQuantumClassicalDomain> NotSupported { get; set; } = new();
 
     /// <summary>Gets the domains whose endpoint failed a ClientHello offering X25519MLKEM768 but accepted a classical one.</summary>
-    public List<string> HybridHelloRejected { get; } = new();
+    public List<string> HybridHelloRejected { get; set; } = new();
 
     /// <summary>Gets the number of domains whose endpoint did not answer the probe.</summary>
-    public int Unknown { get; private set; }
+    public int Unknown { get; set; }
 
     /// <summary>Gets the number of domains whose endpoint still accepts TLS 1.2 or older.</summary>
-    public int Tls12OrOlderOffered { get; private set; }
+    public int Tls12OrOlderOffered { get; set; }
 
     /// <summary>Gets the number of domains with an answer: supported, not supported or rejected.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public int Evaluated => Supported.Count + NotSupported.Count + HybridHelloRejected.Count;
 
     /// <summary>Gets the one-line answer, such as "3 of 5 domains negotiate post-quantum key exchange".</summary>
@@ -53,7 +54,7 @@ public sealed class PostQuantumReadinessSummary {
                     summary.HybridHelloRejected.Add(domain);
                     break;
                 case PostQuantumKeyExchangeStatus.NotSupported:
-                    summary.NotSupported.Add((domain, Reason(result)));
+                    summary.NotSupported.Add(new PostQuantumClassicalDomain { Domain = domain, Reason = Reason(result) });
                     break;
                 case PostQuantumKeyExchangeStatus.Unknown:
                     summary.Unknown++;

@@ -81,9 +81,10 @@ internal static class TlsHelloProbe {
         (IDisposable Owner, Stream Stream) connection;
         try {
             connection = await connect(deadline.Token).ConfigureAwait(false);
-        } catch (Exception ex) when (!token.IsCancellationRequested && !ExceptionHelper.IsFatal(ex)) {
+        } catch (Exception ex) when (!ExceptionHelper.IsFatal(ex)) {
+            token.ThrowIfCancellationRequested();
             return TlsServerFlight.Unanswered(TlsServerFlightKind.None,
-                deadline.IsCancellationRequested ? "the connection timed out" : "the connection failed: " + ex.Message);
+                deadline.IsCancellationRequested ? "the connection timed out" : "the connection failed: " + ex.Message, helloSent: false);
         }
         using (connection.Owner) {
             // Framework stream reads ignore the token; closing the connection ends them.
@@ -109,8 +110,10 @@ internal static class TlsHelloProbe {
                     TlsServerFlight? flight = TlsServerFlight.TryParse(buffer, length);
                     if (flight != null) { return flight; }
                 }
-            } catch (Exception ex) when (!token.IsCancellationRequested && !ExceptionHelper.IsFatal(ex) &&
+            } catch (Exception ex) when (!ExceptionHelper.IsFatal(ex) &&
                                          (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)) {
+                // Closing the connection on cancellation surfaces as an I/O or disposed error on .NET Framework.
+                token.ThrowIfCancellationRequested();
                 if (deadline.IsCancellationRequested) {
                     return TlsServerFlight.TryParse(buffer, length, final: true)
                         ?? TlsServerFlight.Unanswered(TlsServerFlightKind.None, "the server did not answer in time");

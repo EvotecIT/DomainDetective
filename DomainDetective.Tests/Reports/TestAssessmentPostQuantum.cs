@@ -18,7 +18,7 @@ public class TestAssessmentPostQuantum {
 
         PostQuantumReadinessSummary pq = report.PostQuantum!;
         Assert.Equal(new[] { "a.example" }, pq.Supported);
-        Assert.Equal(new[] { ("b.example", "X25519"), ("c.example", "TLS 1.2 only") }, pq.NotSupported);
+        Assert.Equal(new[] { "b.example: X25519", "c.example: TLS 1.2 only" }, pq.NotSupported.Select(static item => item.Domain + ": " + item.Reason));
         Assert.Contains("1 of 3 domains negotiate post-quantum key exchange (X25519MLKEM768)", html);
         Assert.Contains("Classical key exchange: TLS 1.2 only", html);
         // The per-domain chip reads the nested status fact, which a view-only member filter used to drop.
@@ -37,6 +37,33 @@ public class TestAssessmentPostQuantum {
         Assert.Equal(new[] { "a.example" }, pq.Supported);
         Assert.Equal(2, pq.Evaluated);
         Assert.Equal("1 of 2 domains negotiate post-quantum key exchange (X25519MLKEM768)", pq.Headline);
+    }
+
+    [Fact]
+    public void Json_RoundTrip_KeepsThePostQuantumSummary() {
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(new object[] {
+            Website("a.example", "cloudflare-x25519mlkem768"),
+            Website("b.example", "github-x25519")
+        });
+
+        PostQuantumReadinessSummary pq = DomainAssessmentJson.Deserialize(DomainAssessmentJson.Serialize(report, indented: false))!.PostQuantum!;
+
+        Assert.Equal(new[] { "a.example" }, pq.Supported);
+        Assert.Equal("b.example: X25519", pq.NotSupported.Select(static item => item.Domain + ": " + item.Reason).Single());
+        Assert.Equal("1 of 2 domains negotiate post-quantum key exchange (X25519MLKEM768)", pq.Headline);
+    }
+
+    [Fact]
+    public void Render_WebsiteOnlyResult_ShowsThePostQuantumChip() {
+        byte[] bytes = TestPostQuantumKeyExchange.Recorded("cloudflare-x25519mlkem768");
+        var website = new WebsiteInfo {
+            Subject = "a.example", Check = HealthCheckType.WEBSITE, Status = "Ok",
+            PostQuantumKeyExchange = PostQuantumKeyExchange.FromFlights(TlsServerFlight.TryParse(bytes, bytes.Length)!, null)
+        };
+
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(DomainAssessmentBuilder.Build(new object[] { website })));
+
+        Assert.Contains("Post-quantum X25519MLKEM768", html);
     }
 
     private static PostQuantumKeyExchange Result(string recording) {
