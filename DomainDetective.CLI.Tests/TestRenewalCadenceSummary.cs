@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.RegularExpressions;
 using Spectre.Console;
 
 namespace DomainDetective.CLI.Tests;
@@ -23,7 +24,8 @@ public class TestRenewalCadenceSummary {
             CommandUtilities.WriteRenewalCadenceSummary(summary);
         } finally { AnsiConsole.Console = previous; }
 
-        string text = output.ToString();
+        // Some hosts still emit style codes; the assertions are about the words and where lines break.
+        string text = Regex.Replace(output.ToString(), @"\x1b\[[0-9;]*m", string.Empty);
         string[] lines = text.Split('\n');
         Assert.Contains("3 of 4 certificate series are renewed by hand", text);
         Assert.Contains(lines, line => line.Contains("DigiCert · 2 series renewed by hand", StringComparison.Ordinal));
