@@ -12,6 +12,9 @@ $certificates | Select-Object Url, ChromeP256Verdict, ChromeP256Ca | Format-Tabl
 # Only the affected sites, grouped by the CA certificate to raise with the CA or hosting provider.
 $certificates |
     Where-Object ChromeP256Verdict -eq 'Affected' |
-    Group-Object ChromeP256Ca |
-    Select-Object Count, Name, @{ Name = 'Sites'; Expression = { $_.Group.Url -join ', ' } } |
+    Group-Object { $_.ChromeP256Ca.Name } |
+    Select-Object Count,
+        @{ Name = 'CA'; Expression = { $_.Name } },
+        @{ Name = 'Expires'; Expression = { $_.Group[0].ChromeP256Ca.NotAfter.ToString('yyyy-MM-dd') } },
+        @{ Name = 'Sites'; Expression = { $_.Group.Url -join ', ' } } |
     Format-Table -AutoSize -Wrap

@@ -8,21 +8,26 @@ public class TestChromeP256Summary {
         ChromeP256Summary summary = ChromeP256Exposure.Summarize(new[] {
             Site("a.example", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),
             Site("b.example", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),
+            Site("storefront-checkout.example.com", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),
+            Site("customer-identity-portal.example.net", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),
             Site("c.example", ChromeP256Verdict.NotAffected),
             Site("d.example", ChromeP256Verdict.NotEvaluated)
         });
         var previous = AnsiConsole.Console;
         using var output = new StringWriter();
         AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings { Ansi = AnsiSupport.No, Out = new AnsiConsoleOutput(output) });
-        AnsiConsole.Profile.Width = 200;
+        AnsiConsole.Profile.Width = 80;
         try {
             CommandUtilities.WriteChromeP256Summary(summary);
         } finally { AnsiConsole.Console = previous; }
 
         string text = output.ToString();
-        Assert.Contains("2 of 4 domains are served through a P-256 CA key", text);
+        Assert.Contains("4 of 6 domains are served through a P-256 CA key", text);
         Assert.Contains("Example Public ECC CA P-256", text);
         Assert.Contains("a.example, b.example", text);
+        // At 80 columns every domain stays on one line.
+        string[] lines = text.Split('\n');
+        Assert.All(new[] { "storefront-checkout.example.com", "customer-identity-portal.example.net" }, domain => Assert.Contains(lines, line => line.Contains(domain, StringComparison.Ordinal)));
         Assert.Contains("1 not affected (no P-256 CA key) · 1 without an observed chain", text);
     }
 

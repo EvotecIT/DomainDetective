@@ -21,10 +21,11 @@ public static partial class AssessmentHtmlReport {
                 if (p256.NotEvaluated > 0) stats.Stat(N(p256.NotEvaluated), "No chain observed", Severity.Skipped);
             });
             if (p256.Groups.Count == 0) return;
+            // Each card reads name, then facts, then the domains; what to do is the same for every CA, so it is said once.
             panel.AssessmentFindings(list => {
                 foreach (ChromeP256CaGroup group in p256.Groups) {
-                    list.Finding($"{group.Name} ({group.Key})", Severity.High, finding => {
-                        finding.Message($"{group.Role} certificate, SHA-1 {group.Thumbprint}, expires {group.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}. {ChromeP256Exposure.OwnerAction}")
+                    list.Finding(group.Name, Severity.High, finding => {
+                        finding.Message($"{group.Role} · {group.Key} · SHA-1 {group.Thumbprint} · expires {group.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}")
                             .SeverityLabel(group.Domains.Count == 1 ? "1 domain" : group.Domains.Count.ToString(CultureInfo.InvariantCulture) + " domains");
                         foreach (string domain in group.Domains) {
                             DomainAssessment? target = report.Domains.FirstOrDefault(d => string.Equals(d.Domain, domain, System.StringComparison.OrdinalIgnoreCase));
@@ -34,6 +35,10 @@ public static partial class AssessmentHtmlReport {
                 }
             });
         });
+        if (p256.Groups.Count == 0) return;
+        section.ReportPanel(panel => panel
+            .Title("What to do").TitleIcon(TablerIconType.Bulb).Settings(s => s.Muted())
+            .Text(ChromeP256Exposure.OwnerAction));
     }
 
     private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);

@@ -22,7 +22,7 @@ public static partial class Converters {
             FailureKind = analysis.FailureKind.ToString(),
             IsValid = analysis.IsValid,
             ChromeP256Verdict = p256,
-            ChromeP256Ca = p256Ca == null ? null : ChromeP256Exposure.DescribeCa(p256Ca),
+            ChromeP256Ca = p256Ca == null ? null : ChromeP256CaInfo.From(p256Ca),
             ChainValidationPerformed = analysis.ChainValidationPerformed,
             HostnameValidationPerformed = analysis.HostnameValidationPerformed,
             ProvidedCertificateInspection = analysis.ProvidedCertificateInspection,
@@ -97,7 +97,7 @@ public static partial class Converters {
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = $"{(analysis.ChainValidationPerformed ? analysis.IsValid ? "valid" : "invalid" : "chain not assessed")}; host {(analysis.HostnameValidationPerformed ? analysis.HostnameMatch ? "match" : "mismatch" : "not assessed")}; expires {analysis.DaysToExpire}d; grade {analysis.GradeLevel.ToLetter()}; {analysis.KeyAlgorithm} {analysis.KeySize}b",
+            Summary = $"{(analysis.ChainValidationPerformed ? analysis.IsValid ? "valid" : "invalid" : "chain not assessed")}; host {(analysis.HostnameValidationPerformed ? analysis.HostnameMatch ? "match" : "mismatch" : "not assessed")}; expires {analysis.DaysToExpire}d; grade {analysis.GradeLevel.ToLetter()}; {(analysis.ChainKeys.Count > 0 ? analysis.ChainKeys[0].Key.DisplayName : $"{analysis.KeyAlgorithm} {analysis.KeySize}b")}",
             Narrative = narrative,
             Highlights = narrative.Highlights,
             Details = narrative.Details,
@@ -133,7 +133,7 @@ public class CertificateInfo {
     /// <summary>Whether Chrome's P-256 CA key distrust affects this website's chain, from the observed chain only.</summary>
     public ChromeP256Verdict ChromeP256Verdict { get; set; }
     /// <summary>When affected: the P-256 CA certificate nearest the leaf, with its key, SHA-1 thumbprint and expiry.</summary>
-    public string? ChromeP256Ca { get; set; }
+    public ChromeP256CaInfo? ChromeP256Ca { get; set; }
     /// <summary>Gets whether system chain trust was evaluated.</summary>
     public bool ChainValidationPerformed { get; set; }
     /// <summary>Gets whether a hostname was evaluated.</summary>

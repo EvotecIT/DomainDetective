@@ -66,28 +66,15 @@ public static class ChromeP256Exposure {
     public static ChromeP256Site Site(string domain, DomainDetective.Views.CertificateInfo certificate) {
         if (certificate == null) throw new ArgumentNullException(nameof(certificate));
         var site = new ChromeP256Site { Domain = domain, Verdict = certificate.ChromeP256Verdict };
-        if (certificate.ChromeP256Verdict == ChromeP256Verdict.Affected
-            && certificate.ChainCertificates.FirstOrDefault(static entry => entry.Position > 0 && entry.IsP256CaKey) is { } ca) {
+        if (certificate.ChromeP256Verdict == ChromeP256Verdict.Affected && certificate.ChromeP256Ca is { } ca) {
             site.CaName = ca.Name;
             site.CaRole = ca.Role;
             site.CaKey = ca.Key;
             site.CaThumbprint = ca.Thumbprint;
-            site.CaNotAfterUtc = ca.Expires;
+            site.CaNotAfterUtc = ca.NotAfter;
         }
         return site;
     }
-
-    /// <summary>Names a CA certificate as reports print it: role, name, key, thumbprint and expiry.</summary>
-    public static string DescribeCa(CertificateChainKey ca) =>
-        $"{(ca.Role == CertificateChainRole.Root ? "root" : "intermediate")} {ca.Name} ({ca.Key.DisplayName}, SHA-1 {ca.Thumbprint}, expires {ca.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)})";
-
-    /// <summary>One line for a website: the verdict and, when affected, the CA that causes it.</summary>
-    public static string DescribeVerdict(ChromeP256Verdict verdict, CertificateChainKey? ca) => verdict switch {
-        ChromeP256Verdict.Affected when ca != null => $"Served through {DescribeCa(ca)}; distrusted in Chrome from {DistrustDateText} unless the chain changes.",
-        ChromeP256Verdict.NotAffected => "No CA certificate in the chain has an EC P-256 key.",
-        ChromeP256Verdict.NotPublic => "The chain does not end in a publicly trusted root, so Chrome Root Store policy does not apply.",
-        _ => "No chain was observed."
-    };
 
     /// <summary>Summarizes many websites: the affected ones grouped by the CA certificate that causes it.</summary>
     /// <param name="sites">One verdict per domain; repeated domains count once, the first wins.</param>

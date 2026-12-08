@@ -48,12 +48,8 @@ public class TestAssessmentCertificateChain {
 
     private static CertificateInfo Website(string domain, ChromeP256Verdict verdict, string? ca, string? thumbprint) => new() {
         Subject = domain, Check = HealthCheckType.CERT, Status = "Ok", ChromeP256Verdict = verdict, ChainsToPublicRoot = verdict != ChromeP256Verdict.NotPublic,
-        ChainCertificates = ca == null
-            ? new[] { new CertificateChainEntryInfo { Position = 0, Role = "Leaf", Name = "www." + domain, Key = "RSA 2048" } }
-            : new[] {
-                new CertificateChainEntryInfo { Position = 0, Role = "Leaf", Name = "www." + domain, Key = "RSA 2048" },
-                new CertificateChainEntryInfo { Position = 1, Role = "Intermediate", Name = ca, Key = "EC P-256", Thumbprint = thumbprint!, IsP256CaKey = true,
-                    Expires = new System.DateTime(2029, 2, 20, 0, 0, 0, System.DateTimeKind.Utc) }
-            }
+        ChromeP256Ca = ca == null ? null : new ChromeP256CaInfo {
+            Name = ca, Role = "Intermediate", Key = "EC P-256", Thumbprint = thumbprint!, NotAfter = new System.DateTime(2029, 2, 20, 0, 0, 0, System.DateTimeKind.Utc)
+        }
     };
 }

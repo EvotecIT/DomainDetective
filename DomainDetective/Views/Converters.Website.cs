@@ -70,7 +70,7 @@ public class WebsiteInfo
     /// <summary>Whether Chrome's P-256 CA key distrust affects the certificate chain, from the observed chain only.</summary>
     public ChromeP256Verdict ChromeP256Verdict { get; set; }
     /// <summary>When affected: the P-256 CA certificate nearest the leaf, with its key, SHA-1 thumbprint and expiry.</summary>
-    public string? ChromeP256Ca { get; set; }
+    public ChromeP256CaInfo? ChromeP256Ca { get; set; }
     /// <summary>Gets or sets the http grade value.</summary>
     public GradeLevel HttpGrade { get; set; }
     /// <summary>Gets or sets the hsts present value.</summary>

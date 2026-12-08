@@ -24,24 +24,19 @@ internal static partial class CommandUtilities {
             new Markup($"[bold]{Markup.Escape(summary.Headline)}[/]"),
             new Markup($"[grey]{Markup.Escape(ChromeP256Exposure.Impact)}[/]")
         };
+        // One block per CA rather than a table: the thumbprint and long domain lists stay readable at 80 columns, and
+        // domains wrap only between names.
+        foreach (ChromeP256CaGroup group in summary.Groups) {
+            string domains = group.Domains.Count == 1 ? "1 domain" : group.Domains.Count.ToString("N0", CultureInfo.InvariantCulture) + " domains";
+            rows.Add(new Text(string.Empty));
+            rows.Add(new Markup($"[yellow bold]{Markup.Escape(group.Name)}[/] [grey]· {domains}[/]"));
+            rows.Add(new Markup(
+                $"  [grey]{Markup.Escape(group.Role.ToLowerInvariant())} · {Markup.Escape(group.Key)} · expires {group.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}[/]"));
+            if (group.Thumbprint.Length > 0) rows.Add(new Markup($"  [grey]SHA-1 {Markup.Escape(group.Thumbprint)}[/]"));
+            rows.Add(new Padder(new Markup(Markup.Escape(string.Join(", ", group.Domains))), new Padding(2, 0, 0, 0)));
+        }
         if (summary.Groups.Count > 0) {
-            var table = new Table().Border(TableBorder.Rounded);
-            table.AddColumn("P-256 CA certificate");
-            table.AddColumn("Role");
-            table.AddColumn("SHA-1 thumbprint");
-            table.AddColumn("Expires");
-            table.AddColumn(new TableColumn("Domains").RightAligned());
-            table.AddColumn("Affected domains");
-            foreach (ChromeP256CaGroup group in summary.Groups) {
-                table.AddRow(
-                    $"[yellow]{Markup.Escape(group.Name)}[/]",
-                    Markup.Escape(group.Role),
-                    Markup.Escape(group.Thumbprint),
-                    group.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    group.Domains.Count.ToString("N0", CultureInfo.InvariantCulture),
-                    Markup.Escape(string.Join(", ", group.Domains)));
-            }
-            rows.Add(table);
+            rows.Add(new Text(string.Empty));
             rows.Add(new Markup($"[grey]{Markup.Escape(ChromeP256Exposure.OwnerAction)}[/]"));
         }
         var counts = new List<string> { $"{summary.NotAffected.ToString("N0", CultureInfo.InvariantCulture)} not affected (no P-256 CA key)" };
