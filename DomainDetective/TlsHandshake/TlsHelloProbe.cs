@@ -66,7 +66,9 @@ internal static class TlsHelloProbe {
         TlsServerFlightKind.ServerHello when flight.Version == version => true,
         TlsServerFlightKind.ServerHello when flight.Version < version => false,
         TlsServerFlightKind.HelloRetryRequest when version == TlsClientHello.Tls13 => true,
-        TlsServerFlightKind.Alert when flight.AlertDescription is 40 or 70 or 71 => false,
+        // Only protocol_version names the version. handshake_failure and insufficient_security can mean the server
+        // refused our cipher suites or signature algorithms, which says nothing about the version.
+        TlsServerFlightKind.Alert when flight.AlertDescription == 70 => false,
         _ => null
     };
 

@@ -51,6 +51,23 @@ public class TestPostQuantumKeyExchange {
         Assert.Equal(expected, TlsHelloProbe.VersionVerdict(TlsServerFlight.TryParse(bytes, bytes.Length)!, version));
     }
 
+    [Theory]
+    [InlineData(40)] // handshake_failure: may be our cipher suites, not the version
+    [InlineData(71)] // insufficient_security
+    public void VersionVerdict_AlertOtherThanProtocolVersion_StaysUnknown(byte alert) {
+        byte[] bytes = { 0x15, 0x03, 0x03, 0x00, 0x02, 0x02, alert };
+        Assert.Null(TlsHelloProbe.VersionVerdict(TlsServerFlight.TryParse(bytes, bytes.Length)!, TlsClientHello.Tls12));
+    }
+
+    [Theory]
+    [InlineData("bücher.example", "xn--bcher-kva.example")]
+    [InlineData(" www.example.com. ", "www.example.com")]
+    [InlineData("192.0.2.1", null)]
+    [InlineData("[2001:db8::1]", null)]
+    public void SniName_HostName_IsSentAsAsciiDnsName(string serverName, string? expected) {
+        Assert.Equal(expected, TlsClientHello.SniName(serverName));
+    }
+
     [Fact]
     public void VersionVerdict_ClosedWithoutAlert_StaysUnknown() {
         var closed = TlsServerFlight.Unanswered(TlsServerFlightKind.Closed, "closed");
@@ -105,10 +122,9 @@ public class TestPostQuantumKeyExchange {
     }
 
 #if NET10_0_OR_GREATER
-    [Fact]
+    [MlDsaFact]
     public void FromCertificate_MlDsaKey_IsPostQuantum() {
 #pragma warning disable SYSLIB5006 // ML-DSA is marked experimental in .NET 10.
-        Skip.IfNot(System.Security.Cryptography.MLDsa.IsSupported, "ML-DSA is not available on this platform.");
         using var key = System.Security.Cryptography.MLDsa.GenerateKey(System.Security.Cryptography.MLDsaAlgorithm.MLDsa65);
         var request = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=pq.example", key);
 #pragma warning restore SYSLIB5006
@@ -118,6 +134,15 @@ public class TestPostQuantumKeyExchange {
 
         Assert.True(description.IsPostQuantum);
         Assert.Equal("ML-DSA-65", description.DisplayName);
+    }
+
+    /// <summary>Runs only where the platform crypto provider implements ML-DSA (not macOS today).</summary>
+    private sealed class MlDsaFactAttribute : FactAttribute {
+        public MlDsaFactAttribute() {
+#pragma warning disable SYSLIB5006
+            if (!System.Security.Cryptography.MLDsa.IsSupported) { Skip = "ML-DSA is not available on this platform."; }
+#pragma warning restore SYSLIB5006
+        }
     }
 #endif
 

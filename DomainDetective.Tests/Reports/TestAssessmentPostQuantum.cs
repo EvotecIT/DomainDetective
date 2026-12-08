@@ -26,6 +26,24 @@ public class TestAssessmentPostQuantum {
         Assert.Contains("no post-quantum · X25519", html);
     }
 
+    [Fact]
+    public void Summarize_DomainSeenInTwoChecks_CountsItOnce() {
+        PostQuantumReadinessSummary pq = PostQuantumReadinessSummary.Summarize(new[] {
+            ("a.example", Result("cloudflare-x25519mlkem768")),
+            ("A.example", Result("cloudflare-x25519mlkem768")),
+            ("b.example", Result("github-x25519"))
+        });
+
+        Assert.Equal(new[] { "a.example" }, pq.Supported);
+        Assert.Equal(2, pq.Evaluated);
+        Assert.Equal("1 of 2 domains negotiate post-quantum key exchange (X25519MLKEM768)", pq.Headline);
+    }
+
+    private static PostQuantumKeyExchange Result(string recording) {
+        byte[] bytes = TestPostQuantumKeyExchange.Recorded(recording);
+        return PostQuantumKeyExchange.FromFlights(TlsServerFlight.TryParse(bytes, bytes.Length)!, null);
+    }
+
     private static CertificateInfo Website(string domain, string recording) {
         byte[] bytes = TestPostQuantumKeyExchange.Recorded(recording);
         return new CertificateInfo {

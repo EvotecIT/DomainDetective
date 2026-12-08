@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Org.BouncyCastle.Crypto.Generators;
@@ -123,13 +124,19 @@ internal static class TlsClientHello {
         return record.ToArray();
     }
 
-    // RFC 6066: server_name carries a DNS host name, never an IP literal.
-    private static string? SniName(string serverName) {
+    // RFC 6066: server_name carries an ASCII DNS host name (A-labels for internationalized names), never an IP literal.
+    internal static string? SniName(string serverName) {
         if (string.IsNullOrWhiteSpace(serverName)) { return null; }
         string trimmed = serverName.Trim().TrimEnd('.');
         if (IPAddress.TryParse(trimmed.Trim('[', ']'), out _)) { return null; }
-        return trimmed;
+        try {
+            return Idn.GetAscii(trimmed);
+        } catch (ArgumentException) {
+            return trimmed;
+        }
     }
+
+    private static readonly IdnMapping Idn = new();
 
     private static byte[] X25519PublicKey() {
         var privateKey = new byte[X25519.ScalarSize];

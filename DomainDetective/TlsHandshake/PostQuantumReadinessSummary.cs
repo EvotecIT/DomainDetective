@@ -30,13 +30,21 @@ public sealed class PostQuantumReadinessSummary {
         ? "No domain answered the post-quantum key exchange probe"
         : $"{N(Supported.Count)} of {N(Evaluated)} domains negotiate post-quantum key exchange (X25519MLKEM768)";
 
-    /// <summary>Summarizes post-quantum results by domain; results that were not probed are skipped.</summary>
+    /// <summary>
+    /// Summarizes post-quantum results by domain. Results that were not probed are skipped, and a domain seen more than once
+    /// (for example in a certificate and a website check) counts once, using its first answered result.
+    /// </summary>
     /// <param name="results">Domain and probe result pairs.</param>
     public static PostQuantumReadinessSummary Summarize(IEnumerable<(string Domain, PostQuantumKeyExchange Result)> results) {
         if (results == null) throw new ArgumentNullException(nameof(results));
         var summary = new PostQuantumReadinessSummary();
-        foreach (var (domain, result) in results) {
-            if (result == null) { continue; }
+        var byDomain = results
+            .Where(static item => item.Result != null && item.Result.Status != PostQuantumKeyExchangeStatus.NotEvaluated)
+            .GroupBy(static item => item.Domain, StringComparer.OrdinalIgnoreCase)
+            .Select(static group => group.FirstOrDefault(static item => item.Result.Status != PostQuantumKeyExchangeStatus.Unknown) is { Result: not null } answered
+                ? answered
+                : group.First());
+        foreach (var (domain, result) in byDomain) {
             switch (result.Status) {
                 case PostQuantumKeyExchangeStatus.Supported:
                     summary.Supported.Add(domain);
