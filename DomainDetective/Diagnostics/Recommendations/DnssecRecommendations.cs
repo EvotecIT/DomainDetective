@@ -50,9 +50,9 @@ internal sealed class DnssecRecommendations : IRecommendationProvider {
         map[DnssecCodes.DsAlgorithmUnknown] = new RecommendationAdvice {
             Code = DnssecCodes.DsAlgorithmUnknown,
             Title = "Unknown DS algorithm",
-            Why = "Unsupported DS algorithms may be ignored by validators.",
-            How = "Use widely supported DS algorithms (e.g., 2 = SHA-256).",
-            Links = new [] { "https://www.iana.org/assignments/ds-rr-types/ds-rr-types.xhtml" },
+            Why = "Validators may ignore DS records that reference an unrecognized signing algorithm.",
+            How = "Check that the DS algorithm identifies the zone's DNSKEY and is supported by your validating resolvers.",
+            Links = new [] { "https://www.iana.org/assignments/dns-sec-alg-numbers" },
             Domain = RecommendationDomain.Dnssec,
             Tags = new [] { "dnssec" }
         };

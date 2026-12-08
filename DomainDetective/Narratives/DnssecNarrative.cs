@@ -89,7 +89,14 @@ public static class DnssecNarrative
             det.Add($"Closest enclosing DNSKEY zone: {analysis.ValidatedZone}");
             det.Add($"Validation evidence: {analysis.ValidationMethod}");
         }
-        hi.Add(analysis.DsMatch ? "DS and DNSKEY match." : "DS and DNSKEY mismatch.");
+        if (analysis.SubjectAuthenticData) {
+            det.Add("The resolver set the Authenticated Data (AD) flag on the subject response.");
+        }
+        if (analysis.DsMatch) {
+            hi.Add("DS and DNSKEY match.");
+        } else if (analysis.DsRecords.Count > 0) {
+            hi.Add("Local validation did not confirm a DS and DNSKEY match.");
+        }
         if (analysis.KeyExpiresSoon)
         {
             hi.Add("Some signatures expire soon.");
