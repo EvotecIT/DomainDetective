@@ -68,6 +68,26 @@ public class TestAssessmentPostQuantum {
         Assert.Contains("Post-quantum X25519MLKEM768", html);
     }
 
+    [Fact]
+    public void Build_WebsiteViewsWithoutCertificate_SummarizesTheirReadiness() {
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(new object[] {
+            new WebsiteInfo { Subject = "a.example", Check = HealthCheckType.WEBSITE, Status = "Ok", PostQuantumKeyExchange = Result("cloudflare-x25519mlkem768") },
+            new WebsiteInfo { Subject = "b.example", Check = HealthCheckType.WEBSITE, Status = "Ok", PostQuantumKeyExchange = Result("github-x25519") }
+        });
+
+        Assert.Equal("1 of 2 domains negotiate post-quantum key exchange (X25519MLKEM768)", report.PostQuantum!.Headline);
+    }
+
+    [Fact]
+    public void Render_CertificateWithoutReadinessAndWebsiteWithIt_ShowsTheWebsiteChip() {
+        var certificate = new CertificateInfo { Subject = "a.example", Check = HealthCheckType.CERT, Status = "Ok" };
+        var website = new WebsiteInfo { Subject = "a.example", Check = HealthCheckType.WEBSITE, Status = "Ok", PostQuantumKeyExchange = Result("cloudflare-x25519mlkem768") };
+
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(DomainAssessmentBuilder.Build(new object[] { certificate, website })));
+
+        Assert.Contains("Post-quantum X25519MLKEM768", html);
+    }
+
     private static PostQuantumKeyExchange Result(string recording) {
         byte[] bytes = TestPostQuantumKeyExchange.Recorded(recording);
         return PostQuantumKeyExchange.FromFlights(TlsServerFlight.TryParse(bytes, bytes.Length)!, null);

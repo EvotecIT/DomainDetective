@@ -28,13 +28,22 @@ public partial class MailTlsAnalysis {
                 throw;
             }
         }, endpoint.HostName, timeout, probeVersions: false, token).ConfigureAwait(false);
-        var offered = new System.Collections.Generic.List<string>();
-        if (result.SupportsTls13 || result.Tls13Used) { offered.Add("TLS 1.3"); }
-        if (result.SupportsTls12) { offered.Add("TLS 1.2"); }
-        if (result.SupportsTls11) { offered.Add("TLS 1.1"); }
-        if (result.SupportsTls10) { offered.Add("TLS 1.0"); }
-        result.PostQuantumKeyExchange = pq.WithVersions(offered, result.ProtocolSupportComplete)
+        result.PostQuantumKeyExchange = pq.WithVersions(OfferedVersions(result, pq), result.ProtocolSupportComplete)
             .WithCertificateKey(result.Certificate == null ? null : CertificateKeyDescription.FromCertificate(result.Certificate));
         CertificateAnalysis.LogPostQuantumKeyExchange(logger, result.PostQuantumKeyExchange, endpoint.HostName + ":" + endpoint.Port);
+    }
+
+    /// <summary>
+    /// TLS versions the protocol probe confirmed, plus the one the raw hello negotiated: it can reach a version the local
+    /// SslStream cannot offer, such as TLS 1.3 on .NET Framework.
+    /// </summary>
+    internal static System.Collections.Generic.List<string> OfferedVersions(TlsResult result, PostQuantumKeyExchange pq) {
+        string? negotiated = pq.Status is PostQuantumKeyExchangeStatus.Supported or PostQuantumKeyExchangeStatus.NotSupported ? pq.NegotiatedVersion : null;
+        var offered = new System.Collections.Generic.List<string>();
+        if (result.SupportsTls13 || result.Tls13Used || negotiated == "TLS 1.3") { offered.Add("TLS 1.3"); }
+        if (result.SupportsTls12 || negotiated == "TLS 1.2") { offered.Add("TLS 1.2"); }
+        if (result.SupportsTls11 || negotiated == "TLS 1.1") { offered.Add("TLS 1.1"); }
+        if (result.SupportsTls10 || negotiated == "TLS 1.0") { offered.Add("TLS 1.0"); }
+        return offered;
     }
 }

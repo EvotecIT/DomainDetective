@@ -96,8 +96,9 @@ public static partial class AssessmentHtmlReport {
         }
 
         CheckAssessment? dnssec = Check("dnssec"), ns = Check("ns"), caa = Check("caa"), cert = Check("cert"), http = Check("http"), ttl = Check("ttl");
-        // A website-only run carries the post-quantum result on the website check instead of a certificate check.
-        CheckAssessment? site = cert == null ? Check("website") : null;
+        // A website-only run carries the post-quantum result on the website check instead of a certificate check, and a
+        // certificate check collected without the probe leaves it there too.
+        CheckAssessment? site = HasReadiness(cert) ? null : Check("website");
         bool dns = dnssec != null || ns != null || caa != null;
         bool web = cert != null || http != null || site != null;
         if (dns || web) {
@@ -158,7 +159,7 @@ public static partial class AssessmentHtmlReport {
                             PostQuantumChip(chips, cert, Link(cert));
                         });
                     }
-                    if (site != null && Fact(site, "Post-quantum status") != null) {
+                    if (site != null && HasReadiness(site)) {
                         panel.AssessmentChips(chips => {
                             chips.Label("Key exchange");
                             PostQuantumChip(chips, site, Link(site));
@@ -263,6 +264,9 @@ public static partial class AssessmentHtmlReport {
 
     private static List<List<string>> TableRows(CheckAssessment check, string title)
         => check.Evidence.FirstOrDefault(e => string.Equals(e.Title, title, StringComparison.OrdinalIgnoreCase))?.Rows ?? new List<List<string>>();
+
+    private static bool HasReadiness(CheckAssessment? check) =>
+        check != null && Fact(check, "Post-quantum status") is nameof(PostQuantumKeyExchangeStatus.Supported) or nameof(PostQuantumKeyExchangeStatus.NotSupported);
 
     // The leaf's key as the chain table describes it ("EC P-256", "RSA 2048"), so the card and the findings use one label.
     private static string? LeafKey(CheckAssessment cert) {

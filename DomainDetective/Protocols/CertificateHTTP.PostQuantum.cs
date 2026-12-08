@@ -28,6 +28,8 @@ public partial class CertificateAnalysis {
         var pq = PostQuantumKeyExchange;
         if (pq.Status == PostQuantumKeyExchangeStatus.NotEvaluated) { return; }
         bool legacyBefore = SupportsTls10 || SupportsTls11;
+        // Merge first, so the completeness flags and the readiness result read the same evidence.
+        pq = WithConfirmedVersions(pq, SupportsTls13, SupportsTls12, SupportsTls11, SupportsTls10);
         SupportsTls13 |= pq.SupportsTls13 == true;
         SupportsTls12 |= pq.SupportsTls12 == true;
         SupportsTls11 |= pq.SupportsTls11 == true;
@@ -41,8 +43,7 @@ public partial class CertificateAnalysis {
                 SupportsTls11 ? (SupportsTls10 ? "/1.1" : "1.1") : string.Empty,
                 endpoint);
         }
-        PostQuantumKeyExchange = WithConfirmedVersions(pq, SupportsTls13, SupportsTls12, SupportsTls11, SupportsTls10)
-            .WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
+        PostQuantumKeyExchange = pq.WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
         LogPostQuantumKeyExchange(logger, PostQuantumKeyExchange, endpoint);
     }
 

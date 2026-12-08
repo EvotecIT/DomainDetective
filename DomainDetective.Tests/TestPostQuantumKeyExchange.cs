@@ -168,6 +168,16 @@ public class TestPostQuantumKeyExchange {
         Assert.Null(CertificateAnalysis.WithConfirmedVersions(raw, tls13: true, tls12: false, tls11: false, tls10: false).Tls12OrOlderOffered);
     }
 
+[Fact]
+    public void OfferedVersions_RawHelloNegotiatedTls13_ListsItBesideTheProtocolProbe() {
+        byte[] bytes = Recorded("cloudflare-x25519mlkem768");
+        PostQuantumKeyExchange pq = PostQuantumKeyExchange.FromFlights(TlsServerFlight.TryParse(bytes, bytes.Length)!, null);
+        // A local stack without TLS 1.3, as on .NET Framework, only confirmed TLS 1.2.
+        var result = new MailTlsAnalysis.TlsResult { SupportsTls12 = true };
+
+        Assert.Equal(new[] { "TLS 1.3", "TLS 1.2" }, MailTlsAnalysis.OfferedVersions(result, pq));
+    }
+
 #if NET10_0_OR_GREATER
     [MlDsaFact]
     public void FromCertificate_MlDsaKey_IsPostQuantum() {

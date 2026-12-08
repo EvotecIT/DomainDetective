@@ -89,7 +89,9 @@ public static class DomainAssessmentBuilder {
             AddView(assessment, item, reader);
             if (WebsiteCertificate(item) is { } certificate) {
                 websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
-                postQuantum.Add((domain, certificate.PostQuantumKeyExchange));
+            }
+            if (WebsiteReadiness(item) is { } readiness) {
+                postQuantum.Add((domain, readiness));
             }
         }
 
@@ -121,6 +123,15 @@ public static class DomainAssessmentBuilder {
     private static DomainDetective.Views.CertificateInfo? WebsiteCertificate(object item) => item switch {
         DomainDetective.Views.CertificateInfo certificate => certificate,
         DomainDetective.Views.WebsiteInfo website => website.Certificate,
+        _ => null
+    };
+
+    // A website view carries its own readiness result, also when it holds no nested certificate view.
+    private static PostQuantumKeyExchange? WebsiteReadiness(object item) => item switch {
+        DomainDetective.Views.CertificateInfo certificate => certificate.PostQuantumKeyExchange,
+        DomainDetective.Views.WebsiteInfo website when website.PostQuantumKeyExchange.Status != PostQuantumKeyExchangeStatus.NotEvaluated
+            => website.PostQuantumKeyExchange,
+        DomainDetective.Views.WebsiteInfo website => website.Certificate?.PostQuantumKeyExchange,
         _ => null
     };
 
