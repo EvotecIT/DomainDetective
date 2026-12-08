@@ -138,6 +138,10 @@ a.dd-control:hover{background:var(--hfx-color-hover)}
                 } else if (score.HasValue) {
                     scoreCell.Value(new HtmlTag("b").Value(score.Value.ToString(CultureInfo.InvariantCulture)))
                         .Value(Span(coverage is < 0.995 ? CoveragePercent(coverage) + " of check weight judged" : "of 100"));
+                } else if (!scored && checks.Count(NeedsAttention) is > 0 and int open) {
+                    // Informational checks have no score, but a warning among them still needs attention: count it.
+                    scoreCell.Value(new HtmlTag("b").Class("dd-tone-warn").Style("color", "var(--dd-tone)").Value(open.ToString(CultureInfo.InvariantCulture)))
+                        .Value(Span(open == 1 ? "check needs attention" : "checks need attention"));
                 } else {
                     scoreCell.Value(new HtmlTag("b").Class("dd-muted").Style("color", "var(--hfx-color-text-muted)").Value(scored ? "Not judged" : "–"))
                         .Value(Span(scored ? "evidence incomplete" : "informational only"));

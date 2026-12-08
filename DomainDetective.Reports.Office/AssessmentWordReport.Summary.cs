@@ -98,7 +98,7 @@ public static partial class AssessmentWordReport {
             style.SetCellText(table.Rows[index].Cells[0], Wording.OutcomeLabel(action.Check.Outcome));
             WordTableCell cell = table.Rows[index].Cells[1];
             // Keep the same message and source strings as HTML. The domain is a separate identifier run.
-            style.SetCellText(cell, action.Check.Title);
+            style.SetCellText(cell, Wording.DoFirstTitle(action.Check));
             cell.Paragraphs[0].Bold = true;
             // A one-domain report names the domain once, on the cover, not on every action.
             cell.AddParagraph(report.Domains.Count > 1 ? Identifier(action.AffectedDomains) : string.Empty);

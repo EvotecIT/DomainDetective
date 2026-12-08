@@ -268,8 +268,19 @@ public static partial class AssessmentReportWording {
     };
 
     /// <summary>The top action message, including the shared fallback for incomplete checks.</summary>
-    public static string DoFirstMessage(CheckAssessment check) => TopFinding(check) ?? check.Summary ?? (!check.EvidenceComplete
+    public static string DoFirstMessage(CheckAssessment check) => ManualRenewalFinding(check)?.Message ?? TopFinding(check) ?? check.Summary ?? (!check.EvidenceComplete
         ? "The check has incomplete evidence. Retry it to complete the assessment." : check.Description ?? string.Empty);
+
+    /// <summary>
+    /// The title of an action: what to fix rather than which check found it. A CT timeline asks for action only for
+    /// certificates renewed by hand, so its action is named after them.
+    /// </summary>
+    public static string DoFirstTitle(CheckAssessment check) => ManualRenewalFinding(check) != null ? "Certificates renewed by hand" : check.Title;
+
+    // The CT timeline's other warnings describe the history; only series renewed by hand are something to fix.
+    private static CheckFinding? ManualRenewalFinding(CheckAssessment check) => check.Check == HealthCheckType.CTTIMELINE
+        ? check.Findings.FirstOrDefault(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning && f.Code == "CTTL.ManualRenewal")
+        : null;
 
     /// <summary>The action's area and count of additional warning/error findings.</summary>
     public static string DoFirstSource(CheckAssessment check) {

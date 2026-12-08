@@ -186,7 +186,7 @@ public static partial class AssessmentHtmlReport {
                     var action = attention[index];
                     var check = action.Check;
                     int count = action.Members.Count;
-                    list.Finding(check.Title, OutcomeSeverity(check.Outcome), finding => {
+                    list.Finding(DoFirstTitle(check), OutcomeSeverity(check.Outcome), finding => {
                         finding.Message(DoFirstMessage(check))
                             .SeverityLabel(OutcomeLabel(check.Outcome))
                             .Scope(action.AffectedDomains)

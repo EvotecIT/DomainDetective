@@ -42,6 +42,11 @@ public class TestAssessmentRenewalCadence {
         Assert.Equal(CheckOutcome.Info, CtCheck(report, "tailspin.example").Outcome);
         Assert.Equal("2 of 3 domains have warnings only and 1 passes every check.", AssessmentReportWording.ReportVerdict(report, 0, 2));
         Assert.Contains(contoso, AssessmentReportWording.FixOrder(report.Domains.SelectMany(static d => d.Checks)));
+        // The action is named for what to fix and says the lifetime schedule only once, in the renewal panel.
+        Assert.Equal("Certificates renewed by hand", AssessmentReportWording.DoFirstTitle(contoso));
+        Assert.Equal("1 of 2 certificate series are renewed by hand: www.contoso.example. From 2027-03-15 each needs at least 4 renewals a year.",
+            AssessmentReportWording.DoFirstMessage(contoso));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "Public TLS certificates now last at most 200 days"));
     }
 
     [Fact]

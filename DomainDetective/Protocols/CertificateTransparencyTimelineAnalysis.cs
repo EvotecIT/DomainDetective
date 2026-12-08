@@ -404,7 +404,11 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             Category = "CT Timeline",
             Code = CtTimelineCodes.ManualRenewal,
             Target = subject,
-            Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static item => item.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. {summary.Impact}"
+            // The lifetime schedule is explained once with the renewal summary; the finding names the series and the next step.
+            Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static item => item.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. " +
+                (summary.NextStep is { } next
+                    ? $"From {next.EffectiveText} each needs at least {next.MinimumRenewalsPerYear} renewals a year."
+                    : $"Each needs at least {summary.CurrentStep.MinimumRenewalsPerYear} renewals a year.")
         };
     }
 

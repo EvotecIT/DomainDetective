@@ -148,7 +148,7 @@ public static partial class AssessmentExcelReport {
             WriteCell(sheet, ++row, 1, "Nothing needs attention.").SetColor(OfficeColor.Parse(Muted));
         } else {
             foreach (var action in top) {
-                WriteCell(sheet, ++row, 1, action.Check.Title).SetBold();
+                WriteCell(sheet, ++row, 1, Wording.DoFirstTitle(action.Check)).SetBold();
                 WriteCell(sheet, row, 2, Wording.OutcomeLabel(action.Check.Outcome));
                 Tone(sheet, row, 2, OutcomeColor(action.Check.Outcome));
                 // The finding overflows across the empty cells to its right.
