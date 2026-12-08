@@ -15,4 +15,7 @@ internal static class TlsCodes {
     public const string PfsCipher = "TLS.Cipher.ForwardSecrecy";
     public const string ChainCaKeyP256 = "TLS.Chain.CaKeyP256";
     public const string ChainWeakSignatureHash = "TLS.Chain.WeakSignatureHash";
+    public const string PostQuantumSupported = "TLS.PostQuantum.Supported";
+    public const string PostQuantumNotSupported = "TLS.PostQuantum.NotSupported";
+    public const string PostQuantumHelloRejected = "TLS.PostQuantum.HelloRejected";
 }

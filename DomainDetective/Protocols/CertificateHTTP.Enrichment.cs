@@ -31,6 +31,7 @@ namespace DomainDetective {
                 PopulateTlsFeature(logger);
                 phases.Add(MeasureAsync("embedded SCTs", () => ValidateEmbeddedScts(logger, cancellationToken)));
                 phases.Add(MeasureAsync("protocol versions", () => ProbeProtocolSupport(new Uri(url), port, logger, cancellationToken)));
+                phases.Add(MeasureAsync("post-quantum key exchange", () => ProbePostQuantumKeyExchange(new Uri(url), port, cancellationToken)));
                 phases.Add(MeasureAsync("stapling", () => ProbeOcspStaplingWithOpenSsl(new Uri(url), port, logger, cancellationToken)));
             }
             if (CaptureExtendedMetadata || CaptureCtMetadata) {
@@ -39,7 +40,10 @@ namespace DomainDetective {
             // Observe every owned phase before returning, including error/cancellation paths.
             await Task.WhenAll(phases).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (CaptureExtendedMetadata) { ComputeGrade(logger); }
+            if (CaptureExtendedMetadata) {
+                CompletePostQuantumKeyExchange(new Uri(url), port, logger);
+                ComputeGrade(logger);
+            }
         }
 
     }

@@ -33,6 +33,9 @@ public sealed class CertificateKeyDescription {
     /// <summary>Gets the key size in bits (RSA modulus, DSA prime or curve size), or 0 when unknown.</summary>
     public int KeySizeBits { get; init; }
 
+    /// <summary>Gets a value indicating whether the key is a post-quantum signature key (ML-DSA or SLH-DSA). Classical RSA, EC and EdDSA keys return false.</summary>
+    public bool IsPostQuantum => Family == CertificateKeyFamily.PostQuantum;
+
     /// <summary>Gets a value indicating whether the key is an elliptic curve key on NIST P-256 (secp256r1).</summary>
     public bool IsP256 => Family == CertificateKeyFamily.EllipticCurve && CurveOid == "1.2.840.10045.3.1.7";
 
@@ -45,6 +48,7 @@ public sealed class CertificateKeyDescription {
                 CertificateKeyFamily.Dsa => "DSA " + size,
                 CertificateKeyFamily.EllipticCurve => "EC " + (CurveName ?? CurveOid ?? "unknown curve"),
                 CertificateKeyFamily.EdwardsCurve => CurveName ?? "EdDSA",
+                CertificateKeyFamily.PostQuantum => CurveName ?? AlgorithmOid,
                 _ => string.IsNullOrEmpty(AlgorithmOid) ? "Unknown" : AlgorithmOid
             };
         }
@@ -93,8 +97,22 @@ public sealed class CertificateKeyDescription {
         } catch (Exception ex) when (ex is ArgumentException or InvalidCastException or System.IO.IOException) {
             // A malformed key still reports its family.
         }
+        if (PostQuantumAlgorithm(oid) is { } pq) {
+            return new CertificateKeyDescription { Family = CertificateKeyFamily.PostQuantum, AlgorithmOid = oid, CurveName = pq };
+        }
         return new CertificateKeyDescription { Family = FamilyFromOid(oid), AlgorithmOid = oid };
     }
+
+    // NIST CSOR signature arc: ML-DSA (FIPS 204) is .17-.19, SLH-DSA (FIPS 205) is .20-.31.
+    private static string? PostQuantumAlgorithm(string oid) => oid switch {
+        "2.16.840.1.101.3.4.3.17" => "ML-DSA-44",
+        "2.16.840.1.101.3.4.3.18" => "ML-DSA-65",
+        "2.16.840.1.101.3.4.3.19" => "ML-DSA-87",
+        _ when oid.StartsWith("2.16.840.1.101.3.4.3.", StringComparison.Ordinal) &&
+               int.TryParse(oid.Substring(21), NumberStyles.None, CultureInfo.InvariantCulture, out int arc) &&
+               arc >= 20 && arc <= 31 => "SLH-DSA",
+        _ => null
+    };
 
     private static bool IsAbsent(byte[]? parameters) =>
         parameters == null || parameters.Length == 0 || (parameters.Length == 2 && parameters[0] == 0x05 && parameters[1] == 0x00);

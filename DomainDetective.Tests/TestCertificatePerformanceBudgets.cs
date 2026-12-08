@@ -126,13 +126,15 @@ public class TestCertificatePerformanceBudgets {
         var finalization = (Task)finalize.Invoke(analysis, new object[] { "https://127.0.0.1", 1, new InternalLogger(), guard.Token })!;
         try {
             await ctStarted.Task.WaitWithCancellation(guard.Token);
-            Assert.Equal(4, protocolCalls);
+            // Four SslStream version probes and four raw hellos (post-quantum key exchange, TLS 1.2, 1.1 and 1.0) start together.
+            Assert.Equal(8, protocolCalls);
             Assert.Equal(0, Volatile.Read(ref protocolCompletions));
         } finally {
             releaseProtocols.TrySetResult(true);
             await finalization;
         }
-        Assert.Equal(4, protocolCompletions);
+        // The unanswered hybrid hello is retried once with classical groups.
+        Assert.Equal(9, protocolCompletions);
         Assert.True(analysis.CtLookupComplete);
     }
 

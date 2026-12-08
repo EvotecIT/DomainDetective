@@ -11,5 +11,7 @@ public enum CertificateKeyFamily {
     /// <summary>Ed25519 or Ed448.</summary>
     EdwardsCurve,
     /// <summary>DSA.</summary>
-    Dsa
+    Dsa,
+    /// <summary>Post-quantum signature key: ML-DSA (FIPS 204) or SLH-DSA (FIPS 205).</summary>
+    PostQuantum
 }
