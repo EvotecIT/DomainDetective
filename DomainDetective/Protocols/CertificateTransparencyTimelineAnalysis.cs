@@ -27,7 +27,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     public string CrtShExactUrlTemplate { get; set; } = "https://crt.sh/?q={0}&output=json";
 
     /// <summary>Fallback CT query template used when crt.sh queries fail.</summary>
-    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names";
+    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names&expand=issuer";
 
     /// <summary>When true (default), queries Cert Spotter if all crt.sh queries fail.</summary>
     public bool UseCertSpotterFallback { get; set; } = true;
