@@ -7,7 +7,7 @@ namespace DomainDetective.Protocols {
     /// </summary>
     internal static class DNSKeyAnalysis {
         private static readonly HashSet<int> ValidAlgorithms = new() {
-            1, 2, 3, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 23, 252, 253, 254,
+            1, 2, 3, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 23, 252, 253, 254,
         };
 
         private static readonly HashSet<int> DeprecatedAlgorithms = new() {
@@ -48,6 +48,8 @@ namespace DomainDetective.Protocols {
                 15 => "ED25519",
                 16 => "ED448",
                 17 => "SM2SM3",
+                18 => "MLDSA44",
+                19 => "MTLMLDSA44",
                 23 => "ECC-GOST12",
                 252 => "INDIRECT",
                 253 => "PRIVATEDNS",
