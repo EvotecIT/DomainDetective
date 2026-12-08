@@ -59,6 +59,16 @@ public static partial class Converters {
             SecuresUnrelatedHosts = analysis.SecuresUnrelatedHosts,
             IsSelfSigned = analysis.IsSelfSigned,
             ChainLength = analysis.Chain.Count,
+            ChainsToPublicRoot = analysis.ChainsToPublicRoot,
+            ChainCertificates = analysis.ChainKeys.Select(key => new CertificateChainEntryInfo {
+                Position = key.Index,
+                Role = key.Role.ToString(),
+                Name = key.Name,
+                Key = key.Key.DisplayName,
+                Signature = key.SignatureHashName,
+                Expires = key.NotAfterUtc,
+                Concern = CertificateChainKeyInspector.DescribeConcern(key, analysis.ChainsToPublicRoot)
+            }).ToArray(),
             ChainSource = analysis.ChainSource,
             ChainSourceHistory = analysis.ChainSourceHistory.ToArray(),
             CertificateSubject = analysis.Certificate?.Subject,
@@ -193,6 +203,10 @@ public class CertificateInfo {
     public bool IsSelfSigned { get; set; }
     /// <summary>Gets or sets the chain length value.</summary>
     public int ChainLength { get; set; }
+    /// <summary>Gets or sets whether the chain ends in a publicly trusted root; null when it does not reach a root.</summary>
+    public bool? ChainsToPublicRoot { get; set; }
+    /// <summary>Gets or sets the key and signature of every certificate in the chain, server certificate first.</summary>
+    public IReadOnlyList<CertificateChainEntryInfo> ChainCertificates { get; set; } = System.Array.Empty<CertificateChainEntryInfo>();
     /// <summary>Gets or sets the chain source value.</summary>
     public string ChainSource { get; set; } = string.Empty;
     /// <summary>Gets or sets the chain source history value.</summary>

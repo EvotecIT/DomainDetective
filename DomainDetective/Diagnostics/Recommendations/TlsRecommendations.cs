@@ -159,5 +159,30 @@ internal sealed class TlsRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Low,
             Verify = "Confirm handshake negotiates an ECDHE or DHE cipher suite."
         };
+        map[TlsCodes.ChainCaKeyP256] = new RecommendationAdvice {
+            Code = TlsCodes.ChainCaKeyP256,
+            Title = "CA in the chain uses an EC P-256 key",
+            Why = "Chrome plans to stop trusting server certificates from 2027-03-15 when any intermediate or root in a chain that ends in a Chrome Root Store root has an ECDSA P-256 key. The server certificate's own key does not matter.",
+            How = "Ask the CA or hosting provider for a certificate issued through intermediates with P-384 or RSA keys, and serve that chain before the date.",
+            Links = new [] { "https://blog.google/security/keeping-https-connections-safe-in-chrome/" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "certificate", "chain", "chrome" },
+            Impact = "From 2027-03-15 Chrome shows a full-page warning for this site unless the chain changes.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "Every intermediate and root in the served chain reports a P-384 or RSA key."
+        };
+
+        map[TlsCodes.ChainWeakSignatureHash] = new RecommendationAdvice {
+            Code = TlsCodes.ChainWeakSignatureHash,
+            Title = "Certificate in the chain is signed with SHA-1 or MD5",
+            Why = "Signatures with SHA-1 or MD5 can be forged by collision attacks, and current browsers reject them below the root.",
+            How = "Reissue the certificate, or serve a current intermediate, signed with SHA-256 or stronger.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9155" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "certificate", "chain", "sha1" },
+            Impact = "Browsers and most TLS clients refuse the chain.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "Every certificate below the root reports a SHA-256 or stronger signature."
+        };
     }
 }

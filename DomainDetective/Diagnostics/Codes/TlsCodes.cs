@@ -13,4 +13,6 @@ internal static class TlsCodes {
     public const string OcspStaplingMissing = "TLS.OCSP.StaplingMissing";
     public const string StrongProtocol = "TLS.Protocol.Strong";
     public const string PfsCipher = "TLS.Cipher.ForwardSecrecy";
+    public const string ChainCaKeyP256 = "TLS.Chain.CaKeyP256";
+    public const string ChainWeakSignatureHash = "TLS.Chain.WeakSignatureHash";
 }

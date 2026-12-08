@@ -8,7 +8,7 @@ using DomainDetective.Helpers;
 
 namespace DomainDetective.CLI;
 
-internal static class CliHelpers
+internal static partial class CliHelpers
 {
     private static readonly IdnMapping _idn = new();
     /// <summary>

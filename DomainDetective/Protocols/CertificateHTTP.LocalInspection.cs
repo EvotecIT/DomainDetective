@@ -47,6 +47,7 @@ namespace DomainDetective {
             }
             IsSelfSigned = IsSelfSignedCertificate(Certificate);
             PopulateKeyInfo();
+            PopulateChainKeys(null);
             DaysToExpire = (int)(Certificate.NotAfter - DateTime.Now).TotalDays;
             DaysValid = (int)(Certificate.NotAfter - Certificate.NotBefore).TotalDays;
             IsExpired = Certificate.NotAfter < DateTime.Now;
