@@ -277,6 +277,9 @@ Stops a running uptime monitor.
 ### [Test-DDAgentReadiness](Test-DDAgentReadiness.md)
 Assesses whether a website exposes machine-readable resources useful to AI crawlers and agents.
 
+### [Test-DDCertificateRenewal](Test-DDCertificateRenewal.md)
+Shows which public certificates under a domain are renewed by hand.
+
 ### [Test-DDDesiredState](Test-DDDesiredState.md)
 Validates domains against an organization-specific desired state baseline.
 

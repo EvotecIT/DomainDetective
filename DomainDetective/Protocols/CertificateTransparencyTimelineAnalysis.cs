@@ -138,7 +138,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     /// Certificate series in use under the domain (the certificates issued for one name over time) and how each one is
     /// renewed, from every certificate read rather than only <see cref="RecentCertificates"/>.
     /// </summary>
-    public IReadOnlyList<CertificateRenewalSeries> RenewalSeries { get; private set; } = Array.Empty<CertificateRenewalSeries>();
+    public IReadOnlyList<CertificateRenewalSeries> RenewalSeries { get; internal set; } = Array.Empty<CertificateRenewalSeries>();
 
     /// <summary>Assessment collection for report-friendly output.</summary>
     public List<Assessment> Assessments { get; } = new();
@@ -726,7 +726,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         RenewalSeries = CertificateRenewalCadenceAnalyzer.Analyze(
             certs.Select(cert => new CertificateIssuance
             {
-                Name = cert.CommonName.Length > 0 ? cert.CommonName : cert.FirstName,
+                Name = SeriesName(cert, Subject),
                 Issuer = cert.IssuerName,
                 NotBeforeUtc = cert.NotBeforeUtc,
                 NotAfterUtc = cert.NotAfterUtc,
@@ -857,6 +857,17 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             .ToList();
     }
 
+    // A certificate's series is the name it is issued for under the analyzed domain: its common name when that belongs to
+    // the domain, else the first SAN that does. A certificate shared with another domain is still found under this one.
+    private static string SeriesName(CtCertificateAggregate cert, string? domain)
+    {
+        bool Under(string name) => domain != null && (name.Equals(domain, StringComparison.OrdinalIgnoreCase) || name.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
+        if (cert.CommonName.Length > 0 && Under(cert.CommonName)) return cert.CommonName;
+        string? san = cert.Names.FirstOrDefault(Under);
+        if (san != null) return san;
+        return cert.CommonName.Length > 0 ? cert.CommonName : cert.Names.FirstOrDefault() ?? string.Empty;
+    }
+
     private static IReadOnlyList<CtCertificateSample> BuildRecent(IEnumerable<CtCertificateAggregate> certs, int take)
     {
         if (take <= 0)
@@ -894,7 +905,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         public DateTimeOffset? NotAfterUtc { get; private set; }
         public CtCertificateValidityStatus ValidityStatus { get; set; }
         public bool Wildcard { get; private set; }
-        public string FirstName { get; private set; } = string.Empty;
+        public List<string> Names { get; } = new();
         private static readonly char[] NameSeparator = { '\n' };
         public List<string> EntryIds { get; } = new();
 
@@ -922,9 +933,13 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             NotBeforeUtc ??= row.NotBeforeUtc;
             NotAfterUtc ??= row.NotAfterUtc;
             Wildcard |= DetectWildcard(row.CommonName, row.NameValue);
-            if (FirstName.Length == 0 && !string.IsNullOrWhiteSpace(row.NameValue))
+            if (!string.IsNullOrWhiteSpace(row.NameValue))
             {
-                FirstName = row.NameValue!.Split(NameSeparator).Select(static name => name.Trim()).FirstOrDefault(static name => name.Length > 0) ?? string.Empty;
+                foreach (string name in row.NameValue!.Split(NameSeparator))
+                {
+                    string trimmed = name.Trim();
+                    if (trimmed.Length > 0 && !Names.Contains(trimmed, StringComparer.OrdinalIgnoreCase)) Names.Add(trimmed);
+                }
             }
 
             var id = (row.Id ?? string.Empty).Trim();

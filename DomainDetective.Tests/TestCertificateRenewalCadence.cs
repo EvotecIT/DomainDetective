@@ -162,6 +162,23 @@ public class TestCertificateRenewalCadence
         Assert.StartsWith("1 of 2 certificate series are renewed by hand: portal.example.com.", warning.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task CtTimeline_CertificateSharedWithAnotherDomain_IsNamedByTheNameUnderTheDomain()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rows = Series(60, 90, 4).Select((entry, index) =>
+            Row(index + 1, "C=US, O=Let's Encrypt, CN=R11", "new.other.example", now.AddDays(-entry.IssuedDaysAgo), entry.ValidityDays, @"new.other.example\nwww.example.com"));
+        var analysis = new CertificateTransparencyTimelineAnalysis
+        {
+            CrtShExactUrlTemplate = string.Empty,
+            QueryOverride = (_, _) => Task.FromResult("[" + string.Join(",", rows) + "]")
+        };
+
+        await analysis.AnalyzeAsync("example.com", new InternalLogger(), CancellationToken.None);
+
+        Assert.Equal("www.example.com", Assert.Single(analysis.RenewalSeries).Name);
+    }
+
     // count issuances, the newest issued 10 days ago, then one every intervalDays before it.
     private static (int IssuedDaysAgo, int ValidityDays)[] Series(int intervalDays, int validityDays, int count)
         => Enumerable.Range(0, count).Select(index => (10 + index * intervalDays, validityDays)).ToArray();
@@ -176,9 +193,9 @@ public class TestCertificateRenewalCadence
             NotAfterUtc = Now.AddDays(-entry.IssuedDaysAgo + entry.ValidityDays)
         });
 
-    private static string Row(int id, string issuer, string name, DateTimeOffset notBefore, int validityDays)
+    private static string Row(int id, string issuer, string name, DateTimeOffset notBefore, int validityDays, string? nameValue = null)
     {
         string O(DateTimeOffset value) => value.ToString("O", CultureInfo.InvariantCulture);
-        return $@"{{ ""id"": {id}, ""issuer_name"": ""{issuer}"", ""entry_timestamp"": ""{O(notBefore)}"", ""not_before"": ""{O(notBefore)}"", ""not_after"": ""{O(notBefore.AddDays(validityDays))}"", ""common_name"": ""{name}"", ""name_value"": ""{name}"", ""serial_number"": ""{id:X4}"" }}";
+        return $@"{{ ""id"": {id}, ""issuer_name"": ""{issuer}"", ""entry_timestamp"": ""{O(notBefore)}"", ""not_before"": ""{O(notBefore)}"", ""not_after"": ""{O(notBefore.AddDays(validityDays))}"", ""common_name"": ""{name}"", ""name_value"": ""{nameValue ?? name}"", ""serial_number"": ""{id:X4}"" }}";
     }
 }

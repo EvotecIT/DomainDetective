@@ -105,6 +105,16 @@ public sealed class CertificateRenewalSummary {
         };
     }
 
+    /// <summary>Domains with the most manual series as one line, such as "a.example 3 · b.example 1 · and 12 more domains".</summary>
+    /// <param name="groups">Groups from <see cref="ByDomain"/>.</param>
+    /// <param name="take">Domains to name before the rest are counted.</param>
+    public static string DomainLine(IReadOnlyList<CertificateRenewalGroup> groups, int take) {
+        if (groups == null) throw new ArgumentNullException(nameof(groups));
+        var parts = groups.Take(Math.Max(1, take)).Select(static group => $"{group.Name} {N(group.Series.Count)}").ToList();
+        if (groups.Count > parts.Count) parts.Add($"and {N(groups.Count - parts.Count)} more domains");
+        return string.Join(" · ", parts);
+    }
+
     private static IReadOnlyList<CertificateRenewalGroup> Group(List<CertificateRenewalSeries> manual, Func<CertificateRenewalSeries, string> key)
         => manual
             .GroupBy(key, StringComparer.OrdinalIgnoreCase)

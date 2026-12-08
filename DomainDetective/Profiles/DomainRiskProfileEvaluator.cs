@@ -199,7 +199,7 @@ public static class DomainRiskProfileEvaluator {
     }
 
     private static string TrimCompanySuffix(string name) {
-        foreach (string suffix in new[] { " LLC", " Inc.", " Inc", " Ltd.", " Ltd", " Limited", " GmbH", " S.A.", " B.V.", " Corporation", " Corp." }) {
+        foreach (string suffix in new[] { " LLC", " Inc.", " Inc", " Ltd.", " Ltd", " Limited", " GmbH", " S.A.", " nv-sa", " B.V.", " Corporation", " Corp." }) {
             if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return name.Substring(0, name.Length - suffix.Length).TrimEnd(',', ' ');
         }
         return name;

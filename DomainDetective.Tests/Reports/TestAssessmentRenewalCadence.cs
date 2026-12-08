@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DomainDetective.Reports;
+using DomainDetective.Reports.Html;
+using DomainDetective.Views;
+
+namespace DomainDetective.Tests.Reports;
+
+public class TestAssessmentRenewalCadence {
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Build_SeveralDomains_SummarizesManualSeriesByIssuer() {
+        object[] views = {
+            Timeline("contoso.example",
+                Series("www.contoso.example", "contoso.example", "O=DigiCert Inc", 365, 397, 4),
+                Series("shop.contoso.example", "contoso.example", "O=Let's Encrypt", 60, 90, 6)),
+            Timeline("fabrikam.example",
+                Series("portal.fabrikam.example", "fabrikam.example", "O=DigiCert Inc", 360, 397, 4),
+                Series("new.fabrikam.example", "fabrikam.example", "O=Let's Encrypt", 0, 90, 1)),
+            Timeline("tailspin.example")
+        };
+
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(views, new DomainAssessmentOptions { GeneratedAtUtc = Now });
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(report));
+
+        CertificateRenewalSummary renewal = report.RenewalCadence!;
+        Assert.Equal((4, 2, 1, 1), (renewal.Total, renewal.Manual, renewal.Automated, renewal.InsufficientHistory));
+        Assert.Contains("2 of 4 certificate series are renewed by hand", html);
+        Assert.Contains("2 series renewed by hand · needs at least 4 renewals a year each from 2027-03-15 (100-day limit)", html);
+        Assert.Contains("www.contoso.example · every 365 days", html);
+        Assert.Contains("expires 2027-12-30", html);
+        Assert.Contains("Automate these renewals before 2027-03-15", html);
+        // Each domain's CT card lists its series as compact rows.
+        Assert.Contains("Renewed every 60 days, 30 days before expiry", html);
+    }
+
+    [Fact]
+    public void Build_ManyManualSeries_NamesTheSoonestExpiriesAndCountsTheRest() {
+        var views = Enumerable.Range(1, 15)
+            .Select(index => (object)Timeline($"d{index:00}.example", Series($"www.d{index:00}.example", $"d{index:00}.example", "O=DigiCert Inc", 365 - index, 397, 4)))
+            .ToArray();
+
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(DomainAssessmentBuilder.Build(views, new DomainAssessmentOptions { GeneratedAtUtc = Now })));
+
+        Assert.Contains("15 of 15 certificate series are renewed by hand", html);
+        Assert.Contains("and 5 more", html);
+        Assert.Contains("and 5 more domains", html);
+    }
+
+    private static CtTimelineInfo Timeline(string domain, params IEnumerable<CertificateIssuance>[] series) {
+        var analysis = new CertificateTransparencyTimelineAnalysis {
+            RenewalSeries = CertificateRenewalCadenceAnalyzer.Analyze(series.SelectMany(static s => s), Now)
+        };
+        CtTimelineInfo view = Converters.Convert(analysis);
+        view.Subject = domain;
+        view.QuerySucceeded = true;
+        return view;
+    }
+
+    private static IEnumerable<CertificateIssuance> Series(string name, string domain, string issuer, int intervalDays, int validityDays, int count)
+        => Enumerable.Range(0, count).Select(index => new CertificateIssuance {
+            Name = name, Domain = domain, Issuer = issuer,
+            NotBeforeUtc = Now.AddDays(-10 - index * intervalDays),
+            NotAfterUtc = Now.AddDays(-10 - index * intervalDays + validityDays)
+        }).ToList();
+}

@@ -47,6 +47,9 @@ public static class DomainAssessmentBuilder {
         var firstSeen = new List<string>();
         var leftovers = new List<(string Domain, AssessmentEvidenceInfo Info)>();
         var websiteCertificates = new List<ChromeP256Site>();
+        var renewalSeries = new List<CertificateRenewalSeries>();
+        bool renewalHistoryPartial = false;
+        bool renewalEvaluated = false;
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -87,6 +90,12 @@ public static class DomainAssessmentBuilder {
             }
             AddView(assessment, item, reader);
             if (WebsiteCertificate(item) is { } certificate) websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
+            // The view shows a compact row per series; the summary reads the full results from the analysis behind it.
+            if (item is DomainDetective.Views.CtTimelineInfo { QuerySucceeded: true, Raw: { } analysis } timeline) {
+                renewalEvaluated = true;
+                renewalSeries.AddRange(analysis.RenewalSeries);
+                renewalHistoryPartial |= timeline.ResultsCapped || timeline.PartialResults;
+            }
         }
 
         IEnumerable<string> order = options.DomainOrder == DomainOrder.Alphabetical
@@ -108,6 +117,10 @@ public static class DomainAssessmentBuilder {
         report.Coverage = DomainAssessmentCatalog.ScoreCoverage(report.Domains.SelectMany(static d => d.Checks));
         report.Grade = DomainAssessmentCatalog.GradeFor(report.Score);
         report.ChromeP256 = websiteCertificates.Count == 0 ? null : ChromeP256Exposure.Summarize(websiteCertificates);
+        if (renewalEvaluated) {
+            report.RenewalCadence = CertificateRenewalSummary.Summarize(renewalSeries, report.GeneratedAtUtc);
+            report.RenewalCadence.HistoryPartial = renewalHistoryPartial;
+        }
         return report;
     }
 
