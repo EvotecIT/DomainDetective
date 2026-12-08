@@ -23,6 +23,7 @@ public static partial class Converters {
             IsValid = analysis.IsValid,
             ChromeP256Verdict = p256,
             ChromeP256Ca = p256Ca == null ? null : ChromeP256CaInfo.From(p256Ca),
+            PostQuantumKeyExchange = analysis.PostQuantumKeyExchange,
             ChainValidationPerformed = analysis.ChainValidationPerformed,
             HostnameValidationPerformed = analysis.HostnameValidationPerformed,
             ProvidedCertificateInspection = analysis.ProvidedCertificateInspection,
@@ -134,6 +135,8 @@ public class CertificateInfo {
     public ChromeP256Verdict ChromeP256Verdict { get; set; }
     /// <summary>When affected: the P-256 CA certificate nearest the leaf, with its key, SHA-1 thumbprint and expiry.</summary>
     public ChromeP256CaInfo? ChromeP256Ca { get; set; }
+    /// <summary>Post-quantum readiness: whether the server negotiates X25519MLKEM768, the TLS versions it accepts and whether the certificate key is classical. Information only.</summary>
+    public PostQuantumKeyExchange PostQuantumKeyExchange { get; set; } = PostQuantumKeyExchange.NotEvaluated;
     /// <summary>Gets whether system chain trust was evaluated.</summary>
     public bool ChainValidationPerformed { get; set; }
     /// <summary>Gets whether a hostname was evaluated.</summary>

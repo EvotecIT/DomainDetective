@@ -26,6 +26,23 @@ public class TestAssessmentCertificateChain {
     }
 
     [Fact]
+    public void Render_DomainCard_NamesTheLeafKeyAsTheChainTableDoes() {
+        var view = new CertificateInfo {
+            Subject = "example.test", Check = HealthCheckType.CERT, Status = "Ok",
+            KeyAlgorithm = "ECC", KeySize = 256, SubjectAlternativeNames = new[] { "example.test" },
+            ValidFrom = DateTime.UtcNow.AddDays(-10), ValidTo = DateTime.UtcNow.AddDays(80),
+            ChainCertificates = new[] {
+                new CertificateChainEntryInfo { Position = 0, Role = "Leaf", Name = "example.test", Key = "EC P-256", Signature = "SHA-256" }
+            }
+        };
+
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(DomainAssessmentBuilder.Build(new object[] { view })));
+
+        Assert.DoesNotContain("ECC · 256", html);
+        Assert.Contains("· EC P-256", html);
+    }
+
+    [Fact]
     public void Build_SeveralDomains_SummarizesP256ExposureByCa() {
         object[] views = {
             Website("a.example", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),

@@ -33,6 +33,9 @@ public sealed class DomainAssessmentReport {
 
     /// <summary>Website certificates across the report by their Chrome P-256 CA key verdict; null without website certificate results.</summary>
     public ChromeP256Summary? ChromeP256 { get; set; }
+
+    /// <summary>Post-quantum key exchange readiness of the website endpoints; null when none was probed.</summary>
+    public PostQuantumReadinessSummary? PostQuantum { get; set; }
 }
 
 /// <summary>One domain and the checks that ran for it.</summary>

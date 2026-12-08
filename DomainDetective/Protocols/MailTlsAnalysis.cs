@@ -111,6 +111,8 @@ public partial class MailTlsAnalysis : IHasAssessments {
         public bool LegacyEnabled { get; set; }
         /// <summary>Gets or sets the ocsp stapling present value.</summary>
         public bool? OcspStaplingPresent { get; set; }
+        /// <summary>Post-quantum readiness: whether the server negotiates X25519MLKEM768, the TLS versions it accepts and whether its certificate key is classical. Information only.</summary>
+        public PostQuantumKeyExchange PostQuantumKeyExchange { get; set; } = PostQuantumKeyExchange.NotEvaluated;
         /// <summary>Gets or sets the failure reason value.</summary>
         public string? FailureReason { get; set; }
         /// <summary>Gets or sets the failure kind value.</summary>
@@ -526,6 +528,7 @@ public partial class MailTlsAnalysis : IHasAssessments {
     private async Task ProbeAndReportProtocolSupport(MailProtocol protocol, MailTransportEndpoint endpoint, TlsResult result, InternalLogger? logger, CancellationToken token) {
         try {
             await ProbeProtocolSupport(protocol, endpoint, result, token).ConfigureAwait(false);
+            await ProbePostQuantumKeyExchange(protocol, endpoint, result, logger, token).ConfigureAwait(false);
         } finally {
             if (result.SupportsTls10 || result.SupportsTls11) {
                 logger?.WriteWarningCode(TlsCodes.LegacyOffered, "Server offers legacy TLS ({0}{1}) on {2}:{3}",

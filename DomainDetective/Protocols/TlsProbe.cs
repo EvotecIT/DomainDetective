@@ -17,7 +17,7 @@ namespace DomainDetective;
 /// Lightweight TLS probe to capture negotiated protocol/cipher and certificate summary for a host:port.
 /// </summary>
 /// <para>Shared by analyses that need basic TLS metadata without duplicating logic.</para>
-public static class TlsProbe
+public static partial class TlsProbe
 {
     private const string SubjectAlternativeNameOid = "2.5.29.17";
 
