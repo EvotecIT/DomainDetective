@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace DomainDetective.Views;
 
@@ -20,7 +21,7 @@ public static partial class Converters
 
         string FormatDate(DateTimeOffset? dt) => dt.HasValue ? dt.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "-";
 
-        var summary = $"{analysis.UniqueCertificateCount} cert(s) (active {analysis.ActiveCertificateCount}, expired {analysis.ExpiredCertificateCount}); issuers {analysis.DistinctIssuerCount}; first {FormatDate(analysis.FirstSeenUtc)}; last {FormatDate(analysis.LastSeenUtc)}; 7d {analysis.IssuedLast7Days}; 30d {analysis.IssuedLast30Days}{(analysis.ResultsCapped ? "; capped" : string.Empty)}";
+        var summary = $"{analysis.UniqueCertificateCount} cert(s) (active {analysis.ActiveCertificateCount}, expired {analysis.ExpiredCertificateCount}); issuers {analysis.DistinctIssuerCount}; first {FormatDate(analysis.FirstSeenUtc)}; last {FormatDate(analysis.LastSeenUtc)}; 7d {analysis.IssuedLast7Days}; 30d {analysis.IssuedLast30Days}{(analysis.ResultsCapped ? "; capped" : string.Empty)}{RenewalSummary(analysis.RenewalSeries)}";
 
         return new CtTimelineInfo
         {
@@ -46,6 +47,14 @@ public static partial class Converters
             ResultsCapped = analysis.ResultsCapped,
             Timeline = analysis.Timeline,
             RecentCertificates = analysis.RecentCertificates,
+            RenewalSeries = analysis.RenewalSeries.Select(static series => new CertificateRenewalEntryInfo
+            {
+                Name = series.Name,
+                Verdict = series.Cadence,
+                Issuer = series.Issuer,
+                Pattern = series.Reason,
+                NextExpiry = series.NextExpiryUtc?.UtcDateTime
+            }).ToList(),
             Assessments = analysis.Assessments,
             Status = status,
             WarningCount = warnCount,
@@ -56,6 +65,17 @@ public static partial class Converters
             References = BuildReferences(refs, recs),
             Raw = analysis
         };
+    }
+
+    private static string RenewalSummary(IReadOnlyList<CertificateRenewalSeries> series)
+    {
+        if (series.Count == 0) return string.Empty;
+        int manual = 0;
+        foreach (CertificateRenewalSeries item in series)
+        {
+            if (item.Cadence == CertificateRenewalCadence.Manual) manual++;
+        }
+        return $"; renewed by hand {manual} of {series.Count} series";
     }
 }
 
@@ -106,6 +126,8 @@ public sealed class CtTimelineInfo
     public IReadOnlyList<CtTimelineBucket> Timeline { get; set; } = null!;
     /// <summary>Gets or sets the recent certificates value.</summary>
     public IReadOnlyList<CtCertificateSample> RecentCertificates { get; set; } = null!;
+    /// <summary>Certificate series in use under the domain and how each one is renewed; <see cref="Raw"/> holds the full results.</summary>
+    public IReadOnlyList<CertificateRenewalEntryInfo> RenewalSeries { get; set; } = Array.Empty<CertificateRenewalEntryInfo>();
     /// <summary>Gets or sets the assessments value.</summary>
     public IReadOnlyList<Assessment> Assessments { get; set; } = null!;
     /// <summary>Gets or sets the status value.</summary>

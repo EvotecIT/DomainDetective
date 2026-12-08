@@ -31,7 +31,7 @@ public class SubdomainEnumeration
     public string CrtShUrlTemplate { get; set; } = "https://crt.sh/?q=%25.{0}&output=json";
 
     /// <summary>Fallback URL template for Cert Spotter lookups.</summary>
-    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names";
+    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names&expand=issuer";
 
     /// <summary>When true (default), tries Cert Spotter if crt.sh fails.</summary>
     public bool UseCertSpotterFallback { get; set; } = true;

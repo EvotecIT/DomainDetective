@@ -27,7 +27,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     public string CrtShExactUrlTemplate { get; set; } = "https://crt.sh/?q={0}&output=json";
 
     /// <summary>Fallback CT query template used when crt.sh queries fail.</summary>
-    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names";
+    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names&expand=issuer";
 
     /// <summary>When true (default), queries Cert Spotter if all crt.sh queries fail.</summary>
     public bool UseCertSpotterFallback { get; set; } = true;
@@ -130,6 +130,15 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
 
     /// <summary>Most recent unique certificates (sample) sorted by entry timestamp descending.</summary>
     public IReadOnlyList<CtCertificateSample> RecentCertificates { get; private set; } = Array.Empty<CtCertificateSample>();
+
+    /// <summary>Thresholds for <see cref="RenewalSeries"/>; the defaults when null.</summary>
+    public CertificateRenewalCadenceOptions? RenewalCadenceOptions { get; set; }
+
+    /// <summary>
+    /// Certificate series in use under the domain (the certificates issued for one name over time) and how each one is
+    /// renewed, from every certificate read rather than only <see cref="RecentCertificates"/>.
+    /// </summary>
+    public IReadOnlyList<CertificateRenewalSeries> RenewalSeries { get; internal set; } = Array.Empty<CertificateRenewalSeries>();
 
     /// <summary>Assessment collection for report-friendly output.</summary>
     public List<Assessment> Assessments { get; } = new();
@@ -355,6 +364,11 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             });
         }
 
+        if (ManualRenewalAssessment(RenewalSeries, Subject, now) is { } manualRenewal)
+        {
+            Assessments.Add(manualRenewal);
+        }
+
         const int issuanceVelocityThreshold7d = 25;
         if (IssuedLast7Days >= issuanceVelocityThreshold7d)
         {
@@ -368,6 +382,38 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             });
         }
     }
+
+    /// <summary>
+    /// The finding for series renewed by hand, or null when there are none. A warning when the next certificate of some
+    /// such series must already be shorter-lived; otherwise there is still one renewal at today's limit, and it is
+    /// reported for information.
+    /// </summary>
+    internal static Assessment? ManualRenewalAssessment(IReadOnlyList<CertificateRenewalSeries> series, string? subject, DateTimeOffset now)
+    {
+        int manualSeries = series.Count(static item => item.Cadence == CertificateRenewalCadence.Manual);
+        if (manualSeries == 0)
+        {
+            return null;
+        }
+
+        var summary = CertificateRenewalSummary.Summarize(series, now);
+        bool shorterNext = series.Any(item => item.Cadence == CertificateRenewalCadence.Manual && item.NextRenewalUnderShorterLimit(now));
+        return new Assessment
+        {
+            Severity = shorterNext ? AssessmentSeverity.Warning : AssessmentSeverity.Info,
+            Category = "CT Timeline",
+            Code = CtTimelineCodes.ManualRenewal,
+            Target = subject,
+            // The lifetime schedule is explained once with the renewal summary; the finding names the series and the next step.
+            Message = $"{summary.Headline}: {string.Join(", ", summary.ManualSeries.Take(5).Select(static item => item.Name))}{(manualSeries > 5 ? $" and {manualSeries - 5} more" : string.Empty)}. " +
+                ReplacementStep(CertificateLifetimeSchedule.ForReplacements(summary.ManualSeries, now) ?? summary.CurrentStep, now)
+        };
+    }
+
+    // The limit their next certificates fall under: a date while it is still ahead, otherwise the limit as it stands.
+    private static string ReplacementStep(CertificateLifetimeStep step, DateTimeOffset now) => step.EffectiveUtc > now.UtcDateTime
+        ? $"From {step.EffectiveText} each needs at least {step.MinimumRenewalsPerYear} renewals a year."
+        : $"Their next certificates last at most {step.MaximumValidityDays} days, so each needs at least {step.MinimumRenewalsPerYear} renewals a year.";
 
     private void Reset()
     {
@@ -399,6 +445,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         PartialResults = false;
         Timeline = Array.Empty<CtTimelineBucket>();
         RecentCertificates = Array.Empty<CtCertificateSample>();
+        RenewalSeries = Array.Empty<CertificateRenewalSeries>();
     }
 
     private List<string> BuildQueryUrls(string domain)
@@ -699,6 +746,18 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         UniqueCertificateCount = certs.Count;
         Timeline = BuildTimeline(bucketAgg);
         RecentCertificates = BuildRecent(certs, MaxRecentCertificates);
+        RenewalSeries = CertificateRenewalCadenceAnalyzer.Analyze(
+            certs.Select(cert => new CertificateIssuance
+            {
+                Name = SeriesName(cert, Subject),
+                Issuer = cert.IssuerName,
+                NotBeforeUtc = cert.NotBeforeUtc,
+                NotAfterUtc = cert.NotAfterUtc,
+                LoggedUtc = cert.EntryTimestampUtc,
+                Domain = Subject
+            }),
+            nowUtc,
+            RenewalCadenceOptions);
     }
 
     private static void UpdateIssuerCounts(Dictionary<string, int> issuerCounts, string? issuerName)
@@ -821,6 +880,17 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             .ToList();
     }
 
+    // A certificate's series is the name it is issued for under the analyzed domain: its common name when that belongs to
+    // the domain, else the first SAN that does. A certificate shared with another domain is still found under this one.
+    private static string SeriesName(CtCertificateAggregate cert, string? domain)
+    {
+        bool Under(string name) => domain != null && (name.Equals(domain, StringComparison.OrdinalIgnoreCase) || name.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
+        if (cert.CommonName.Length > 0 && Under(cert.CommonName)) return cert.CommonName;
+        string? san = cert.Names.FirstOrDefault(Under);
+        if (san != null) return san;
+        return cert.CommonName.Length > 0 ? cert.CommonName : cert.Names.FirstOrDefault() ?? string.Empty;
+    }
+
     private static IReadOnlyList<CtCertificateSample> BuildRecent(IEnumerable<CtCertificateAggregate> certs, int take)
     {
         if (take <= 0)
@@ -858,6 +928,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         public DateTimeOffset? NotAfterUtc { get; private set; }
         public CtCertificateValidityStatus ValidityStatus { get; set; }
         public bool Wildcard { get; private set; }
+        public List<string> Names { get; } = new();
+        private static readonly char[] NameSeparator = { '\n' };
         public List<string> EntryIds { get; } = new();
 
         public void Merge(CtRow row)
@@ -884,6 +956,14 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             NotBeforeUtc ??= row.NotBeforeUtc;
             NotAfterUtc ??= row.NotAfterUtc;
             Wildcard |= DetectWildcard(row.CommonName, row.NameValue);
+            if (!string.IsNullOrWhiteSpace(row.NameValue))
+            {
+                foreach (string name in row.NameValue!.Split(NameSeparator))
+                {
+                    string trimmed = name.Trim();
+                    if (trimmed.Length > 0 && !Names.Contains(trimmed, StringComparer.OrdinalIgnoreCase)) Names.Add(trimmed);
+                }
+            }
 
             var id = (row.Id ?? string.Empty).Trim();
             if (id.Length > 0 && !EntryIds.Contains(id, StringComparer.OrdinalIgnoreCase))

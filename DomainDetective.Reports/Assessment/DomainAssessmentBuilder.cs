@@ -47,6 +47,9 @@ public static class DomainAssessmentBuilder {
         var firstSeen = new List<string>();
         var leftovers = new List<(string Domain, AssessmentEvidenceInfo Info)>();
         var websiteCertificates = new List<ChromeP256Site>();
+        var renewalSeries = new List<CertificateRenewalSeries>();
+        bool renewalHistoryPartial = false;
+        bool renewalEvaluated = false;
         var postQuantum = new List<(string Domain, PostQuantumKeyExchange Result)>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
@@ -93,6 +96,12 @@ public static class DomainAssessmentBuilder {
             if (WebsiteReadiness(item) is { } readiness) {
                 postQuantum.Add((domain, readiness));
             }
+            // The view shows a compact row per series; the summary reads the full results from the analysis behind it.
+            if (item is DomainDetective.Views.CtTimelineInfo { QuerySucceeded: true, Raw: { } analysis } timeline) {
+                renewalEvaluated = true;
+                renewalSeries.AddRange(analysis.RenewalSeries);
+                renewalHistoryPartial |= timeline.ResultsCapped || timeline.PartialResults;
+            }
         }
 
         IEnumerable<string> order = options.DomainOrder == DomainOrder.Alphabetical
@@ -114,6 +123,10 @@ public static class DomainAssessmentBuilder {
         report.Coverage = DomainAssessmentCatalog.ScoreCoverage(report.Domains.SelectMany(static d => d.Checks));
         report.Grade = DomainAssessmentCatalog.GradeFor(report.Score);
         report.ChromeP256 = websiteCertificates.Count == 0 ? null : ChromeP256Exposure.Summarize(websiteCertificates);
+        if (renewalEvaluated) {
+            report.RenewalCadence = CertificateRenewalSummary.Summarize(renewalSeries, report.GeneratedAtUtc);
+            report.RenewalCadence.HistoryPartial = renewalHistoryPartial;
+        }
         PostQuantumReadinessSummary pq = PostQuantumReadinessSummary.Summarize(postQuantum);
         report.PostQuantum = pq.Evaluated + pq.Unknown == 0 ? null : pq;
         return report;
@@ -340,9 +353,12 @@ public static class DomainAssessmentBuilder {
         }
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.
+        // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage.
         if (check.Check.HasValue && DomainAssessmentCatalog.GathersData(check.Check.Value)
             && check.Check is not (HealthCheckType.TYPOSQUATTING or HealthCheckType.SUBDOMAINS)) {
-            check.WarningCount = 0;
+            check.WarningCount = check.Check == HealthCheckType.CTTIMELINE
+                ? check.Findings.Count(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning && f.Code == ManualRenewalCode)
+                : 0;
         }
         check.Outcome = check.ErrorCount > 0 ? CheckOutcome.Error
             : check.WarningCount > 0 ? CheckOutcome.Warning
@@ -411,6 +427,9 @@ public static class DomainAssessmentBuilder {
 
     // Markers of a lookup or probe that did not finish. They name the acquisition, not the record, so an observed defect
     // ("missing glue", "key could not be validated") never matches.
+    // CtTimelineCodes.ManualRenewal: series renewed by hand, the one CT timeline finding that asks for a fix.
+    private const string ManualRenewalCode = "CTTL.ManualRenewal";
+
     private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked" };
 
     private static readonly string[] FailedLookupPhrases = {

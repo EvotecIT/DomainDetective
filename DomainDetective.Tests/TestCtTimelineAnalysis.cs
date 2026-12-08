@@ -197,8 +197,10 @@ public class TestCtTimelineAnalysis
         var now = DateTimeOffset.UtcNow;
         var certSpotterJson = $@"
 [
-  {{ ""id"": ""abc-123"", ""dns_names"": [""example.com"", ""www.example.com""], ""not_before"": ""{now.AddDays(-2).ToString("O", CultureInfo.InvariantCulture)}"", ""not_after"": ""{now.AddDays(90).ToString("O", CultureInfo.InvariantCulture)}"", ""revoked"": false }}
+  {{ ""id"": ""abc-123"", ""dns_names"": [""example.com"", ""www.example.com""], ""not_before"": ""{now.AddDays(-2).ToString("O", CultureInfo.InvariantCulture)}"", ""not_after"": ""{now.AddDays(90).ToString("O", CultureInfo.InvariantCulture)}"", ""revoked"": false,
+     ""issuer"": {{ ""friendly_name"": ""Example CA"", ""name"": ""C=US, O=Example CA, CN=Example Issuing CA 1"" }} }}
 ]";
+        string? certSpotterUrl = null;
 
         var analysis = new CertificateTransparencyTimelineAnalysis
         {
@@ -209,6 +211,7 @@ public class TestCtTimelineAnalysis
                     throw new HttpRequestException("Simulated crt.sh outage.");
                 }
 
+                certSpotterUrl = url;
                 return Task.FromResult(certSpotterJson);
             }
         };
@@ -219,7 +222,10 @@ public class TestCtTimelineAnalysis
         Assert.Equal(1, analysis.CertificateObservationCount);
         Assert.Equal(1, analysis.UniqueCertificateCount);
         Assert.Equal(1, analysis.ActiveCertificateCount);
-        Assert.Equal(0, analysis.DistinctIssuerCount);
+        // CertSpotter leaves the issuer out unless asked; without it every series would read as issuer unknown.
+        Assert.Contains("expand=issuer", certSpotterUrl);
+        Assert.Equal(1, analysis.DistinctIssuerCount);
+        Assert.Equal("Example CA", Assert.Single(analysis.RenewalSeries).Issuer);
         Assert.Single(analysis.RecentCertificates);
         Assert.Equal("example.com", analysis.RecentCertificates[0].CommonName);
         Assert.DoesNotContain(analysis.Assessments, a => a.Code == CtTimelineCodes.QueryFailed);

@@ -193,13 +193,14 @@ public static class DomainRiskProfileEvaluator {
         foreach (string part in issuer.Split(',')) {
             string trimmed = part.Trim();
             if (trimmed.StartsWith("O=", StringComparison.OrdinalIgnoreCase)) return TrimCompanySuffix(trimmed.Substring(2).Trim().Trim('"'));
-            if (trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase)) common = trimmed.Substring(3).Trim();
+            if (trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase)) common = trimmed.Substring(3).Trim().Trim('"');
         }
-        return common ?? issuer.Trim();
+        // A common name or display name ("GlobalSign nv-sa") groups with the same organisation read from O=.
+        return TrimCompanySuffix(common ?? issuer.Trim());
     }
 
     private static string TrimCompanySuffix(string name) {
-        foreach (string suffix in new[] { " LLC", " Inc.", " Inc", " Ltd.", " Ltd", " Limited", " GmbH", " S.A.", " B.V.", " Corporation", " Corp." }) {
+        foreach (string suffix in new[] { " LLC", " Inc.", " Inc", " Ltd.", " Ltd", " Limited", " GmbH", " S.A.", " nv-sa", " B.V.", " Corporation", " Corp." }) {
             if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return name.Substring(0, name.Length - suffix.Length).TrimEnd(',', ' ');
         }
         return name;

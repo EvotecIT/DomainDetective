@@ -16,6 +16,7 @@ public static partial class AssessmentHtmlReport {
     // Tones map to the shell's status colours: good green, warn amber, bad red, neutral grey for missing evidence.
     private const string DesignCss = """
 .dd-tone-good{--dd-tone:var(--hfx-color-status-good-solid)}
+.hfx-as .hfx-as-finding .hfx-as-tag>b{font-family:inherit;font-weight:400;color:var(--hfx-color-text-muted)}
 .dd-tone-warn{--dd-tone:var(--hfx-color-status-warn-solid)}
 .dd-tone-bad{--dd-tone:var(--hfx-color-status-bad-solid)}
 .dd-tone-neutral{--dd-tone:var(--hfx-color-status-neutral-solid)}
@@ -137,6 +138,10 @@ a.dd-control:hover{background:var(--hfx-color-hover)}
                 } else if (score.HasValue) {
                     scoreCell.Value(new HtmlTag("b").Value(score.Value.ToString(CultureInfo.InvariantCulture)))
                         .Value(Span(coverage is < 0.995 ? CoveragePercent(coverage) + " of check weight judged" : "of 100"));
+                } else if (!scored && checks.Count(NeedsAttention) is > 0 and int open) {
+                    // Informational checks have no score, but a warning among them still needs attention: count it.
+                    scoreCell.Value(new HtmlTag("b").Class("dd-tone-warn").Style("color", "var(--dd-tone)").Value(open.ToString(CultureInfo.InvariantCulture)))
+                        .Value(Span(open == 1 ? "check needs attention" : "checks need attention"));
                 } else {
                     scoreCell.Value(new HtmlTag("b").Class("dd-muted").Style("color", "var(--hfx-color-text-muted)").Value(scored ? "Not judged" : "–"))
                         .Value(Span(scored ? "evidence incomplete" : "informational only"));

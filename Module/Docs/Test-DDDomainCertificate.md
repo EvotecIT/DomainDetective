@@ -25,6 +25,12 @@ Test-DDDomainCertificate -Url https://example.com
 ```
 
 
+### EXAMPLE 2
+```powershell
+'https://example.com', 'https://example.org' | ForEach-Object { Test-DDDomainCertificate -Url $_ } | Where-Object ChromeP256Verdict -eq 'Affected' | Select-Object Url, ChromeP256Ca
+```
+
+
 ## PARAMETERS
 
 ### -ArtifactsDirectory

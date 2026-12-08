@@ -31,7 +31,7 @@ public sealed partial class SubdomainsAnalysis : IHasAssessments
     public string CrtShUrlTemplate { get; set; } = "https://crt.sh/?q=%25.{0}&output=json";
 
     /// <summary>Fallback CT query template used when crt.sh is unavailable.</summary>
-    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names";
+    public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names&expand=issuer";
 
     /// <summary>When true (default), queries Cert Spotter when crt.sh cannot be reached.</summary>
     public bool UseCertSpotterFallback { get; set; } = true;

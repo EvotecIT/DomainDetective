@@ -186,7 +186,7 @@ public static partial class AssessmentHtmlReport {
                     var action = attention[index];
                     var check = action.Check;
                     int count = action.Members.Count;
-                    list.Finding(check.Title, OutcomeSeverity(check.Outcome), finding => {
+                    list.Finding(DoFirstTitle(check), OutcomeSeverity(check.Outcome), finding => {
                         finding.Message(DoFirstMessage(check))
                             .SeverityLabel(OutcomeLabel(check.Outcome))
                             .Scope(action.AffectedDomains)
@@ -200,6 +200,7 @@ public static partial class AssessmentHtmlReport {
         });
 
         if (report.Domains.Count > 1 && report.ChromeP256 is { Domains: > 0 } p256) RenderChromeP256(section, report, p256, ids);
+        if (report.Domains.Count > 1 && report.RenewalCadence is { Total: > 0 } renewal) RenderRenewalCadence(section, report, renewal, ids);
         if (report.Domains.Count > 1 && report.PostQuantum is { } postQuantum) RenderPostQuantum(section, report, postQuantum, ids);
         RenderAreas(section, report, ids);
         RenderControls(section, report, ids);

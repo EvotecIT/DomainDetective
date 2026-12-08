@@ -43,6 +43,7 @@ internal static partial class CommandUtilities {
         // Returning a JSON command status avoids Spectre appending a human error to stdout.
         if (outputJson) { return failure == null ? 0 : 1; }
         WriteChromeP256Summary(runs);
+        WriteRenewalCadenceSummary(runs);
         WritePostQuantumSummary(runs);
         failure?.Throw();
         return 0;
