@@ -17,6 +17,7 @@ public static partial class Converters {
             CipherSuite = kv.Value.CipherSuite,
             HostnameMatch = kv.Value.HostnameMatch,
             CertificateValid = kv.Value.CertificateValid,
+            ChainKeys = kv.Value.ChainKeys,
             Error = kv.Value.Error,
             Outcome = kv.Value.Outcome,
             FailureStage = kv.Value.FailureStage,
@@ -128,6 +129,8 @@ public sealed class DnsOverTlsEndpointInfo {
     public bool? HostnameMatch { get; set; }
     /// <summary>Gets or sets the certificate valid value.</summary>
     public bool? CertificateValid { get; set; }
+    /// <summary>Keys of the presented chain, server certificate first. Information only: the Chrome P-256 CA key verdict applies to HTTPS website certificates, not to this protocol.</summary>
+    public string? ChainKeys { get; set; }
     /// <summary>Gets or sets the error value.</summary>
     public string? Error { get; set; }
     /// <summary>Gets or sets the structured outcome.</summary>

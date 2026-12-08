@@ -24,4 +24,36 @@ public class TestAssessmentCertificateChain {
         Assert.Contains("EC P-256", html);
         Assert.Contains("P-256 CA key: Chrome plans to distrust it from 2027-03-15", html);
     }
+
+    [Fact]
+    public void Build_SeveralDomains_SummarizesP256ExposureByCa() {
+        object[] views = {
+            Website("a.example", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),
+            Website("b.example", ChromeP256Verdict.Affected, "Example Public ECC CA P-256", "AA11"),
+            Website("c.example", ChromeP256Verdict.Affected, "Example Cloud ECC CA P-256", "BB22"),
+            Website("d.example", ChromeP256Verdict.NotAffected, null, null),
+            Website("e.example", ChromeP256Verdict.NotPublic, null, null)
+        };
+
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(views);
+        string html = System.Net.WebUtility.HtmlDecode(AssessmentHtmlReport.Render(report));
+
+        ChromeP256Summary p256 = report.ChromeP256!;
+        Assert.Equal((5, 3, 1, 1), (p256.Domains, p256.Affected, p256.NotAffected, p256.NotPublic));
+        Assert.Equal(new[] { "a.example", "b.example" }, p256.Groups[0].Domains);
+        Assert.Equal("AA11", p256.Groups[0].Thumbprint);
+        Assert.Contains("3 of 5 domains are served through a P-256 CA key", html);
+        Assert.Contains("Example Cloud ECC CA P-256", html);
+    }
+
+    private static CertificateInfo Website(string domain, ChromeP256Verdict verdict, string? ca, string? thumbprint) => new() {
+        Subject = domain, Check = HealthCheckType.CERT, Status = "Ok", ChromeP256Verdict = verdict, ChainsToPublicRoot = verdict != ChromeP256Verdict.NotPublic,
+        ChainCertificates = ca == null
+            ? new[] { new CertificateChainEntryInfo { Position = 0, Role = "Leaf", Name = "www." + domain, Key = "RSA 2048" } }
+            : new[] {
+                new CertificateChainEntryInfo { Position = 0, Role = "Leaf", Name = "www." + domain, Key = "RSA 2048" },
+                new CertificateChainEntryInfo { Position = 1, Role = "Intermediate", Name = ca, Key = "EC P-256", Thumbprint = thumbprint!, IsP256CaKey = true,
+                    Expires = new System.DateTime(2029, 2, 20, 0, 0, 0, System.DateTimeKind.Utc) }
+            }
+    };
 }

@@ -77,6 +77,8 @@ public partial class MailTlsAnalysis : IHasAssessments {
         public X509Certificate2? Certificate { get; set; }
         /// <summary>Gets the chain value.</summary>
         public List<X509Certificate2> Chain { get; } = new();
+        /// <summary>Key and signature hash of every certificate in <see cref="Chain"/>, server certificate first. Information only: the Chrome P-256 CA key verdict applies to HTTPS website certificates, not to this protocol.</summary>
+        public List<CertificateChainKey> ChainKeys => CertificateChainKeyInspector.Describe(Chain);
         /// <summary>Gets the chain errors value.</summary>
         public List<X509ChainStatusFlags> ChainErrors { get; } = new();
         /// <summary>Represents the chain valid value.</summary>

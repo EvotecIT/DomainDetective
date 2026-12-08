@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace DomainDetective;
 
@@ -33,10 +32,10 @@ public partial class CertificateAnalysis {
                 PublicChainHasP256CaKey = true;
                 logger?.WriteWarningCode(
                     TlsCodes.ChainCaKeyP256,
-                    "{0} {1} uses an EC P-256 key; Chrome plans to stop trusting P-256 CA keys in Chrome Root Store chains from {2}",
+                    "{0} {1} uses an EC P-256 key; the website will be distrusted in Chrome from {2} unless the chain changes",
                     key.Role == CertificateChainRole.Root ? "Root" : "Intermediate",
                     key.Name,
-                    ChromeP256CaDistrustDateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                    ChromeP256Exposure.DistrustDateText);
             }
             if (key.WeakSignatureHash) {
                 ChainHasWeakSignatureHash = true;

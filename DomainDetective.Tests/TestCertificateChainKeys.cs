@@ -25,6 +25,29 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public void Evaluate_ChromeP256_DecidedByCaKeysInPublicChainsOnly() {
+            using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+            using var root = CreateRoot("CN=Example Public ECC Root", rootKey, HashAlgorithmName.SHA384);
+            using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            using var ca = CreateIssued("CN=Example Public ECC CA P-256", caKey, root, rootKey, HashAlgorithmName.SHA384, isCa: true);
+            using var leafKey = RSA.Create(2048);
+            using var leaf = CreateIssued("CN=www.example.test", leafKey, ca, caKey, HashAlgorithmName.SHA256, isCa: false);
+            using var rsaRootKey = RSA.Create(4096);
+            using var rsaRoot = CreateRoot("CN=Example Public RSA Root", rsaRootKey, HashAlgorithmName.SHA256);
+            using var p256LeafKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            using var p256Leaf = CreateIssued("CN=api.example.test", p256LeafKey, rsaRoot, rsaRootKey, HashAlgorithmName.SHA256, isCa: false);
+            List<CertificateChainKey> eccChain = CertificateChainKeyInspector.Describe(new[] { leaf, ca, root });
+            List<CertificateChainKey> rsaChain = CertificateChainKeyInspector.Describe(new[] { p256Leaf, rsaRoot });
+
+            Assert.Equal(ChromeP256Verdict.Affected, ChromeP256Exposure.Evaluate(eccChain, chainsToPublicRoot: true, out CertificateChainKey? cause));
+            Assert.Equal("Example Public ECC CA P-256", cause!.Name);
+            // A P-256 leaf under an RSA root is not affected; a private chain is out of scope; no chain says nothing.
+            Assert.Equal(ChromeP256Verdict.NotAffected, ChromeP256Exposure.Evaluate(rsaChain, chainsToPublicRoot: true, out _));
+            Assert.Equal(ChromeP256Verdict.NotPublic, ChromeP256Exposure.Evaluate(eccChain, chainsToPublicRoot: false, out _));
+            Assert.Equal(ChromeP256Verdict.NotEvaluated, ChromeP256Exposure.Evaluate(new List<CertificateChainKey>(), chainsToPublicRoot: null, out _));
+        }
+
+        [Fact]
         public void Describe_Rsa4096Chain_ReportsNoConcern() {
             using var rootKey = RSA.Create(4096);
             using var root = CreateRoot("CN=Test RSA Root", rootKey, HashAlgorithmName.SHA384);

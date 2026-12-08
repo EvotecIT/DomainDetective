@@ -20,6 +20,8 @@ public static class CertificateChainKeyInspector {
         var keys = new List<CertificateChainKey>(chain.Count);
         for (int index = 0; index < chain.Count; index++) {
             X509Certificate2 certificate = chain[index];
+            // A disposed certificate has nothing left to describe; JSON writes it as null for the same reason.
+            if (certificate == null || certificate.Handle == IntPtr.Zero) continue;
             keys.Add(new CertificateChainKey {
                 Index = index,
                 Role = RoleOf(certificate, index, chain.Count),
@@ -35,6 +37,11 @@ public static class CertificateChainKeyInspector {
         }
         return keys;
     }
+
+    /// <summary>The keys of a chain in one line, server certificate first, such as "RSA 2048 › EC P-256 › EC P-384".</summary>
+    /// <param name="chain">Certificates, server certificate first.</param>
+    public static string DescribeKeys(IReadOnlyList<X509Certificate2> chain) =>
+        chain == null || chain.Count == 0 ? string.Empty : string.Join(" › ", Describe(chain).Select(static key => key.Key.DisplayName));
 
     /// <summary>
     /// Decides whether a chain ends in a publicly trusted root: the top certificate is a self-signed root present in the
@@ -60,7 +67,7 @@ public static class CertificateChainKeyInspector {
         if (key == null) throw new ArgumentNullException(nameof(key));
         var concerns = new List<string>(2);
         if (IsPublicP256CaKey(key, chainsToPublicRoot)) {
-            concerns.Add("P-256 CA key: Chrome plans to distrust it from 2027-03-15");
+            concerns.Add("P-256 CA key: distrusted in Chrome from " + ChromeP256Exposure.DistrustDateText);
         }
         if (key.WeakSignatureHash) {
             concerns.Add(key.SignatureHashName + " signature");

@@ -162,12 +162,12 @@ internal sealed class TlsRecommendations : IRecommendationProvider {
         map[TlsCodes.ChainCaKeyP256] = new RecommendationAdvice {
             Code = TlsCodes.ChainCaKeyP256,
             Title = "CA in the chain uses an EC P-256 key",
-            Why = "Chrome plans to stop trusting server certificates from 2027-03-15 when any intermediate or root in a chain that ends in a Chrome Root Store root has an ECDSA P-256 key. The server certificate's own key does not matter.",
-            How = "Ask the CA or hosting provider for a certificate issued through intermediates with P-384 or RSA keys, and serve that chain before the date.",
+            Why = ChromeP256Exposure.Impact,
+            How = ChromeP256Exposure.OwnerAction,
             Links = new [] { "https://blog.google/security/keeping-https-connections-safe-in-chrome/" },
             Domain = RecommendationDomain.Tls,
             Tags = new [] { "tls", "certificate", "chain", "chrome" },
-            Impact = "From 2027-03-15 Chrome shows a full-page warning for this site unless the chain changes.",
+            Impact = $"Distrusted in Chrome from {ChromeP256Exposure.DistrustDateText} unless the chain changes.",
             Effort = RecommendationEffort.Medium,
             Verify = "Every intermediate and root in the served chain reports a P-384 or RSA key."
         };

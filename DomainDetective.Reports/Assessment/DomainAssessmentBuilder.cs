@@ -46,6 +46,7 @@ public static class DomainAssessmentBuilder {
         var domains = new Dictionary<string, DomainAssessment>(StringComparer.OrdinalIgnoreCase);
         var firstSeen = new List<string>();
         var leftovers = new List<(string Domain, AssessmentEvidenceInfo Info)>();
+        var websiteCertificates = new List<ChromeP256Site>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -85,6 +86,7 @@ public static class DomainAssessmentBuilder {
                 firstSeen.Add(domain);
             }
             AddView(assessment, item, reader);
+            if (WebsiteCertificate(item) is { } certificate) websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
         }
 
         IEnumerable<string> order = options.DomainOrder == DomainOrder.Alphabetical
@@ -105,8 +107,16 @@ public static class DomainAssessmentBuilder {
         report.Score = scores.Length == 0 ? null : (int)Math.Round(scores.Average(), MidpointRounding.AwayFromZero);
         report.Coverage = DomainAssessmentCatalog.ScoreCoverage(report.Domains.SelectMany(static d => d.Checks));
         report.Grade = DomainAssessmentCatalog.GradeFor(report.Score);
+        report.ChromeP256 = websiteCertificates.Count == 0 ? null : ChromeP256Exposure.Summarize(websiteCertificates);
         return report;
     }
+
+    // The HTTPS website certificate a view carries; the Chrome P-256 verdict applies to these only, not to mail or FTP TLS.
+    private static DomainDetective.Views.CertificateInfo? WebsiteCertificate(object item) => item switch {
+        DomainDetective.Views.CertificateInfo certificate => certificate,
+        DomainDetective.Views.WebsiteInfo website => website.Certificate,
+        _ => null
+    };
 
     /// <summary>Normalizes a view subject (domain, host or URL) to the domain it belongs to.</summary>
     internal static string? NormalizeDomain(string? subject) {

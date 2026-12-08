@@ -8,6 +8,10 @@ namespace DomainDetective.PowerShell {
     ///   <summary>Check HTTPS certificate.</summary>
     ///   <code>Test-DDDomainCertificate -Url https://example.com</code>
     /// </example>
+    /// <example>
+    ///   <summary>Find websites served through a P-256 CA key.</summary>
+    ///   <code>'https://example.com', 'https://example.org' | ForEach-Object { Test-DDDomainCertificate -Url $_ } | Where-Object ChromeP256Verdict -eq 'Affected' | Select-Object Url, ChromeP256Ca</code>
+    /// </example>
 [Cmdlet(VerbsDiagnostic.Test, "DDDomainCertificate", DefaultParameterSetName = "Url")]
 [Alias("Test-DomainCertificate")]
     public sealed class CmdletTestWebsiteCertificate : ExportableAsyncPSCmdlet {

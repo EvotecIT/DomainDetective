@@ -14,6 +14,10 @@ public sealed class CertificateChainEntryInfo {
     public string Signature { get; set; } = string.Empty;
     /// <summary>Gets or sets the certificate expiry in UTC.</summary>
     public System.DateTime Expires { get; set; }
+    /// <summary>Gets or sets the SHA-1 thumbprint.</summary>
+    public string Thumbprint { get; set; } = string.Empty;
+    /// <summary>Gets or sets whether this is a CA certificate with an EC P-256 key in a publicly trusted chain.</summary>
+    public bool IsP256CaKey { get; set; }
     /// <summary>Gets or sets what is wrong with this certificate, if anything.</summary>
     public string? Concern { get; set; }
 }

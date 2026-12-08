@@ -11,6 +11,7 @@ public static partial class Converters {
         var recs = RecommendationEngine.FromProblems(analysis.Assessments);
         var positives = RecommendationEngine.FromPositives(analysis.Assessments);
         var narrative = DomainDetective.Narratives.CertificateHttpNarrative.Build(analysis, analysis.Assessments);
+        ChromeP256Verdict p256 = ChromeP256Exposure.Evaluate(analysis, out CertificateChainKey? p256Ca);
         return new CertificateInfo {
             Check = HealthCheckType.CERT,
             Area = AreaForKind(HealthCheckType.CERT),
@@ -20,6 +21,8 @@ public static partial class Converters {
             FailureReason = analysis.FailureReason,
             FailureKind = analysis.FailureKind.ToString(),
             IsValid = analysis.IsValid,
+            ChromeP256Verdict = p256,
+            ChromeP256Ca = p256Ca == null ? null : ChromeP256Exposure.DescribeCa(p256Ca),
             ChainValidationPerformed = analysis.ChainValidationPerformed,
             HostnameValidationPerformed = analysis.HostnameValidationPerformed,
             ProvidedCertificateInspection = analysis.ProvidedCertificateInspection,
@@ -67,6 +70,8 @@ public static partial class Converters {
                 Key = key.Key.DisplayName,
                 Signature = key.SignatureHashName,
                 Expires = key.NotAfterUtc,
+                Thumbprint = key.Thumbprint,
+                IsP256CaKey = CertificateChainKeyInspector.IsPublicP256CaKey(key, analysis.ChainsToPublicRoot),
                 Concern = CertificateChainKeyInspector.DescribeConcern(key, analysis.ChainsToPublicRoot)
             }).ToArray(),
             ChainSource = analysis.ChainSource,
@@ -125,6 +130,10 @@ public class CertificateInfo {
     public string FailureKind { get; set; } = string.Empty;
     /// <summary>Gets or sets the is valid value.</summary>
     public bool IsValid { get; set; }
+    /// <summary>Whether Chrome's P-256 CA key distrust affects this website's chain, from the observed chain only.</summary>
+    public ChromeP256Verdict ChromeP256Verdict { get; set; }
+    /// <summary>When affected: the P-256 CA certificate nearest the leaf, with its key, SHA-1 thumbprint and expiry.</summary>
+    public string? ChromeP256Ca { get; set; }
     /// <summary>Gets whether system chain trust was evaluated.</summary>
     public bool ChainValidationPerformed { get; set; }
     /// <summary>Gets whether a hostname was evaluated.</summary>
