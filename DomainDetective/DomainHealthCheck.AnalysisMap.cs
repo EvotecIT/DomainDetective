@@ -169,6 +169,8 @@ public partial class DomainHealthCheck
                 return CtTimelineAnalysis;
             case HealthCheckType.DNSPROPAGATION:
                 return DnsPropagationSet;
+            case HealthCheckType.DNSRESOLVERS:
+                return DnsResolverAssessment;
             case HealthCheckType.DNSAMPLIFICATION:
                 return DnsAmplificationAnalysis;
             case HealthCheckType.DNSOVERTLS:

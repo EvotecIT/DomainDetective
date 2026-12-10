@@ -191,6 +191,8 @@ public class TestGetAnalysisMap
                 return healthCheck.CtTimelineAnalysis;
             case HealthCheckType.DNSPROPAGATION:
                 return healthCheck.DnsPropagationSet;
+            case HealthCheckType.DNSRESOLVERS:
+                return healthCheck.DnsResolverAssessment;
             case HealthCheckType.DNSAMPLIFICATION:
                 return healthCheck.DnsAmplificationAnalysis;
             case HealthCheckType.DNSOVERTLS:

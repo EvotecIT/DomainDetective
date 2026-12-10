@@ -270,6 +270,7 @@ public partial class DomainHealthCheck {
 	                [HealthCheckType.DNSTRACE] = () => VerifyDnsTraceAsync(domainName, cancellationToken),
 	                [HealthCheckType.CTTIMELINE] = () => VerifyCtTimelineAsync(domainName, cancellationToken),
                     [HealthCheckType.DNSPROPAGATION] = () => VerifyDnsPropagationAsync(domainName, cancellationToken),
+                    [HealthCheckType.DNSRESOLVERS] = () => VerifyDnsResolversAsync(domainName, cancellationToken),
                     [HealthCheckType.MICROSOFT365] = () => VerifyMicrosoft365TenantAsync(domainName, cancellationToken)
 		            };
 
@@ -763,6 +764,7 @@ public partial class DomainHealthCheck {
             filtered.DnsTraceAnalysis = active.Contains(HealthCheckType.DNSTRACE) ? CloneAnalysis(DnsTraceAnalysis) : null!;
             filtered.CtTimelineAnalysis = active.Contains(HealthCheckType.CTTIMELINE) ? CloneAnalysis(CtTimelineAnalysis) : null!;
             filtered.DnsPropagationSet = active.Contains(HealthCheckType.DNSPROPAGATION) ? CloneAnalysis(DnsPropagationSet) : null!;
+            filtered.DnsResolverAssessment = active.Contains(HealthCheckType.DNSRESOLVERS) ? CloneAnalysis(DnsResolverAssessment) : null!;
 
             // Cloned analyses must follow the snapshot's independent resolver lifetime.
             CopyExecutionFailuresTo(filtered, active);
@@ -781,7 +783,8 @@ public partial class DomainHealthCheck {
             return analysis == null ? null! : analysis is CertificateAnalysis certificate
                 ? (T)(object)certificate.CloneForSnapshot() : analysis is NSAnalysis ns
                 ? (T)(object)ns.CloneForSnapshot() : analysis is HttpAnalysis http
-                ? (T)(object)http.CloneForSnapshot() : (T)_cloneObject(analysis);
+                ? (T)(object)http.CloneForSnapshot() : analysis is DnsResolverAssessmentAnalysis resolvers
+                ? (T)(object)resolvers.CloneForSnapshot() : (T)_cloneObject(analysis);
         }
 
         private static Func<object, object> CreateCloneDelegate() {

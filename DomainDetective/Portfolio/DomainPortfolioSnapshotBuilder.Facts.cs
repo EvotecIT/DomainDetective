@@ -22,7 +22,9 @@ public static partial class DomainPortfolioSnapshotBuilder {
         "Recommendations",
         "DnsConfiguration",
         "QueryDnsOverride",
-        "Logger"
+        "Logger",
+        // A DoH resolver URL can carry an account token; replies carry the redacted endpoint.
+        "Resolvers"
     };
 
     /// <summary>

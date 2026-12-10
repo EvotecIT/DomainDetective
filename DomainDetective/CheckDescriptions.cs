@@ -294,6 +294,10 @@ public static class CheckDescriptions {
                 "Compare DNS answers across multiple public resolvers (propagation / global visibility).",
                 "https://www.rfc-editor.org/rfc/rfc1035",
                 "Use propagation results to detect inconsistent caching, stale resolvers, or split-horizon behavior."),
+            [HealthCheckType.DNSRESOLVERS] = new(
+                "Ask public resolvers about the domain: does it resolve, is it blocked, does DNSSEC validate.",
+                "https://www.rfc-editor.org/rfc/rfc8914",
+                "Fix names that resolvers report as missing or failing, and contact resolver operators that block the domain by mistake."),
             [HealthCheckType.DNSAMPLIFICATION] = new(
                 "Assess DNS amplification posture (recursion + EDNS + response size probes).",
                 "https://www.rfc-editor.org/rfc/rfc8900",

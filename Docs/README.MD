@@ -53,6 +53,9 @@ Risk score and confidence per domain from registration, reputation, CT, DNS and 
 ### 17. [HOST_DNS_STATE.MD](HOST_DNS_STATE.MD)
 Per-name DNS state for large host inventories: public or internal addresses, missing names, dangling CNAMEs and resolver failures, with stable codes.
 
+### 18. [DNS_RESOLVERS.MD](DNS_RESOLVERS.MD)
+How public resolvers answer for a domain: missing names, failures, policy blocks and DNSSEC errors, with Extended DNS Error names.
+
 ## Main TODO
 The comprehensive TODO for the reporting system is located at:
 **[../TODO.md](../TODO.md)**

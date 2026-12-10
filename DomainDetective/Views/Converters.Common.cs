@@ -28,6 +28,7 @@ public static partial class Converters
             case HealthCheckType.DNSINVENTORY:
             case HealthCheckType.DNSTRACE:
             case HealthCheckType.DNSPROPAGATION:
+            case HealthCheckType.DNSRESOLVERS:
             case HealthCheckType.DNSAMPLIFICATION:
             case HealthCheckType.DNSOVERTLS:
             case HealthCheckType.DANGLINGCNAME:
