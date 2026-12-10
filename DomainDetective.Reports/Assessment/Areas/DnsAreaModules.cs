@@ -15,7 +15,9 @@ internal sealed class DnsResolverAreaModule : IAssessmentAreaModule {
 
     public bool Describe(CheckAssessment check, int maxRows) {
         DnsResolverAssessmentInfo? info = check.Sources.OfType<DnsResolverAssessmentInfo>().FirstOrDefault();
-        if (info == null) return false;
+        if (info == null) {
+            return false;
+        }
 
         int replies = info.Replies.Count;
         int expected = info.ExpectedReplies;
@@ -23,7 +25,9 @@ internal sealed class DnsResolverAreaModule : IAssessmentAreaModule {
         check.Metrics.Add(Metric("Replies as expected", $"{N(expected)} of {N(replies)}",
             replies == 0 ? MetricState.Neutral : expected == replies ? MetricState.Good : MetricState.Warning));
         int blocked = info.Replies.Count(static reply => reply.IsBlocked);
-        if (blocked > 0) check.Metrics.Add(Metric("Blocked", N(blocked), MetricState.Error));
+        if (blocked > 0) {
+            check.Metrics.Add(Metric("Blocked", N(blocked), MetricState.Error));
+        }
 
         Fact(check, "Answer differences", info.AnswerVariationNote);
         var evidence = new CheckEvidence {
@@ -31,8 +35,12 @@ internal sealed class DnsResolverAreaModule : IAssessmentAreaModule {
             Omitted = Math.Max(0, replies - maxRows)
         };
         evidence.Columns.AddRange(ReplyColumns);
-        foreach (DnsResolverReply reply in info.Replies.Take(maxRows)) evidence.Rows.Add(Row(reply));
-        if (evidence.Rows.Count > 0) check.Evidence.Add(evidence);
+        foreach (DnsResolverReply reply in info.Replies.Take(maxRows)) {
+            evidence.Rows.Add(Row(reply));
+        }
+        if (evidence.Rows.Count > 0) {
+            check.Evidence.Add(evidence);
+        }
         return true;
     }
 

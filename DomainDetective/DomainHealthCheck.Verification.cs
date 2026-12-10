@@ -783,7 +783,8 @@ public partial class DomainHealthCheck {
             return analysis == null ? null! : analysis is CertificateAnalysis certificate
                 ? (T)(object)certificate.CloneForSnapshot() : analysis is NSAnalysis ns
                 ? (T)(object)ns.CloneForSnapshot() : analysis is HttpAnalysis http
-                ? (T)(object)http.CloneForSnapshot() : (T)_cloneObject(analysis);
+                ? (T)(object)http.CloneForSnapshot() : analysis is DnsResolverAssessmentAnalysis resolvers
+                ? (T)(object)resolvers.CloneForSnapshot() : (T)_cloneObject(analysis);
         }
 
         private static Func<object, object> CreateCloneDelegate() {

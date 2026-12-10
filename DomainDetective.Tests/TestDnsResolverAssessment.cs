@@ -1,3 +1,5 @@
+using System.Text.Json;
+using DomainDetective.Helpers;
 using DnsClientX;
 
 namespace DomainDetective.Tests;
@@ -107,6 +109,39 @@ public sealed class TestDnsResolverAssessment {
         Assert.Equal("https://resolver.example", finding.Target);
         Assert.Equal("resolver.example: Returned ServerFailure (A)", finding.Message);
         Assert.Equal("https://resolver.example", Assert.Single(analysis.Replies).Endpoint);
+
+        Assert.DoesNotContain("sample-only", JsonSerializer.Serialize(analysis, JsonOptions.Default));
+    }
+
+    [Fact]
+    public async Task FilterAnalyses_SourceRunsAgain_SnapshotKeepsItsFindings() {
+        var health = new DomainHealthCheck();
+        health.DnsResolverAssessment.Resolvers = new[] { Quad9 };
+        health.DnsResolverAssessment.RecordTypes = new[] { DnsRecordType.A };
+        health.DnsResolverAssessment.QueryOverride = (_, name, type, _) => Task.FromResult(Reply(DnsResponseCode.NoError, Answer(name, type), ede: 17));
+        await health.VerifyDnsResolversAsync("example.com");
+
+        DomainHealthCheck snapshot = health.FilterAnalyses(new[] { HealthCheckType.DNSRESOLVERS });
+        health.DnsResolverAssessment.QueryOverride = (_, name, type, _) => Task.FromResult(Reply(DnsResponseCode.NoError, Answer(name, type)));
+        await health.VerifyDnsResolversAsync("example.com");
+
+        Assert.Equal(DnsResolverCodes.PolicyBlocked, Assert.Single(snapshot.DnsResolverAssessment.Assessments).Code);
+        Assert.Equal(DnsResolverCodes.AnswersExpected, Assert.Single(health.DnsResolverAssessment.Assessments).Code);
+    }
+
+    [Fact]
+    public async Task VerifyDnsResolversAsync_PublicSuffixAfterDomain_ClearsThePreviousResults() {
+        var health = new DomainHealthCheck();
+        health.DnsResolverAssessment.Resolvers = new[] { Quad9 };
+        health.DnsResolverAssessment.QueryOverride = (_, _, _, _) => Task.FromResult(Reply(DnsResponseCode.NoError, ede: 17));
+        await health.VerifyDnsResolversAsync("example.com");
+
+        await health.VerifyDnsResolversAsync("com");
+
+        Assert.Null(health.DnsResolverAssessment.Subject);
+        Assert.Empty(health.DnsResolverAssessment.Assessments);
+        Assert.Empty(health.DnsResolverAssessment.Replies);
+        Assert.Equal(new[] { Quad9 }, health.DnsResolverAssessment.Resolvers);
     }
 
     private static DnsResolverAssessmentAnalysis Analysis(Func<DnsResolverEndpoint, string, DnsRecordType, ResolverQueryAttemptResult> reply) =>

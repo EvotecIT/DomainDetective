@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DomainDetective.Views;
 
@@ -73,5 +74,6 @@ public sealed class DnsResolverAssessmentInfo
     /// <summary>Gets or sets the references value.</summary>
     public IReadOnlyList<string> References { get; set; } = Array.Empty<string>();
     /// <summary>Gets or sets the raw analysis.</summary>
+    [JsonIgnore]
     public DnsResolverAssessmentAnalysis Raw { get; set; } = null!;
 }

@@ -34,6 +34,7 @@ public static class SectionOrdering
         "DNS Inventory",
         "DNS Trace",
         "DNS Propagation",
+        "DNS Resolvers",
         "DNS Amplification",
         "DNS over TLS",
         "IP Enrichment",

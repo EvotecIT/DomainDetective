@@ -24,6 +24,7 @@ public partial class DomainHealthCheck
         UpdateIsPublicSuffix(domainName);
         if (IsPublicSuffix)
         {
+            DnsResolverAssessment.Reset();
             return;
         }
 

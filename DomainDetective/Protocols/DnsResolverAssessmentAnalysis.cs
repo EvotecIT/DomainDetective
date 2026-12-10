@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using DnsClientX;
@@ -30,6 +31,8 @@ public sealed class DnsResolverAssessmentAnalysis : IHasAssessments
     public string? Subject { get; private set; }
 
     /// <summary>Resolver endpoints to ask, in DnsClientX endpoint syntax such as <c>udp@9.9.9.9:53</c> or a DoH URL. Up to eight.</summary>
+    /// <remarks>Not serialized: a DoH URL can carry an account token. <see cref="Replies"/> name each resolver safely.</remarks>
+    [JsonIgnore]
     public IReadOnlyList<string> Resolvers { get; set; } = DefaultResolvers;
 
     /// <summary>Record types to ask for (default: A and AAAA).</summary>
@@ -65,7 +68,7 @@ public sealed class DnsResolverAssessmentAnalysis : IHasAssessments
     public string AnswerVariationNote { get; private set; } = string.Empty;
 
     /// <summary>Assessment collection for report-friendly output.</summary>
-    public List<Assessment> Assessments { get; } = new();
+    public List<Assessment> Assessments { get; private set; } = new();
 
     /// <summary>Asks the configured resolvers about <paramref name="domain"/> and records the findings.</summary>
     public async Task AnalyzeAsync(string domain, InternalLogger? logger = null, CancellationToken cancellationToken = default)
@@ -295,7 +298,16 @@ public sealed class DnsResolverAssessmentAnalysis : IHasAssessments
         };
     }
 
-    private void Reset()
+    /// <summary>Copies the results so a later run of this instance does not change the copy.</summary>
+    internal DnsResolverAssessmentAnalysis CloneForSnapshot()
+    {
+        var clone = (DnsResolverAssessmentAnalysis)MemberwiseClone();
+        clone.Assessments = new List<Assessment>(Assessments);
+        return clone;
+    }
+
+    /// <summary>Clears the results of the previous run and keeps the configuration.</summary>
+    internal void Reset()
     {
         Subject = null;
         Replies = Array.Empty<DnsResolverReply>();
