@@ -111,6 +111,7 @@ public sealed class TestDnsResolverAssessment {
         Assert.Equal("https://resolver.example", Assert.Single(analysis.Replies).Endpoint);
 
         Assert.DoesNotContain("sample-only", JsonSerializer.Serialize(analysis, JsonOptions.Default));
+        Assert.DoesNotContain("sample-only", JsonSerializer.Serialize(DomainPortfolioSnapshotBuilder.ExtractFacts(analysis).ToList()));
     }
 
     [Fact]
