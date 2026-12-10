@@ -147,6 +147,7 @@ public static partial class DomainPortfolioSnapshotBuilder {
             HealthCheckType.DNSINVENTORY or
             HealthCheckType.DNSTRACE or
             HealthCheckType.DNSPROPAGATION or
+            HealthCheckType.DNSRESOLVERS or
             HealthCheckType.DNSAMPLIFICATION or
             HealthCheckType.DNSOVERTLS => "DNS",
             HealthCheckType.MX or

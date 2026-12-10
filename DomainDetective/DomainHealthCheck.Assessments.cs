@@ -75,7 +75,8 @@ public partial class DomainHealthCheck
         static h => h.DnsTraceAnalysis,
         static h => h.CtTimelineAnalysis,
         static h => h.IpEnrichmentAnalysis,
-        static h => h.DnsPropagationSet
+        static h => h.DnsPropagationSet,
+        static h => h.DnsResolverAssessment
     };
 
     /// <summary>

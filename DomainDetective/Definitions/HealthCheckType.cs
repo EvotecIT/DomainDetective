@@ -146,5 +146,7 @@ public enum HealthCheckType {
     /// <summary>Validate sitemap XML and sitemap-listed URLs.</summary>
     SITEMAP,
     /// <summary>Assess AI crawler and agent readiness for a website.</summary>
-    AGENTREADINESS
+    AGENTREADINESS,
+    /// <summary>Ask public resolvers about the domain: does it resolve, is it blocked, does DNSSEC validate.</summary>
+    DNSRESOLVERS
 }

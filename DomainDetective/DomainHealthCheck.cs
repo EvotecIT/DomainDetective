@@ -414,6 +414,10 @@ namespace DomainDetective {
         /// <value>Multi-resolver DNS visibility summaries (per record type).</value>
         public DnsPropagationSetAnalysis DnsPropagationSet { get; private set; } = new DnsPropagationSetAnalysis();
 
+        /// <summary>Gets the DNS resolver assessment.</summary>
+        /// <value>How a set of recursive resolvers answer for the domain, with blocked, failed and missing replies.</value>
+        public DnsResolverAssessmentAnalysis DnsResolverAssessment { get; private set; } = new DnsResolverAssessmentAnalysis();
+
         /// <summary>Gets the cached mail domain classification result.</summary>
         /// <value>Best-effort classification of the domain's mail posture.</value>
         public MailDomainClassificationResult? MailDomainClassification { get; private set; }
