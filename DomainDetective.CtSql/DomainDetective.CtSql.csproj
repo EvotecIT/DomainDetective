@@ -18,7 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="DBAClientX.PostgreSql" Version="1.0.23" />
+        <PackageReference Include="DBAClientX.PostgreSql" Version="1.0.24" />
     </ItemGroup>
 
     <ItemGroup>
