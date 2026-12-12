@@ -135,7 +135,7 @@ namespace DomainDetective.Tests.Reports {
             string html = AssessmentHtmlReport.Render(report);
 
             Assert.Contains("Controls", html);
-            Assert.Contains("DNS lookups · limit set by RFC 7208", html);
+            Assert.NotEmpty(new AssessmentHtmlReader(html).Tiles("DNS lookups · limit set by RFC 7208"));
             Assert.Contains("-all (fail)", html);
         }
 
@@ -146,14 +146,12 @@ namespace DomainDetective.Tests.Reports {
             string html = AssessmentHtmlReport.Render(report);
 
             Assert.Contains("Can anyone send as example.org?", html);
-            Assert.Contains("hfx-as-flow", html);
-            Assert.Contains("DKIM · signed by", html);
-            Assert.Contains("DMARC · policy", html);
             // The missing DMARC record is the headline of its step and the first thing to fix.
-            Assert.Contains("hfx-as-flow-step is-emphasis", html);
+            var reader = new AssessmentHtmlReader(html);
+            Assert.Contains(reader.Tiles("DMARC · policy"), static step => step.Value == "Missing" && step.Tone == "danger");
             Assert.Contains("Fix first: DMARC", html);
-            // The weak selector is called out as its own line.
-            Assert.Contains("s2 · RSA 1,024", html);
+            // The weak selector is called out in its step.
+            Assert.Contains(reader.Tiles("DKIM · signed by"), static step => step.Note.Contains("s2 (RSA 1,024"));
         }
 
         [Fact]
@@ -163,9 +161,8 @@ namespace DomainDetective.Tests.Reports {
             string html = AssessmentHtmlReport.Render(report);
 
             // The verdict sits above the score, which shows the grade letter.
-            Assert.Contains("hfx-as-posture-verdict", html);
-            Assert.Contains("of them with errors.", html);
-            Assert.Contains("hfx-as-ring is-grade", html);
+            Assert.True(html.IndexOf("of them with errors.", StringComparison.Ordinal) < html.IndexOf("Overall grade", StringComparison.Ordinal));
+            Assert.Equal($"{report.Grade} · {report.Score}", Assert.Single(new AssessmentHtmlReader(html).Tiles("Overall grade")).Value);
             Assert.Contains("Do these first", html);
             // One row per area, each saying in one line what to look at.
             Assert.Contains("Area by area", html);
@@ -232,8 +229,8 @@ namespace DomainDetective.Tests.Reports {
             DomainAssessmentReport report = DomainAssessmentBuilder.Build(SampleViews(), new DomainAssessmentOptions { Title = "Test" });
             string html = AssessmentHtmlReport.Render(report);
 
-            Assert.Contains("id=\"hfx-shell-panel-summary\"", html, StringComparison.Ordinal);
-            Assert.Contains("id=\"hfx-shell-panel-domain-example-org\"", html, StringComparison.Ordinal);
+            Assert.Contains("id=\"summary\"", html, StringComparison.Ordinal);
+            Assert.Contains("id=\"domain-example-org\"", html, StringComparison.Ordinal);
             Assert.Contains("id=\"domain-example-org-dmarc\"", html, StringComparison.Ordinal);
             Assert.Contains("data-dd-domain=\"example.org\"", html, StringComparison.Ordinal);
             Assert.Contains("No DMARC record published.", html, StringComparison.Ordinal);
@@ -249,7 +246,7 @@ namespace DomainDetective.Tests.Reports {
             try {
                 HtmlCompositionReport.Generate(path, SampleViews(), ReportScope.Normal, titleOverride: "Profile test", profile: HtmlProfile.Assessment);
                 string html = System.IO.File.ReadAllText(path);
-                Assert.Contains("hfx-shell-panel-summary", html, StringComparison.Ordinal);
+                Assert.Contains("Do these first", html, StringComparison.Ordinal);
                 Assert.Contains("Profile test", html, StringComparison.Ordinal);
             } finally {
                 if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
@@ -277,7 +274,7 @@ namespace DomainDetective.Tests.Reports {
 
                 ReportResult html = result.Reports.Single(static r => r.Format == ReportFormat.Html);
                 Assert.True(html.Success, html.ErrorMessage);
-                Assert.Contains("hfx-shell-panel-summary", System.IO.File.ReadAllText(html.FilePath), StringComparison.Ordinal);
+                Assert.Contains("Do these first", System.IO.File.ReadAllText(html.FilePath), StringComparison.Ordinal);
             } finally {
                 if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, recursive: true);
             }
@@ -294,7 +291,7 @@ namespace DomainDetective.Tests.Reports {
 
             Assert.Contains("data-dd-domain=\"xn--bcher-kva.de\"", html, StringComparison.Ordinal);
             // example.com + MX and the domain example.com.mx would both be "domain-example-com-mx" without de-duplication.
-            Assert.Contains("id=\"hfx-shell-panel-domain-example-com-mx\"", html, StringComparison.Ordinal);
+            Assert.Contains("id=\"domain-example-com-mx\"", html, StringComparison.Ordinal);
             Assert.Contains("id=\"domain-example-com-mx-2\"", html, StringComparison.Ordinal);
         }
 

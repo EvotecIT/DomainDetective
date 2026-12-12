@@ -9,9 +9,9 @@ namespace DomainDetective.Tests.Reports;
 
 public class TestAssessmentReportWording {
     [Theory]
-    [InlineData(CheckOutcome.Warning, "dd-tone-warn")]
-    [InlineData(CheckOutcome.Error, "dd-tone-bad")]
-    [InlineData(CheckOutcome.Incomplete, "dd-tone-neutral")]
+    [InlineData(CheckOutcome.Warning, "warning")]
+    [InlineData(CheckOutcome.Error, "danger")]
+    [InlineData(CheckOutcome.Incomplete, "muted")]
     public void MultiDomainControlsUseTheWorstStatus(CheckOutcome outcome, string tone) {
         var report = AssessmentExportFixture.Create(3);
         foreach (var domain in report.Domains) {
@@ -19,22 +19,18 @@ public class TestAssessmentReportWording {
             certificate.Outcome = outcome;
             certificate.EvidenceComplete = outcome != CheckOutcome.Incomplete;
         }
-        var document = new HtmlParser().ParseDocument(AssessmentHtmlReport.Render(report));
-        var tile = document.QuerySelectorAll(".dd-control").Single(item => item.QuerySelector(".dd-control-name")?.TextContent == "Certificate");
-        Assert.Contains(tone, tile.ClassList);
+        Assert.Equal(tone, new AssessmentHtmlReader(report).Control("Certificate").Tone);
     }
 
     [Fact]
-    public void InformationalAreaHasNoBarAndScoredAreasUseTheirStatusTone() {
-        var document = new HtmlParser().ParseDocument(AssessmentHtmlReport.Render(AssessmentExportFixture.Create()));
-        var rows = document.QuerySelectorAll(".dd-area");
-        var other = rows.Single(row => row.QuerySelector(".dd-area-name b")?.TextContent == "Other");
-        Assert.Contains("dd-tone-info", other.ClassList);
-        Assert.Null(other.QuerySelector(".dd-bar"));
-        var web = rows.Single(row => row.QuerySelector(".dd-area-name b")?.TextContent == "Web");
-        Assert.Contains("dd-tone-warn", web.ClassList);
-        Assert.Equal("85", web.QuerySelector(".dd-area-score b")!.TextContent);
-        Assert.NotNull(web.QuerySelector(".dd-bar .dd-warn"));
+    public void InformationalAreaShowsNoResultAndScoredAreasUseTheirStatusTone() {
+        var reader = new AssessmentHtmlReader(AssessmentExportFixture.Create());
+        var other = reader.Area("Other");
+        Assert.Equal(new[] { "info" }, other.Tones);
+        Assert.DoesNotContain("Score", other.Detail);
+        var web = reader.Area("Web");
+        Assert.Contains("warning", web.Tones);
+        Assert.StartsWith("Score 85", web.Detail);
     }
 
     [Theory]
@@ -78,16 +74,13 @@ public class TestAssessmentReportWording {
     [InlineData(2, "No grade yet: 2 scored checks could not be judged.")]
     public void IncompleteScoreNoteUsesCountAgreementInHtmlAndMarkdown(int count, string expected) {
         var report = CreateArea(count, CheckOutcome.Incomplete);
-        // HTML renders its score caption alongside a score or completed-area meter. Keep a completed area in this
-        // mixed-evidence fixture while the overall score remains unavailable because Security is incomplete.
+        // A completed area doesn't give the report a grade while Security is incomplete.
         report.Domains[0].Checks.Add(new CheckAssessment {
             Key = "dns", Title = "DNS", Area = AnalysisArea.DNS, Outcome = CheckOutcome.Pass, Scored = true, Score = 100
         });
         report.Domains[0].Areas.Add(new AreaScore { Area = AnalysisArea.DNS, Checks = 1, Score = 100 });
         Assert.Equal(expected, Wording.ScoreNote(report));
-        var html = new HtmlParser().ParseDocument(AssessmentHtmlReport.Render(report));
-        var caption = Assert.Single(html.QuerySelectorAll(".hfx-as-posture-caption"));
-        Assert.Equal(expected, caption.TextContent.Trim());
+        Assert.Equal(expected, Assert.Single(new AssessmentHtmlReader(report).Tiles("Overall grade")).Note);
         Assert.Contains(expected, AssessmentMarkdownReport.Render(report));
     }
 

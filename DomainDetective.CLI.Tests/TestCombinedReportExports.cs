@@ -132,7 +132,7 @@ public sealed class TestCombinedReportExports {
             Assert.Equal(Path.Combine(directory, "report.pdf"), pdf.FilePath);
             Assert.Equal(Path.Combine(directory, "report.md"), markdown.FilePath);
             Assert.Equal(Path.Combine(directory, "report.markdown.html"), markdownHtml.FilePath);
-            Assert.Contains("data-hfx-theme-selection=\"" + theme + "\"", File.ReadAllText(html.FilePath));
+            Assert.Contains("data-hfx-preference=\"" + theme + "\"", File.ReadAllText(html.FilePath));
             Assert.Equal("%PDF-", Encoding.ASCII.GetString(File.ReadAllBytes(pdf.FilePath), 0, 5));
             string markdownText = File.ReadAllText(markdown.FilePath);
             Assert.Contains("example.test", markdownText);

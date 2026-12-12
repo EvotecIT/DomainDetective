@@ -73,7 +73,7 @@ public class TestPolicyDiscoveryReportParity {
 
             // The assessment report states the record as unknown, never missing, when the lookup failed.
             string htmlText = NormalizeText(File.ReadAllText(htmlPath));
-            Assert.True(Regex.Matches(htmlText, @"Unknown\s+Record").Count >= 2, "The SPF and DMARC checks should each show an unknown record.");
+            Assert.Equal(2, new AssessmentHtmlReader(File.ReadAllText(htmlPath)).Tiles("Record · the DNS lookup failed").Count(static tile => tile.Value == "Unknown"));
             Assert.DoesNotContain("anyone can send as this domain", htmlText);
             Assert.DoesNotContain("spoofed mail is not rejected", htmlText);
             foreach (string path in new[] { wordPath, excelPath }) {

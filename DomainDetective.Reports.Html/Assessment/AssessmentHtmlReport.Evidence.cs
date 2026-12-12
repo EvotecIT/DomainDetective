@@ -5,12 +5,11 @@ using System.Linq;
 using DomainDetective.Reports;
 using static DomainDetective.Reports.AssessmentReportWording;
 using HtmlForgeX;
-using Severity = HtmlForgeX.AssessmentSeverity;
 
 namespace DomainDetective.Reports.Html;
 
 public static partial class AssessmentHtmlReport {
-    private static void RenderGuidance(AssessmentCheck row, CheckAssessment check) {
+    private static void RenderGuidance(Content row, CheckAssessment check) {
         var narrative = check.Narrative;
         bool needsFix = check.Outcome is CheckOutcome.Error or CheckOutcome.Warning;
         string? why = narrative?.WhyItMatters;
@@ -22,119 +21,96 @@ public static partial class AssessmentHtmlReport {
         if (recommendations.Count > 0) remediations.Clear();
         if (string.IsNullOrWhiteSpace(why) && remediations.Count == 0 && recommendations.Count == 0 && check.References.Count == 0) return;
 
-        row.ReportPanel(panel => {
-            panel.Title(needsFix ? "How to fix" : "Guidance").TitleIcon(TablerIconType.Bulb).Settings(s => s.Muted());
-            if (!string.IsNullOrWhiteSpace(why)) panel.Text(why!);
-            if (needsFix && remediations.Count > 0) panel.Add(BulletList(remediations));
-            if (recommendations.Count > 0) panel.Add(RecommendationList(recommendations));
-            if (check.References.Count > 0) panel.Add(LinkList(check.References));
+        row.Section(needsFix ? "How to fix" : "Guidance", section => {
+            section.Icon = Icons.Tool;
+            if (!string.IsNullOrWhiteSpace(why)) section.Text(why!);
+            if (needsFix) foreach (string remediation in remediations) section.Text(remediation);
+            if (recommendations.Count > 0) {
+                section.Columns(columns => {
+                    foreach (CheckGuidance advice in recommendations) {
+                        columns.Card(advice.Title, card => {
+                            card.Span = recommendations.Count == 1 ? 12 : 6;
+                            if (!string.IsNullOrWhiteSpace(advice.How) && !string.Equals(advice.How, advice.Title, StringComparison.Ordinal)) card.Text(advice.How!);
+                            if (!string.IsNullOrWhiteSpace(advice.Why) && !string.Equals(advice.Why, advice.Title, StringComparison.Ordinal)) card.Text(advice.Why!, Quiet);
+                            if (!string.IsNullOrWhiteSpace(advice.Verify)) card.Text("Verify: " + advice.Verify, Quiet);
+                        });
+                    }
+                });
+            }
+            foreach (string reference in check.References) {
+                bool web = Uri.TryCreate(reference, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+                if (web) section.Link(reference, uri!.AbsoluteUri);
+                else section.Text(reference, Quiet);
+            }
         });
     }
 
-    private static void RenderEvidence(AssessmentCheck row, CheckAssessment check) {
+    private static void RenderEvidence(Content row, CheckAssessment check) {
         if (check.Facts.Count == 0 && check.Evidence.Count == 0 && check.Highlights.Count == 0) return;
-        row.ReportPanel(panel => {
-            panel.Title("Evidence").TitleIcon(TablerIconType.FileSearch);
-            if (check.Highlights.Count > 0) panel.Add(BulletList(check.Highlights));
+        row.Section("Evidence", section => {
+            section.Icon = Icons.FileText;
+            foreach (string highlight in check.Highlights) section.Text(highlight);
             if (check.Facts.Count > 0) {
-                if (check.Highlights.Count > 0) panel.Add(new HtmlTag("h4").Class("dd-evidence-title").Value("Details"));
-                panel.AssessmentFacts(facts => {
-                    foreach (CheckFact fact in check.Facts) facts.Fact(fact.Label, fact.Value, fact.Value.Length > 40);
+                section.Facts(facts => {
+                    foreach (CheckFact fact in check.Facts) facts.Fact(fact.Label, fact.Value);
                 });
             }
             foreach (CheckEvidence evidence in check.Evidence) {
-                panel.Add(new HtmlTag("h4").Class("dd-evidence-title").Value(evidence.Title));
-                switch (evidence.Kind) {
-                    case CheckEvidenceKind.Code:
-                        panel.Add(new HtmlTag("pre").Class("dd-evidence-code").Value(new HtmlTag("code").Value(evidence.Text ?? string.Empty)));
-                        break;
-                    case CheckEvidenceKind.List:
-                        panel.Add(BulletList(evidence.Items));
-                        break;
-                    case CheckEvidenceKind.Table:
-                        panel.Add(EvidenceTable(evidence));
-                        break;
-                }
-                if (evidence.Omitted > 0) {
-                    panel.Add(new HtmlTag("p").Class("text-secondary small").Value($"{evidence.Omitted.ToString("N0", CultureInfo.InvariantCulture)} more not shown."));
-                }
+                section.Section(evidence.Title, part => {
+                    switch (evidence.Kind) {
+                        case CheckEvidenceKind.Code:
+                            part.CodeBlock(evidence.Text ?? string.Empty, static code => code.Wrap = true);
+                            break;
+                        case CheckEvidenceKind.List:
+                            part.CodeBlock(string.Join("\n", evidence.Items), static code => code.Wrap = true);
+                            break;
+                        case CheckEvidenceKind.Table:
+                            part.Table(evidence.Rows, table => {
+                                table.Label = evidence.Title;
+                                for (int i = 0; i < evidence.Columns.Count; i++) {
+                                    int index = i;
+                                    table.Column(evidence.Columns[index], cells => Cell(cells, index));
+                                }
+                            });
+                            break;
+                    }
+                    if (evidence.Omitted > 0) part.Text($"{evidence.Omitted.ToString("N0", CultureInfo.InvariantCulture)} more not shown.", Quiet);
+                });
             }
         });
-    }
-
-    private static HtmlTag EvidenceTable(CheckEvidence evidence) {
-        var head = new HtmlTag("tr");
-        foreach (string column in evidence.Columns) head.Value(new HtmlTag("th").Value(column));
-        var body = new HtmlTag("tbody");
-        foreach (List<string> cells in evidence.Rows) {
-            var tr = new HtmlTag("tr");
-            foreach (string cell in cells) tr.Value(new HtmlTag("td").Value(cell));
-            body.Value(tr);
-        }
-        return new HtmlTag("div").Class("table-responsive dd-evidence-table").Value(
-            new HtmlTag("table").Class("table table-sm table-vcenter").Value(new HtmlTag("thead").Value(head)).Value(body));
-    }
-
-    private static HtmlTag RecommendationList(IEnumerable<CheckGuidance> recommendations) {
-        var list = new HtmlTag("ul").Class("dd-recommendations");
-        foreach (CheckGuidance advice in recommendations) {
-            var item = new HtmlTag("li").Value(new HtmlTag("strong").Value(advice.Title));
-            string detail = string.Join(" ", new[] { advice.How, advice.Why }.Where(static s => !string.IsNullOrWhiteSpace(s)));
-            if (detail.Length > 0) item.Value(new HtmlTag("div").Class("text-secondary").Value(detail));
-            if (!string.IsNullOrWhiteSpace(advice.Verify)) item.Value(new HtmlTag("div").Class("text-secondary small").Value("Verify: " + advice.Verify));
-            list.Value(item);
-        }
-        return list;
-    }
-
-    private static HtmlTag BulletList(IEnumerable<string> items) {
-        var list = new HtmlTag("ul").Class("dd-evidence-list");
-        foreach (string item in items) list.Value(new HtmlTag("li").Value(item));
-        return list;
-    }
-
-    private static HtmlTag LinkList(IEnumerable<string> links) {
-        var list = new HtmlTag("ul").Class("dd-evidence-links");
-        foreach (string link in links) {
-            bool web = Uri.TryCreate(link, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
-            list.Value(new HtmlTag("li").Value(web
-                ? new HtmlTag("a").Attribute("href", uri!.AbsoluteUri).Attribute("target", "_blank").Attribute("rel", "noopener noreferrer").Value(link)
-                : new HtmlTag("span").Value(link)));
-        }
-        return list;
     }
 
     private static string MetricCaption(CheckMetric metric)
         => string.IsNullOrWhiteSpace(metric.Note) ? metric.Label : metric.Label + " · " + metric.Note;
 
-    private static Severity? MetricSeverity(MetricState state) => state switch {
-        MetricState.Good => Severity.Good,
-        MetricState.Warning => Severity.Elevated,
-        MetricState.Error => Severity.High,
-        _ => null
+    private static Tone MetricTone(MetricState state) => state switch {
+        MetricState.Good => Tone.Success,
+        MetricState.Warning => Tone.Warning,
+        MetricState.Error => Tone.Danger,
+        _ => Tone.None
     };
 
-    private static Severity OutcomeSeverity(CheckOutcome outcome) => outcome switch {
-        CheckOutcome.Error => Severity.High,
-        CheckOutcome.Warning => Severity.Elevated,
+    private static Tone OutcomeTone(CheckOutcome outcome) => outcome switch {
+        CheckOutcome.Error => Tone.Danger,
+        CheckOutcome.Warning => Tone.Warning,
         // An evidence gap reads as neutral, not as a warning.
-        CheckOutcome.Incomplete => Severity.Skipped,
-        CheckOutcome.Pass => Severity.Good,
-        _ => Severity.Informational
+        CheckOutcome.Incomplete => Tone.Muted,
+        CheckOutcome.Pass => Tone.Success,
+        _ => Tone.Info
     };
 
-    private static Severity FindingSeverity(AssessmentSeverity severity) => severity switch {
-        AssessmentSeverity.Error => Severity.High,
-        AssessmentSeverity.Warning => Severity.Elevated,
-        _ => Severity.Informational
+    private static Tone FindingTone(CheckFinding finding) => finding.IsEvidenceGap ? Tone.Muted : finding.Severity switch {
+        AssessmentSeverity.Error => Tone.Danger,
+        AssessmentSeverity.Warning => Tone.Warning,
+        _ => Tone.Info
     };
 
-    private static Severity GradeSeverity(int? score) => score switch {
-        null => Severity.Skipped,
-        >= 90 => Severity.Good,
-        >= 75 => Severity.Elevated,
-        >= 50 => Severity.High,
-        _ => Severity.Severe
+    private static Tone ScoreTone(int? score) => score switch {
+        null => Tone.Muted,
+        >= 90 => Tone.Success,
+        >= 75 => Tone.Warning,
+        >= 50 => GradedTones.High,
+        _ => Tone.Danger
     };
 
     private static int AreaIndex(AnalysisArea area) {
@@ -143,6 +119,4 @@ public static partial class AssessmentHtmlReport {
         }
         return int.MaxValue;
     }
-
-
 }
