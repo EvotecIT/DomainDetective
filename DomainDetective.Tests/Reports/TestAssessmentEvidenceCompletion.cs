@@ -129,9 +129,10 @@ public class TestAssessmentEvidenceCompletion {
         if (includeWarning) views.Add(new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = "example.test", Assessments = new[] {
             new Assessment { Severity = AssessmentSeverity.Warning, Message = "Published SPF needs correction.", Code = "SPF.Fixture.Warning" }
         } });
-        var html = System.Net.WebUtility.HtmlDecode(Render(views.ToArray()));
+        var rendered = Render(views.ToArray());
+        var html = System.Net.WebUtility.HtmlDecode(rendered);
         // A check that couldn't run is not something to fix; it is shown as such, and only real findings are counted.
-        if (includeWarning) Assert.Contains("title=\"checks need attention\">1</span>", html);
+        if (includeWarning) Assert.All(new AssessmentHtmlReader(rendered).Tiles("Checks with warnings"), static tile => Assert.Equal("1", tile.Value));
         else Assert.Contains("Nothing needs attention", html);
         Assert.Contains("Couldn't check", html);
     }

@@ -60,7 +60,8 @@ public partial class TestAssessmentExports {
                 Assert.Contains("Risk by domain", output);
                 Assert.Contains("Add a VirusTotal API key", output);
             }
-            Assert.Contains("data-dd-risk-profile=\"" + report.Domains[0].Domain + "\"", AssessmentHtmlReport.Render(report));
+            Assert.Equal((Wording.RiskWord(profile), Wording.RiskReason(profile)),
+                (new AssessmentHtmlReader(html).Tiles("Risk")[0].Value, new AssessmentHtmlReader(html).Tiles("Risk")[0].Note));
         });
     }
 
@@ -90,7 +91,7 @@ public partial class TestAssessmentExports {
     public void ReportsWithoutAProfileAreUnchanged() {
         var report = AssessmentExportFixture.Create();
         Assert.DoesNotContain("Risk profile", AssessmentMarkdownReport.Render(report));
-        Assert.DoesNotContain("data-dd-risk-profile", AssessmentHtmlReport.Render(report));
+        Assert.Empty(new AssessmentHtmlReader(report).Tiles("Risk"));
     }
 
     [Fact]
@@ -161,9 +162,7 @@ public partial class TestAssessmentExports {
             (int? score, _) = DomainAssessmentCatalog.AreaScore(report, AnalysisArea.Mail);
             Assert.Equal(50, score);
 
-            var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(AssessmentHtmlReport.Render(report));
-            var mail = html.QuerySelectorAll(".dd-area").Single(row => row.QuerySelector(".dd-area-name b")?.TextContent == "Mail");
-            Assert.Equal("50", mail.QuerySelector(".dd-area-score b")!.TextContent);
+            Assert.StartsWith("Score 50", new AssessmentHtmlReader(report).Area("Mail").Detail);
             Assert.Contains("| Mail | ", AssessmentMarkdownReport.Render(report));
             Assert.Matches(@"\| Mail \| [^|]+ \| 50", AssessmentMarkdownReport.Render(report));
 

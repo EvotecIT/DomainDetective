@@ -30,15 +30,13 @@ public partial class TestAssessmentExports {
     public void EveryFormatAgreesThatNoCaaPolicyMeansAnyCaMayIssue() {
         InDirectory(directory => {
             DomainAssessmentReport single = DomainAssessmentBuilder.Build(new object[] { NoCaa("example.test") });
-            var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(AssessmentHtmlReport.Render(single));
-            var control = html.QuerySelectorAll(".dd-control").Single(c => c.QuerySelector(".dd-control-name")?.TextContent == "CAA");
-            Assert.Equal("No CAA policy", control.QuerySelector(".dd-control-value")!.TextContent);
-            Assert.DoesNotContain("Only the listed CAs", html.DocumentElement.TextContent);
+            var html = new AssessmentHtmlReader(single);
+            Assert.Equal("No CAA policy", html.Control("CAA").Value);
+            Assert.DoesNotContain("Only the listed CAs", html.Document.DocumentElement.TextContent);
 
             DomainAssessmentReport several = DomainAssessmentBuilder.Build(new object[] { NoCaa("one.test"), NoCaa("two.test") });
-            var multi = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(AssessmentHtmlReport.Render(several));
-            var multiControl = multi.QuerySelectorAll(".dd-control").Single(c => c.QuerySelector(".dd-control-name")?.TextContent == "CAA");
-            Assert.Equal("No CAA policy", multiControl.QuerySelector(".dd-control-value")!.TextContent);
+            var multi = new AssessmentHtmlReader(several);
+            Assert.Equal("No CAA policy", multi.Control("CAA").Value);
 
             string wordPath = Path.Combine(directory, "caa.docx"), excelPath = Path.Combine(directory, "caa.xlsx");
             AssessmentWordReport.Generate(wordPath, several);
@@ -67,15 +65,13 @@ public partial class TestAssessmentExports {
             Assert.Equal("No issuer restriction", Wording.ControlValue(check));
             Assert.Equal("No issuer restriction; incident reporting set.", Wording.ControlReason(check));
 
-            var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(AssessmentHtmlReport.Render(single));
-            var control = html.QuerySelectorAll(".dd-control").Single(c => c.QuerySelector(".dd-control-name")?.TextContent == "CAA");
-            Assert.Equal("No issuer restriction", control.QuerySelector(".dd-control-value")!.TextContent);
-            Assert.DoesNotContain("Only the listed CAs", html.DocumentElement.TextContent);
+            var html = new AssessmentHtmlReader(single);
+            Assert.Equal("No issuer restriction", html.Control("CAA").Value);
+            Assert.DoesNotContain("Only the listed CAs", html.Document.DocumentElement.TextContent);
 
             DomainAssessmentReport several = DomainAssessmentBuilder.Build(new object[] { IodefOnly("one.test"), IodefOnly("two.test") });
-            var multi = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(AssessmentHtmlReport.Render(several));
-            Assert.Equal("No issuer restriction", multi.QuerySelectorAll(".dd-control")
-                .Single(c => c.QuerySelector(".dd-control-name")?.TextContent == "CAA").QuerySelector(".dd-control-value")!.TextContent);
+            var multi = new AssessmentHtmlReader(several);
+            Assert.Equal("No issuer restriction", multi.Control("CAA").Value);
 
             string wordPath = Path.Combine(directory, "iodef.docx"), excelPath = Path.Combine(directory, "iodef.xlsx");
             AssessmentWordReport.Generate(wordPath, several);
