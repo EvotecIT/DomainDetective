@@ -7,6 +7,9 @@ internal static class MessageHeaderCodes {
     public const string DkimPass = "HEADERS.DKIM.Pass";
     public const string SpfPass = "HEADERS.SPF.Pass";
     public const string DmarcPass = "HEADERS.DMARC.Pass";
+    public const string DkimFail = "HEADERS.DKIM.Fail";
+    public const string SpfFail = "HEADERS.SPF.Fail";
+    public const string DmarcFail = "HEADERS.DMARC.Fail";
     public const string ArcPass = "HEADERS.ARC.Pass";
     public const string DirectToExchangeOnlineObserved = "HEADERS.Route.DirectToExchangeOnline";
     public const string AuthenticationFailedDeliveredToInbox = "HEADERS.Route.AuthFailedDeliveredToInbox";

@@ -7,6 +7,18 @@ internal sealed partial class MessageHeaderRecommendations {
         void Add(string code, string title, string why, string how, string verify) {
             map[code] = new RecommendationAdvice { Code = code, Title = title, Why = why, How = how, Verify = verify, Domain = RecommendationDomain.EmailAuth, Tags = new[] { "headers", "evidence" } };
         }
+        Add(MessageHeaderCodes.DmarcFail, "Find out why DMARC failed",
+            "The receiver could not tie the message to its From domain through SPF or DKIM. The sender may be forged, or a legitimate service may be missing from the domain's setup.",
+            "Compare the reported SPF and DKIM domains with From. For a service the domain uses, set up aligned DKIM signing or SPF; otherwise treat the message as unauthenticated.",
+            "Send a new message through the same service and confirm the receiver reports DMARC pass.");
+        Add(MessageHeaderCodes.SpfFail, "Review the failed SPF result",
+            "The receiver did not accept the sending host for the envelope domain, or could not finish the check. Forwarding causes this too.",
+            "Check the sending IP address against the envelope domain's SPF record, and whether the message was forwarded.",
+            "Confirm the receiver reports SPF pass for a message sent directly from an approved host.");
+        Add(MessageHeaderCodes.DkimFail, "Review the failed DKIM result",
+            "The receiver could not validate a signature. The message may have changed on the way, or the published key may be missing or wrong.",
+            "Check the key for the signature's domain and selector, and whether a gateway or mailing list changed the message after signing.",
+            "Confirm the receiver reports DKIM pass for a new message over the same route.");
         Add("HEADERS.Exchange.ExternallySecured", "Review externally secured connector attribution",
             "The header reports connector classification; it does not prove that filtering or connector restrictions were enforced.",
             "Compare message trace with the receiving connector's approved sources, authentication settings and filtering behavior. Review any bypass rules before changing policy.",
