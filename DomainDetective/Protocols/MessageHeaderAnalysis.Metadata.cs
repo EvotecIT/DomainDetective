@@ -117,7 +117,16 @@ public partial class MessageHeaderAnalysis {
         // Forwarding and mailing lists often break SPF or one signature while DMARC still passes on the other method.
         var severity = string.Equals(DmarcResult, "pass", StringComparison.OrdinalIgnoreCase) ? AssessmentSeverity.Info : AssessmentSeverity.Warning;
         if (IsReportedFailure(SpfResult)) { AddFinding(MessageHeaderCodes.SpfFail, severity, $"The selected receiver reported SPF {SpfResult} for the sending host."); }
-        if (IsReportedFailure(DkimResult)) { AddFinding(MessageHeaderCodes.DkimFail, severity, $"The selected receiver reported DKIM {DkimResult}."); }
+        // A message can carry several signatures, and any one that failed is worth a look, whatever order the receiver wrote them in.
+        if (!HasAuthenticationConflict("dkim")) {
+            var failed = _selectedAuthenticationEvidence.SelectMany(evidence => evidence.Methods)
+                .Where(method => method.Method == "dkim" && IsReportedFailure(method.Result)).ToList();
+            if (failed.Count > 0) {
+                var domains = failed.Select(method => GetIdentity(method, "header.d")).Where(domain => !string.IsNullOrWhiteSpace(domain)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                AddFinding(MessageHeaderCodes.DkimFail, severity, "The selected receiver reported DKIM " + failed[0].Result
+                    + (domains.Count > 0 ? " for " + string.Join(", ", domains) : string.Empty) + ".");
+            }
+        }
     }
 
     private static bool IsReportedFailure(string? result) =>

@@ -29,6 +29,8 @@ public class TestMessageHeaderReports {
     [InlineData("spf=fail smtp.mailfrom=example.org", 1)]
     [InlineData("dmarc=pass header.from=example.org; spf=fail smtp.mailfrom=example.org; dkim=pass header.d=example.org", 0)]
     [InlineData("dmarc=none header.from=example.org; spf=none smtp.mailfrom=example.org", 0)]
+    [InlineData("dkim=pass header.d=other.org; dkim=fail header.d=example.org", 1)]
+    [InlineData("dkim=fail header.d=example.org; dkim=pass header.d=other.org", 1)]
     public void ReportedAuthenticationFailuresReachTheSummary(string results, int warnings) {
         var message = new MessageHeaderAnalysis();
         message.Parse("From: sender@example.org\r\nAuthentication-Results: mx.example; " + results + "\r\n");
