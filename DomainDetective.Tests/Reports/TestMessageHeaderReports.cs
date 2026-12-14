@@ -45,6 +45,13 @@ public class TestMessageHeaderReports {
     }
 
     [Fact]
+    public void EachFailedSignatureKeepsTheResultItsReceiverReported() {
+        var message = new MessageHeaderAnalysis();
+        message.Parse("From: sender@example.org\r\nAuthentication-Results: mx.example; dkim=fail header.d=example.org; dkim=temperror header.d=example.net\r\n");
+        var finding = Assert.Single(message.Findings, item => item.Code == MessageHeaderCodes.DkimFail);
+        Assert.Equal("The selected receiver reported DKIM fail for example.org; temperror for example.net.", finding.Message);
+    }
+    [Fact]
     public void PlainTextEvidenceIncludesColumnLabels() {
         var message = new MessageHeaderAnalysis();
         message.Parse("From: sender@example.org\r\nReceived: from sender.example by mx.example with ESMTP; Wed, 17 Jun 2026 12:00:00 +0000\r\n");

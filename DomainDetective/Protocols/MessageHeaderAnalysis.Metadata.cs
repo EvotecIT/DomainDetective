@@ -122,9 +122,12 @@ public partial class MessageHeaderAnalysis {
             var failed = _selectedAuthenticationEvidence.SelectMany(evidence => evidence.Methods)
                 .Where(method => method.Method == "dkim" && IsReportedFailure(method.Result)).ToList();
             if (failed.Count > 0) {
-                var domains = failed.Select(method => GetIdentity(method, "header.d")).Where(domain => !string.IsNullOrWhiteSpace(domain)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                AddFinding(MessageHeaderCodes.DkimFail, severity, "The selected receiver reported DKIM " + failed[0].Result
-                    + (domains.Count > 0 ? " for " + string.Join(", ", domains) : string.Empty) + ".");
+                // Each result keeps its own domains, so a temporary error is never reported as a failed signature.
+                var results = failed.GroupBy(method => method.Result.Trim().ToLowerInvariant()).Select(group => {
+                    var domains = group.Select(method => GetIdentity(method, "header.d")).Where(domain => !string.IsNullOrWhiteSpace(domain)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    return group.Key + (domains.Count > 0 ? " for " + string.Join(", ", domains) : string.Empty);
+                });
+                AddFinding(MessageHeaderCodes.DkimFail, severity, "The selected receiver reported DKIM " + string.Join("; ", results) + ".");
             }
         }
     }
