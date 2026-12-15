@@ -34,21 +34,11 @@ public class TestAssessmentCoverageEvidence {
             if (failed > 0) Assert.NotNull(check.Score); else Assert.Null(check.Score);
         }
 
-        var html = AssessmentHtmlReport.Render(report);
-        var cells = Regex.Matches(html, @"<a\b[^>]*\bclass=""hfx-as-cell""[^>]*>[\s\S]*?</a>").Cast<Match>().ToArray();
-        Assert.Equal(2, cells.Length);
-        var cell = Assert.Single(cells, match => match.Value.Contains("href=\"#domain-example-test-mx\"")).Value;
-        var passingControl = Assert.Single(cells, match => match.Value.Contains("href=\"#domain-control-test-mx\"")).Value;
-        Assert.Contains("class=\"is-pass\" style=\"flex-grow: 1;\"", passingControl);
-        if (passed + failed == 0) {
-            Assert.Contains("class=\"hfx-as-progress is-empty\"", cell);
-            Assert.DoesNotContain("class=\"is-pass\"", cell);
-        } else {
-            Assert.Contains($"class=\"is-pass\" style=\"flex-grow: {passed};\"", cell);
-            Assert.Contains($"class=\"is-fail\" style=\"flex-grow: {failed};\"", cell);
-        }
-        if (incomplete && !warning) {
-            Assert.Contains(">Couldn't check</span>", System.Net.WebUtility.HtmlDecode(cell));
-        }
+        // Print writes the coverage table out in full, one column per domain in report order.
+        var html = new AssessmentHtmlReader(AssessmentHtmlReport.Build(report).ToHtml(HtmlForgeX.RenderOutput.Print));
+        var row = html.Document.QuerySelectorAll("tr").Single(item => item.QuerySelector("a[href='#domain-example-test-mx']") != null && item.QuerySelector("a[href='#domain-control-test-mx']") != null);
+        string Cell(string domain) => row.QuerySelector("a[href='#domain-" + domain + "-test-mx']")!.Closest("td")!.TextContent;
+        Assert.Contains("Pass", Cell("control"));
+        Assert.Contains(passed > 0 ? "Pass" : failed > 0 ? "Warning" : "Couldn't check", Cell("example"));
     }
 }

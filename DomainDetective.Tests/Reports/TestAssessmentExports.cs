@@ -103,10 +103,7 @@ public partial class TestAssessmentExports {
         caa.EvidenceComplete = false;
         caa.Outcome = CheckOutcome.Incomplete;
         caa.Score = null;
-        string html = AssessmentHtmlReport.Render(report);
-        var chip = Regex.Match(html, @"data-sev=""(?<tone>[^""]+)""[^>]*>(?:(?!data-sev=).)*?Policy lookup incomplete", RegexOptions.Singleline);
-        Assert.True(chip.Success, "The incomplete CAA acquisition state must remain visible.");
-        Assert.Equal("skipped", chip.Groups["tone"].Value);
+        Assert.Equal(("Policy lookup incomplete", "muted"), new AssessmentHtmlReader(report).Fact("Certificate authority policy (CAA)"));
     }
 
     [Fact]

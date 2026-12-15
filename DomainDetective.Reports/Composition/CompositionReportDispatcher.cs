@@ -132,7 +132,10 @@ internal static class CompositionReportDispatcher {
         var options = Activator.CreateInstance(optionsType)!;
         optionsType.GetProperty("ShowInfoFindings")!.SetValue(options, request.ShowInfoFindings);
         var theme = optionsType.GetProperty("Theme")!;
-        theme.SetValue(options, Enum.Parse(theme.PropertyType, (request.HtmlTheme ?? "system").Trim(), ignoreCase: true));
+        string themeName = (request.HtmlTheme ?? "system").Trim();
+        // Commands call the reader's own preference "system"; HtmlForgeX calls it Auto.
+        if (themeName.Equals("system", StringComparison.OrdinalIgnoreCase)) themeName = "Auto";
+        theme.SetValue(options, Enum.Parse(theme.PropertyType, themeName, ignoreCase: true));
         var method = type.GetMethod("Generate", new[] { typeof(string), typeof(DomainAssessmentReport), optionsType, typeof(bool) });
         if (method == null) {
             error = "HTML assessment generator signature not found.";

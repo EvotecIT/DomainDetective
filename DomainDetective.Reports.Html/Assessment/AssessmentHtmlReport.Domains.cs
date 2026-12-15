@@ -5,32 +5,20 @@ using System.Linq;
 using DomainDetective.Reports;
 using static DomainDetective.Reports.AssessmentReportWording;
 using HtmlForgeX;
-using Severity = HtmlForgeX.AssessmentSeverity;
 
 namespace DomainDetective.Reports.Html;
 
 public static partial class AssessmentHtmlReport {
-    private static void RenderDomain(AssessmentReportSection section, DomainAssessment domain, CheckIds ids, AssessmentHtmlOptions options, DateTimeOffset generatedAt) {
-        int attention = domain.Checks.Count(NeedsAttention);
-        section.Key(ids.Domain(domain))
-            .NavigationIcon(TablerIconType.World)
-            .NavigationDetail(domain.Score.HasValue ? $"{domain.Grade} · {domain.Score}" : null)
-            .Count(attention, domain.ErrorChecks > 0 ? Severity.High : domain.WarningChecks > 0 ? Severity.Elevated
-                : attention > 0 ? Severity.Skipped : Severity.Good, "checks need attention");
-
+    private static void RenderDomain(AppPage page, DomainAssessment domain, CheckIds ids, AssessmentHtmlOptions options, DateTimeOffset generatedAt) {
+        page.Eyebrow = "Domain";
         // Stable marker for scripts and tests that locate a domain in the report.
-        section.Add(new HtmlTag("span").Attribute("data-dd-domain", domain.Domain).Attribute("hidden", "hidden"));
+        page.Add(new DomainMarker(domain.Domain));
+        page.Headline(DomainIntro(domain));
 
-        section.ReportScopeHeader(header => {
-            header.Eyebrow("Domain")
-                .Title(domain.Domain)
-                .Description(DomainIntro(domain));
-            // The risk panel below carries the numbers; the header only names the grade.
-            if (domain.Score.HasValue) header.Chip("Configuration " + domain.Grade, GradeSeverity(domain.Score));
-        });
-
-        RenderRiskProfile(section, domain, ids);
-        RenderDomainProfile(section, domain, ids, generatedAt);
+        // The risk profile already shows the configuration grade next to the risk.
+        if (domain.RiskProfile == null) RenderDomainScore(page, domain);
+        RenderRiskProfile(page, domain, ids);
+        RenderDomainProfile(page, domain, ids, generatedAt);
 
         // Checks grouped by chapter (Sender authentication, Transport security, ...) in the catalog's order, each with
         // its score and how many checks need attention.
@@ -38,23 +26,57 @@ public static partial class AssessmentHtmlReport {
             .GroupBy(static c => DomainAssessmentCatalog.ChapterFor(c.Check, c.Area))
             .OrderBy(static g => ChapterIndex(g.Key))
             .ToList();
-        section.AssessmentChecks(list => {
-            // The list adds how many checks need attention to each chapter's line itself.
+        if (chapters.Count == 0) return;
+        page.Section("Checks", section => section.Tabs(tabs => {
+            tabs.Id = ids.Domain(domain) + "-checks";
             foreach (var chapter in chapters) {
-                int? score = DomainAssessmentCatalog.CombinedScore(chapter);
-                string detail = AreaLabel(chapter.Key.Area)
-                    + (score.HasValue ? " · score " + score.Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
-                list.Group(ChapterKey(chapter.Key), chapter.Key.Title, detail);
+                tabs.Tab(chapter.Key.Title, tab => {
+                    int attention = chapter.Count(NeedsAttention);
+                    if (attention > 0) {
+                        tab.Badge = N(attention);
+                        tab.BadgeTone = chapter.Any(static c => c.Outcome == CheckOutcome.Error) ? Tone.Danger : Tone.Warning;
+                    }
+                    int? score = DomainAssessmentCatalog.CombinedScore(chapter);
+                    tab.Text(JoinText(AreaLabel(chapter.Key.Area), score.HasValue ? "score " + N(score.Value) : null, Plural(chapter.Count(), "check"))!, Quiet);
+                    tab.Accordion(list => {
+                        list.Label = chapter.Key.Title;
+                        // What needs work comes first; the order within an outcome stays the catalog's.
+                        foreach (CheckAssessment check in chapter.OrderBy(static c => c.Outcome == CheckOutcome.Error ? 0 : c.Outcome == CheckOutcome.Warning ? 1 : 2)) {
+                            list.Tab(check.Title, row => {
+                                row.Id = ids.Check(domain, check);
+                                row.Badge = OutcomeLabel(check.Outcome);
+                                row.BadgeTone = OutcomeTone(check.Outcome);
+                                RenderCheck(row, domain, check, options);
+                            });
+                        }
+                    });
+                });
             }
-            foreach (var chapter in chapters) {
-                foreach (CheckAssessment check in chapter) {
-                    list.Check(ids.Check(domain, check), check.Title, row => RenderCheck(row, domain, check, options, ChapterKey(chapter.Key)));
-                }
-            }
-        });
+        }));
     }
 
-    private static string ChapterKey(AssessmentChapter chapter) => "chapter-" + chapter.Key;
+    private static void RenderDomainScore(AppPage page, DomainAssessment domain) {
+        int errors = domain.ErrorChecks;
+        int warnings = domain.Checks.Count(static c => c.Outcome == CheckOutcome.Warning);
+        int incomplete = domain.Checks.Count(static c => !c.EvidenceComplete);
+        int passed = domain.Checks.Count(static c => c.Outcome == CheckOutcome.Pass);
+        page.KpiStrip(kpis => {
+            kpis.Kpi("Grade", domain.Score.HasValue ? domain.Grade + " · " + N(domain.Score.Value) : "Not graded", kpi => {
+                kpi.Lead = true;
+                kpi.Tone = ScoreTone(domain.Score);
+                if (domain.Score.HasValue && domain.Coverage is < 0.995) kpi.Detail = "from " + CoveragePercent(domain.Coverage) + " of the scored check weight";
+            });
+            void Count(string label, int count, Tone tone, string view) => kpis.Kpi(label, N(count), kpi => {
+                if (count == 0) return;
+                kpi.Tone = tone;
+                kpi.Target = DatasetView.ViewTarget(ChecksExplorer, view, t => t.Filter("domain", FilterOperator.Equal, domain.Domain));
+            });
+            Count("Checks with errors", errors, Tone.Danger, "error");
+            Count("Checks with warnings", warnings, Tone.Warning, "warning");
+            Count("Couldn't check", incomplete, Tone.Muted, "gaps");
+            Count("Passed", passed, Tone.Success, "passed");
+        });
+    }
 
     private static int ChapterIndex(AssessmentChapter chapter) {
         for (int i = 0; i < DomainAssessmentCatalog.Chapters.Count; i++) {
@@ -63,61 +85,47 @@ public static partial class AssessmentHtmlReport {
         return int.MaxValue;
     }
 
-    private static void RenderCheck(AssessmentCheck row, DomainAssessment domain, CheckAssessment check, AssessmentHtmlOptions options, string group) {
-        int failed = check.ErrorCount + check.WarningCount;
-        row.Category(AreaLabel(check.Area))
-            .Status(OutcomeSeverity(check.Outcome), OutcomeLabel(check.Outcome))
-            .InGroup(group)
-            .ScopeLabel(domain.Domain)
-            .SearchTerms(string.Join(" ", new[] { check.Key, check.LongTitle, domain.Domain }.Where(static s => !string.IsNullOrEmpty(s))));
-        if (!string.IsNullOrWhiteSpace(check.LongTitle)) row.Subtitle(check.LongTitle!);
-        if (check.Scored && check.Score.HasValue) row.Meta($"score {check.Score.Value.ToString(CultureInfo.InvariantCulture)}");
-        if (!check.EvidenceComplete) row.Meta("Incomplete evidence");
-        List<string> positives = check.Positives.Where(positive => check.EvidenceComplete && (options.ShowInfoFindings
-            || !check.Findings.Any(finding => finding.Severity == AssessmentSeverity.Info && string.Equals(finding.Message, positive, StringComparison.Ordinal))))
-            .ToList();
-        if (failed > 0 || positives.Count > 0) row.Progress(positives.Count, failed);
-        if (check.Outcome == CheckOutcome.Error) row.Open();
-
+    private static void RenderCheck(Tab row, DomainAssessment domain, CheckAssessment check, AssessmentHtmlOptions options) {
+        string? note = JoinText(check.LongTitle, check.Scored && check.Score.HasValue ? "score " + N(check.Score.Value) : null, check.EvidenceComplete ? null : "Incomplete evidence");
+        if (note != null) row.Text(note, Quiet);
         string? lead = check.Summary ?? check.Description;
         if (!string.IsNullOrWhiteSpace(lead)) row.Text(lead!);
         if (check.Metrics.Count > 0) {
-            row.AssessmentStats(stats => {
-                foreach (CheckMetric metric in check.Metrics) stats.Stat(metric.Value, MetricCaption(metric), MetricSeverity(metric.State));
+            row.KpiStrip(kpis => {
+                foreach (CheckMetric metric in check.Metrics) kpis.Kpi(MetricCaption(metric), metric.Value, kpi => kpi.Tone = MetricTone(metric.State));
             });
         }
 
         List<CheckFinding> findings = check.Findings
             .Where(f => options.ShowInfoFindings || f.Severity != AssessmentSeverity.Info)
             .ToList();
+        List<string> positives = check.Positives.Where(positive => check.EvidenceComplete && (options.ShowInfoFindings
+            || !check.Findings.Any(finding => finding.Severity == AssessmentSeverity.Info && string.Equals(finding.Message, positive, StringComparison.Ordinal))))
+            .ToList();
         if (findings.Count > 0 || positives.Count > 0) {
-            row.AssessmentAssertions(assertions => {
-                assertions.Settings(s => s.Labels("Findings", "No findings", "{0} things done well", observed: "Where"));
+            row.Section("Findings", section => section.StatusList(list => {
                 foreach (CheckFinding finding in findings) {
-                    assertions.Assertion(finding.Message, finding.IsEvidenceGap ? Severity.Skipped : FindingSeverity(finding.Severity), false, a => {
-                        if (!string.IsNullOrWhiteSpace(finding.Target) && !string.Equals(finding.Target, domain.Domain, StringComparison.OrdinalIgnoreCase)) a.Observed(finding.Target);
-                        if (!string.IsNullOrWhiteSpace(finding.Code)) a.SeverityLabel(finding.Code);
+                    list.Status(finding.Message, FindingLabel(finding), status => {
+                        status.Tone = FindingTone(finding);
+                        status.Detail = JoinText(Where(finding, domain), finding.Code);
                     });
                 }
-                foreach (string positive in positives) {
-                    assertions.Assertion(positive, Severity.Good, true);
-                }
-            });
+                foreach (string positive in positives) list.Status(positive, OutcomeLabel(CheckOutcome.Pass), status => status.Tone = Tone.Success);
+            }));
         }
 
         RenderGuidance(row, check);
         RenderEvidence(row, check);
     }
 
-    private static string DomainSummary(DomainAssessment domain) {
-        if (domain.Checks.Count == 0) return "No checks ran for this domain.";
-        var parts = new List<string> { $"{Plural(domain.Checks.Count, "check")} ran" };
-        if (domain.ErrorChecks > 0) parts.Add($"{Plural(domain.ErrorChecks, "check")} with errors");
-        if (domain.WarningChecks > 0) parts.Add($"{Plural(domain.WarningChecks, "check")} with warnings");
-        int incomplete = domain.Checks.Count(static c => !c.EvidenceComplete);
-        if (incomplete > 0) parts.Add($"{Plural(incomplete, "check")} couldn't be checked");
-        if (domain.PassedChecks > 0) parts.Add($"{domain.PassedChecks.ToString(CultureInfo.InvariantCulture)} passed");
-        return string.Join(", ", parts) + ".";
+    /// <summary>Writes a hidden element that names the domain a page shows.</summary>
+    private sealed class DomainMarker : IComponent {
+        private readonly string _domain;
+
+        internal DomainMarker(string domain) => _domain = domain;
+
+        public void Render(RenderContext context, HtmlWriter html) =>
+            html.Element("span", null, e => e.Data("dd-domain", _domain).Flag("hidden", true));
     }
 
     /// <summary>
@@ -129,7 +137,7 @@ public static partial class AssessmentHtmlReport {
         private readonly Dictionary<CheckAssessment, string> _checks = new();
 
         public CheckIds(DomainAssessmentReport report) {
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "summary", "about", "domains" };
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "summary", "explore", "about", "domains" };
             string Claim(string baseId) {
                 string id = baseId;
                 for (int i = 2; !used.Add(id); i++) id = baseId + "-" + i.ToString(CultureInfo.InvariantCulture);

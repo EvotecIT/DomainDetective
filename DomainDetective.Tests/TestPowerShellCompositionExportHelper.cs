@@ -49,8 +49,8 @@ public class TestPowerShellCompositionExportHelper
             var root = System.Text.RegularExpressions.Regex.Match(html, "<html\\b[^>]*>",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             Assert.True(root.Success);
-            Assert.Contains("data-hfx-theme-selection=\"auto\"", root.Value, StringComparison.Ordinal);
-            Assert.Contains("hfx-shell-panel-summary", html, StringComparison.Ordinal);
+            Assert.Contains("data-hfx-preference=\"auto\"", root.Value, StringComparison.Ordinal);
+            Assert.Contains("Do these first", html, StringComparison.Ordinal);
         }
         finally
         {

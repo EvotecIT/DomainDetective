@@ -91,6 +91,7 @@ public partial class MessageHeaderAnalysis {
         }
         if (AuthenticationConflict) { AddFinding("HEADERS.Auth.Conflict", AssessmentSeverity.Warning, "Selected authentication observations conflict or repeat identity properties; gateway sanitization and result provenance require review."); }
         if (_dmarcIdentityMismatch) { AddFinding("HEADERS.DMARC.IdentityMismatch", AssessmentSeverity.Warning, "A selected receiver reported DMARC for a different From domain; that claim cannot establish this message's DMARC result."); }
+        AnalyzeReportedFailures();
         if (AuthenticationTrust != MessageAuthenticationTrust.Configured) {
             AddFinding("HEADERS.Auth.Unverified", AssessmentSeverity.Info, "Authentication results are receiver-reported claims. Route matching and header order do not prove their writer; configure exact trusted identifiers and gateway sanitization.");
         }
@@ -108,6 +109,31 @@ public partial class MessageHeaderAnalysis {
         AnalyzeAlignment();
         AnalyzeVendorMetadata();
     }
+
+    private void AnalyzeReportedFailures() {
+        if (IsReportedFailure(DmarcResult)) {
+            AddFinding(MessageHeaderCodes.DmarcFail, AssessmentSeverity.Warning, $"The selected receiver reported DMARC {DmarcResult}. It did not authenticate the From domain.");
+        }
+        // Forwarding and mailing lists often break SPF or one signature while DMARC still passes on the other method.
+        var severity = string.Equals(DmarcResult, "pass", StringComparison.OrdinalIgnoreCase) ? AssessmentSeverity.Info : AssessmentSeverity.Warning;
+        if (IsReportedFailure(SpfResult)) { AddFinding(MessageHeaderCodes.SpfFail, severity, $"The selected receiver reported SPF {SpfResult} for the sending host."); }
+        // A message can carry several signatures, and any one that failed is worth a look, whatever order the receiver wrote them in.
+        if (!HasAuthenticationConflict("dkim")) {
+            var failed = _selectedAuthenticationEvidence.SelectMany(evidence => evidence.Methods)
+                .Where(method => method.Method == "dkim" && IsReportedFailure(method.Result)).ToList();
+            if (failed.Count > 0) {
+                // Each result keeps its own domains, so a temporary error is never reported as a failed signature.
+                var results = failed.GroupBy(method => method.Result.Trim().ToLowerInvariant()).Select(group => {
+                    var domains = group.Select(method => GetIdentity(method, "header.d")).Where(domain => !string.IsNullOrWhiteSpace(domain)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    return group.Key + (domains.Count > 0 ? " for " + string.Join(", ", domains) : string.Empty);
+                });
+                AddFinding(MessageHeaderCodes.DkimFail, severity, "The selected receiver reported DKIM " + string.Join("; ", results) + ".");
+            }
+        }
+    }
+
+    private static bool IsReportedFailure(string? result) =>
+        result?.Trim().ToLowerInvariant() is "fail" or "softfail" or "permerror" or "temperror";
 
     private void AnalyzeForwardingWitness() {
         if (AuthenticationTrust != MessageAuthenticationTrust.Configured || ArcResult != "pass" || !ArcStructure.ValidChain || ArcStructure.ChainValidationFailed) { return; }

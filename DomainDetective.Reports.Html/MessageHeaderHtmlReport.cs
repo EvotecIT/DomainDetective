@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using HtmlForgeX;
-using HtmlForgeX.Containers.Tabler;
 
 namespace DomainDetective.Reports.Html;
 
@@ -19,49 +19,73 @@ public static class MessageHeaderHtmlReport {
     public static void GenerateEvidence(string path, IReadOnlyList<MessageEvidenceReport> messages, bool openInBrowser = false) {
         if (messages == null || messages.Count == 0) { throw new ArgumentException("No messages to report.", nameof(messages)); }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".");
-        using var document = new Document {
-            Head = { Title = "Email Message Analysis", Author = "DomainDetective", Charset = "utf-8" },
-            LibraryMode = LibraryMode.OfflineWithFiles,
-            ThemeMode = ThemeMode.Light
-        };
-        document.Head.AddCssInline(TrustedCss.FromTrustedSource("body{color:#203248;background:#f3f6fa}h1{color:#152b45}.card{margin-bottom:1.25rem}.card-body{overflow-x:auto}.table td,.table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.table td{min-width:7rem;max-width:42rem}.table th{font-weight:600;color:#526579}.table tbody tr:nth-child(even){background:#f4f7fa}@media print{.card{break-inside:auto}.card-body{overflow:visible}.table{font-size:9pt}}"));
-        document.Body.Page(page => {
-            page.Layout = TablerLayout.Fluid;
-            page.H1("Email Message Analysis");
-            for (var i = 0; i < messages.Count; i++) {
-                page.H2("Message " + (i + 1));
-                var brief = messages[i].Brief;
-                page.Row(row => row.Column(TablerColumnNumber.Twelve, column => column.Card(card => {
-                    card.Header(header => header.Title("Executive brief"));
-                    card.Body(body => {
-                        body.Text(brief.Summary);
-                        body.H5("What the evidence establishes");
-                        body.AddList(list => list.WithItems(items => { foreach (var line in brief.Evidence) { items.Item(line); } }));
-                        body.H5("Priority findings");
-                        body.AddList(list => list.WithItems(items => { foreach (var finding in brief.Findings) { items.Item(MessageHeaderReport.VisibleText($"{finding.Severity}: {finding.Message} [{finding.Code}]")); } }));
-                        body.H5("Recommended next steps");
-                        foreach (var action in brief.Actions) {
-                            body.H5(MessageHeaderReport.VisibleText(action.Title));
-                            if (!string.IsNullOrWhiteSpace(action.Why)) { body.Text(MessageHeaderReport.VisibleText(action.Why)); }
-                            if (!string.IsNullOrWhiteSpace(action.How)) { body.Text("Action: " + MessageHeaderReport.VisibleText(action.How)); }
-                            if (!string.IsNullOrWhiteSpace(action.Verify)) { body.Text("Verify: " + MessageHeaderReport.VisibleText(action.Verify)); }
-                        }
-                        if (brief.Actions.Count == 0) { body.Text("Retain the original MIME message and corroborate receiver claims before making a trust decision."); }
+        var page = new Page("Email Message Analysis") { Theme = new Theme { Mode = ThemeMode.Auto } };
+        if (messages.Count == 1) {
+            RenderMessage(page, messages[0]);
+        } else {
+            page.Tabs(tabs => {
+                tabs.Id = "messages";
+                for (int i = 0; i < messages.Count; i++) {
+                    MessageEvidenceReport message = messages[i];
+                    string number = (i + 1).ToString(CultureInfo.InvariantCulture);
+                    tabs.Tab("Message " + number, tab => {
+                        tab.Id = "message-" + number;
+                        if (message.Brief.Findings.Count > 0) tab.Badge = message.Brief.Findings.Count.ToString(CultureInfo.InvariantCulture);
+                        RenderMessage(tab, message);
                     });
-                })));
-                page.H3("Evidence appendix");
-                foreach (var section in messages[i].Sections.Where(section => section.Rows.Count > 0)) {
-                    page.Row(row => row.Column(TablerColumnNumber.Twelve, column => column.Card(card => {
-                        card.Header(header => header.Title(section.Title));
-                        card.Body(body => {
-                            var table = body.Table(Array.Empty<object>(), TableType.Tabler);
-                            table.AddHeaders(section.Columns.ToArray());
-                            foreach (var values in section.Rows) { table.AddRow(values.ToList()); }
-                        });
-                    })));
                 }
+            });
+        }
+        if (openInBrowser) page.Open(path);
+        else page.Save(path);
+    }
+
+    private static void RenderMessage(Content content, MessageEvidenceReport message) {
+        var brief = message.Brief;
+        content.Headline(brief.Summary);
+        if (brief.Findings.Count > 0) {
+            content.Section("Priority findings", section => section.StatusList(list => {
+                foreach (var finding in brief.Findings) {
+                    list.Status(MessageHeaderReport.VisibleText(finding.Message), finding.Severity.ToString(), status => {
+                        status.Tone = finding.Severity switch {
+                            AssessmentSeverity.Error => Tone.Danger,
+                            AssessmentSeverity.Warning => Tone.Warning,
+                            _ => Tone.Info
+                        };
+                        status.Detail = finding.Code;
+                    });
+                }
+            }));
+        }
+        content.Section("Recommended next steps", section => {
+            if (brief.Actions.Count == 0) {
+                section.Text("Retain the original MIME message and corroborate receiver claims before making a trust decision.");
+                return;
+            }
+            section.Columns(columns => {
+                foreach (var action in brief.Actions) {
+                    columns.Card(MessageHeaderReport.VisibleText(action.Title), card => {
+                        card.Span = brief.Actions.Count == 1 ? 12 : 6;
+                        if (!string.IsNullOrWhiteSpace(action.Why)) { card.Text(MessageHeaderReport.VisibleText(action.Why)); }
+                        if (!string.IsNullOrWhiteSpace(action.How)) { card.Text("Action: " + MessageHeaderReport.VisibleText(action.How)); }
+                        if (!string.IsNullOrWhiteSpace(action.Verify)) { card.Text("Verify: " + MessageHeaderReport.VisibleText(action.Verify), text => text.Tone = Tone.Muted); }
+                    });
+                }
+            });
+        });
+        content.Section("What the evidence establishes", section => {
+            foreach (var line in brief.Evidence) { section.Text(line); }
+        });
+        content.Section("Evidence appendix", section => {
+            foreach (var part in message.Sections.Where(static part => part.Rows.Count > 0)) {
+                section.Section(part.Title, block => block.Table(part.Rows, table => {
+                    table.Label = part.Title;
+                    for (int i = 0; i < part.Columns.Count; i++) {
+                        int index = i;
+                        table.Column(part.Columns[index], row => index < row.Count ? row[index] : null);
+                    }
+                }));
             }
         });
-        document.Save(path, openInBrowser);
     }
 }

@@ -24,6 +24,33 @@ public class TestMessageHeaderReports {
         Assert.Contains(brief.Actions, action => action.Title == "Investigate signature verification results");
     }
 
+    [Theory]
+    [InlineData("dmarc=fail header.from=example.org; spf=softfail smtp.mailfrom=example.org; dkim=fail header.d=example.org", 3)]
+    [InlineData("spf=fail smtp.mailfrom=example.org", 1)]
+    [InlineData("dmarc=pass header.from=example.org; spf=fail smtp.mailfrom=example.org; dkim=pass header.d=example.org", 0)]
+    [InlineData("dmarc=none header.from=example.org; spf=none smtp.mailfrom=example.org", 0)]
+    [InlineData("dkim=pass header.d=other.org; dkim=fail header.d=example.org", 1)]
+    [InlineData("dkim=fail header.d=example.org; dkim=pass header.d=other.org", 1)]
+    public void ReportedAuthenticationFailuresReachTheSummary(string results, int warnings) {
+        var message = new MessageHeaderAnalysis();
+        message.Parse("From: sender@example.org\r\nAuthentication-Results: mx.example; " + results + "\r\n");
+        var brief = MessageHeaderReportBrief.Build(message);
+        Assert.Equal(warnings, brief.Findings.Count);
+        if (warnings == 0) {
+            Assert.Contains("No warning or error assessments were raised", brief.Summary);
+        } else {
+            Assert.Contains($"and {warnings} warning", brief.Summary);
+            Assert.Equal(warnings, brief.Actions.Count);
+        }
+    }
+
+    [Fact]
+    public void EachFailedSignatureKeepsTheResultItsReceiverReported() {
+        var message = new MessageHeaderAnalysis();
+        message.Parse("From: sender@example.org\r\nAuthentication-Results: mx.example; dkim=fail header.d=example.org; dkim=temperror header.d=example.net\r\n");
+        var finding = Assert.Single(message.Findings, item => item.Code == MessageHeaderCodes.DkimFail);
+        Assert.Equal("The selected receiver reported DKIM fail for example.org; temperror for example.net.", finding.Message);
+    }
     [Fact]
     public void PlainTextEvidenceIncludesColumnLabels() {
         var message = new MessageHeaderAnalysis();

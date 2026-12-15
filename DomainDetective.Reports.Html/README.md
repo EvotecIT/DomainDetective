@@ -27,7 +27,7 @@ AssessmentHtmlReport.Generate("report.html", assessment, new AssessmentHtmlOptio
 File.WriteAllText("report.json", DomainAssessmentJson.Serialize(assessment));
 ```
 
-`AssessmentHtmlOptions` controls the brand, subtitle, theme (system by default), library mode (offline by default) and
+`AssessmentHtmlOptions` controls the brand, subtitle, theme (system by default) and
 whether informational findings are shown.
 
 ### Scoring
@@ -49,6 +49,6 @@ and `Dashboard` layouts were retired; the enum values remain (obsolete) so exist
 
 ## Dependencies
 
-- HtmlForgeX 2.0.0 or later
+- HtmlForgeX 3
 - DomainDetective
 - DomainDetective.Reports

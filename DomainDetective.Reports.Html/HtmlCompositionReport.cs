@@ -40,7 +40,7 @@ public static partial class HtmlCompositionReport
         SectionOrderMode sectionOrderMode = SectionOrderMode.Canonical,
         string[]? sectionOrder = null,
         HtmlProfile profile = HtmlProfile.Assessment,
-        ThemeMode themeMode = ThemeMode.System)
+        ThemeMode themeMode = ThemeMode.Auto)
         => Generate(path, items, scope, openInBrowser, narrativePlacement, titleOverride, authorOverride,
             descriptionOverride, domainOrder, sectionOrderMode, sectionOrder, profile, themeMode, false);
 
