@@ -73,11 +73,8 @@ public sealed class EndpointAttributionDetector {
             .ToList();
 
         var overall = new EndpointProviderDecision(ordered);
-        var roles = ordered.GroupBy(candidate => candidate.ProviderRole, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => new EndpointProviderDecision(group.ToArray()), StringComparer.OrdinalIgnoreCase);
         return new EndpointAttributionResult {
             Primary = overall.Primary,
-            ByRole = roles,
             Candidates = ordered,
             CatalogVersion = _catalogVersion,
             EvaluatedAtUtc = evaluatedAtUtc ?? DateTimeOffset.UtcNow,

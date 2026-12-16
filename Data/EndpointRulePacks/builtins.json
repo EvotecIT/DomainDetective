@@ -564,7 +564,6 @@
           "reason": "The certificate comes from a free CA that issues through the ACME protocol.",
           "effect": "tag-only",
           "providerId": "acme",
-          "providerRole": "automation",
           "serviceId": "automated-certificate",
           "allOf": [
             {

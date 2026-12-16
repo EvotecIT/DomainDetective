@@ -43,7 +43,7 @@ The `cname-regex` matcher applies a bounded, case-insensitive expression to each
 
 ## Independent provider roles
 
-Use `providerRole` alongside `providerId` to describe a technical function. The bundled rules distinguish DNS, delivery, application, hosting, certificate management and automation. Local rules can use another stable lower-case identifier such as `issuer`. An issuer alone does not establish who operates the application or manages renewals.
+Use `providerRole` alongside `providerId` to describe a technical function. The bundled rules distinguish DNS, delivery, application, hosting and certificate management. An ACME issuer match leaves the automation operator unspecified. Local rules can use another stable lower-case identifier such as `issuer`. An issuer alone does not establish who operates the application or manages renewals.
 
 `EndpointRuleHit.ProviderRole` identifies the function of a matched rule. For scoring, `EndpointAttributionDetector.Detect(input).ByRole` keeps candidates, confidence, competing evidence and ties separate for each function. Rules with no role use the empty key. The existing top-level primary and ambiguity fields still compare the entire candidate set. A matching rule remains evidence, independent of how a deployment chooses to classify or exclude an endpoint.
 

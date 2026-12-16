@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DomainDetective.Providers.Endpoint;
 
@@ -88,8 +89,11 @@ public sealed class EndpointAttributionCandidate {
 /// <summary>Explainable endpoint attribution result.</summary>
 public sealed class EndpointAttributionResult {
     /// <summary>Independent decisions by technical function. Unspecified rules use the empty key.</summary>
-    public IReadOnlyDictionary<string, EndpointProviderDecision> ByRole { get; init; } =
-        new Dictionary<string, EndpointProviderDecision>(StringComparer.OrdinalIgnoreCase);
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, EndpointProviderDecision> ByRole =>
+        Candidates.GroupBy(candidate => candidate.ProviderRole ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => new EndpointProviderDecision(group.OrderByDescending(c => c.Score).ToArray()),
+                StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Highest-scoring candidate that satisfied its primary threshold.</summary>
     public EndpointAttributionCandidate? Primary { get; init; }

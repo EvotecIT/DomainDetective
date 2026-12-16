@@ -69,10 +69,25 @@ public sealed class AzureServiceTagCatalog {
             throw new ArgumentNullException(nameof(path));
         }
 
+#if NETFRAMEWORK
+        var timestamp = File.GetLastWriteTimeUtc(path);
+#endif
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var timestamp = new DateTimeOffset(File.GetLastWriteTimeUtc(path));
+#if !NETFRAMEWORK
+        var timestamp = File.GetLastWriteTimeUtc(stream.SafeFileHandle);
+#endif
         using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd(), Path.GetFileName(path), timestamp);
+        string json = reader.ReadToEnd();
+#if NETFRAMEWORK
+        var after = File.GetLastWriteTimeUtc(path);
+#else
+        var after = File.GetLastWriteTimeUtc(stream.SafeFileHandle);
+#endif
+        if (timestamp != after) {
+            throw new IOException("The service tag snapshot changed while it was being read.");
+        }
+
+        return Parse(json, Path.GetFileName(path), new DateTimeOffset(timestamp));
     }
 
     /// <summary>Returns whether the snapshot is within the allowed age window. Future timestamps cannot establish freshness.</summary>
