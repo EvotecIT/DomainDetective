@@ -57,6 +57,8 @@ public sealed class EndpointAttributionEvidence {
 public sealed class EndpointAttributionCandidate {
     /// <summary>Stable provider identifier.</summary>
     public string ProviderId { get; init; } = string.Empty;
+    /// <summary>Independent technical function, or empty when unspecified by the rule.</summary>
+    public string ProviderRole { get; init; } = string.Empty;
 
     /// <summary>Stable provider service identifier.</summary>
     public string ServiceId { get; init; } = string.Empty;
@@ -85,6 +87,10 @@ public sealed class EndpointAttributionCandidate {
 
 /// <summary>Explainable endpoint attribution result.</summary>
 public sealed class EndpointAttributionResult {
+    /// <summary>Independent decisions by technical function. Unspecified rules use the empty key.</summary>
+    public IReadOnlyDictionary<string, EndpointProviderDecision> ByRole { get; init; } =
+        new Dictionary<string, EndpointProviderDecision>(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Highest-scoring candidate that satisfied its primary threshold.</summary>
     public EndpointAttributionCandidate? Primary { get; init; }
 

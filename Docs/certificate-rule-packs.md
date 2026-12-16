@@ -40,3 +40,13 @@ An optional rule `attributionServices` list preserves a different service scope 
 Issuance/name assertions set `CertificateObservationIdentity.IsEndpointObservation` to false. They may match name rules, but never contribute live issuer, address or CNAME evidence, service-scoped rules, or endpoint counts. Summaries count all supplied source assertions once regardless of other live evidence for that host. A report leaves the issuance port empty and labels the observation scope.
 
 The `cname-regex` matcher applies a bounded, case-insensitive expression to each observed CNAME target. It preserves exact and wildcard target patterns when adapting an earlier configuration; it does not broaden an exact target into a suffix rule.
+
+## Independent provider roles
+
+Use `providerRole` alongside `providerId` to describe a technical function. The bundled rules distinguish DNS, delivery, application, hosting, certificate management and automation. Local rules can use another stable lower-case identifier such as `issuer`. An issuer alone does not establish who operates the application or manages renewals.
+
+`EndpointRuleHit.ProviderRole` identifies the function of a matched rule. For scoring, `EndpointAttributionDetector.Detect(input).ByRole` keeps candidates, confidence, competing evidence and ties separate for each function. Rules with no role use the empty key. The existing top-level primary and ambiguity fields still compare the entire candidate set. A matching rule remains evidence, independent of how a deployment chooses to classify or exclude an endpoint.
+
+## Offline Azure service tags
+
+Load a maintained JSON file with `AzureServiceTagCatalog.LoadSnapshot(path)`. The snapshot uses the file modification time and records the file name, cloud and change number. Preserve the retrieval timestamp when copying the file. Check `snapshot.IsCurrent(now, maximumAge)` before assigning it to `EndpointAttributionInput.AzureServiceTags`. A future date fails this check. Refresh by replacing the file with a validated snapshot and loading it again. The reader performs no network operations.

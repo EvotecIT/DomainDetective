@@ -68,6 +68,8 @@ public static class EndpointRulePackCatalog {
             Require(!string.IsNullOrWhiteSpace(rule.Label), "An enabled rule needs a label.");
             Require(Enum.IsDefined(typeof(EndpointRuleEffect), rule.Effect), "Invalid rule effect.");
             Require(string.IsNullOrEmpty(rule.Category) || ValidId(rule.Category), "A rule category needs a lower-case stable id.");
+            Require(rule.ProviderRole == string.Empty || ValidId(rule.ProviderRole) && !string.IsNullOrWhiteSpace(rule.ProviderId),
+                "A provider role needs a lower-case stable id and a provider.");
             Require(rule.AllOf != null && rule.AnyOf != null && rule.AllOf.Count + rule.AnyOf.Count > 0, "An enabled rule needs match criteria.");
             Require(rule.Ports != null && rule.Ports.All(p => p is > 0 and <= 65535), "Invalid rule port.");
             Require(rule.Services != null && rule.Services.All(s => !string.IsNullOrWhiteSpace(s)), "Invalid rule service.");
@@ -76,7 +78,7 @@ public static class EndpointRulePackCatalog {
         }
     }
 
-    private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id![0] is >= 'a' and <= 'z' && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '.');
+    internal static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id![0] is >= 'a' and <= 'z' && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '.');
     private static EndpointRulePack Clone(EndpointRulePack pack) => JsonSerializer.Deserialize<EndpointRulePack>(JsonSerializer.Serialize(pack, JsonOptions), JsonOptions)!;
     internal static void Require(bool condition, string message) { if (!condition) throw new ArgumentException(message); }
 
@@ -87,7 +89,7 @@ public static class EndpointRulePackCatalog {
             foreach (EndpointPackRule source in pack.Rules.Where(r => !string.IsNullOrWhiteSpace(r.AttributionRuleId))) {
                 var rule = new EndpointAttributionRule {
                     RuleId = source.AttributionRuleId, RuleVersion = EndpointAttributionCatalog.BuiltInVersion,
-                    ProviderId = source.ProviderId, ServiceId = source.ServiceId, DisplayName = source.Label,
+                    ProviderId = source.ProviderId, ProviderRole = source.ProviderRole, ServiceId = source.ServiceId, DisplayName = source.Label,
                     Source = pack.Description, MinimumScore = source.MinimumScore,
                     RequireCorroborationForIpAddressPrimary = source.RequireAddressCorroboration
                 };

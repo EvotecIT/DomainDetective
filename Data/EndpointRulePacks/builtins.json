@@ -149,6 +149,7 @@
           ],
           "legacyKey": "vendor-namespace",
           "providerId": "vendor-namespace",
+          "providerRole": "hosting",
           "serviceId": "vendor-hosted-endpoint"
         }
       ]
@@ -165,6 +166,7 @@
           "reason": "Endpoint target and live issuer support the provider tag.",
           "effect": "tag-only",
           "providerId": "nameshield",
+          "providerRole": "delivery",
           "serviceId": "redirection",
           "attributionRuleId": "builtin.nameshield.redirection",
           "attributionServices": [
@@ -223,6 +225,7 @@
           "reason": "Endpoint target and live issuer support the provider tag.",
           "effect": "tag-only",
           "providerId": "microsoft",
+          "providerRole": "delivery",
           "serviceId": "azure-front-door",
           "attributionRuleId": "builtin.microsoft.azure-front-door",
           "attributionServices": [
@@ -274,6 +277,7 @@
           "reason": "The CNAME and live issuer support the CDN provider tag.",
           "effect": "tag-only",
           "providerId": "microsoft",
+          "providerRole": "delivery",
           "serviceId": "azure-cdn",
           "attributionRuleId": "builtin.microsoft.azure-cdn",
           "attributionServices": [
@@ -310,6 +314,7 @@
           "reason": "The CNAME and live issuer support the provider tag.",
           "effect": "tag-only",
           "providerId": "microsoft",
+          "providerRole": "dns",
           "serviceId": "azure-traffic-manager",
           "attributionRuleId": "builtin.microsoft.azure-traffic-manager",
           "attributionServices": [
@@ -354,6 +359,7 @@
           "reason": "Technical managed-service candidate.",
           "effect": "tag-only",
           "providerId": "microsoft",
+          "providerRole": "application",
           "serviceId": "microsoft-365-service",
           "attributionRuleId": "builtin.microsoft.microsoft-365-service",
           "services": [
@@ -392,6 +398,7 @@
           "reason": "A weak label clue, not a provider-management decision.",
           "effect": "tag-only",
           "providerId": "cpanel",
+          "providerRole": "application",
           "serviceId": "generated-service-hostname",
           "attributionRuleId": "builtin.cpanel.generated-service-hostname",
           "minimumScore": 0.65,
@@ -422,6 +429,7 @@
           "reason": "The name points to an AWS service that always terminates TLS itself (CloudFront, Amplify, App Runner) and Amazon issued the certificate, so AWS renews and deploys it. Load balancers and Beanstalk can pass TLS through to the organization's own servers, so they do not count.",
           "effect": "tag-only",
           "providerId": "amazon",
+          "providerRole": "certificate-manager",
           "serviceId": "aws-certificate-manager",
           "allOf": [
             {
@@ -448,6 +456,7 @@
           "reason": "Microsoft issues these certificates for Azure and Microsoft 365 services, which renew them automatically.",
           "effect": "tag-only",
           "providerId": "microsoft",
+          "providerRole": "certificate-manager",
           "serviceId": "microsoft-managed-certificate",
           "allOf": [
             {
@@ -465,6 +474,7 @@
           "reason": "The address is in a CDN's published ranges and the certificate comes from a CA the CDN automates.",
           "effect": "tag-only",
           "providerId": "cdn",
+          "providerRole": "certificate-manager",
           "serviceId": "cdn-managed-certificate",
           "allOf": [
             {
@@ -489,6 +499,7 @@
           "reason": "The name points to a hosting, SaaS or CDN platform and the certificate comes from a CA such platforms automate.",
           "effect": "tag-only",
           "providerId": "saas-platform",
+          "providerRole": "certificate-manager",
           "serviceId": "platform-managed-certificate",
           "allOf": [
             {
@@ -553,6 +564,7 @@
           "reason": "The certificate comes from a free CA that issues through the ACME protocol.",
           "effect": "tag-only",
           "providerId": "acme",
+          "providerRole": "automation",
           "serviceId": "automated-certificate",
           "allOf": [
             {

@@ -7,7 +7,7 @@ namespace DomainDetective.Providers.Endpoint;
 /// <summary>Versioned collection of reusable endpoint attribution rules.</summary>
 public sealed class EndpointAttributionCatalog {
     /// <summary>Version of the built-in catalog shape and point-in-time seed data.</summary>
-    public const string BuiltInVersion = "2026-09-01";
+    public const string BuiltInVersion = "2026-12-16";
 
     /// <summary>Catalog version persisted with detection results.</summary>
     public string Version { get; set; } = BuiltInVersion;
@@ -52,6 +52,10 @@ public sealed class EndpointAttributionCatalog {
                 parameterName ?? nameof(rule));
         }
         rule.ProviderId = rule.ProviderId.Trim();
+        rule.ProviderRole = (rule.ProviderRole ?? string.Empty).Trim().ToLowerInvariant();
+        if (rule.ProviderRole.Length != 0 && !EndpointRulePackCatalog.ValidId(rule.ProviderRole)) {
+            throw new ArgumentException($"Invalid provider role for rule {rule.RuleId}.", nameof(rule));
+        }
         if (string.IsNullOrWhiteSpace(rule.ServiceId)) {
             throw new ArgumentException(
                 $"Endpoint attribution rule '{rule.RuleId}' requires a stable ServiceId.",

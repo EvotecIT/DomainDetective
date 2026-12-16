@@ -63,6 +63,27 @@ public sealed class AzureServiceTagCatalog {
     /// <summary>All parsed service tags.</summary>
     public IReadOnlyCollection<AzureServiceTagEntry> Entries => _entries.Values;
 
+    /// <summary>Loads a local snapshot with its original modification time. Reading it does not refresh its age.</summary>
+    public static AzureServiceTagCatalog LoadSnapshot(string path) {
+        if (string.IsNullOrWhiteSpace(path)) {
+            throw new ArgumentNullException(nameof(path));
+        }
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var timestamp = new DateTimeOffset(File.GetLastWriteTimeUtc(path));
+        using var reader = new StreamReader(stream);
+        return Parse(reader.ReadToEnd(), Path.GetFileName(path), timestamp);
+    }
+
+    /// <summary>Returns whether the snapshot is within the allowed age window. Future timestamps cannot establish freshness.</summary>
+    public bool IsCurrent(DateTimeOffset now, TimeSpan maximumAge) {
+        if (maximumAge <= TimeSpan.Zero) {
+            throw new ArgumentOutOfRangeException(nameof(maximumAge));
+        }
+
+        return now >= RetrievedAtUtc && now - RetrievedAtUtc <= maximumAge;
+    }
+
     /// <summary>Loads a service-tag catalog from a JSON file.</summary>
     public static AzureServiceTagCatalog LoadFile(
         string path,

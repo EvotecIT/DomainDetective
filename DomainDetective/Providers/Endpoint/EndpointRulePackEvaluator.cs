@@ -47,7 +47,7 @@ public sealed class EndpointRulePackEvaluator {
             EndpointRuleSignal[] evidence = signals.OfType<EndpointRuleSignal>().Concat(alternatives).ToArray();
             hits.Add(new EndpointRuleHit {
                 PackId = compiled.Pack.Id, PackVersion = compiled.Pack.Version, RuleId = rule.Id, RuleVersion = rule.Version,
-                Label = rule.Label, ProviderId = rule.ProviderId, ServiceId = rule.ServiceId,
+                Label = rule.Label, ProviderId = rule.ProviderId, ProviderRole = rule.ProviderRole, ServiceId = rule.ServiceId,
                 Category = EndpointRuleCategories.Resolve(compiled.Pack, rule),
                 Effect = compiled.Pack.Effect ?? rule.Effect, Expected = compiled.Pack.Expected,
                 Identity = identity, ObservedAtUtc = observedAtUtc, Signals = evidence,
