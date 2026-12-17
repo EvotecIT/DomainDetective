@@ -72,25 +72,13 @@ public sealed class EndpointAttributionDetector {
             .ThenBy(candidate => candidate.ServiceId, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        List<EndpointAttributionCandidate> eligible = ordered
-            .Where(candidate => candidate.EligibleAsPrimary)
-            .ToList();
-        double? topEligibleScore = eligible.Count == 0 ? null : eligible[0].Score;
-        int topIdentityCount = topEligibleScore.HasValue
-            ? eligible
-                .Where(candidate => Math.Abs(candidate.Score - topEligibleScore.Value) < 0.000001d)
-                .Select(candidate => candidate.ProviderId + "\u001f" + candidate.ServiceId)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Count()
-            : 0;
-        bool ambiguous = topIdentityCount > 1;
-
+        var overall = new EndpointProviderDecision(ordered);
         return new EndpointAttributionResult {
-            Primary = ambiguous ? null : eligible.FirstOrDefault(),
+            Primary = overall.Primary,
             Candidates = ordered,
             CatalogVersion = _catalogVersion,
             EvaluatedAtUtc = evaluatedAtUtc ?? DateTimeOffset.UtcNow,
-            IsAmbiguous = ambiguous,
+            IsAmbiguous = overall.IsAmbiguous,
             AzureServiceTagSource = input.AzureServiceTags?.Source ?? string.Empty,
             AzureServiceTagChangeNumber = input.AzureServiceTags?.ChangeNumber ?? string.Empty,
             AzureServiceTagCloud = input.AzureServiceTags?.Cloud ?? string.Empty,
@@ -163,6 +151,7 @@ public sealed class EndpointAttributionDetector {
                         !ipNeedsCorroboration;
         return new EndpointAttributionCandidate {
             ProviderId = rule.ProviderId,
+            ProviderRole = rule.ProviderRole,
             ServiceId = rule.ServiceId,
             DisplayName = rule.DisplayName,
             Score = score,
@@ -350,6 +339,7 @@ public sealed class EndpointAttributionDetector {
         }
         var clone = new EndpointAttributionRule {
             ProviderId = source.ProviderId,
+            ProviderRole = source.ProviderRole,
             ServiceId = source.ServiceId,
             DisplayName = source.DisplayName,
             RuleId = source.RuleId,

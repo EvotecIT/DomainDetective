@@ -27,6 +27,8 @@ public sealed class EndpointRuleHit {
     public string Label { get; init; } = string.Empty;
     /// <summary>Identified provider, empty for generic inventory tags.</summary>
     public string ProviderId { get; init; } = string.Empty;
+    /// <summary>Independent technical function, or empty when unspecified by the rule.</summary>
+    public string ProviderRole { get; init; } = string.Empty;
     /// <summary>Identified service, empty for generic inventory tags.</summary>
     public string ServiceId { get; init; } = string.Empty;
     /// <summary>Resolved reporting category id (rule, then pack); empty when the rule is uncategorized.</summary>

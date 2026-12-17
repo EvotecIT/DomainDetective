@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DomainDetective.Providers.Endpoint;
 
@@ -57,6 +58,8 @@ public sealed class EndpointAttributionEvidence {
 public sealed class EndpointAttributionCandidate {
     /// <summary>Stable provider identifier.</summary>
     public string ProviderId { get; init; } = string.Empty;
+    /// <summary>Independent technical function, or empty when unspecified by the rule.</summary>
+    public string ProviderRole { get; init; } = string.Empty;
 
     /// <summary>Stable provider service identifier.</summary>
     public string ServiceId { get; init; } = string.Empty;
@@ -85,6 +88,13 @@ public sealed class EndpointAttributionCandidate {
 
 /// <summary>Explainable endpoint attribution result.</summary>
 public sealed class EndpointAttributionResult {
+    /// <summary>Independent decisions by technical function. Unspecified rules use the empty key.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, EndpointProviderDecision> ByRole =>
+        Candidates.GroupBy(candidate => candidate.ProviderRole ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => new EndpointProviderDecision(group.OrderByDescending(c => c.Score).ToArray()),
+                StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Highest-scoring candidate that satisfied its primary threshold.</summary>
     public EndpointAttributionCandidate? Primary { get; init; }
 

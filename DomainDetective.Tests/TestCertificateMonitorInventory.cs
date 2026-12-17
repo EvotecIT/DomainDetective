@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DomainDetective.Providers.Endpoint;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
@@ -12,6 +13,33 @@ using DomainDetective.Helpers;
 
 namespace DomainDetective.Tests {
     public class TestCertificateMonitorInventory {
+        [Fact]
+        public void ProviderRolesSurviveInventorySnapshotRoundTrip() {
+            string tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try {
+                using var monitor = new CertificateMonitor { CacheDirectory = tempDir };
+                var attribution = new EndpointAttributionDetector().Detect(new EndpointAttributionInput {
+                    HostName = "portal.example.test", Port = 443, Service = "HTTPS",
+                    CnameChain = new[] { "tenant.azurefd.net" }
+                });
+                monitor.SaveInventorySnapshot(new CertificateInventorySnapshot {
+                    CapturedAtUtc = DateTimeOffset.UtcNow, Port = 443,
+                    Entries = new List<CertificateInventoryEntry> {
+                        new() { Host = "portal.example.test", Port = 443, Service = "HTTPS", Attribution = attribution }
+                    }
+                });
+
+                var saved = Assert.Single(monitor.LoadInventorySnapshots());
+                var restored = Assert.Single(saved.Entries).Attribution;
+                Assert.NotNull(restored);
+                Assert.Equal("azure-front-door", restored.ByRole["delivery"].Primary?.ServiceId);
+                Assert.Equal(attribution.CatalogVersion, restored.CatalogVersion);
+            } finally {
+                Directory.Delete(tempDir, true);
+            }
+        }
+
         [Fact]
         public void SaveInventorySnapshotClampsCaptureTimeToLatestEvidence() {
             string tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

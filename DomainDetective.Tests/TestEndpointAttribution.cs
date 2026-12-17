@@ -592,6 +592,55 @@ public class TestEndpointAttribution {
     }
 
     [Fact]
+    public void OfflineCatalogAgeUsesOriginalSnapshotTimeAcrossReloads() {
+        string path = System.IO.Path.GetTempFileName();
+        try {
+            var retrieved = new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero);
+            System.IO.File.WriteAllText(path, "{\"values\":[{\"name\":\"sample\",\"properties\":{\"addressPrefixes\":[\"192.0.2.0/24\"]}}]}");
+            System.IO.File.SetLastWriteTimeUtc(path, retrieved.UtcDateTime);
+            var first = AzureServiceTagCatalog.LoadSnapshot(path);
+            Assert.Equal(retrieved, first.RetrievedAtUtc);
+            Assert.True(first.IsCurrent(retrieved.AddDays(7), TimeSpan.FromDays(7)));
+            var second = AzureServiceTagCatalog.LoadSnapshot(path);
+            Assert.False(second.IsCurrent(retrieved.AddDays(7).AddSeconds(1), TimeSpan.FromDays(7)));
+            Assert.False(second.IsCurrent(retrieved.AddMinutes(-1), TimeSpan.FromDays(7)));
+        } finally {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ProviderRolesSeparateDeliveryFromDnsAndRetainCompetingDeliveryClaims() {
+        var catalog = new EndpointAttributionCatalog();
+        foreach (var role in new[] { "delivery", "dns" }) {
+            var rule = new EndpointAttributionRule {
+                RuleId = "example." + role, RuleVersion = "1", ProviderId = role + "-company",
+                ServiceId = role, DisplayName = role, ProviderRole = role
+            };
+            rule.CnameSuffixes.Add("edge.example.test");
+            catalog.AddOrReplace(rule);
+        }
+
+        var input = new EndpointAttributionInput { HostName = "portal.example.test", CnameChain = new[] { "a.edge.example.test" } };
+        var first = new EndpointAttributionDetector(catalog).Detect(input);
+        Assert.True(first.IsAmbiguous);
+        Assert.Equal("dns-company", first.ByRole["dns"].Primary?.ProviderId);
+        Assert.Equal("delivery-company", first.ByRole["delivery"].Primary?.ProviderId);
+        var competing = new EndpointAttributionRule {
+            RuleId = "example.second", RuleVersion = "1", ProviderId = "second",
+            ServiceId = "edge", DisplayName = "Second", ProviderRole = "Delivery"
+        };
+        competing.CnameSuffixes.Add("edge.example.test");
+        catalog.AddOrReplace(competing);
+        var result = new EndpointAttributionDetector(catalog).Detect(input);
+        Assert.True(result.ByRole["delivery"].HasCompetingEvidence);
+        Assert.True(result.ByRole["delivery"].IsAmbiguous);
+        Assert.Null(result.ByRole["delivery"].Primary);
+        Assert.Equal(2, result.ByRole["delivery"].Candidates.Count);
+        Assert.Equal("dns-company", result.ByRole["dns"].Primary?.ProviderId);
+    }
+
+    [Fact]
     public void DetectorNormalizesProviderAndServiceIdentityBeforeAmbiguityComparison() {
         var catalog = new EndpointAttributionCatalog();
         foreach ((string ruleId, string providerId, string serviceId) in new[] {

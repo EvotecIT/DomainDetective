@@ -63,6 +63,42 @@ public sealed class AzureServiceTagCatalog {
     /// <summary>All parsed service tags.</summary>
     public IReadOnlyCollection<AzureServiceTagEntry> Entries => _entries.Values;
 
+    /// <summary>Loads a local snapshot with its original modification time. Reading it does not refresh its age.</summary>
+    public static AzureServiceTagCatalog LoadSnapshot(string path) {
+        if (string.IsNullOrWhiteSpace(path)) {
+            throw new ArgumentNullException(nameof(path));
+        }
+
+#if NETFRAMEWORK
+        var timestamp = File.GetLastWriteTimeUtc(path);
+#endif
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+#if !NETFRAMEWORK
+        var timestamp = File.GetLastWriteTimeUtc(stream.SafeFileHandle);
+#endif
+        using var reader = new StreamReader(stream);
+        string json = reader.ReadToEnd();
+#if NETFRAMEWORK
+        var after = File.GetLastWriteTimeUtc(path);
+#else
+        var after = File.GetLastWriteTimeUtc(stream.SafeFileHandle);
+#endif
+        if (timestamp != after) {
+            throw new IOException("The service tag snapshot changed while it was being read.");
+        }
+
+        return Parse(json, Path.GetFileName(path), new DateTimeOffset(timestamp));
+    }
+
+    /// <summary>Returns whether the snapshot is within the allowed age window. Future timestamps cannot establish freshness.</summary>
+    public bool IsCurrent(DateTimeOffset now, TimeSpan maximumAge) {
+        if (maximumAge <= TimeSpan.Zero) {
+            throw new ArgumentOutOfRangeException(nameof(maximumAge));
+        }
+
+        return now >= RetrievedAtUtc && now - RetrievedAtUtc <= maximumAge;
+    }
+
     /// <summary>Loads a service-tag catalog from a JSON file.</summary>
     public static AzureServiceTagCatalog LoadFile(
         string path,

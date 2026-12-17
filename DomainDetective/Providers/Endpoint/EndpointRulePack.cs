@@ -84,6 +84,8 @@ public sealed class EndpointPackRule {
     public List<EndpointRuleMatcher> AnyOf { get; set; } = new();
     /// <summary>Optional provider identifier for the existing attribution scorer.</summary>
     public string ProviderId { get; set; } = string.Empty;
+    /// <summary>Independent technical function such as dns, hosting, delivery, issuer or certificate-manager. Empty when unspecified.</summary>
+    public string ProviderRole { get; set; } = string.Empty;
     /// <summary>Service identifier for technical attribution, independent of policy.</summary>
     public string ServiceId { get; set; } = string.Empty;
     /// <summary>Optional stable legacy attribution rule id.</summary>

@@ -13,6 +13,14 @@ public sealed class TestEndpointRulePacks {
 
     private static EndpointAttributionInput Input(string host = "www.example.test", int port = 443) => new() { HostName = host, Port = port, Service = "tls" };
 
+    [Fact]
+    public void AcmeIssuerAloneDoesNotIdentifyAnAutomationOperator() {
+        var input = Input();
+        input.CertificateIssuer = "Let's Encrypt";
+        var hits = new EndpointRulePackEvaluator().Evaluate(input, Identity(), Observed);
+        Assert.Empty(Assert.Single(hits, hit => hit.ProviderId == "acme").ProviderRole);
+    }
+
     [Theory]
     [InlineData("localhost.example.test", "localhost", EndpointRuleEffect.ExcludeFromOwnerViews, EndpointRuleCategories.Infrastructure)]
     [InlineData("webmail.example.test", "hosting-stubs", EndpointRuleEffect.ExcludeFromOwnerViews, EndpointRuleCategories.Infrastructure)]

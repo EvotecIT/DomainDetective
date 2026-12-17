@@ -136,6 +136,10 @@
             "$ref": "#/$defs/matcher"
           }
         },
+        "providerRole": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9.-]*)?$"
+        },
         "providerId": {
           "type": "string"
         },

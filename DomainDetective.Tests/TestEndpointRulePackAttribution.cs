@@ -44,6 +44,7 @@ public sealed class TestEndpointRulePackAttribution {
 
         Assert.NotNull(result.Primary);
         Assert.Equal("azure-front-door", result.Primary.ServiceId);
+        Assert.Same(result.Primary, result.ByRole["delivery"].Primary);
         Assert.Equal(.75, result.Primary.Score);
         EndpointAttributionEvidence evidence = Assert.Single(result.Primary.Evidence);
         Assert.Equal(EndpointAttributionSignalKind.AzureServiceTag, evidence.Kind);

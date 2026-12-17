@@ -8,6 +8,8 @@ namespace DomainDetective.Providers.Endpoint;
 public sealed class EndpointAttributionRule {
     /// <summary>Stable provider identifier.</summary>
     public string ProviderId { get; set; } = string.Empty;
+    /// <summary>Independent technical function such as dns, hosting, delivery, issuer or certificate-manager. Empty when unspecified.</summary>
+    public string ProviderRole { get; set; } = string.Empty;
 
     /// <summary>Stable service identifier within the provider.</summary>
     public string ServiceId { get; set; } = string.Empty;
