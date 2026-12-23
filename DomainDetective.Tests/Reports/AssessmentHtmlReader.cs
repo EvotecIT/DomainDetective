@@ -11,7 +11,7 @@ namespace DomainDetective.Tests.Reports;
 internal sealed class AssessmentHtmlReader {
     internal AssessmentHtmlReader(DomainAssessmentReport report) : this(AssessmentHtmlReport.Render(report)) { }
 
-    internal AssessmentHtmlReader(string html) => Document = new HtmlParser().ParseDocument(html);
+    internal AssessmentHtmlReader(string html) => Document = new HtmlParser().ParseDocument(HtmlForgeX.ReportMarkup.Expand(html));
 
     internal IDocument Document { get; }
 

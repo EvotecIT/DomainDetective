@@ -39,7 +39,7 @@ public partial class TestAssessmentExports {
             var report = AssessmentExportFixture.Create(2);
             foreach (DomainAssessment domain in report.Domains) domain.RiskProfile = RiskProfile(domain.Domain);
             DomainRiskProfile profile = report.Domains[0].RiskProfile!;
-            string html = WebUtility.HtmlDecode(AssessmentHtmlReport.Render(report));
+            string html = WebUtility.HtmlDecode(HtmlForgeX.ReportMarkup.Expand(AssessmentHtmlReport.Render(report)));
             string markdown = AssessmentMarkdownReport.Render(report);
             string wordPath = Path.Combine(directory, "assessment.docx"), excelPath = Path.Combine(directory, "assessment.xlsx");
             AssessmentWordReport.Generate(wordPath, report);
