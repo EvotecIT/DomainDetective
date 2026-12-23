@@ -145,11 +145,11 @@ namespace DomainDetective.Tests.Reports {
 
             string html = AssessmentHtmlReport.Render(report);
 
-            Assert.Contains("Can anyone send as example.org?", html);
-            // The missing DMARC record is the headline of its step and the first thing to fix.
             var reader = new AssessmentHtmlReader(html);
+            Assert.Contains("Can anyone send as example.org?", reader.Document.Body!.TextContent);
+            // The missing DMARC record is the headline of its step and the first thing to fix.
             Assert.Contains(reader.Tiles("DMARC · policy"), static step => step.Value == "Missing" && step.Tone == "danger");
-            Assert.Contains("Fix first: DMARC", html);
+            Assert.Contains("Fix first: DMARC", reader.Document.Body!.TextContent);
             // The weak selector is called out in its step.
             Assert.Contains(reader.Tiles("DKIM · signed by"), static step => step.Note.Contains("s2 (RSA 1,024"));
         }
@@ -231,10 +231,11 @@ namespace DomainDetective.Tests.Reports {
 
             Assert.Contains("id=\"summary\"", html, StringComparison.Ordinal);
             Assert.Contains("id=\"domain-example-org\"", html, StringComparison.Ordinal);
-            Assert.Contains("id=\"domain-example-org-dmarc\"", html, StringComparison.Ordinal);
-            Assert.Contains("data-dd-domain=\"example.org\"", html, StringComparison.Ordinal);
-            Assert.Contains("No DMARC record published.", html, StringComparison.Ordinal);
-            Assert.Contains("v=spf1 include:_spf.example.net -all", html, StringComparison.Ordinal);
+            string expanded = HtmlForgeX.ReportMarkup.Expand(html);
+            Assert.Contains("id=\"domain-example-org-dmarc\"", expanded, StringComparison.Ordinal);
+            Assert.Contains("data-dd-domain=\"example.org\"", expanded, StringComparison.Ordinal);
+            Assert.Contains("No DMARC record published.", expanded, StringComparison.Ordinal);
+            Assert.Contains("v=spf1 include:_spf.example.net -all", expanded, StringComparison.Ordinal);
             Assert.Contains("Coverage", html, StringComparison.Ordinal);
             Assert.DoesNotContain("cdn.jsdelivr.net", html, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("<script src=\"http", html, StringComparison.OrdinalIgnoreCase);

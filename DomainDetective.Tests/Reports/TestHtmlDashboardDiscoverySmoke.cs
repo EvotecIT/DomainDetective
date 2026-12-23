@@ -134,7 +134,7 @@ public class TestHtmlDashboardDiscoverySmoke
 
         var tmp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".html");
         HtmlCompositionReport.Generate(tmp, items, ReportScope.Minimal);
-        var html = File.ReadAllText(tmp);
+        var html = HtmlForgeX.ReportMarkup.ExpandFile(tmp);
 
         // Every discovery input appears as a check in the assessment report, with its evidence.
         foreach (string section in new[] { "DNS propagation", "Subdomains", "DNS inventory", "Microsoft 365", "HTTP", "IP enrichment" })
