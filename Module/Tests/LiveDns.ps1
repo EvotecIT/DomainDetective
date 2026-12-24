@@ -5,7 +5,7 @@ function Invoke-LiveDnsTest {
 
     .DESCRIPTION
     A failed DNS query is tried again twice. When it keeps failing, the test is skipped with the reason, because that says
-    nothing about the command. Any other error is written, so the test fails on it.
+    nothing about the command. Any other error is thrown, also when the command returned data, so the test fails on it.
     #>
     [CmdletBinding()]
     param(
@@ -28,18 +28,22 @@ function Invoke-LiveDnsTest {
         } catch {
             $Problems += $_
         }
-        $DnsProblem = $Problems | Where-Object { "$($_.Exception)" -match 'DnsQueryFailureException' } | Select-Object -First 1
-        if ($Results.Count -gt 0 -or -not $DnsProblem) {
+        $DnsProblems = @($Problems | Where-Object { "$($_.Exception)" -match 'DnsQueryFailureException' })
+        $OtherProblems = @($Problems | Where-Object { "$($_.Exception)" -notmatch 'DnsQueryFailureException' })
+        if ($OtherProblems.Count -gt 0) {
+            throw $OtherProblems[0]
+        }
+        if ($Results.Count -gt 0 -or $DnsProblems.Count -eq 0) {
             break
         }
         if ($Attempt -lt 3) {
             Start-Sleep -Seconds 2
         }
     }
-    if ($Results.Count -eq 0 -and $DnsProblem) {
-        Set-ItResult -Skipped -Because "DNS is not available: $($DnsProblem.Exception.Message)"
+    if ($Results.Count -eq 0 -and $DnsProblems.Count -gt 0) {
+        Set-ItResult -Skipped -Because "DNS is not available: $($DnsProblems[0].Exception.Message)"
     }
-    foreach ($Problem in $Problems) {
+    foreach ($Problem in $DnsProblems) {
         Write-Warning "$Problem"
     }
     $Results
