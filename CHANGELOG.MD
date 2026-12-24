@@ -51,6 +51,10 @@
 - Added `Show-DDResult`, which draws the same views from the matching cmdlets
 - `DnsPropagationResult` now carries the domain that was looked up
 
+### Subnets
+- Added `Get-DDNetworkSubnet`, `Test-DDNetworkSubnet`, `Split-DDNetworkSubnet` and `Merge-DDNetworkSubnet` for IPv4 and IPv6, with the same calculations in `IpSubnetCalculator` for .NET
+- Added a subnet calculator to the website that runs entirely in the browser
+
 ### PowerShell exports
 - A failed export is now an error instead of a warning, so `-ErrorAction Stop` and `$?` notice it. The same goes for a domain whose check fails unexpectedly
 - Exporting several domains to one file puts all of them in it instead of keeping only the last one. With JSON the file is keyed by domain, except for `Export-DDSecurityReport`, which keeps its `domains` list
