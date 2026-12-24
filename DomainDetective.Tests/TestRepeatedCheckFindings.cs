@@ -296,7 +296,7 @@ public class TestRepeatedCheckFindings {
     private static async Task ServeRelayDeniedAsync(TcpListener listener) {
         while (true) {
             TcpClient client;
-            try { client = await listener.AcceptTcpClientAsync(); } catch (Exception exception) when (exception is SocketException or ObjectDisposedException) { return; }
+            try { client = await listener.AcceptTcpClientAsync(); } catch (Exception exception) when (exception is SocketException or InvalidOperationException) { return; }
             using (client) {
                 using var reader = new StreamReader(client.GetStream());
                 using var writer = new StreamWriter(client.GetStream()) { AutoFlush = true, NewLine = "\r\n" };

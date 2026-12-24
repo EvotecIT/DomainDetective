@@ -40,6 +40,7 @@ public class TestHttpsRecords {
     [InlineData("1 gone.example.net. alpn=h2", "HTTPSRECORDS.Target.Unresolved", AssessmentSeverity.Error)]
     [InlineData("0 gone.example.net.", "HTTPSRECORDS.Target.Unresolved", AssessmentSeverity.Error)]
     [InlineData("1 . ech=AAAA", "HTTPSRECORDS.Ech.Malformed", AssessmentSeverity.Error)]
+    [InlineData("1 . ech=ACb+DQAipQAgAAEHAAQAAQABABJjbG91ZGZsYXJlLWVjaC5jb20AAA==", "HTTPSRECORDS.Ech.Malformed", AssessmentSeverity.Error)]
     [InlineData("1 . ech=AAj+CAAEAAAAAA==", "HTTPSRECORDS.Ech.Unusable", AssessmentSeverity.Warning)]
     [InlineData("1 . ech=AEX+DQBBpQAgACB/RU5hAC5mXe3uOZtNY58Bc8UU1cd4QBxQzqirMlWZeQAEAGMAYwASY2xvdWRmbGFyZS1lY2guY29tAAA=", "HTTPSRECORDS.Ech.Unusable", AssessmentSeverity.Warning)]
     [InlineData("0 example.com.", "HTTPSRECORDS.Alias.Conflict", AssessmentSeverity.Error)]

@@ -37,6 +37,7 @@ public static class SectionOrdering
         "DNS Resolvers",
         "DNS Amplification",
         "DNS over TLS",
+        "HTTPS Records",
         "IP Enrichment",
         "NS",
         "SOA",

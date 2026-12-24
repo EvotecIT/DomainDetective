@@ -19,7 +19,7 @@ internal sealed class HttpsRecordsAreaModule : IAssessmentAreaModule {
         }
         if (info.LookupComplete) {
             check.Metrics.Add(Metric("HTTPS records", N(info.Records.Count)));
-            check.Metrics.Add(Metric("Encrypted Client Hello", info.EchPublished ? "Published" : "Not published"));
+            check.Metrics.Add(Metric("Encrypted Client Hello", info.EchUsable ? "Published" : info.EchPublished ? "Not usable" : "Not published"));
         }
         Table(check, "HTTPS records", RecordColumns, info.Records.Select(Row), maxRows);
         List(check, "Published values", info.Records.Select(static record => $"{record.Name}: {record.Value}"), maxRows, isVolatile: true);

@@ -16,19 +16,21 @@ public static partial class Converters {
             new StandardReference { Title = "Encrypted Client Hello", Reference = "RFC 9849", Url = "https://www.rfc-editor.org/rfc/rfc9849" }
         };
         int count = analysis.Records.Count;
-        bool ech = analysis.Records.Any(static record => record.EchConfigs.Any(static config => config.Usable));
+        bool usable = analysis.Records.Any(static record => record.EchConfigs.Any(static config => config.Usable));
+        bool published = analysis.Records.Any(static record => record.HasEch);
         return new HttpsRecordsInfo {
             Check = HealthCheckType.HTTPSRECORDS,
             Area = AreaForKind(HealthCheckType.HTTPSRECORDS),
             Subject = analysis.Subject,
             LookupComplete = analysis.LookupComplete,
-            EchPublished = ech,
+            EchPublished = published,
+            EchUsable = usable,
             Records = analysis.Records,
             Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = count > 0 ? $"{count} HTTPS record{(count == 1 ? string.Empty : "s")}, {(ech ? "with" : "without")} ECH"
+            Summary = count > 0 ? $"{count} HTTPS record{(count == 1 ? string.Empty : "s")}, {(usable ? "with" : published ? "with unusable" : "without")} ECH"
                 : analysis.LookupComplete ? "No HTTPS records" : "The HTTPS records could not be looked up",
             Recommendations = recs,
             Positives = positives,
@@ -48,8 +50,10 @@ public sealed class HttpsRecordsInfo {
     public string? Subject { get; set; }
     /// <summary>Gets or sets whether every lookup of the records was answered.</summary>
     public bool LookupComplete { get; set; }
-    /// <summary>Gets or sets whether browsers can use Encrypted Client Hello for the website.</summary>
+    /// <summary>Gets or sets whether a record has Encrypted Client Hello settings, usable or not.</summary>
     public bool EchPublished { get; set; }
+    /// <summary>Gets or sets whether browsers can use the Encrypted Client Hello settings.</summary>
+    public bool EchUsable { get; set; }
     /// <summary>Gets or sets the records with what the servers showed.</summary>
     public IReadOnlyList<HttpsServiceRecord> Records { get; set; } = Array.Empty<HttpsServiceRecord>();
     /// <summary>Gets or sets the assessments value.</summary>

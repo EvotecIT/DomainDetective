@@ -69,8 +69,10 @@ public sealed class EchConfig {
             _ => "0x" + mechanism.ToString("x4", CultureInfo.InvariantCulture)
         };
         bool known = !KeyMechanism.StartsWith("0x", StringComparison.Ordinal);
-        if (contents.Block(2).AtEnd) {
-            throw new FormatException("the public key is empty");
+        int keyLength = contents.Block(2).Remaining;
+        int expected = mechanism switch { 0x0010 => 65, 0x0011 => 97, 0x0012 => 133, 0x0020 => 32, 0x0021 => 56, 0x647a => 1216, _ => keyLength };
+        if (keyLength == 0 || keyLength != expected) {
+            throw new FormatException("the public key does not have the right length");
         }
         bool knownSuite = false;
         Reader suites = contents.Block(2);
