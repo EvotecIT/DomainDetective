@@ -38,7 +38,7 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
             cancellationToken);
-        var mtastsTask = RunAnalysisAsync(
+        var mtastsTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyMTASTSBootstrap(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MTASTSAnalysis),
@@ -157,7 +157,7 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
             cancellationToken);
-        var mtastsTask = RunAnalysisAsync(
+        var mtastsTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyMTASTSBootstrap(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MTASTSAnalysis),

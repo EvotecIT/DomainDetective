@@ -38,9 +38,8 @@ internal static class HtmlTagReader {
         int position = 0;
         while (position < html.Length && (position = html.IndexOf('<', position)) >= 0) {
             if (string.CompareOrdinal(html, position, "<!--", 0, 4) == 0) {
-                int end = html.IndexOf("-->", position + 4, StringComparison.Ordinal);
-                if (end < 0) { yield break; }
-                position = end + 3;
+                position = FindCommentEnd(html, position);
+                if (position < 0) { yield break; }
                 continue;
             }
 
@@ -55,13 +54,38 @@ internal static class HtmlTagReader {
             int contentStart = position;
             string? rawText = null;
             if (_rawTextElements.Contains(name)) {
-                int end = html.IndexOf("</" + name, position, StringComparison.OrdinalIgnoreCase);
+                int end = FindEndTag(html, name, position);
                 if (end < 0) { yield break; }
                 rawText = html.Substring(position, end - position);
                 position = end + 2;
             }
             yield return new HtmlTag(name, attributes, contentStart, rawText);
         }
+    }
+
+    /// <summary>
+    /// Returns the index after the comment that starts at <paramref name="start"/>, or -1. Like browsers, it also
+    /// ends a comment at "--!>" and treats "&lt;!-->" and "&lt;!--->" as empty comments.
+    /// </summary>
+    private static int FindCommentEnd(string html, int start) {
+        // Starting at the opening dashes lets them close an empty comment.
+        for (int dashes = start + 2; (dashes = html.IndexOf("--", dashes, StringComparison.Ordinal)) >= 0; dashes++) {
+            int next = dashes + 2;
+            if (next < html.Length && html[next] == '>') { return next + 1; }
+            if (dashes >= start + 4 && next + 1 < html.Length && html[next] == '!' && html[next + 1] == '>') { return next + 2; }
+        }
+        return -1;
+    }
+
+    /// <summary>Finds the end tag of a raw text element, skipping longer names that only start the same way.</summary>
+    private static int FindEndTag(string html, string name, int position) {
+        string prefix = "</" + name;
+        while ((position = html.IndexOf(prefix, position, StringComparison.OrdinalIgnoreCase)) >= 0) {
+            int next = position + prefix.Length;
+            if (next < html.Length && (EndsToken(html[next]) || html[next] == '/')) { return position; }
+            position = next;
+        }
+        return -1;
     }
 
     /// <summary>Reads up to and including the closing bracket. Returns false when the document ends first.</summary>

@@ -24,4 +24,13 @@ public class TestCertificateTrust {
         Assert.Equal(trusted, CertificateTrust.IsTrusted(errors, statuses, out var revocationUnknown));
         Assert.Equal(unknown, revocationUnknown);
     }
+
+    [Theory]
+    [InlineData(Unknown, X509ChainStatusFlags.NoError, false)]
+    [InlineData(X509ChainStatusFlags.NoError, Offline, true)]
+    [InlineData(Unknown, Unknown, true)]
+    public void AnAnswerAboutTheLeafDoesNotSettleItsIssuer(X509ChainStatusFlags leaf, X509ChainStatusFlags issuer, bool stillUnknown) =>
+        Assert.Equal(stillUnknown, CertificateTrust.IsIssuerRevocationUnknown(new[] {
+            new[] { new X509ChainStatus { Status = leaf } }, new[] { new X509ChainStatus { Status = issuer } }, Array.Empty<X509ChainStatus>()
+        }));
 }

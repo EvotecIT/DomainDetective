@@ -41,11 +41,13 @@ public static partial class Converters {
         NsInfo ns,
         IEnumerable<Assessment> assessmentsSource,
         bool browserLimited = false) {
-        var assessments = OverviewAssessmentFilter.ForOverview(assessmentsSource, browserLimited).ToArray();
+        // Read the failures first: the filter hides timeouts, which would turn a failed lookup back into a missing record.
+        var allAssessments = assessmentsSource?.ToArray() ?? Array.Empty<Assessment>();
+        var failures = new OverviewQueryFailures(allAssessments);
+        var assessments = OverviewAssessmentFilter.ForOverview(allAssessments, browserLimited).ToArray();
         var warnings = assessments.Count(static assessment => assessment.Severity == AssessmentSeverity.Warning);
         var errors = assessments.Count(static assessment => assessment.Severity == AssessmentSeverity.Error);
 
-        var failures = new OverviewQueryFailures(assessments);
         var checks = failures.Apply(new[] {
             BuildSpfStatus(spf),
             BuildDkimStatus(dkim),

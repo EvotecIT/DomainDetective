@@ -1,4 +1,7 @@
+using System.Net;
+using System.Net.Http;
 using DnsClientX;
+using DomainDetective.Views;
 
 namespace DomainDetective.Tests;
 
@@ -58,14 +61,14 @@ public class TestDnsFailureIsNotAbsence {
         using var health = new DomainHealthCheck();
         var status = DnsResponseCode.ServerFailure;
         health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse {
-            Status = status, Answers = Array.Empty<DnsAnswer>()
+            Status = status, Error = status == DnsResponseCode.ServerFailure ? "request timed out" : string.Empty, Answers = Array.Empty<DnsAnswer>()
         });
 
         await Assert.ThrowsAsync<DnsQueryFailureException>(() => health.VerifyMX("fixture.example"));
-        var failed = Views.Converters.ConvertDomainOverview(health, "fixture.example");
+        var failed = Converters.ConvertDomainOverview(health, "fixture.example");
         status = DnsResponseCode.NXDomain;
         await health.VerifyMX("fixture.example");
-        var missing = Views.Converters.ConvertDomainOverview(health, "fixture.example");
+        var missing = Converters.ConvertDomainOverview(health, "fixture.example");
 
         Assert.Equal("Query failed", failed.MailDnsChecks.Single(check => check.Key == "mx").Value);
         Assert.Null(failed.Mx);
@@ -84,12 +87,50 @@ public class TestDnsFailureIsNotAbsence {
             Answers = Array.Empty<DnsAnswer>()
         });
 
+        health.HttpClientFactory = new StubHttpClientFactory(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+
         Task Classify() => health.CollectMailClassificationSignalsAsync("fixture.example", CancellationToken.None);
         if (expectFailure) {
             await Assert.ThrowsAsync<DnsQueryFailureException>(Classify);
         } else {
             await Classify();
         }
+    }
+
+    [Theory]
+    [InlineData(HealthCheckType.DKIM)]
+    [InlineData(HealthCheckType.MTASTS)]
+    public async Task DirectFailureIsRetainedOnceAndSurvivesFiltering(HealthCheckType check) {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse {
+            Status = DnsResponseCode.ServerFailure, Answers = Array.Empty<DnsAnswer>()
+        });
+
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => check == HealthCheckType.DKIM
+            ? health.VerifyDKIM("fixture.example", Array.Empty<string>()) : health.VerifyMTASTSBootstrap("fixture.example"));
+
+        Assert.Equal(check.ToString(), Assert.Single(health.Assessments).Category);
+        Assert.Equal(check.ToString(), Assert.Single(health.FilterAnalyses(new[] { check }).Assessments).Category);
+        Assert.Empty(health.FilterAnalyses(new[] { HealthCheckType.CAA }).Assessments);
+    }
+
+    [Theory]
+    [InlineData("fixture.example", "Query failed")]
+    [InlineData("other.example", "Missing")]
+    public async Task FailedDirectCheckReplacesTheResultOfTheSameDomainOnly(string retried, string expected) {
+        using var health = new DomainHealthCheck();
+        health.ExecutionOptions.EnableSharedMxCache = false;
+        var status = DnsResponseCode.NXDomain;
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse {
+            Status = status, Answers = Array.Empty<DnsAnswer>()
+        });
+        await health.Verify("fixture.example", new[] { HealthCheckType.MX });
+
+        status = DnsResponseCode.ServerFailure;
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => health.VerifyMX(retried));
+
+        var overview = Converters.ConvertDomainOverview(health, "fixture.example");
+        Assert.Equal(expected, overview.MailDnsChecks.Single(item => item.Key == "mx").Value);
     }
 
     [Fact]

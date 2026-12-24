@@ -28,7 +28,12 @@ public partial class DomainHealthCheck {
             _ownsVerification.Value = true;
             try {
                 var version = PrepareDirectRetry(check);
-                await operation().ConfigureAwait(false);
+                try {
+                    await operation().ConfigureAwait(false);
+                } catch (DnsQueryFailureException exception) {
+                    ReplaceWithQueryFailure(check, version, ownerDomain, owners, exception);
+                    throw;
+                }
                 CompleteDirectResult(check, version, ownerDomain, owners);
             } finally {
                 _ownsVerification.Value = false;
@@ -72,6 +77,8 @@ public partial class DomainHealthCheck {
             await operation().ConfigureAwait(false);
         } catch (DnsQueryFailureException exception) {
             lock (_executionLock) {
+                // Overloads that forward to each other pass here once per call.
+                Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
                 Assessments.Add(new Assessment {
                     Severity = AssessmentSeverity.Error,
                     Code = "Verification.Check.Failed",
@@ -105,17 +112,36 @@ public partial class DomainHealthCheck {
 
     private void CompleteDirectResult(HealthCheckType check, long version, string? ownerDomain, string[]? ownerDomains) {
         lock (_executionLock) {
-            if (VerificationDomain == null || _executionStateVersion != version || _runOperations != null) { return; }
-            if (ownerDomain != null && !IsVerificationOwner(ownerDomain)) { return; }
-            // A mixed or empty target set cannot repair the current domain's
-            // failed owner. Raw-record APIs deliberately have no target set.
-            if (ownerDomains != null && (ownerDomains.Length == 0 || !ownerDomains.All(IsVerificationOwner))) { return; }
-            _checkFailures.Remove(check);
-            _checkFailureExceptions.Remove(check);
-            Assessments.RemoveAll(value => value.Source == nameof(Verify) && value.Category == check.ToString()
-                && (value.Code == "Verification.Check.Failed" || value.Code == "Verification.Check.Canceled"));
+            if (!OwnsStoredResult(version, ownerDomain, ownerDomains)) { return; }
+            RemoveCheckFailure(check);
             _completedVerificationChecks.TryAdd(check, 0);
         }
+    }
+
+    // The earlier evidence no longer describes the domain once a newer lookup for it failed.
+    private void ReplaceWithQueryFailure(HealthCheckType check, long version, string? ownerDomain, string[]? ownerDomains,
+        DnsQueryFailureException exception) {
+        lock (_executionLock) {
+            if (ownerDomain == null && ownerDomains == null || !OwnsStoredResult(version, ownerDomain, ownerDomains)) { return; }
+            RemoveCheckFailure(check);
+            RecordCheckFailure(check, VerificationDomain!, exception);
+            _completedVerificationChecks.TryRemove(check, out _);
+        }
+    }
+
+    private bool OwnsStoredResult(long version, string? ownerDomain, string[]? ownerDomains) {
+        if (VerificationDomain == null || _executionStateVersion != version || _runOperations != null) { return false; }
+        if (ownerDomain != null && !IsVerificationOwner(ownerDomain)) { return false; }
+        // A mixed or empty target set cannot repair the current domain's
+        // failed owner. Raw-record APIs deliberately have no target set.
+        return ownerDomains == null || ownerDomains.Length > 0 && ownerDomains.All(IsVerificationOwner);
+    }
+
+    private void RemoveCheckFailure(HealthCheckType check) {
+        _checkFailures.Remove(check);
+        _checkFailureExceptions.Remove(check);
+        Assessments.RemoveAll(value => value.Source == nameof(Verify) && value.Category == check.ToString()
+            && (value.Code == "Verification.Check.Failed" || value.Code == "Verification.Check.Canceled"));
     }
 
     private bool IsVerificationOwner(string ownerDomain) {

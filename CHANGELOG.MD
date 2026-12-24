@@ -3,6 +3,7 @@
 ### Correct verdicts
 - Domain availability reports "unknown" with a reason when no RDAP server is responsible for the top-level domain or the lookup fails (`IsConclusive`, `InconclusiveReason`), instead of "available"
 - Failed DNS lookups are reported as failed checks instead of missing records. Direct calls such as `VerifyMX` now throw the public `DnsQueryFailureException`; overviews, reports and desired state keep the completed checks
+- Email address validation reports "unknown" instead of "invalid" when the MX or fallback address lookup fails
 - SPF records that use `redirect=` are no longer told to add `-all`, and records that end in PermError get the `SPF.Record.PermError` finding
 - Trusted certificates stay valid when revocation cannot be checked (`RevocationStatusUnknown`); revoked certificates are invalid
 - Sitemap and agent readiness checks parse pages in linear time

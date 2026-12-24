@@ -35,7 +35,7 @@ public class MonitorScheduler
     /// <summary>Override BGP prefix query for testing.</summary>
     public Func<string, CancellationToken, Task<Dictionary<string, int>>>? BgpOverride { private get; set; }
 
-    private readonly ConcurrentDictionary<string, DomainSummary> _previous = new();
+    private readonly ConcurrentDictionary<string, MonitoredState> _previous = new();
     private readonly ConcurrentDictionary<string, Dictionary<string, int>> _bgpPrevious = new();
     private readonly SemaphoreSlim _runLock = new(1, 1);
     private readonly SemaphoreSlim _notifyLock = new(1, 1);
@@ -130,28 +130,19 @@ public class MonitorScheduler
     private async Task RunDomainAsync(string domain, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        DomainSummary? summary = null;
-        try
-        {
-            summary = SummaryOverride != null
-                ? await SummaryOverride(domain).WaitWithCancellation(ct).ConfigureAwait(false)
-                : await BuildSummaryAsync(domain, ct).ConfigureAwait(false);
-        }
-        catch (DnsQueryFailureException)
-        {
-            // An unanswered lookup is not a change. Keep the last summary and run the other checks.
-        }
+        var summary = SummaryOverride != null
+            ? await SummaryOverride(domain).WaitWithCancellation(ct).ConfigureAwait(false)
+            : await BuildSummaryAsync(domain, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
-        if (summary != null)
+        _previous.TryGetValue(domain, out var prev);
+        var current = MonitoredState.From(summary, prev);
+        if (prev != null && current.DiffersFrom(prev))
         {
-            if (_previous.TryGetValue(domain, out var prev) && !AreSummariesEqual(prev, summary))
-            {
-                await SendNotificationAsync($"Changes detected for {domain}", ct).ConfigureAwait(false);
-            }
-            ct.ThrowIfCancellationRequested();
-            _previous[domain] = summary;
+            await SendNotificationAsync($"Changes detected for {domain}", ct).ConfigureAwait(false);
         }
+        ct.ThrowIfCancellationRequested();
+        _previous[domain] = current;
 
         ct.ThrowIfCancellationRequested();
         var cert = CertificateOverride != null
@@ -215,20 +206,29 @@ public class MonitorScheduler
         }
     }
 
-    private static bool AreSummariesEqual(DomainSummary a, DomainSummary b)
+    /// <summary>The compared part of a summary. MX is null until a lookup has succeeded.</summary>
+    private sealed record MonitoredState(bool HasSpf, bool SpfFailed, bool HasDmarc, bool DmarcFailed, bool? HasMx, string? ExpiryDate)
     {
-        return a.HasSpfRecord == b.HasSpfRecord &&
-            a.SpfDnsQueryFailed == b.SpfDnsQueryFailed &&
-            a.HasDmarcRecord == b.HasDmarcRecord &&
-            a.DmarcDnsQueryFailed == b.DmarcDnsQueryFailed &&
-            a.HasMxRecord == b.HasMxRecord &&
-            a.ExpiryDate == b.ExpiryDate;
+        /// <summary>An unanswered MX lookup is not a change, so the last known value stays the baseline.</summary>
+        internal static MonitoredState From(DomainSummary summary, MonitoredState? previous) => new(
+            summary.HasSpfRecord, summary.SpfDnsQueryFailed, summary.HasDmarcRecord, summary.DmarcDnsQueryFailed,
+            summary.AssessedChecks == null || summary.AssessedChecks.Contains(HealthCheckType.MX) ? summary.HasMxRecord : previous?.HasMx,
+            summary.ExpiryDate);
+
+        internal bool DiffersFrom(MonitoredState previous) => this != (previous.HasMx == null ? previous with { HasMx = HasMx } : previous);
     }
 
     private static async Task<DomainSummary> BuildSummaryAsync(string domain, CancellationToken ct)
     {
         var health = new DomainHealthCheck();
-        await health.Verify(domain, cancellationToken: ct);
+        try
+        {
+            await health.Verify(domain, cancellationToken: ct);
+        }
+        catch (DnsQueryFailureException)
+        {
+            // The other checks have completed, and the summary lists which ones it covers.
+        }
         return health.BuildSummary();
     }
 

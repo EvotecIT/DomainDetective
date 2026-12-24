@@ -242,7 +242,7 @@ public class DomainAvailabilitySearch
             // The fallback service also answers 404 for every name under a TLD without a published RDAP server.
             return await Rdap.HasResponsibleServerAsync(domain, ct).ConfigureAwait(false)
                 ? new DomainAvailabilityResult(domain, true)
-                : Inconclusive(domain, "No RDAP server is published for this top-level domain.");
+                : Inconclusive(domain, "No responsible RDAP server could be determined for this top-level domain.");
         }
         catch (Exception ex) when (ex is HttpRequestException || ex is IOException || ex is JsonException ||
             ex is TaskCanceledException && !ct.IsCancellationRequested)

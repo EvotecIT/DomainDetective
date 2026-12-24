@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 
@@ -15,6 +16,12 @@ internal static class CertificateTrust {
     /// </summary>
     internal static bool IsTrusted(SslPolicyErrors errors, X509Chain? chain, out bool revocationUnknown) =>
         IsTrusted(errors, chain?.ChainStatus, out revocationUnknown);
+
+    /// <summary>
+    /// Whether the revocation status of a certificate above the leaf is open. Statuses are in chain order, leaf first.
+    /// </summary>
+    internal static bool IsIssuerRevocationUnknown(IEnumerable<X509ChainStatus[]> elementStatuses) =>
+        elementStatuses.Skip(1).Any(static statuses => statuses.Any(static status => (status.Status & RevocationUnknown) != 0));
 
     internal static bool IsTrusted(SslPolicyErrors errors, IReadOnlyCollection<X509ChainStatus>? statuses, out bool revocationUnknown) {
         revocationUnknown = false;

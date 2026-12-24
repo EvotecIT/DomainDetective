@@ -199,6 +199,9 @@ public sealed partial class EmailAddressValidationAnalysis {
         if (!syntax.IsValidSyntax) {
             return EmailReachabilityStatus.Invalid;
         }
+        if (mx.Checked && mx.Error != null) {
+            return EmailReachabilityStatus.Unknown;
+        }
         if (mx.Checked && (!mx.AcceptsMail || mx.HasNullMx)) {
             return EmailReachabilityStatus.Invalid;
         }
@@ -412,9 +415,19 @@ public sealed partial class EmailAddressValidationAnalysis {
                 return;
             }
 
-            var aRecords = await dns.QueryPolicyDNS(domain, DnsRecordType.A, cancellationToken: cancellationToken);
-            var aaaaRecords = await dns.QueryPolicyDNS(domain, DnsRecordType.AAAA, cancellationToken: cancellationToken);
-            var hasApex = (aRecords?.Length ?? 0) > 0 || (aaaaRecords?.Length ?? 0) > 0;
+            // Either address family is enough, so one failed lookup matters only when the other finds nothing.
+            var hasApex = false;
+            DnsQueryFailureException? failure = null;
+            foreach (var type in new[] { DnsRecordType.A, DnsRecordType.AAAA }) {
+                try {
+                    hasApex |= (await dns.QueryPolicyDNS(domain, type, cancellationToken: cancellationToken)).Length > 0;
+                } catch (DnsQueryFailureException ex) {
+                    failure ??= ex;
+                }
+            }
+            if (!hasApex && failure != null) {
+                throw failure;
+            }
             Mx.AcceptsMail = hasApex;
             Mx.UsedApexFallback = hasApex;
             if (hasApex) {

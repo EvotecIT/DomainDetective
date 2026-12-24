@@ -55,7 +55,6 @@ namespace DomainDetective {
             PopulateSubjectAlternativeNames();
             if (allowNetwork && CaptureExtendedMetadata && !SkipRevocation) {
                 await QueryRevocationEndpoints(cancellationToken).ConfigureAwait(false);
-                ApplyRevocationEvidence();
             }
             if (allowNetwork && (CaptureExtendedMetadata || CaptureCtMetadata)) {
                 await QueryCtLogs(cancellationToken).ConfigureAwait(false);

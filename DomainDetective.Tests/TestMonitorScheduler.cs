@@ -36,11 +36,18 @@ public class TestMonitorScheduler
         scheduler.Domains.Add("example.com");
         await scheduler.RunAsync();
 
-        // a failed lookup is neither a change nor a reason to stop monitoring
-        scheduler.SummaryOverride = _ => Task.FromException<DomainSummary>(new DnsQueryFailureException(
-            "example.com", DnsClientX.DnsRecordType.MX, new DnsClientX.DnsResponse { Status = DnsClientX.DnsResponseCode.ServerFailure }));
+        // an MX lookup that failed is not a change, and does not become the new baseline
+        scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { AssessedChecks = new[] { HealthCheckType.SPF }, ExpiryDate = "2025" });
+        await scheduler.RunAsync();
+        scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { HasMxRecord = true, ExpiryDate = "2025" });
         await scheduler.RunAsync();
         Assert.DoesNotContain(notifier.Messages, m => m.Contains("Changes detected"));
+
+        // but a change that was observed is reported even when the MX lookup fails
+        scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { AssessedChecks = new[] { HealthCheckType.SPF }, HasSpfRecord = true, ExpiryDate = "2025" });
+        await scheduler.RunAsync();
+        Assert.Single(notifier.Messages, m => m.Contains("Changes detected"));
+        notifier.Messages.Clear();
 
         // next run with different summary should trigger notification
         scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { HasMxRecord = false, ExpiryDate = "2025" });

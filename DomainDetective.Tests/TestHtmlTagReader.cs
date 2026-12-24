@@ -12,6 +12,10 @@ public class TestHtmlTagReader {
     [InlineData("<link rel=canonical href=/target>", "https://site.example/target")]
     [InlineData("<!-- <link rel=\"canonical\" href=\"/old\"> --><link rel=\"canonical\" href=\"/target\">", "https://site.example/target")]
     [InlineData("<script>document.write('<link rel=\"canonical\" href=\"/js')</script><link rel=\"canonical\" href=\"/target\">", "https://site.example/target")]
+    [InlineData("<!--><link rel=\"canonical\" href=\"/target\">", "https://site.example/target")]
+    [InlineData("<!---><link rel=\"canonical\" href=\"/target\">", "https://site.example/target")]
+    [InlineData("<!-- old --!><link rel=\"canonical\" href=\"/target\">", "https://site.example/target")]
+    [InlineData("<script>const s='</scripture><textarea>';</script><link rel=\"canonical\" href=\"/target\">", "https://site.example/target")]
     [InlineData("<link rel=\"stylesheet\" href=\"/site.css\"><a href=\"/target\">canonical</a>", null)]
     public async Task SitemapReadsTheCanonicalLink(string head, string? expected) {
         var probe = await ProbeAsync("<!doctype html><html><head>" + head + "</head></html>");
@@ -33,6 +37,8 @@ public class TestHtmlTagReader {
     [InlineData("<title> ")]
     [InlineData("<h1>")]
     [InlineData("<!--")]
+    [InlineData("<!--!-")]
+    [InlineData("<script></scripts")]
     [InlineData("<a b=\"")]
     [InlineData("<")]
     public async Task HostilePagesAreReadInOnePass(string unit) {

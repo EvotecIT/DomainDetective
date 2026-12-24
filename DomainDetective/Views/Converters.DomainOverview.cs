@@ -76,8 +76,10 @@ public static partial class Converters {
         SubdomainsInfo subdomains,
         IEnumerable<Assessment> assessmentsSource,
         bool browserLimited = false) {
-        var assessments = OverviewAssessmentFilter.ForOverview(assessmentsSource, browserLimited).ToArray();
-        var failures = new OverviewQueryFailures(assessments);
+        // Read the failures first: the filter hides timeouts, which would turn a failed lookup back into a missing record.
+        var allAssessments = assessmentsSource?.ToArray() ?? Array.Empty<Assessment>();
+        var failures = new OverviewQueryFailures(allAssessments);
+        var assessments = OverviewAssessmentFilter.ForOverview(allAssessments, browserLimited).ToArray();
         var summary = BuildDomainSummary(spf, dkim, dmarc, mx, dnssec, rdap, failures);
 
         int infoCount = 0;
