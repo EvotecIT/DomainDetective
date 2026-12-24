@@ -205,7 +205,7 @@ public class TestAssessmentComparer {
     public void ANewKeySigningKeyIsReportedUnlessALookupFailed() {
         static CheckAssessment Dnssec(string? ds) {
             var view = new DomainDetective.Views.DnssecStatusInfo {
-                Check = HealthCheckType.DNSSEC, Subject = "example.com", ValidationStatus = DnsClientX.DnssecValidationStatus.Secure,
+                Check = HealthCheckType.DNSSEC, Subject = "example.com", ValidationStatus = DnssecValidationStatus.Secure,
                 DsRecords = ds == null ? Array.Empty<string>() : new[] { ds }, MetadataQueryFailures = ds == null ? new[] { "DS: timed out" } : Array.Empty<string>()
             };
             return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
@@ -213,6 +213,16 @@ public class TestAssessmentComparer {
         Assert.Contains("2371 13 2 AA → 4242 13 2 BB", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("4242 13 2 BB"))!.Summary);
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("2371 13 2 aa")));
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null)));
+    }
+
+    [Fact]
+    public void AnotherInstanceOfTheSameNameServerIsNotAChange() {
+        static CheckAssessment With(string instance) {
+            CheckAssessment check = Check(HealthCheckType.NS);
+            check.Findings.Add(Finding("NS.CHAOS.Hostname.Exposed", "CHAOS hostname.bind exposed: " + instance));
+            return check;
+        }
+        Assert.Null(AssessmentComparer.CompareCheck(With("waw05"), With("waw06")));
     }
 
     [Theory]

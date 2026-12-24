@@ -202,8 +202,9 @@ public static class AssessmentComparer {
         bool sampled = IsSampled(current);
         // The same message first, so that a finding whose text holds a moving number only pairs with what is left.
         Pair(resolved, added, static (old, now) => string.Equals(old.Finding.Message, now.Finding.Message, StringComparison.Ordinal), sampled, details);
+        // A name server behind anycast names the instance that answered, which is another one each time.
         Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code)
-            && MovingNumber.Replace(old.Finding.Message, "#") == MovingNumber.Replace(now.Finding.Message, "#"), sampled, details);
+            && (now.Finding.Code == NSCodes.ChaosHostnameExposed || MovingNumber.Replace(old.Finding.Message, "#") == MovingNumber.Replace(now.Finding.Message, "#")), sampled, details);
 
         HashSet<FindingTarget> movedTargets = Moved(resolved, added);
         foreach (IGrouping<CheckFinding, FindingTarget> group in added.GroupBy(static item => item.Finding)) {
