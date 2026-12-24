@@ -9,6 +9,7 @@
 - Sitemap and agent readiness checks parse pages in linear time
 - crt.sh timeouts and refused connections are transient again
 - `VerifyOpenRelay` keeps the result of every mail host in `ServerResults`. Only the last host was kept, so summaries missed an open relay on an earlier one
+- Repeating the open relay, open resolver, SMTP banner, SMTP AUTH or mail latency check no longer shows server results of the previous domain when the new domain is a public suffix or its lookup fails
 - A zone transfer check that times out is reported as not verified instead of refused (`UnverifiedServers`, `TransferAllowed`)
 - `IPNeighborResult.RPKIValid` is true only when RPKI confirms the origin; the new `RpkiState` tells invalid, uncovered and failed lookups apart
 - MTA-STS wildcards such as `*.example.com` match exactly one label

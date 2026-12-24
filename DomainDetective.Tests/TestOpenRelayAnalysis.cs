@@ -390,7 +390,7 @@ namespace DomainDetective.Tests {
                     System.Net.Sockets.TcpClient client;
                     try {
                         client = await listener.AcceptTcpClientAsync();
-                    } catch (System.Exception ex) when (ex is System.Net.Sockets.SocketException or System.ObjectDisposedException) {
+                    } catch (System.Exception ex) when (ex is System.Net.Sockets.SocketException or System.ObjectDisposedException or System.InvalidOperationException) {
                         return;
                     }
                     using (client) {
@@ -432,6 +432,32 @@ namespace DomainDetective.Tests {
                 listener.Stop();
                 await serverTask;
             }
+        }
+
+        [Fact]
+        public async Task RepeatedDomainChecksDropResultsOfTheEarlierDomain() {
+            var health = new DomainHealthCheck();
+            health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => throw new System.InvalidOperationException("DNS is not available");
+            health.OpenRelayAnalysis.ServerResults["mx.example.com:25"] = new OpenRelayAnalysis.OpenRelayResult { Status = OpenRelayStatus.AllowsRelay };
+            health.OpenResolverAnalysis.ServerResults["ns.example.com:53"] = true;
+            health.SmtpBannerAnalysis.ServerResults["mx.example.com:25"] = new SMTPBannerAnalysis.BannerResult();
+            health.SmtpAuthAnalysis.ServerMechanisms["mx.example.com:25"] = new[] { "PLAIN" };
+            health.SmtpAuthAnalysis.ServerCapabilities["mx.example.com:25"] = new[] { "AUTH PLAIN" };
+            health.MailLatencyAnalysis.ServerResults["mx.example.com:25"] = new MailLatencyAnalysis.LatencyResult();
+
+            // A public suffix ends the first two checks early, and the failed MX lookup ends the others.
+            await health.VerifyOpenRelay("co.uk");
+            await health.VerifyOpenResolver("co.uk");
+            await Record.ExceptionAsync(() => health.VerifySMTPBanner("example.org"));
+            await Record.ExceptionAsync(() => health.VerifySmtpAuth("example.org"));
+            await Record.ExceptionAsync(() => health.VerifyMailLatency("example.org"));
+
+            Assert.Empty(health.OpenRelayAnalysis.ServerResults);
+            Assert.Empty(health.OpenResolverAnalysis.ServerResults);
+            Assert.Empty(health.SmtpBannerAnalysis.ServerResults);
+            Assert.Empty(health.SmtpAuthAnalysis.ServerMechanisms);
+            Assert.Empty(health.SmtpAuthAnalysis.ServerCapabilities);
+            Assert.Empty(health.MailLatencyAnalysis.ServerResults);
         }
 
         private class CountingTcpClient : System.Net.Sockets.TcpClient {

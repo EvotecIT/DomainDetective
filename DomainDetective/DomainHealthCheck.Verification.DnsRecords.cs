@@ -50,6 +50,7 @@ namespace DomainDetective {
             UpdateIsPublicSuffix(domainName);
             if (!IsPublicSuffix) { ValidatePort(port); }
             AssessmentCollector.StartRun(OpenRelayAnalysis, cancellationToken);
+            OpenRelayAnalysis.ServerResults.Clear();
             if (IsPublicSuffix) {
                 return;
             }
@@ -71,6 +72,7 @@ namespace DomainDetective {
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
             AssessmentCollector.StartRun(OpenResolverAnalysis, cancellationToken);
+            OpenResolverAnalysis.ServerResults.Clear();
             if (IsPublicSuffix) {
                 return;
             }
