@@ -33,6 +33,7 @@ internal static class AssessmentAreaModules {
         new MtaStsAreaModule(),
         new TlsRptAreaModule(),
         new BimiAreaModule(),
+        new SmimeaAreaModule(),
         new Microsoft365AreaModule(),
         new DnsResolverAreaModule());
 

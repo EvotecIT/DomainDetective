@@ -25,6 +25,7 @@ namespace DomainDetective {
 
         /// <summary>Executes the reset operation.</summary>
         public void Reset() {
+            Assessments.Clear();
             AnalysisResults = new List<SMIMEARecordAnalysis>();
             NumberOfRecords = 0;
             HasDuplicateRecords = false;
@@ -70,6 +71,7 @@ namespace DomainDetective {
                 analysis.NumberOfFields = components.Length;
                 analysis.CorrectNumberOfFields = components.Length == 4;
                 if (!analysis.CorrectNumberOfFields) {
+                    logger?.WriteWarningCode(SmimeaCodes.FieldsInvalid, $"SMIMEA record has {components.Length} fields, expected 4");
                     AnalysisResults.Add(analysis);
                     continue;
                 }
@@ -111,6 +113,11 @@ namespace DomainDetective {
                 analysis.ValidMatchingType = matchingVal >= 0 && matchingVal <= 2;
                 if (!analysis.ValidMatchingType) {
                     logger?.WriteWarningCode(SmimeaCodes.MatchingTypeInvalid, $"SMIMEA matching type '{matchingVal}' is invalid, expected 0, 1 or 2");
+                }
+                if (!analysis.ValidCertificateAssociationData) {
+                    logger?.WriteWarningCode(SmimeaCodes.DataInvalid, "SMIMEA certificate data is not hexadecimal");
+                } else if (analysis.ValidMatchingType && !analysis.CorrectLengthOfCertificateAssociationData) {
+                    logger?.WriteWarningCode(SmimeaCodes.DataInvalid, $"SMIMEA certificate data has {assocData.Length} characters, expected {expectedLength}");
                 }
                 analysis.CertificateUsage = TranslateUsage(usageVal);
                 analysis.SelectorField = TranslateSelector(selectorVal);

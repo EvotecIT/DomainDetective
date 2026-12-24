@@ -8,6 +8,7 @@ using ConsoleMonster.Input;
 using ConsoleMonster.Interactive;
 using ConsoleMonster.Layout;
 using DnsClientX;
+using DomainDetective.Network;
 using DomainDetective.Reports;
 using DomainDetective.Reports.Console;
 using DomainDetective.Views;
@@ -120,6 +121,115 @@ public class TestConsoleViews {
         var email = new EmailAddressValidationAnalysis();
         email.Misc.GravatarUrl = url;
         Assert.Contains(url, Render(LookupConsoleView.Build(email)));
+    }
+
+    [Fact]
+    public void Check_ShowsItsVerdictAndEvidence() {
+        string text = Render(ResultConsoleView.Build(new NtpInfo {
+            Check = HealthCheckType.NTP, Subject = "time.example.com:123", Summary = "NTP answered on 1 server(s)",
+            Servers = new[] { new NtpServerInfo { Server = "time.example.com:123", Answered = true, OffsetMilliseconds = 12.5, Stratum = 2 } }
+        })!);
+
+        Assert.Contains("NTP answered on 1 server(s)", text);
+        Assert.Contains("12.5", text);
+        string nothing = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", Summary = "No addresses to check" })!);
+        Assert.Contains("No addresses to check", nothing);
+        Assert.DoesNotContain("100/100", nothing);
+        string unauthorized = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", TotalChecked = 1, Summary = "0 of 1 addresses have a valid route origin" })!);
+        Assert.DoesNotContain("100/100", unauthorized);
+        var failed = DomainAssessmentBuilder.Build(new[] { new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", TotalChecked = 1, Assessments = new[] { new Assessment { Severity = AssessmentSeverity.Warning, Code = "RPKI.Query.Failed", Message = "Lookup failed" } } } });
+        Assert.Equal((CheckOutcome.Incomplete, true), (failed.Domains[0].Checks[0].Outcome, failed.Domains[0].Checks[0].Scored));
+        string address = Render(ResultConsoleView.Build(new DnsblInfo { Check = HealthCheckType.DNSBL, Summary = "192.0.2.1 is not listed" })!);
+        Assert.Contains("192.0.2.1 is not listed", address);
+        Assert.Null(ResultConsoleView.Build(new object()));
+        Assert.Null(ResultConsoleView.Build("text"));
+    }
+
+    [Fact]
+    public void Network_NamesTheHolderAndTheNestedAbuseContact() {
+        const string json = """
+            {"handle":"NET-1","startAddress":"192.0.2.0","endAddress":"192.0.2.255","name":"EXAMPLE-NET","cidr0_cidrs":[{"v4prefix":"192.0.2.0","length":24}],
+             "entities":[{"handle":"ORG-1","roles":["registrant"],"vcardArray":["vcard",[["fn",{},"text","Example Networks"]]],
+               "entities":[{"handle":"ABUSE-1","roles":["abuse"],"vcardArray":["vcard",[["fn",{},"text","Abuse Desk"],["email",{},"text","abuse@example.net"]]]}]}]}
+            """;
+        string text = Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapIpNetwork>(json, RdapJson.Options))!);
+
+        Assert.Contains("192.0.2.0/24", text);
+        Assert.Contains("Example Networks", text);
+        Assert.Matches(@"Email\s+abuse@example\.net", text);
+    }
+
+    [Fact]
+    public void Registry_AnswersWithNullListsAndAPlainBlockAreShown() {
+        const string network = """{"startAddress":"192.0.2.0","endAddress":"192.0.2.255","cidr":"192.0.2.0/24","entities":[null,{"handle":"ORG-1","roles":null,"status":null,"entities":null,"events":null}]}""";
+        const string server = """{"ldhName":"ns1.example.net","status":null,"events":null}""";
+
+        string text = Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapIpNetwork>(network, RdapJson.Options))!);
+        Assert.Contains("192.0.2.0/24", text);
+        Assert.Contains("ORG-1", text);
+        Assert.Contains("ORG-1", Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapIpNetwork>(network, RdapJson.Options)!.Entities![1])!));
+        Assert.Contains("ns1.example.net", Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapNameserver>(server, RdapJson.Options))!));
+    }
+
+    [Theory]
+    [InlineData("3 1 1 abcd", "4 characters, expected 64")]
+    [InlineData("3 1 abcd", "3 fields, expected 4")]
+    [InlineData("bogus 1 1 abcd", "'bogus' is not numeric")]
+    public async Task Smimea_ShowsInvalidRecordsAsPublished(string record, string problem) {
+        var analysis = new SMIMEAAnalysis { Subject = "\"first last\"@example.com" };
+        await analysis.AnalyzeSMIMEARecords(new[] { new DnsClientX.DnsAnswer { DataRaw = record, Type = DnsClientX.DnsRecordType.SMIMEA } }, new InternalLogger());
+
+        string text = Render(ResultConsoleView.Build(Converters.Convert(analysis))!);
+
+        Assert.Contains(problem, text);
+        Assert.Contains(record, text, StringComparison.OrdinalIgnoreCase); // The DNS library writes the data in upper case.
+        Assert.DoesNotContain("100/100", text);
+
+        await analysis.AnalyzeSMIMEARecords(new[] { new DnsClientX.DnsAnswer { DataRaw = "3 1 1 " + new string('A', 64), Type = DnsClientX.DnsRecordType.SMIMEA } }, new InternalLogger());
+        Assert.DoesNotContain(analysis.Assessments, item => item.Severity == AssessmentSeverity.Warning);
+    }
+
+    [Fact]
+    public void NameServer_ShowsItsRegisteredAddresses() {
+        const string json = """{"ldhName":"NS1.EXAMPLE.NET","ipAddresses":{"v4":["192.0.2.53"],"v6":["2001:db8::53"]},"status":["active"]}""";
+        string text = Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapNameserver>(json, RdapJson.Options))!);
+
+        Assert.Contains("ns1.example.net", text);
+        Assert.Contains("192.0.2.53", text);
+        Assert.Contains("2001:db8::53", text);
+    }
+
+    [Fact]
+    public void Subnet_ShowsWhatItsFamilyHas() {
+        string four = Render(ResultConsoleView.Build(IpSubnetCalculator.Describe("192.0.2.0/24"))!);
+        string six = Render(ResultConsoleView.Build(IpSubnetCalculator.Describe("2001:db8::/64"))!);
+
+        Assert.Matches(@"Broadcast\s+192\.0\.2\.255", four);
+        Assert.Matches(@"Usable\s+254", four);
+        Assert.DoesNotContain("Broadcast", six);
+        Assert.Contains("18,446,744,073,709,551,616", six);
+    }
+
+    [Fact]
+    public void FailureReport_SaysWhatFailedAndWhoSentIt() {
+        string text = Render(ResultConsoleView.Build(new DmarcForensicReport { SourceIp = "192.0.2.25", HeaderFrom = "example.com", AuthFailure = "dmarc", DeliveryResult = "reject" })!);
+
+        Assert.Contains("Failed: dmarc", text);
+        Assert.Contains("decision: reject", text);
+        Assert.Matches(@"Sent by\s+192\.0\.2\.25", text);
+        string unknown = Render(ResultConsoleView.Build(new DmarcForensicReport { SourceIp = "192.0.2.25", HeaderFrom = "example.com" })!);
+        Assert.Contains("does not say what failed", unknown);
+    }
+
+    [Fact]
+    public void Message_LeavesOutEmptyFieldsAndSections() {
+        var health = new DomainHealthCheck();
+        string text = Render(ResultConsoleView.Build(health.AnalyzeMessageHeaders("From: sender@example.com\r\nTo: recipient@example.com\r\nSubject: Invoice\r\n"))!);
+
+        Assert.Contains("Invoice", text);
+        Assert.Contains("What the evidence shows", text);
+        Assert.DoesNotContain("SpamAssassin", text);
+        Assert.DoesNotContain("ARC instances", text);
     }
 
     [Fact]

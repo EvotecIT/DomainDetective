@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 namespace DomainDetective.CLI;
 
 using DomainDetective;
@@ -24,7 +25,7 @@ internal sealed class TestRdapAsCommand {
             CliOutput.Error($"No RDAP data for {settings.Asn}.");
             return ExitCode.Failure;
         }
-        CliHelpers.ShowPropertiesTable($"RDAP AS {settings.Asn}", result, false);
+        Terminal.Write(RdapConsoleView.Build(result));
         return ExitCode.Success;
     }
 }

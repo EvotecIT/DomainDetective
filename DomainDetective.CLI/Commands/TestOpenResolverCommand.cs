@@ -22,7 +22,7 @@ internal sealed class TestOpenResolverCommand {
     public async Task<int> ExecuteAsync(TestOpenResolverSettings settings, CancellationToken cancellationToken) {
         var hc = new DomainHealthCheck();
         await hc.CheckOpenResolverHost(settings.Server, settings.Port, cancellationToken);
-        CliHelpers.ShowPropertiesTable($"OPENRESOLVER for {settings.Server}", hc.OpenResolverAnalysis.ServerResults, false);
+        SecurityReportView.WriteCheck(DomainDetective.Views.Converters.Convert(hc.OpenResolverAnalysis), settings.Server);
         return 0;
     }
 }

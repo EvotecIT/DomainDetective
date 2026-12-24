@@ -72,6 +72,20 @@ public class TestCertificateRunState {
     }
 
     [Fact]
+    public async Task ExpiredCertificateIsAnErrorAndACurrentOneIsNot() {
+        using var expired = MakeCertificate("expired.example", validDays: 0);
+        using var current = MakeCertificate("current.example");
+        using var analysis = new CertificateAnalysis();
+        await analysis.AnalyzeCertificate(expired);
+        var finding = Assert.Single(analysis.Assessments);
+        Assert.Equal(AssessmentSeverity.Error, finding.Severity);
+        Assert.StartsWith("The certificate expired on", finding.Message);
+        Assert.Equal(1, DomainDetective.Views.Converters.Convert(analysis).ErrorCount);
+        await analysis.AnalyzeCertificate(current);
+        Assert.Empty(analysis.Assessments);
+    }
+
+    [Fact]
     public async Task DisposalReleasesOnlyLibraryCreatedCertificates() {
         using var supplied = MakeCertificate("supplied.example");
         var analysis = new CertificateAnalysis();
@@ -138,10 +152,10 @@ public class TestCertificateRunState {
         Assert.NotEmpty(snapshot.CertificateAnalysis.Certificate!.GetRawCertData());
     }
 
-    private static X509Certificate2 MakeCertificate(string name) {
+    private static X509Certificate2 MakeCertificate(string name, double validDays = 30) {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=" + name, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         var names = new SubjectAlternativeNameBuilder(); names.AddDnsName(name); request.CertificateExtensions.Add(names.Build());
-        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(validDays).AddMinutes(-1));
     }
 }

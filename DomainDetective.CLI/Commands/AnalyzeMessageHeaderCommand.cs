@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System.Diagnostics.CodeAnalysis;
 
@@ -74,7 +75,7 @@ internal sealed class AnalyzeMessageHeaderCommand {
             ? health.AnalyzeMessageFileAsync(settings.File.FullName, settings.VerifySignatures, options, settings.ExpectedMx, cancellationToken).GetAwaiter().GetResult()
             : health.AnalyzeMessageHeaders(settings.Header!, options.HeaderOptions, settings.ExpectedMx, cancellationToken);
         if (settings.Json) { Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result, JsonOptions.Default)); }
-        else { Console.WriteLine(DomainDetective.Reports.MessageHeaderReport.ToText(result)); }
+        else { Terminal.Write(MessageConsoleView.Build(DomainDetective.Reports.MessageEvidenceReport.FromMessage(result))); }
         if (settings.Report != null) {
             System.IO.Directory.CreateDirectory(settings.Report.DirectoryName!);
             System.IO.File.WriteAllText(settings.Report.FullName, DomainDetective.Reports.MessageHeaderReport.ToText(result));

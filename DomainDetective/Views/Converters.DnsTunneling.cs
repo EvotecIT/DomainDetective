@@ -22,7 +22,7 @@ public static partial class Converters
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = $"alerts {analysis.Alerts?.Count ?? 0}",
+            Summary = analysis.Alerts is { Count: > 0 } alerts ? $"{alerts.Count} signs of tunneling" : "No signs of tunneling",
             Recommendations = recs,
             Positives = positives,
             References = BuildReferences(System.Array.Empty<StandardReference>(), recs),

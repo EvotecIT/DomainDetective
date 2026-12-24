@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective;
 using DnsClientX;
 using PortScanProfile = DomainDetective.PortScanProfileDefinition.PortScanProfile;
@@ -20,14 +21,17 @@ internal sealed class CheckDomainCommand {
             RequireFile(settings.Smime, "S/MIME certificate");
             var smime = new SmimeCertificateAnalysis();
             smime.AnalyzeFile(settings.Smime.FullName);
-            Write($"S/MIME certificate {settings.Smime.FullName}", smime, settings);
+            Write(smime, () => Terminal.Write(EvidenceConsoleView.Build(smime, settings.Smime.Name)), settings);
             return ExitCode.Success;
         }
         if (settings.Cert != null) {
             RequireFile(settings.Cert, "Certificate");
             var certificate = new CertificateAnalysis { SkipRevocation = settings.SkipRevocation };
             await certificate.AnalyzeCertificate(CertificateLoaderCompat.LoadCertificateFromFile(settings.Cert.FullName));
-            Write($"Certificate {settings.Cert.FullName}", certificate, settings);
+            Write(certificate, () => {
+                Terminal.Write(EvidenceConsoleView.Build(DomainDetective.Views.Converters.Convert(certificate), settings.Cert.Name));
+                CliHelpers.ShowCertificateChainTable("Certificate chain", certificate);
+            }, settings);
             return ExitCode.Success;
         }
         string? page = !string.IsNullOrWhiteSpace(settings.WebScanStatic) ? settings.WebScanStatic : settings.WebScan;
@@ -109,15 +113,16 @@ internal sealed class CheckDomainCommand {
             url = $"https://{page}";
             await health.VerifyWebStaticScan(url, cancellationToken);
         }
-        Write($"Web page {url}", DomainDetective.Views.Converters.Convert(health.WebStaticScanAnalysis), settings);
+        var result = DomainDetective.Views.Converters.Convert(health.WebStaticScanAnalysis);
+        Write(result, () => SecurityReportView.WriteCheck(result, url), settings);
         return ExitCode.Success;
     }
 
-    private static void Write(string title, object result, CheckDomainSettings settings) {
+    private static void Write(object result, Action show, CheckDomainSettings settings) {
         if (settings.Json) {
             Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions.Default));
         } else {
-            CliHelpers.ShowPropertiesTable(title, result, settings.Unicode);
+            show();
         }
     }
 

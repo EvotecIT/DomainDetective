@@ -17,6 +17,9 @@ internal static class CertificateTrust {
     internal static bool IsTrusted(SslPolicyErrors errors, X509Chain? chain, out bool revocationUnknown) =>
         IsTrusted(errors, chain?.ChainStatus, out revocationUnknown);
 
+    /// <summary>Whether the chain check found a revoked certificate, as opposed to an answer it could not get.</summary>
+    internal static bool IsRevoked(IEnumerable<X509ChainStatus>? statuses) => statuses?.Any(static status => (status.Status & X509ChainStatusFlags.Revoked) != 0) == true;
+
     /// <summary>Whether a chain status says that revocation could not be checked.</summary>
     internal static bool IsRevocationUnknown(X509ChainStatusFlags status) => (status & RevocationUnknown) != 0;
 

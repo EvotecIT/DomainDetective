@@ -8,6 +8,8 @@ internal static class SmimeaCodes {
     public const string SelectorInvalid = "SMIMEA.Selector.Invalid";
     public const string MatchingTypeNotNumeric = "SMIMEA.MatchingType.NotNumeric";
     public const string MatchingTypeInvalid = "SMIMEA.MatchingType.Invalid";
+    public const string FieldsInvalid = "SMIMEA.Fields.Invalid";
+    public const string DataInvalid = "SMIMEA.Data.Invalid";
     public const string NoRecords = "SMIMEA.Records.Missing";
     public const string RecordPresent = "SMIMEA.Record.Present";
     public const string CertificateValid = "SMIMEA.Certificate.Valid";

@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 namespace DomainDetective.CLI;
 
 using DomainDetective;
@@ -24,7 +25,7 @@ internal sealed class TestRdapIpCommand {
             CliOutput.Error($"No RDAP data for {settings.Ip}.");
             return ExitCode.Failure;
         }
-        CliHelpers.ShowPropertiesTable($"RDAP IP {settings.Ip}", result, false);
+        Terminal.Write(RdapConsoleView.Build(result));
         return ExitCode.Success;
     }
 }

@@ -15,10 +15,11 @@ Show-DDResult [-InputObject] <Object> [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-Draws certificate inventory, DNS propagation, baseline, registration, SPF server and email address results. The
-layout follows the terminal width.
+Draws the result of any check with its evidence, and has views of their own for certificate inventory, DNS
+propagation, baselines, registration data, message headers, DMARC failure reports, SPF server and email address
+results. The layout follows the terminal width.
 
-Nothing is written to the pipeline. Use Show-DDSecurityReport for the checks of a domain.
+Nothing is written to the pipeline. Use Show-DDSecurityReport to see all checks of a domain in one report.
 
 ## EXAMPLES
 
@@ -35,6 +36,13 @@ PS> Test-DDDnsPropagation -DomainName 'example.com' -RecordType A | Show-DDResul
 ```
 
 Draws how many servers agree, what the others answer and which countries differ.
+
+### EXAMPLE 3
+```powershell
+PS> Test-DDRpki -DomainName 'example.com' | Show-DDResult
+```
+
+Draws the verdict, what to do about it and the evidence.
 
 ## PARAMETERS
 

@@ -6,6 +6,9 @@ namespace DomainDetective.Reports;
 
 /// <summary>Options for <see cref="DomainAssessmentBuilder"/>.</summary>
 public sealed class DomainAssessmentOptions {
+    /// <summary>Files check results without a domain, such as a blocklist check of an address, under this name instead of leaving them out.</summary>
+    public string? NameWithoutDomain { get; set; }
+
     /// <summary>Report title.</summary>
     public string? Title { get; set; }
 
@@ -79,7 +82,7 @@ public static class DomainAssessmentBuilder {
                 continue;
             }
             DomainAssessmentViewReader reader = DomainAssessmentViewReader.For(item.GetType());
-            string? domain = reader.IsView ? NormalizeDomain(reader.Subject(item)) : null;
+            string? domain = reader.IsView ? NormalizeDomain(reader.Subject(item)) ?? options.NameWithoutDomain : null;
             if (domain == null) {
                 if (!options.IgnoreInputsWithoutDomain) report.UnassignedInputs.Add(item.GetType().Name);
                 continue;
@@ -156,8 +159,10 @@ public static class DomainAssessmentBuilder {
             value = uri.Host;
         }
         value = value.TrimEnd('.').ToLowerInvariant();
-        // Some views describe something other than a domain (ARC reports "Message Headers"); they have no domain.
-        if (value.Length == 0 || value.Any(char.IsWhiteSpace)) return null;
+        // Some views describe something other than a domain (ARC reports "Message Headers"); they have no domain. A quoted
+        // mailbox name may contain spaces.
+        bool quotedMailbox = value.StartsWith("\"", StringComparison.Ordinal) && value.IndexOf("\"@", StringComparison.Ordinal) > 0;
+        if (value.Length == 0 || !quotedMailbox && value.Any(char.IsWhiteSpace)) return null;
         return value;
     }
 
@@ -350,6 +355,17 @@ public static class DomainAssessmentBuilder {
             && check.Sources.OfType<DomainDetective.Views.TlsRptInfo>().All(static v => !v.TlsRptRecordExists)) {
             check.Scored = false;
             check.Summary = AssessmentReportWording.NoTlsRptRecord;
+        }
+        // Nor is a route check without an address to look up, or one that found routes without any authorization.
+        if (check.Check == HealthCheckType.RPKI && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
+            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().Any()
+            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().All(static v => !v.AllValid)) {
+            check.Scored = false;
+        }
+        if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
+            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().Any()
+            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().All(static v => v.NumberOfRecords == 0)) {
+            check.Scored = false;
         }
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.

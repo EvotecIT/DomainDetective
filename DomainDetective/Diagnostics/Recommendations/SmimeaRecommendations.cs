@@ -30,6 +30,32 @@ internal sealed class SmimeaRecommendations : IRecommendationProvider {
             Verify = "Confirm owner name matches <hash>._smimecert.<domain>."
         };
 
+        map[SmimeaCodes.FieldsInvalid] = new RecommendationAdvice {
+            Code = SmimeaCodes.FieldsInvalid,
+            Title = "Publish all four SMIMEA fields",
+            Why = "A record needs the usage, selector, matching type and certificate data.",
+            How = "Generate the record again from the certificate and publish it as a whole.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8162" },
+            Domain = RecommendationDomain.Privacy,
+            Tags = new [] { "smimea" },
+            Impact = "Mail clients ignore the record.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that every record is valid."
+        };
+
+        map[SmimeaCodes.DataInvalid] = new RecommendationAdvice {
+            Code = SmimeaCodes.DataInvalid,
+            Title = "Correct the SMIMEA certificate data",
+            Why = "The data must be hexadecimal, with the length of the chosen hash.",
+            How = "Generate the record again from the certificate. SHA-256 needs 64 characters and SHA-512 needs 128.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8162" },
+            Domain = RecommendationDomain.Privacy,
+            Tags = new [] { "smimea" },
+            Impact = "Mail clients ignore the record.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that every record is valid."
+        };
+
         map[SmimeaCodes.RecordPresent] = new RecommendationAdvice {
             Code = SmimeaCodes.RecordPresent,
             Title = "SMIMEA record present",
