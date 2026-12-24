@@ -104,6 +104,7 @@ namespace DomainDetective {
         /// <param name="url">The URL to request.</param>
         /// <param name="logger">Logger used for error reporting.</param>
         public async Task AnalyzeUrl(string url, InternalLogger logger) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "HPKP", target: url);
             Subject = url;
             HeaderPresent = false;

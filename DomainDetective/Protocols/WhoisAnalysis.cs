@@ -557,6 +557,7 @@ public partial class WhoisAnalysis : IHasAssessments {
     /// Queries a single WHOIS server for the specified domain.
     /// </summary>
     public async Task QueryWhoisServer(string domain, CancellationToken cancellationToken = default) {
+        AssessmentCollector.StartRun(this);
         DomainName = domain;
         if (string.IsNullOrWhiteSpace(domain) || !domain.Contains('.')) {
             throw new UnsupportedTldException(domain, domain);

@@ -69,6 +69,7 @@ public class TLSRPTAnalysis : IHasAssessments {
 
         /// <summary>Analyzes tls rpt records.</summary>
         public async Task AnalyzeTlsRptRecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "TLSRPT", target: Subject);
             cancellationToken.ThrowIfCancellationRequested();
 

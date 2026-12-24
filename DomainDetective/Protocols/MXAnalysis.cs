@@ -132,6 +132,7 @@ namespace DomainDetective {
         }
 
         private async Task AnalyzeMxRecordsCoreAsync(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger, CancellationToken cancellationToken) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "MX");
             // reset properties for repeated calls
             MxRecords = new List<string>();

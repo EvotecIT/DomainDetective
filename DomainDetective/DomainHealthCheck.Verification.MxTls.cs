@@ -148,6 +148,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            AssessmentCollector.StartRun(SmtpBannerAnalysis);
             ValidatePort(port);
             var hosts = await GetMxHostsAsync(domainName, cancellationToken);
             _logger.WriteVerbose("MX targets for banner check on {0}:{1}: {2}", domainName, port, string.Join(", ", hosts));
@@ -167,6 +168,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            AssessmentCollector.StartRun(SmtpAuthAnalysis);
             ValidatePort(port);
             var hosts = await GetMxHostsAsync(domainName, cancellationToken);
             _logger.WriteVerbose("MX targets for SMTP AUTH on {0}:{1}: {2}", domainName, port, string.Join(", ", hosts));
@@ -187,6 +189,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            AssessmentCollector.StartRun(MailLatencyAnalysis);
             ValidatePort(port);
             var hosts = await GetMxHostsAsync(domainName, cancellationToken);
             _logger.WriteVerbose("MX targets for mail latency on {0}:{1}: {2}", domainName, port, string.Join(", ", hosts));

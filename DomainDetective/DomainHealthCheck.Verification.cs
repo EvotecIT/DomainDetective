@@ -125,6 +125,7 @@ public partial class DomainHealthCheck {
             bool useDefaultChecksWhenEmpty = true) {
             await _verificationAdmission.WaitAsync(cancellationToken).ConfigureAwait(false);
             _ownsVerification.Value = true;
+            using var run = AssessmentCollector.BeginRun();
             try {
                 VerificationCompleted = false;
                 VerificationError = null;

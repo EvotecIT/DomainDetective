@@ -103,6 +103,7 @@ public class PortScanAnalysis : IHasAssessments
         Subject = host;
         Results.Clear();
         var list = ports ?? PortScanProfileDefinition.DefaultPorts;
+        AssessmentCollector.StartRun(this);
         using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "PORTSCAN", target: host) : null;
         using var semaphore = new SemaphoreSlim(MaxConcurrency);
         var total = list.Count();

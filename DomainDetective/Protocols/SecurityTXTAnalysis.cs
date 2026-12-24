@@ -81,6 +81,7 @@ public class SecurityTXTAnalysis : IHasAssessments {
         /// </summary>
         public async Task AnalyzeSecurityTxtRecord(string domainName, InternalLogger logger, string? pgpPublicKey = null, CancellationToken cancellationToken = default) {
             Logger = logger;
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "SECURITYTXT", target: domainName);
 
             if (!Uri.TryCreate($"http://{domainName}", UriKind.Absolute, out _)) {

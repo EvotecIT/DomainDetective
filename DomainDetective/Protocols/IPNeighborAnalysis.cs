@@ -115,6 +115,7 @@ public class IPNeighborAnalysis : IHasAssessments
     public async Task Analyze(string domainName, InternalLogger logger, CancellationToken ct = default)
     {
         Subject = domainName;
+        AssessmentCollector.StartRun(this);
         Results = new List<IPNeighborResult>();
         Errors = new List<Exception>();
         var answers = await QueryDns(domainName, DnsRecordType.A);
@@ -194,6 +195,11 @@ public class IPNeighborAnalysis : IHasAssessments
     public async Task AnalyzeMx(string domainName, InternalLogger logger, CancellationToken ct = default)
     {
         Subject = domainName;
+        // Mail hosts add to the addresses that Analyze collected, so only an earlier mail host pass is replaced.
+        Results.RemoveAll(result => result.Type == "MX");
+        lock (Assessments) {
+            Assessments.RemoveAll(item => item.Code == IpNeighborCodes.MailOnSharedIp || item.Code == IpNeighborCodes.NoMaliciousNeighbors);
+        }
         var mxRecords = await QueryDns(domainName, DnsRecordType.MX);
         var mxHosts = CertificateAnalysis.ExtractMxHosts(mxRecords);
         foreach (var host in mxHosts)

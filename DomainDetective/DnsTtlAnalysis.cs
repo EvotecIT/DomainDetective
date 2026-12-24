@@ -182,6 +182,7 @@ namespace DomainDetective {
 
         /// <summary>Queries independent TTL prerequisites with bounded concurrency and caller cancellation.</summary>
         public async Task Analyze(string domainName, InternalLogger logger, System.Threading.CancellationToken ct) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "DNS", target: domainName);
             Subject = domainName;
             UniformityIncomplete = false;
@@ -296,6 +297,8 @@ namespace DomainDetective {
         }
 
         private async Task AnalyzeUniformityCoreAsync(string domainName, InternalLogger logger, System.Threading.CancellationToken ct) {
+            // This adds to the findings of Analyze, which can still be running.
+            lock (Assessments) { Assessments.RemoveAll(item => item.Category == "TTL"); }
             using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "TTL", target: domainName);
             UniformityIncomplete = false;
 	            ServerTtlA = new(); ServerTtlAaaa = new(); ServerTtlNs = new(); ServerTtlCname = new();

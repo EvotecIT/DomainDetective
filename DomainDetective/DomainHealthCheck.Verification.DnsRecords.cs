@@ -48,6 +48,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            AssessmentCollector.StartRun(OpenRelayAnalysis);
             if (IsPublicSuffix) {
                 return;
             }
@@ -72,6 +73,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            AssessmentCollector.StartRun(OpenResolverAnalysis);
             if (IsPublicSuffix) {
                 return;
             }

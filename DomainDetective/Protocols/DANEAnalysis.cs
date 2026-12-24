@@ -109,6 +109,7 @@ namespace DomainDetective {
 
         /// <summary>Analyzes dane records.</summary>
         public Task AnalyzeDANERecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "DANE");
             ResetResults();
 

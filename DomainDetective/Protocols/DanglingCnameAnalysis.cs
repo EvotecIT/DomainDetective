@@ -56,6 +56,7 @@ public class DanglingCnameAnalysis : IHasAssessments {
     /// Queries the CNAME record for a domain and checks the target.
     /// </summary>
     public async Task Analyze(string domainName, InternalLogger logger, CancellationToken ct = default) {
+        AssessmentCollector.StartRun(this);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "CNAME", target: domainName);
         Subject = domainName;
         CnameRecordExists = false;

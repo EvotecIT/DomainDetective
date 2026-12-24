@@ -33,6 +33,8 @@ public class TlsAnalysis : IHasAssessments, IDisposable
     /// <summary>Analyzes server.</summary>
     public async Task AnalyzeServer(string host, int port, InternalLogger logger, CancellationToken cancellationToken = default)
     {
+        // Results are kept per server until the caller removes them, so only this server's findings are replaced.
+        lock (Assessments) { Assessments.RemoveAll(item => item.Target == $"{host}:{port}"); }
         using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "TLS", target: $"{host}:{port}");
         var result = await TlsProbe.ProbeAsync(host, port, Timeout, cancellationToken);
         ServerResults[$"{host}:{port}"] = result;

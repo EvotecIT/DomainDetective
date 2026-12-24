@@ -204,6 +204,7 @@ public class MTASTSAnalysis : IHasAssessments {
         /// <param name="cancellationToken">Token used to cancel DNS and HTTP operations.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task AnalyzePolicy(string domainName, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "MTASTS", target: domainName);
             Reset();
             Logger = logger;
@@ -295,6 +296,7 @@ public class MTASTSAnalysis : IHasAssessments {
         /// <param name="cancellationToken">Token used to cancel the DNS operation.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task AnalyzeDnsBootstrap(string domainName, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "MTASTS", target: domainName);
             Reset();
             Logger = logger;
@@ -332,6 +334,7 @@ public class MTASTSAnalysis : IHasAssessments {
         /// </summary>
         /// <param name="text">Raw policy contents.</param>
         public void AnalyzePolicyText(string text) {
+            AssessmentCollector.StartRun(this);
             Reset();
             ParsePolicy(text);
             UpdateAdvisory();

@@ -139,6 +139,7 @@ namespace DomainDetective {
 
         internal async Task AnalyzeHosts(IEnumerable<string> hosts, InternalLogger? logger, CancellationToken cancellationToken) {
             var bag = new ConcurrentBag<ReverseDnsResult>();
+            AssessmentCollector.StartRun(this);
             DiscoveryIncomplete = false;
             var hostList = hosts?.Where(h => !string.IsNullOrWhiteSpace(h)).ToList() ?? new List<string>();
             using var semaphore = new SemaphoreSlim(ParallelLookupLimit);

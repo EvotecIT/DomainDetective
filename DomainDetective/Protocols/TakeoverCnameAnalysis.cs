@@ -98,6 +98,7 @@ public class TakeoverCnameAnalysis : IHasAssessments
     /// </summary>
     public async Task Analyze(string domainName, InternalLogger logger, CancellationToken ct = default)
     {
+        AssessmentCollector.StartRun(this);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "TAKEOVER", target: domainName);
         CnameRecordExists = false;
         Target = null;
