@@ -77,7 +77,9 @@
                 "sample columns"
               ],
               "rows": [
-                null
+                [
+                  "sample cell"
+                ]
               ],
               "omitted": 7,
               "volatile": true
@@ -272,8 +274,19 @@
         "medianDaysBeforeExpiry": 0.5,
         "lapsedRenewals": 7,
         "observedRenewalsPerYear": 730.5,
+        "nextStep": {
+          "effectiveUtc": "2027-03-15T00:00:00Z",
+          "maximumValidityDays": 100,
+          "minimumRenewalsPerYear": 4,
+          "effectiveText": "2027-03-15"
+        },
         "upcomingSteps": [
-          null
+          {
+            "effectiveUtc": "2027-03-15T00:00:00Z",
+            "maximumValidityDays": 100,
+            "minimumRenewalsPerYear": 4,
+            "effectiveText": "2027-03-15"
+          }
         ],
         "renewalsPerYearAtNextStep": 7,
         "cadenceText": "every 0 days"
@@ -301,8 +314,19 @@
         "medianDaysBeforeExpiry": 0.5,
         "lapsedRenewals": 7,
         "observedRenewalsPerYear": 730.5,
+        "nextStep": {
+          "effectiveUtc": "2027-03-15T00:00:00Z",
+          "maximumValidityDays": 100,
+          "minimumRenewalsPerYear": 4,
+          "effectiveText": "2027-03-15"
+        },
         "upcomingSteps": [
-          null
+          {
+            "effectiveUtc": "2027-03-15T00:00:00Z",
+            "maximumValidityDays": 100,
+            "minimumRenewalsPerYear": 4,
+            "effectiveText": "2027-03-15"
+          }
         ],
         "renewalsPerYearAtNextStep": 7,
         "cadenceText": "every 0 days"
@@ -319,6 +343,12 @@
       "maximumValidityDays": 398,
       "minimumRenewalsPerYear": 1,
       "effectiveText": "2020-09-01"
+    },
+    "nextStep": {
+      "effectiveUtc": "2027-03-15T00:00:00Z",
+      "maximumValidityDays": 100,
+      "minimumRenewalsPerYear": 4,
+      "effectiveText": "2027-03-15"
     },
     "byIssuer": [
       {
@@ -345,8 +375,19 @@
             "medianDaysBeforeExpiry": 0.5,
             "lapsedRenewals": 7,
             "observedRenewalsPerYear": 730.5,
+            "nextStep": {
+              "effectiveUtc": "2027-03-15T00:00:00Z",
+              "maximumValidityDays": 100,
+              "minimumRenewalsPerYear": 4,
+              "effectiveText": "2027-03-15"
+            },
             "upcomingSteps": [
-              null
+              {
+                "effectiveUtc": "2027-03-15T00:00:00Z",
+                "maximumValidityDays": 100,
+                "minimumRenewalsPerYear": 4,
+                "effectiveText": "2027-03-15"
+              }
             ],
             "renewalsPerYearAtNextStep": 7,
             "cadenceText": "every 0 days"
@@ -379,8 +420,19 @@
             "medianDaysBeforeExpiry": 0.5,
             "lapsedRenewals": 7,
             "observedRenewalsPerYear": 730.5,
+            "nextStep": {
+              "effectiveUtc": "2027-03-15T00:00:00Z",
+              "maximumValidityDays": 100,
+              "minimumRenewalsPerYear": 4,
+              "effectiveText": "2027-03-15"
+            },
             "upcomingSteps": [
-              null
+              {
+                "effectiveUtc": "2027-03-15T00:00:00Z",
+                "maximumValidityDays": 100,
+                "minimumRenewalsPerYear": 4,
+                "effectiveText": "2027-03-15"
+              }
             ],
             "renewalsPerYearAtNextStep": 7,
             "cadenceText": "every 0 days"
