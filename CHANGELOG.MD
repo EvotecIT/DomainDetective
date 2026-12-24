@@ -51,7 +51,7 @@
 - Added `Show-DDResult`, which draws the same views from the matching cmdlets
 - `TestNtpServer`, `TestOpenResolver`, `TestRPKI`, `TestSMIMEA`, `AnalyzeARC`, `AnalyzeDnsTunneling`, `ImportDmarcForensic`, `AnalyzeMessageHeader` and the RDAP lookups for addresses, networks, contacts and name servers show the verdict, advice and evidence instead of raw properties
 - `check --details` and the advanced wizard results show the report followed by the evidence for every check, and `check --cert`, `--smime` and `--webscan` have views
-- `Show-DDResult` accepts the result of any check
+- `Show-DDResult` accepts the result of any check and the results of the subnet cmdlets
 - Certificate checks report expired, revoked and untrusted certificates and host name mismatches as errors with advice. They only lowered the TLS grade before, so such a site could still score 70 to 100
 - RDAP name servers include their addresses, status and dates, and SMIMEA results list the published records
 - `DnsPropagationResult` now carries the domain that was looked up

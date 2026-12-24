@@ -26,6 +26,8 @@ public static class ResultConsoleView {
         RdapAutnum system => RdapConsoleView.Build(system),
         RdapEntity entity => RdapConsoleView.Build(entity),
         RdapNameserver server => RdapConsoleView.Build(server),
+        DomainDetective.Network.IpSubnetInfo subnet => SubnetConsoleView.Build(subnet),
+        DomainDetective.Network.IpSubnetMatch match => SubnetConsoleView.Build(match),
         DmarcForensicReport failure => EvidenceConsoleView.Build(failure),
         SmimeCertificateAnalysis certificate => EvidenceConsoleView.Build(certificate),
         CertificateInfo { ProvidedCertificateInspection: true } file => EvidenceConsoleView.Build(file),

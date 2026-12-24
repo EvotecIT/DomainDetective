@@ -8,6 +8,7 @@ using ConsoleMonster.Input;
 using ConsoleMonster.Interactive;
 using ConsoleMonster.Layout;
 using DnsClientX;
+using DomainDetective.Network;
 using DomainDetective.Reports;
 using DomainDetective.Reports.Console;
 using DomainDetective.Views;
@@ -157,6 +158,17 @@ public class TestConsoleViews {
         Assert.Contains("ns1.example.net", text);
         Assert.Contains("192.0.2.53", text);
         Assert.Contains("2001:db8::53", text);
+    }
+
+    [Fact]
+    public void Subnet_ShowsWhatItsFamilyHas() {
+        string four = Render(ResultConsoleView.Build(IpSubnetCalculator.Describe("192.0.2.0/24"))!);
+        string six = Render(ResultConsoleView.Build(IpSubnetCalculator.Describe("2001:db8::/64"))!);
+
+        Assert.Matches(@"Broadcast\s+192\.0\.2\.255", four);
+        Assert.Matches(@"Usable\s+254", four);
+        Assert.DoesNotContain("Broadcast", six);
+        Assert.Contains("18,446,744,073,709,551,616", six);
     }
 
     [Fact]
