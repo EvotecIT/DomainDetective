@@ -21,17 +21,33 @@
 - Added `AssessmentHtmlReport`, a single offline HTML report on the HtmlForgeX report shell with a summary, "fix first" list ordered by security exposure, coverage matrix across domains and a section per domain; it is the only HTML layout of the CLI `report` command and `Export-DDSecurityReport` (the Document and Dashboard layouts are removed; `-HtmlProfile` values stay accepted and are obsolete)
 - Moved the HTML report to HtmlForgeX 3: pages for the summary, every check and each domain, charts and tables that work on a phone, a complete printable copy, and files about half the size. `AssessmentHtmlReport.Build` now returns a `ReportPackage`, and `AssessmentHtmlOptions.LibraryMode` is gone because the file is always self-contained
 - Curated sections for Microsoft 365 and Desired state; a failed SPF or DMARC lookup reads as Unknown instead of Missing record
+- Added `Show-DDSecurityReport` and the `DomainDetective.Reports.Console` package, which draw the assessment in the terminal: score, what to fix first, checks by area, SPF lookups and certificate expiry
+- DMARC advice for deprecated tags now lists the RFC 9989 tags and no longer suggests keeping `pct` and `ri`
 - `Export-DDSecurityReport -ExportFormat Json` now writes the assessment model
 - Added `Converters.ConvertChecks(healthCheck)` and `DomainHealthCheck.LastVerifiedChecks` so every renderer converts exactly the checks that ran; the CLI, `Test-DDDomainHealth` and the HTML report generator share it
 - Added `HealthCheckMonitoring` (routine, slow, intrusive or not per domain) and `DomainAssessmentBuilder.Rescore` for monitoring tools
 - Removed the unused `BasicDomainReport`, `SimpleDomainReport`, `SpfHtmlReport`, `DomainSecurityReport` and HTML section writers
+
+### Command line
+- `check` and `wizard` now show the same report as `Show-DDSecurityReport`: score, what to fix first and every check by area. `check --details` shows everything collected and `--summary` one line per check
+- **Changed:** results go to standard output; errors, warnings, notices and progress go to standard error, so redirected and `--json` output holds only results
+- **Changed:** a mistyped option or value is rejected with a suggestion and exit code 2 before anything runs. Unknown `--checks`, `--port-profiles`, `--dane-ports` and `--dns-endpoints` values used to be ignored
+- **Changed:** exit codes are 0 for success, 1 for failure, 2 for a mistake in the command and 130 when canceled. `DesiredState` and the import commands return 1 when any domain or report failed, not only when all did
+- **Changed:** `check --cert`, `--smime` and `--webscan` no longer need a domain, and honor `--json`
+- **Changed:** `report` opens the result in a browser only from an interactive terminal; use `--open` to always open it. `DnsPropagation` asks for A records by default and `--servers-file` is relative to the current directory
+- **Changed:** `ImportRegistrationSnapshot` no longer saves an empty snapshot when both RDAP and WHOIS fail
+- **Changed:** the RDAP commands say so and return 1 when there is no data, instead of printing nothing
+- Without arguments the CLI starts the guided scan in a terminal and shows help everywhere else
+- `BuildDmarcRecord` and the `New-DDDmarcRecord -StepByStep` prompts no longer ask for `pct` and `ri`, which RFC 9989 retired. `-Percent` and `-ReportingInterval` still work and warn
+- `Invoke-DDDomainWizard` uses the same prompts and report; its Email choice no longer fails on a check that needs a message
+- The CLI and module now use ConsoleMonster instead of Spectre.Console
 
 ### Fixes
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)
 - Wildcard DNS results now name the analyzed domain, so they appear in reports
 
 ### Packaging and releases
-- Build and publish the eight NuGet packages and PowerShell module with one three-part version in the `1.0.x` series
+- Build and publish the nine NuGet packages and PowerShell module with one three-part version in the `1.0.x` series
 - Synchronize internal package references, module and CLI versions, and GitHub tags through the shared release pipeline
 - Attach package and module artifacts to one GitHub release with generated release notes
 

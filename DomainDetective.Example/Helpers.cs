@@ -1,4 +1,7 @@
-using Spectre.Console;
+using ConsoleMonster;
+using ConsoleMonster.Layout;
+using ConsoleMonster.Text;
+using ConsoleMonster.Widgets;
 using System;
 using System.Collections;
 using System.Linq;
@@ -28,7 +31,7 @@ namespace DomainDetective.Example {
         /// <param name="table">Table instance to add rows to.</param>
         /// <param name="obj">Object whose properties will be read.</param>
         /// <param name="listAsString">When true, list values are rendered as comma separated strings.</param>
-        private static void AddPropertiesTable(Table table, object obj, bool listAsString = false, bool unicode = false) {
+        private static void AddPropertiesTable(Table table, object obj, bool listAsString = false) {
             if (obj == null) {
                 return;
             }
@@ -38,33 +41,26 @@ namespace DomainDetective.Example {
                 if (value is IList listValue) {
                     if (listAsString || value is byte[]) {
                         var listString = string.Join(", ", listValue.Cast<object>());
-                        table.AddRow(property.Name, listString);
+                        table.PlainRow(property.Name, listString);
                     } else {
-                        var nestedTable = new Table().Border(TableBorder.Rounded);
-                        nestedTable.AddColumn("Index");
-                        nestedTable.AddColumn("Value");
+                        var nestedTable = CreateTable("Index", "Value");
 
                         for (int i = 0; i < listValue.Count; i++) {
-                            nestedTable.AddRow(i.ToString(), Markup.Escape(listValue[i]?.ToString() ?? "null"));
+                            nestedTable.PlainRow(i.ToString(), listValue[i]?.ToString() ?? "null");
                         }
 
-                        table.AddRow(new Markup(property.Name), nestedTable);
-
+                        table.Row(property.Name, TableCell.FromValue(nestedTable));
                     }
                 } else {
                     if (value is IDictionary dictionaryValue) {
-                        var nestedTable = new Table().Border(TableBorder.Rounded);
-                        nestedTable.AddColumn("Key");
-                        nestedTable.AddColumn("Value");
+                        var nestedTable = CreateTable("Key", "Value");
 
                         foreach (DictionaryEntry entry in dictionaryValue) {
-                            var escapedKey = Markup.Escape(entry.Key.ToString());
-                            var escapedValue = Markup.Escape(entry.Value?.ToString() ?? "null");
-                            nestedTable.AddRow(escapedKey, escapedValue);
+                            nestedTable.PlainRow(entry.Key.ToString(), entry.Value?.ToString() ?? "null");
                         }
-                        table.AddRow(new Markup(property.Name), nestedTable);
+                        table.Row(property.Name, TableCell.FromValue(nestedTable));
                     } else {
-                        table.AddRow(Markup.Escape(property.Name), Markup.Escape(value?.ToString() ?? "null"));
+                        table.PlainRow(property.Name, value?.ToString() ?? "null");
                     }
                 }
             }
@@ -76,14 +72,10 @@ namespace DomainDetective.Example {
         /// <param name="analysisOf">Title shown in the output panel.</param>
         /// <param name="objs">Object, dictionary or list to inspect.</param>
         /// <param name="perProperty">Currently unused.</param>
-        public static void ShowPropertiesTable(string analysisOf, object objs, bool perProperty = false, bool unicode = false) {
-            var table = new Table();
-            table.Border(TableBorder.Rounded);
+        public static void ShowPropertiesTable(string analysisOf, object objs, bool perProperty = false) {
+            var table = CreateTable("Property", "Value");
 
             if (objs is IDictionary dictionary) {
-                table.AddColumn("Property");
-                table.AddColumn("Value");
-
                 foreach (DictionaryEntry entry in dictionary) {
                     var obj = entry.Value;
                     var properties = obj.GetType().GetProperties();
@@ -91,30 +83,30 @@ namespace DomainDetective.Example {
                         var value = property.GetValue(obj);
                         if (value is IList listValue) {
                             var listString = string.Join(", ", listValue.Cast<object>());
-                            table.AddRow(Markup.Escape($"{entry.Key}.{property.Name}"), Markup.Escape(listString));
+                            table.PlainRow($"{entry.Key}.{property.Name}", listString);
                         } else {
-                            table.AddRow(Markup.Escape($"{entry.Key}.{property.Name}"), Markup.Escape(value?.ToString() ?? "null"));
+                            table.PlainRow($"{entry.Key}.{property.Name}", value?.ToString() ?? "null");
                         }
                     }
                 }
             } else if (objs is IList list) {
-                table.AddColumn("Property");
-                table.AddColumn("Value");
-
                 foreach (var obj in list) {
-                    AddPropertiesTable(table, obj, unicode: unicode);
+                    AddPropertiesTable(table, obj);
                 }
             } else {
-                table.AddColumn("Property");
-                table.AddColumn("Value");
-                AddPropertiesTable(table, objs, unicode: unicode);
+                AddPropertiesTable(table, objs);
             }
 
-            var panel = new Panel(table)
-                .Header($"Analysis of {analysisOf}")
-                .Expand();
+            Terminal.Write(new Panel(table, Markup.Escape($"Analysis of {analysisOf}")));
+        }
 
-            AnsiConsole.Write(panel);
+        /// <summary>
+        ///     Creates a two-column table that keeps its grid for a single row and shows long values in full.
+        /// </summary>
+        private static Table CreateTable(string keyHeader, string valueHeader) {
+            return new Table { RecordViewRows = 0, WrapLines = 0 }
+                .Column(keyHeader)
+                .Column(valueHeader);
         }
     }
 }

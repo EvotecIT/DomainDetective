@@ -47,3 +47,9 @@ domaindetective check example.com --json
 # Multiple domains
 domaindetective check example.com contoso.com --summary
 ```
+
+`check` shows a report with the score, what to fix first and every check by area. Use `--summary` for one line per
+check, `--details` for everything collected and `--json` for one JSON document per domain.
+
+Results go to standard output; errors, warnings and progress go to standard error. The exit code is 0 for success, 1 for
+failure, 2 for a mistake in the command, such as an unknown option or check, and 130 when canceled.

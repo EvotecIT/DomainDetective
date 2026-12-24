@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using DomainDetective.Reports;
 using DomainDetective.Reports.Artifacts;
 using DomainDetective.TimeSeries.DmarcAggregate;
@@ -17,203 +14,126 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// CLI command for generating domain security reports
 /// </summary>
-internal sealed class GenerateReportCommand : AsyncCommand<GenerateReportCommand.Settings> {
-    public sealed class Settings : CommandSettings {
-        [Description("Domain to analyze")]
-        [CommandArgument(0, "<domain>")]
+internal sealed class GenerateReportCommand {
+    public sealed class Settings {
         public string Domain { get; set; } = string.Empty;
         
-        [Description("Report formats: html, json, word, pdf, excel, markdown, markdownhtml. Repeat the flag or separate formats with commas.")]
-        [CommandOption("-f|--format|--report <FORMAT>")]
         public string[] Formats { get; set; } = Array.Empty<string>();
         
-        [Description("Output file path")]
-        [CommandOption("-o|--output <PATH>")]
         public string? OutputPath { get; set; }
         
-        [Description("Assessment template. Only default is supported; document and executive are retired.")]
-        [CommandOption("-t|--template <TEMPLATE>")]
-        [DefaultValue("default")]
         public string Template { get; set; } = "default";
         
-        [Description("HTML theme (system, light, dark). Include HTML to use light or dark in a combined export.")]
-        [CommandOption("--theme <THEME>")]
-        [DefaultValue("system")]
         public string Theme { get; set; } = "system";
         
-        [Description("Open generated reports in their associated application")]
-        [CommandOption("--open")]
-        [DefaultValue(true)]
-        public bool OpenInBrowser { get; set; } = true;
+        /// <summary>Open the reports once written; by default only when someone is at the terminal.</summary>
+        public bool? OpenInBrowser { get; set; }
         
-        [Description("Assessment reports include technical details; false is unsupported.")]
-        [CommandOption("--technical")]
-        [DefaultValue(true)]
         public bool IncludeTechnical { get; set; } = true;
         
-        [Description("Assessment reports include recommendations; false is unsupported.")]
-        [CommandOption("--recommendations")]
-        [DefaultValue(true)]
         public bool IncludeRecommendations { get; set; } = true;
 
-        [Description("Optional time-series store root path (adds DMARC Aggregate / TLS-RPT Reports / Registration drift sections when available)")]
-        [CommandOption("--store|--store-path <PATH>")]
         public string? StorePath { get; set; }
 
-        [Description("Include authoritative DNS trace section (can be slow)")]
-        [CommandOption("--dns-trace")]
-        [DefaultValue(false)]
         public bool IncludeDnsTrace { get; set; }
 
-        [Description("Include DNS propagation section (multi-resolver global visibility; can be slow)")]
-        [CommandOption("--dns-propagation|--dns-prop")]
-        [DefaultValue(false)]
         public bool IncludeDnsPropagation { get; set; }
 
-        [Description("Primary DNS endpoint used for resolver queries")]
-        [CommandOption("--dns-endpoint <ENDPOINT>")]
-        [DefaultValue(DnsEndpoint.System)]
         public DnsEndpoint DnsEndpoint { get; set; } = DnsEndpoint.System;
 
-        [Description("Optional list of DNS endpoints to use (multi-resolver). Use multiple flags or comma-separated values.")]
-        [CommandOption("--dns-endpoints <ENDPOINTS>")]
         public string[] DnsEndpoints { get; set; } = Array.Empty<string>();
 
-        [Description("Strategy used when multiple DNS endpoints are provided")]
-        [CommandOption("--dns-strategy <STRATEGY>")]
-        [DefaultValue(MultiResolverStrategy.FirstSuccess)]
         public MultiResolverStrategy MultiResolverStrategy { get; set; } = MultiResolverStrategy.FirstSuccess;
 
-        [Description("Maximum number of resolvers to query in parallel (null = all)")]
-        [CommandOption("--dns-endpoints-parallelism <N>")]
         public int? MultiResolverMaxParallelism { get; set; }
     }
     
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(Settings settings, CancellationToken cancellationToken) {
+        DnsEndpoint[]? dnsEndpoints;
         try {
-            var formats = ValidatePresentation(settings);
-
-            // Show progress
-            await AnsiConsole.Progress()
-                .AutoClear(false)
-                .Columns(new ProgressColumn[] {
-                    new TaskDescriptionColumn(),
-                    new ProgressBarColumn(),
-                    new PercentageColumn(),
-                    new SpinnerColumn(),
-                })
-                .StartAsync(async ctx => {
-                    // Step 1: Analyze domain
-                    var analyzeTask = ctx.AddTask($"[green]Analyzing {settings.Domain}[/]");
-                    var logger = new InternalLogger(false);
-                    var healthCheck = new DomainHealthCheck(settings.DnsEndpoint, logger);
-
-                    var dnsEndpoints = CommandUtilities.ParseDnsEndpoints(settings.DnsEndpoints, out var invalidDnsEndpoints);
-                    if (invalidDnsEndpoints.Count > 0)
-                    {
-                        var joined = string.Join(", ", invalidDnsEndpoints.Distinct(StringComparer.OrdinalIgnoreCase));
-                        AnsiConsole.MarkupLine($"[yellow]Ignoring invalid --dns-endpoints value(s):[/] {joined}");
-                    }
-
-                    if (dnsEndpoints != null && dnsEndpoints.Length > 0)
-                    {
-                        healthCheck.DnsEndpoints.Clear();
-                        healthCheck.DnsEndpoints.AddRange(dnsEndpoints);
-                        healthCheck.MultiResolverStrategy = settings.MultiResolverStrategy;
-                        healthCheck.MultiResolverMaxParallelism = settings.MultiResolverMaxParallelism;
-                    }
-                    var artifactsBase = DomainDetective.Reports.FilePathHelper.ResolveBaseDirectory(settings.OutputPath, null);
-                    using var coord = RunCoordinator.Begin(settings.Domain, logger, artifactsBase);
-
-                    // Report-oriented default check set (broader than DomainHealthCheck.Verify defaults).
-	                    var reportChecks = new List<HealthCheckType> {
-	                        HealthCheckType.MX,
-	                        HealthCheckType.SPF,
-	                        HealthCheckType.DKIM,
-	                        HealthCheckType.DMARC,
-	                        HealthCheckType.TYPOSQUATTING,
-	                        HealthCheckType.CAA,
-	                        HealthCheckType.DNSBL,
-	                        HealthCheckType.RPKI,
-	                        HealthCheckType.NS,
-	                        HealthCheckType.SOA,
-	                        HealthCheckType.TTL,
-	                        HealthCheckType.ZONETRANSFER,
-	                        HealthCheckType.WILDCARDDNS,
-	                        HealthCheckType.MTASTS,
-	                        HealthCheckType.TLSRPT,
-	                        HealthCheckType.DANE,
-	                        HealthCheckType.DNSSEC,
-	                        HealthCheckType.HTTP,
-	                        HealthCheckType.CTTIMELINE,
-	                        HealthCheckType.SUBDOMAINS,
-	                        HealthCheckType.DNSINVENTORY,
-	                        HealthCheckType.DNSAMPLIFICATION,
-	                        HealthCheckType.DNSOVERTLS,
-	                        HealthCheckType.IPENRICHMENT,
-	                        // Registration and reputation evidence for the risk profile.
-	                        HealthCheckType.RDAP,
-	                        HealthCheckType.THREATINTEL,
-	                        HealthCheckType.FCRDNS,
-	                    };
-                    if (settings.IncludeDnsTrace) {
-                        reportChecks.Add(HealthCheckType.DNSTRACE);
-                    }
-                    if (settings.IncludeDnsPropagation) {
-                        reportChecks.Add(HealthCheckType.DNSPROPAGATION);
-                    }
-                    try {
-                        await healthCheck.Verify(settings.Domain, reportChecks.ToArray(), cancellationToken: cancellationToken);
-                    } catch (DnsQueryFailureException ex) {
-                        // The report keeps the completed checks and lists the failed ones.
-                        AnsiConsole.MarkupLine($"[yellow]Scan incomplete: {Markup.Escape(ex.Message)}[/]");
-                    }
-                    analyzeTask.Value = 100;
-                    
-                    // Step 2: Generate report + artifacts
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var generateTask = ctx.AddTask("[yellow]Generating report + artifacts[/]");
-                    
-                    // Capture the run artifacts once, then send all report formats through one export batch.
-                    var runDir = coord.End(healthCheck);
-                    var conversionErrors = new List<string>();
-                    var items = HealthCheckReportItems.BuildItems(healthCheck, settings.Domain, settings.StorePath, settings.IncludeDnsTrace, conversionErrors);
-                    var exports = await ExportReportsAsync(settings, items, cancellationToken, healthCheck);
-                    if (conversionErrors.Count > 0) {
-                        AnsiConsole.MarkupLine("[yellow]Some report sections could not be converted and were skipped:[/]");
-                        foreach (var error in conversionErrors.Distinct(StringComparer.OrdinalIgnoreCase).Take(25)) {
-                            AnsiConsole.MarkupLine($"[yellow]- {Markup.Escape(error)}[/]");
-                        }
-                        if (conversionErrors.Count > 25) {
-                            AnsiConsole.MarkupLine($"[yellow]... and {conversionErrors.Count - 25} more.[/]");
-                        }
-                    }
-
-                    generateTask.Value = 100;
-
-                    // Show summary
-                    AnsiConsole.WriteLine();
-                    var panel = new Panel(
-                        $"[green]✓[/] Report generated successfully!\n" +
-                        $"[blue]Domain:[/] {settings.Domain}\n" +
-                        $"[blue]Formats:[/] {string.Join(", ", formats)}\n" +
-                        $"[blue]Outputs:[/] {string.Join(", ", exports.Reports.Select(report => report.FilePath))}\n" +
-                        $"[blue]Artifacts:[/] {runDir}\n" +
-                        $"[blue]Template:[/] {settings.Template}\n" +
-                        $"[blue]Theme:[/] {settings.Theme}"
-                    ) {
-                        Header = new PanelHeader("Report Generation Complete"),
-                        Border = BoxBorder.Rounded
-                    };
-                    AnsiConsole.Write(panel);
-                });
-            
-            return 0;
+            ValidatePresentation(settings);
+            dnsEndpoints = CommandUtilities.ParseDnsEndpoints(settings.DnsEndpoints);
+        } catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) {
+            throw new CliUsageException(ex.Message);
         }
-        catch (Exception ex) {
-            AnsiConsole.MarkupLine($"[red]Error generating report: {ex.Message}[/]");
-            return 1;
+
+        var conversionErrors = new List<string>();
+        var (exports, runDir) = await CliOutput.RunWithStatusAsync($"Checking {settings.Domain}", async status => {
+            var logger = new InternalLogger(false);
+            using var healthCheck = new DomainHealthCheck(settings.DnsEndpoint, logger);
+            if (dnsEndpoints != null) {
+                healthCheck.DnsEndpoints.Clear();
+                healthCheck.DnsEndpoints.AddRange(dnsEndpoints);
+                healthCheck.MultiResolverStrategy = settings.MultiResolverStrategy;
+                healthCheck.MultiResolverMaxParallelism = settings.MultiResolverMaxParallelism;
+            }
+            var artifactsBase = DomainDetective.Reports.FilePathHelper.ResolveBaseDirectory(settings.OutputPath, null);
+            using var coord = RunCoordinator.Begin(settings.Domain, logger, artifactsBase);
+
+            // Report-oriented default check set (broader than DomainHealthCheck.Verify defaults).
+            var reportChecks = new List<HealthCheckType> {
+                HealthCheckType.MX,
+                HealthCheckType.SPF,
+                HealthCheckType.DKIM,
+                HealthCheckType.DMARC,
+                HealthCheckType.TYPOSQUATTING,
+                HealthCheckType.CAA,
+                HealthCheckType.DNSBL,
+                HealthCheckType.RPKI,
+                HealthCheckType.NS,
+                HealthCheckType.SOA,
+                HealthCheckType.TTL,
+                HealthCheckType.ZONETRANSFER,
+                HealthCheckType.WILDCARDDNS,
+                HealthCheckType.MTASTS,
+                HealthCheckType.TLSRPT,
+                HealthCheckType.DANE,
+                HealthCheckType.DNSSEC,
+                HealthCheckType.HTTP,
+                HealthCheckType.CTTIMELINE,
+                HealthCheckType.SUBDOMAINS,
+                HealthCheckType.DNSINVENTORY,
+                HealthCheckType.DNSAMPLIFICATION,
+                HealthCheckType.DNSOVERTLS,
+                HealthCheckType.IPENRICHMENT,
+                // Registration and reputation evidence for the risk profile.
+                HealthCheckType.RDAP,
+                HealthCheckType.THREATINTEL,
+                HealthCheckType.FCRDNS,
+            };
+            if (settings.IncludeDnsTrace) {
+                reportChecks.Add(HealthCheckType.DNSTRACE);
+            }
+            if (settings.IncludeDnsPropagation) {
+                reportChecks.Add(HealthCheckType.DNSPROPAGATION);
+            }
+            try {
+                await healthCheck.Verify(settings.Domain, reportChecks.ToArray(), cancellationToken: cancellationToken);
+            } catch (DnsQueryFailureException ex) {
+                // The report keeps the completed checks and lists the failed ones.
+                CliOutput.Warning($"Scan incomplete: {ex.Message}");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            status.Update("Writing the report");
+            // Capture the run artifacts once, then send all report formats through one export batch.
+            var directory = coord.End(healthCheck);
+            var items = HealthCheckReportItems.BuildItems(healthCheck, settings.Domain, settings.StorePath, settings.IncludeDnsTrace, conversionErrors);
+            return (await ExportReportsAsync(settings, items, cancellationToken, healthCheck), directory);
+        });
+
+        string[] skipped = conversionErrors.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (skipped.Length > 0) {
+            CliOutput.Warning($"Some report sections could not be converted and were skipped: {string.Join("; ", skipped.Take(25))}"
+                + (skipped.Length > 25 ? $"; and {skipped.Length - 25} more" : string.Empty));
         }
+        var written = new KeyValueList().Value("Domain", settings.Domain);
+        foreach (ReportResult report in exports.Reports) {
+            written.Value(report.Format.ToString(), report.FilePath);
+        }
+        written.Value("Artifacts", runDir);
+        CliOutput.WriteSummary("Report", written);
+        return ExitCode.Success;
     }
 
     /// <summary>Validates CLI presentation options before progress, analysis or report writes begin.</summary>
@@ -258,7 +178,7 @@ internal sealed class GenerateReportCommand : AsyncCommand<GenerateReportCommand
         } : await CompositionExportService.ExportAsync(new CompositionExportRequest {
             Items = items, Formats = assessmentFormats, ExportPath = assessmentPath,
             Title = $"Security Report - {settings.Domain}", HtmlTheme = settings.Theme.Trim().ToLowerInvariant(),
-            AutoCollectTtl = false, OpenInBrowser = settings.OpenInBrowser
+            AutoCollectTtl = false, OpenInBrowser = settings.OpenInBrowser ?? (CliOutput.IsInteractive && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
         }, null, cancellationToken).ConfigureAwait(false);
         if (includeJson) {
             cancellationToken.ThrowIfCancellationRequested();

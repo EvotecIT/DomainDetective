@@ -1,5 +1,3 @@
-using Spectre.Console.Cli;
-using Spectre.Console;
 using DomainDetective.Helpers;
 using System.Diagnostics.CodeAnalysis;
 
@@ -8,69 +6,58 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Settings for <see cref="AnalyzeMessageHeaderCommand"/>.
 /// </summary>
-internal sealed class AnalyzeMessageHeaderSettings : CommandSettings {
+internal sealed class AnalyzeMessageHeaderSettings {
     /// <summary>File containing the message header.</summary>
-    [CommandOption("--file <PATH>")]
     public FileInfo? File { get; set; }
 
     /// <summary>Message header text.</summary>
-    [CommandOption("--header <VALUE>")]
     public string? Header { get; set; }
 
     /// <summary>Output JSON results.</summary>
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
     /// <summary>Expected public MX host. May be supplied multiple times.</summary>
-    [CommandOption("--expected-mx <HOST>")]
     public string[]? ExpectedMx { get; set; }
 
     /// <summary>Exact trusted authserv-id, repeatable.</summary>
-    [CommandOption("--trusted-authserv-id <ID>")]
     public string[]? TrustedAuthServIds { get; set; }
 
     /// <summary>Verify DKIM/ARC using original MIME bytes, including the body.</summary>
-    [CommandOption("--verify-signatures")]
     public bool VerifySignatures { get; set; }
 
     /// <summary>Maximum raw bytes in one MIME header during original-message analysis.</summary>
-    [CommandOption("--max-mime-header-bytes <BYTES>")]
     public int MaximumMimeHeaderBytes { get; set; } = 16 * 1024;
 
     /// <summary>Maximum retained MIME compliance issues across the entire message.</summary>
-    [CommandOption("--max-mime-compliance-issues <COUNT>")]
     public int MaximumMimeComplianceIssues { get; set; } = 100;
 
     /// <summary>Explicitly permit public-key TXT lookups.</summary>
-    [CommandOption("--allow-dns")]
     public bool AllowDns { get; set; }
 
     /// <summary>JSON dictionary of offline TXT public keys indexed by DNS name.</summary>
-    [CommandOption("--public-keys <PATH>")]
     public FileInfo? PublicKeys { get; set; }
 
     /// <summary>Write a plain-text evidence report.</summary>
-    [CommandOption("--report <PATH>")]
     public FileInfo? Report { get; set; }
 
-    /// <inheritdoc/>
-    public override ValidationResult Validate() {
-        if ((File == null) == string.IsNullOrWhiteSpace(Header)) { return ValidationResult.Error("Supply exactly one of --file or --header."); }
-        if (MaximumMimeHeaderBytes < 1 || MaximumMimeComplianceIssues < 1) { return ValidationResult.Error("MIME limits must be positive."); }
-        if (VerifySignatures && File == null) { return ValidationResult.Error("Signature verification requires an original MIME --file."); }
-        if (!VerifySignatures && (AllowDns || PublicKeys != null)) { return ValidationResult.Error("--allow-dns and --public-keys require --verify-signatures."); }
-        return ValidationResult.Success();
+    /// <summary>What is wrong with the settings, or null.</summary>
+    internal string? Validate() {
+        if ((File == null) == string.IsNullOrWhiteSpace(Header)) { return "Supply exactly one of --file or --header."; }
+        if (MaximumMimeHeaderBytes < 1 || MaximumMimeComplianceIssues < 1) { return "MIME limits must be positive."; }
+        if (VerifySignatures && File == null) { return "Signature verification requires an original MIME --file."; }
+        if (!VerifySignatures && (AllowDns || PublicKeys != null)) { return "--allow-dns and --public-keys require --verify-signatures."; }
+        return null;
     }
 }
 
 /// <summary>
 /// Analyzes standard message headers for DMARC and authentication issues.
 /// </summary>
-internal sealed class AnalyzeMessageHeaderCommand : Command<AnalyzeMessageHeaderSettings> {
+internal sealed class AnalyzeMessageHeaderCommand {
     [RequiresDynamicCode("Message analysis JSON serialization may require dynamic code.")]
     [RequiresUnreferencedCode("Message analysis JSON serialization requires retained properties.")]
     /// <inheritdoc/>
-    public override int Execute(CommandContext context, AnalyzeMessageHeaderSettings settings, CancellationToken cancellationToken) {
+    public int Execute(AnalyzeMessageHeaderSettings settings, CancellationToken cancellationToken) {
         var options = new MessageVerificationOptions {
             HeaderOptions = new MessageHeaderAnalysisOptions { TrustedAuthServIds = settings.TrustedAuthServIds ?? Array.Empty<string>() },
             AllowDnsLookups = settings.AllowDns,

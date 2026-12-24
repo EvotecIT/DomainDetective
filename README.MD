@@ -251,6 +251,7 @@ await healthCheck.Verify("example.com");
 | `Test-DesiredState` | Compare a domain to an organization baseline |
 | `Invoke-DDCertificateInventory` | Capture certificate inventory snapshots |
 | `Export-DDSecurityReport` | Build HTML, Word, PDF, Excel, or Markdown reports from checks |
+| `Show-DDSecurityReport` | Show the same assessment in the terminal: score, what to fix first and every check by area |
 
 ### CLI
 
@@ -760,11 +761,12 @@ DomainDetective.Pgp/            Optional PGP-backed security.txt verification
 DomainDetective.Visual/         Optional Playwright/ImageSharp visual analysis helpers
 DomainDetective.CtSql/          Optional DbaClientX-backed crt.sh PostgreSQL CT provider
 DomainDetective.PowerShell/     Compiled PowerShell cmdlets
-DomainDetective.CLI/            Spectre.Console CLI and wizard
+DomainDetective.CLI/            CLI and guided scan
 DomainDetective.Reports/        Shared reporting abstractions and dispatch
 DomainDetective.Reports.Html/   HTML composition reports
 DomainDetective.Reports.Office/ Word, PDF and Excel reports
 DomainDetective.Reports.Markdown/ Markdown and MarkdownHtml reports
+DomainDetective.Reports.Console/  Assessment in the terminal
 DomainDetective.Example/        C# usage samples
 Module/                         Importable module manifest, scripts, and PowerShell examples
 Docs/                           Focused feature documentation
@@ -817,7 +819,7 @@ Publish a coordinated release:
 pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -SignModule:$true
 ```
 
-`Build/project.build.json` selects the eight NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The library packages move from the `0.2.x` series to the module's `1.0.x` series.
+`Build/project.build.json` selects the nine NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The library packages move from the `0.2.x` series to the module's `1.0.x` series.
 
 Publish mode sends the packages to NuGet, the module to PowerShell Gallery, and their artifacts to one GitHub release tagged `DomainDetective-v<version>`. GitHub generates release notes from repository history. Publication runs in that order; if a service fails, earlier uploads may already have completed.
 

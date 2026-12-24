@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Management.Automation;
 using System.Net.Http;
 using System.Threading.Tasks;
+using ConsoleMonster.Interactive;
 using DomainDetective;
-using Spectre.Console;
 
 namespace DomainDetective.PowerShell {
     /// <summary>Builds a DMARC record string.</summary>
@@ -36,6 +36,7 @@ namespace DomainDetective.PowerShell {
         public string? ForensicUri { get; set; }
 
         /// <summary>Percentage of mail subjected to the policy.</summary>
+        /// <para>RFC 9989 retired the pct tag, so receivers may ignore it. Kept for existing scripts.</para>
         [Parameter]
         [ValidateRange(0, 100)]
         public int? Percent { get; set; }
@@ -55,7 +56,9 @@ namespace DomainDetective.PowerShell {
         public string? FailureOptions { get; set; }
 
         /// <summary>Reporting interval in seconds.</summary>
+        /// <para>RFC 9989 retired the ri tag; receivers send reports daily. Kept for existing scripts.</para>
         [Parameter]
+        [ValidateRange(0, int.MaxValue)]
         public int? ReportingInterval { get; set; }
 
         /// <summary>Domain name for publishing.</summary>
@@ -99,6 +102,7 @@ namespace DomainDetective.PowerShell {
                 parts.Add($"ruf={ForensicUri}");
             }
             if (Percent.HasValue) {
+                WriteWarning("RFC 9989 retired the pct tag, so receivers may apply the policy to all mail. Leave out -Percent.");
                 parts.Add($"pct={Percent.Value}");
             }
             if (!string.IsNullOrWhiteSpace(DkimAlignment)) {
@@ -111,11 +115,11 @@ namespace DomainDetective.PowerShell {
                 parts.Add($"fo={FailureOptions}");
             }
             if (ReportingInterval.HasValue) {
+                WriteWarning("RFC 9989 retired the ri tag, so receivers may ignore it. Leave out -ReportingInterval.");
                 parts.Add($"ri={ReportingInterval.Value}");
             }
             var record = string.Join("; ", parts) + ";";
             WriteObject(record);
-            AnsiConsole.MarkupLine($"[green]{Markup.Escape(record)}[/]");
             if (Publish) {
                 await PublishRecordAsync(record).ConfigureAwait(false);
             }
@@ -141,36 +145,52 @@ namespace DomainDetective.PowerShell {
             }
         }
 
-        private void PromptForParameters() {
-            Policy ??= AnsiConsole.Prompt(new SelectionPrompt<string>()
-                .Title(":shield: [green]Select policy (p)[/]")
-                .AddChoices("none", "quarantine", "reject"));
+        /// <summary>
+        /// Asks for every option, offering the values already supplied as defaults.
+        /// </summary>
+        /// <param name="options">Prompt options; <c>null</c> uses the console.</param>
+        internal void PromptForParameters(InteractiveOptions? options = null) {
+            Policy = AskChoice("What should happen to mail that fails DMARC?", Policy, options,
+                new Choice("none", "Monitor only") { Description = "Deliver it and send reports" },
+                new Choice("quarantine", "Quarantine") { Description = "Treat it as suspicious, usually the spam folder" },
+                new Choice("reject", "Reject") { Description = "Refuse it" })!;
+            SubPolicy = AskChoice("And for subdomains?", SubPolicy, options,
+                new Choice(string.Empty, "Same as the domain"), new Choice("none", "Monitor only"),
+                new Choice("quarantine", "Quarantine"), new Choice("reject", "Reject"));
+            AggregateUri = AskText("Send daily summary reports to, such as mailto:dmarc@example.com [optional]", AggregateUri, options);
+            ForensicUri = AskText("Send a report for each failure to [optional]", ForensicUri, options);
+            DkimAlignment = AskAlignment("DKIM domain must match", DkimAlignment, options);
+            SpfAlignment = AskAlignment("SPF domain must match", SpfAlignment, options);
+            FailureOptions = AskText("Failure options (fo) [optional]", FailureOptions, options);
+            DomainName = AskText("Domain name [optional]", DomainName, options);
+            var apiUrl = AskText("DNS provider API endpoint [optional]", DnsApiUrl?.ToString(), options,
+                text => IsHttpUrl(text) ? null : "Enter an http or https URL or leave it blank.");
+            if (Uri.TryCreate(apiUrl, UriKind.Absolute, out var endpoint)) {
+                DnsApiUrl = endpoint;
+            }
+            Publish = new ConfirmPrompt("Publish record via DNS provider?", Publish.IsPresent).Show(options, CancelToken);
+        }
 
-            var sub = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                .Title(":house: Subdomain policy (sp) [inherit if blank]")
-                .AddChoices("inherit", "none", "quarantine", "reject"));
-            SubPolicy = sub == "inherit" ? null : sub;
+        private string? AskAlignment(string title, string? current, InteractiveOptions? options) {
+            return AskChoice(title, current, options, new Choice(string.Empty, "Relaxed, the default"),
+                new Choice("r", "Relaxed, written out") { Description = "Subdomains match" },
+                new Choice("s", "Strict") { Description = "Exact match only" });
+        }
 
-            AggregateUri = AnsiConsole.Ask("📬 Aggregate report URI (rua) [optional]", AggregateUri ?? string.Empty);
-            ForensicUri = AnsiConsole.Ask("📝 Forensic report URI (ruf) [optional]", ForensicUri ?? string.Empty);
-            Percent = AnsiConsole.Ask<int?>("Percent (pct) [0-100, optional]", Percent);
+        /// <summary>Asks for one of the choices. An empty value leaves the tag out of the record.</summary>
+        private string? AskChoice(string title, string? current, InteractiveOptions? options, params Choice[] choices) {
+            var selected = Array.Find(choices, choice => string.Equals(choice.Value as string, current ?? string.Empty, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
+            var answer = new SelectPrompt<string>(title, choices) { Default = (string)selected.Value! }.Show(options, CancelToken);
+            return answer.Length == 0 ? null : answer;
+        }
 
-            var adkim = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                .Title("DKIM alignment (adkim) [optional]")
-                .AddChoices("default", "r", "s"));
-            DkimAlignment = adkim == "default" ? null : adkim;
+        /// <summary>Asks for text; an empty answer keeps the current value or leaves it blank.</summary>
+        private string AskText(string title, string? current, InteractiveOptions? options, Func<string, string?>? validator = null) {
+            return new TextPrompt(title) { Default = current ?? string.Empty, Validator = validator }.Show(options, CancelToken);
+        }
 
-            var aspf = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                .Title("SPF alignment (aspf) [optional]")
-                .AddChoices("default", "r", "s"));
-            SpfAlignment = aspf == "default" ? null : aspf;
-
-            FailureOptions = AnsiConsole.Ask("Failure options (fo) [optional]", FailureOptions ?? string.Empty);
-            ReportingInterval = AnsiConsole.Ask<int?>("Reporting interval (ri) [optional]", ReportingInterval);
-            DomainName = AnsiConsole.Ask("Domain name [optional]", DomainName ?? string.Empty);
-            var apiUrl = AnsiConsole.Ask<string>("DNS provider API endpoint [optional]", DnsApiUrl?.ToString() ?? string.Empty);
-            DnsApiUrl = string.IsNullOrWhiteSpace(apiUrl) ? DnsApiUrl : new Uri(apiUrl);
-            Publish = AnsiConsole.Confirm("Publish record via DNS provider?", Publish.IsPresent);
+        private static bool IsHttpUrl(string text) {
+            return Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
     }
 }

@@ -1,10 +1,8 @@
 using System.Linq;
-using System.Text.RegularExpressions;
-using Spectre.Console;
 
 namespace DomainDetective.CLI.Tests;
 
-// Swaps the global console, so it runs with the other console-capturing tests rather than beside them.
+// Swaps the console, so it runs with the other console-capturing tests rather than beside them.
 [Collection("HttpListener")]
 public class TestRenewalCadenceSummary {
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
@@ -16,16 +14,10 @@ public class TestRenewalCadenceSummary {
             .Concat(Series("mail.fabrikam.example", "fabrikam.example", "O=Sectigo Limited", 190, 200, 4))
             .Concat(Series("api.fabrikam.example", "fabrikam.example", "O=Let's Encrypt", 60, 90, 6));
         CertificateRenewalSummary summary = CertificateRenewalSummary.Summarize(CertificateRenewalCadenceAnalyzer.Analyze(issuances, Now), Now);
-        var previous = AnsiConsole.Console;
-        using var output = new StringWriter();
-        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings { Ansi = AnsiSupport.No, Out = new AnsiConsoleOutput(output) });
-        AnsiConsole.Profile.Width = 80;
-        try {
-            CommandUtilities.WriteRenewalCadenceSummary(summary);
-        } finally { AnsiConsole.Console = previous; }
+        using var output = new ConsoleCapture(80);
+        CommandUtilities.WriteRenewalCadenceSummary(summary);
 
-        // Some hosts still emit style codes; the assertions are about the words and where lines break.
-        string text = Regex.Replace(output.ToString(), @"\x1b\[[0-9;]*m", string.Empty);
+        string text = output.Results;
         string[] lines = text.Split('\n');
         Assert.Contains("3 of 4 certificate series are renewed by hand", text);
         Assert.Contains(lines, line => line.Contains("DigiCert · 2 series renewed by hand", StringComparison.Ordinal));

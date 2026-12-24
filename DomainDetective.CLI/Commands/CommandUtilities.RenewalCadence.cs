@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Spectre.Console;
 
 namespace DomainDetective.CLI;
 
@@ -24,43 +23,40 @@ internal static partial class CommandUtilities {
     }
 
     internal static void WriteRenewalCadenceSummary(CertificateRenewalSummary summary) {
-        var rows = new List<Spectre.Console.Rendering.IRenderable> {
-            new Markup($"[bold]{Markup.Escape(summary.Headline)}[/]"),
-            new Markup($"[grey]{Markup.Escape(summary.Impact)}[/]")
+        var rows = new List<IWidget> {
+            TextBlock.FromMarkup($"[strong]{Markup.Escape(summary.Headline)}[/]"),
+            TextBlock.FromMarkup($"[muted]{Markup.Escape(summary.Impact)}[/]")
         };
         // One block per issuer, one line per name: names never wrap mid-word at 80 columns, and the facts follow on the
         // next line so a long name does not push them off the edge.
         foreach (CertificateRenewalGroup group in summary.ByIssuer) {
-            rows.Add(new Text(string.Empty));
-            rows.Add(new Markup($"[yellow bold]{Markup.Escape(group.Name)}[/] [grey]· {Markup.Escape(SeriesCount(group.Series.Count))} renewed by hand[/]"));
+            rows.Add(TextBlock.Plain(string.Empty));
+            rows.Add(TextBlock.FromMarkup($"[warn]{Markup.Escape(group.Name)}[/] [muted]· {Markup.Escape(SeriesCount(group.Series.Count))} renewed by hand[/]"));
             foreach (CertificateRenewalSeries series in group.Series.OrderBy(static s => s.NextExpiryUtc ?? DateTimeOffset.MaxValue).Take(NamesPerIssuer)) {
-                rows.Add(new Padder(new Markup(Markup.Escape(series.Name)), new Padding(2, 0, 0, 0)));
-                rows.Add(new Padder(new Markup($"[grey]{Markup.Escape(Facts(series))}[/]"), new Padding(4, 0, 0, 0)));
+                rows.Add(new Padding(TextBlock.FromMarkup(Markup.Escape(series.Name)), left: 2, right: 0));
+                rows.Add(new Padding(TextBlock.FromMarkup($"[muted]{Markup.Escape(Facts(series))}[/]"), left: 4, right: 0));
             }
             if (group.Series.Count > NamesPerIssuer) {
-                rows.Add(new Padder(new Markup($"[grey]and {N(group.Series.Count - NamesPerIssuer)} more[/]"), new Padding(2, 0, 0, 0)));
+                rows.Add(new Padding(TextBlock.FromMarkup($"[muted]and {N(group.Series.Count - NamesPerIssuer)} more[/]"), left: 2, right: 0));
             }
         }
         if (summary.ByDomain.Count > 1) {
-            rows.Add(new Text(string.Empty));
-            rows.Add(new Markup("[grey]By domain:[/] " + Markup.Escape(CertificateRenewalSummary.DomainLine(summary.ByDomain, NamesPerIssuer))));
+            rows.Add(TextBlock.Plain(string.Empty));
+            rows.Add(TextBlock.FromMarkup("[muted]By domain:[/] " + Markup.Escape(CertificateRenewalSummary.DomainLine(summary.ByDomain, NamesPerIssuer))));
         }
         if (summary.Manual > 0) {
-            rows.Add(new Text(string.Empty));
-            rows.Add(new Markup($"[grey]{Markup.Escape(summary.OwnerAction)}[/]"));
+            rows.Add(TextBlock.Plain(string.Empty));
+            rows.Add(TextBlock.FromMarkup($"[muted]{Markup.Escape(summary.OwnerAction)}[/]"));
         }
-        rows.Add(new Text(string.Empty));
+        rows.Add(TextBlock.Plain(string.Empty));
         var counts = new List<string> { $"{N(summary.Automated)} renewed automatically" };
         if (summary.Irregular > 0) counts.Add($"{N(summary.Irregular)} irregular");
         if (summary.InsufficientHistory > 0) counts.Add($"{N(summary.InsufficientHistory)} without enough history");
-        rows.Add(new Markup(Markup.Escape(string.Join(" · ", counts))));
+        rows.Add(TextBlock.Plain(string.Join(" · ", counts)));
         if (summary.HistoryPartial) {
-            rows.Add(new Markup("[grey]Some CT answers were capped or partial; a few series may show fewer renewals than they had.[/]"));
+            rows.Add(TextBlock.FromMarkup("[muted]Some CT answers were capped or partial; a few series may show fewer renewals than they had.[/]"));
         }
-        AnsiConsole.Write(new Panel(new Rows(rows)) {
-            Header = new PanelHeader("CERTIFICATE RENEWAL"),
-            Expand = true
-        });
+        Terminal.Write(new Panel(new Rows(rows.ToArray()), "CERTIFICATE RENEWAL"));
     }
 
     // Soonest expiry first; the rest are counted so a large issuer does not push the others off the screen.

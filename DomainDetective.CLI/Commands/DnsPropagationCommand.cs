@@ -1,10 +1,7 @@
 using DnsClientX;
 using DomainDetective;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using DomainDetective.Helpers;
@@ -14,68 +11,55 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Settings for <see cref="DnsPropagationCommand"/>.
 /// </summary>
-internal sealed class DnsPropagationSettings : CommandSettings {
+internal sealed class DnsPropagationSettings {
     /// <summary>Domain to query.</summary>
-    [CommandOption("--domain <DOMAIN>")]
     public string Domain { get; set; } = string.Empty;
 
     /// <summary>Record type to check.</summary>
-    [CommandOption("--record-type <TYPE>")]
-    public DnsRecordType RecordType { get; set; }
+    public DnsRecordType RecordType { get; set; } = DnsRecordType.A;
 
     /// <summary>Optional file containing DNS server definitions.</summary>
-    [CommandOption("--servers-file <PATH>")]
     public FileInfo? ServersFile { get; set; }
 
     /// <summary>Output JSON results.</summary>
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
     /// <summary>Compare results across servers.</summary>
-    [CommandOption("--compare-results")]
     public bool Compare { get; set; }
 
     /// <summary>Directory for storing snapshots.</summary>
-    [CommandOption("--snapshot-path <PATH>")]
     public DirectoryInfo? SnapshotPath { get; set; }
 
     /// <summary>Show differences to previous snapshot.</summary>
-    [CommandOption("--diff")]
     public bool Diff { get; set; }
 
     /// <summary>Maximum number of concurrent queries.</summary>
-    [CommandOption("--max-parallelism <N>")]
     public int MaxParallelism { get; set; }
 
     /// <summary>Disable progress display.</summary>
-    [CommandOption("--no-progress")]
     public bool NoProgress { get; set; }
 
     /// <summary>Include geolocation information.</summary>
-    [CommandOption("--geo")]
     public bool Geo { get; set; }
 
     /// <summary>Verify that server IPs are announced by expected ASNs.</summary>
-    [CommandOption("--validate-asn")]
     public bool ValidateAsn { get; set; }
 }
 
 /// <summary>
 /// Checks DNS propagation across multiple public servers.
 /// </summary>
-internal sealed class DnsPropagationCommand : AsyncCommand<DnsPropagationSettings> {
+internal sealed class DnsPropagationCommand {
     /// <inheritdoc/>
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    [RequiresAssemblyFiles("Calls System.Reflection.Assembly.Location")]
-    public override async Task<int> ExecuteAsync(CommandContext context, DnsPropagationSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(DnsPropagationSettings settings, CancellationToken cancellationToken) {
+        if (string.IsNullOrWhiteSpace(settings.Domain)) {
+            throw new CliUsageException("Name the domain to look up with --domain.");
+        }
         var analysis = new DnsPropagationAnalysis { SnapshotDirectory = settings.SnapshotPath?.FullName };
         if (settings.ServersFile != null) {
-            var inputPath = settings.ServersFile.ToString();
-            var filePath = Path.IsPathRooted(inputPath)
-                ? settings.ServersFile.FullName
-                : Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty, inputPath);
-            analysis.LoadServers(filePath, clearExisting: true);
+            analysis.LoadServers(settings.ServersFile.FullName, clearExisting: true);
         } else {
             analysis.LoadBuiltinServers();
         }
@@ -86,16 +70,12 @@ internal sealed class DnsPropagationCommand : AsyncCommand<DnsPropagationSetting
 
         var domain = CliHelpers.ToAscii(settings.Domain);
 
-        List<DnsPropagationResult> results = new();
-        if (settings.NoProgress) {
-            results = await analysis.QueryAsync(domain, settings.RecordType, servers, cancellationToken, null, settings.MaxParallelism, settings.Geo);
-        } else {
-            await AnsiConsole.Progress().StartAsync(async ctx => {
-                var task = ctx.AddTask($"Query {domain}", maxValue: 100);
-                var progress = new Progress<double>(p => task.Value = p);
-                results = await analysis.QueryAsync(domain, settings.RecordType, servers, cancellationToken, progress, settings.MaxParallelism, settings.Geo);
-            });
-        }
+        Task<List<DnsPropagationResult>> QueryAsync(IProgress<double>? progress) =>
+            analysis.QueryAsync(domain, settings.RecordType, servers, cancellationToken, progress, settings.MaxParallelism, settings.Geo);
+        List<DnsPropagationResult> results = settings.NoProgress || settings.Json
+            ? await QueryAsync(null)
+            : await CliOutput.RunWithStatusAsync($"Asking {servers.Count} DNS servers about {domain}", status =>
+                QueryAsync(new Progress<double>(percent => status.Update($"Asking {servers.Count} DNS servers about {Markup.Escape(domain)}, {percent:0}% done"))));
         IEnumerable<string>? changes = null;
         if (settings.Diff && settings.SnapshotPath != null) {
             changes = analysis.GetSnapshotChanges(domain, settings.RecordType, results);
@@ -131,10 +111,13 @@ internal sealed class DnsPropagationCommand : AsyncCommand<DnsPropagationSetting
                 }
             }
         }
-        if (changes != null && changes.Any()) {
-            AnsiConsole.MarkupLine("[yellow]Changes since last snapshot:[/]");
-            foreach (var line in changes) {
-                Console.WriteLine(line);
+        string[] changed = changes?.ToArray() ?? Array.Empty<string>();
+        if (changed.Length > 0) {
+            // With --json the results are the document on standard output, so the comparison goes beside it.
+            TextWriter output = settings.Json ? Console.Error : Console.Out;
+            output.WriteLine("Changes since last snapshot:");
+            foreach (string line in changed) {
+                output.WriteLine(line);
             }
         }
         return 0;

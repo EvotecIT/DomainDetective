@@ -1,261 +1,139 @@
-using DomainDetective;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Management.Automation;
-using System.Management.Automation.Host;
 using System.Threading.Tasks;
+using ConsoleMonster.Interactive;
+using DomainDetective.Reports;
 
 namespace DomainDetective.PowerShell {
-    /// <summary>Starts an interactive wizard to run domain checks.</summary>
-    /// <para>Part of the DomainDetective project.</para>
+    /// <summary>Asks what to check and shows the result.</summary>
+    /// <para>Asks for the domains, the checks and what to return. The report is the same one Show-DDSecurityReport draws.</para>
     /// <example>
     ///   <summary>Launch the wizard.</summary>
     ///   <code>Invoke-DDDomainWizard</code>
     /// </example>
     [Cmdlet(VerbsLifecycle.Invoke, "DDDomainWizard")]
     [Alias("Invoke-DomainWizard")]
-    [OutputType(typeof(DomainSummary), typeof(string))]
+    [OutputType(typeof(DomainSummary), typeof(DomainHealthCheck), typeof(string))]
     public sealed class CmdletInvokeDomainWizard : AsyncPSCmdlet {
-        /// <summary>
-        /// Returns how optional checks should be handled for the selected preset.
-        /// </summary>
-        /// <param name="checkSelection">Preset selection index.</param>
-        /// <returns>Tuple describing optional check behavior.</returns>
-        internal static (bool RunHttp, bool CheckTakeover, bool PromptForOptionalChecks) GetOptionalChecksBehavior(int checkSelection) {
-            return checkSelection switch {
-                1 => (true, true, false),
-                4 => (false, false, true),
-                _ => (false, false, false)
+        /// <summary>What a run covers. No checks means the default set.</summary>
+        internal readonly struct Selection {
+            internal Selection(HealthCheckType[]? checks, bool plainHttp = false, bool takeover = false) {
+                Checks = checks;
+                PlainHttp = plainHttp;
+                Takeover = takeover;
+            }
+
+            internal HealthCheckType[]? Checks { get; }
+            internal bool PlainHttp { get; }
+            internal bool Takeover { get; }
+        }
+
+        /// <summary>The ready-made selections; anything else is picked check by check.</summary>
+        internal static Selection? GetPreset(string name) {
+            return name switch {
+                "quick" => new Selection(new[] { HealthCheckType.SPF, HealthCheckType.DMARC, HealthCheckType.MX, HealthCheckType.NS }),
+                "standard" => new Selection(null, plainHttp: true, takeover: true),
+                "email" => new Selection(new[] {
+                    HealthCheckType.SPF, HealthCheckType.DMARC, HealthCheckType.DKIM, HealthCheckType.MX,
+                    HealthCheckType.MTASTS, HealthCheckType.TLSRPT, HealthCheckType.SMTPBANNER
+                }),
+                "dns" => new Selection(new[] {
+                    HealthCheckType.DNSSEC, HealthCheckType.CAA, HealthCheckType.DANE, HealthCheckType.NS,
+                    HealthCheckType.DELEGATION, HealthCheckType.ZONETRANSFER
+                }),
+                _ => null
             };
         }
 
-        private static bool NotAssessed(DomainSummary summary, HealthCheckType check) =>
-            summary.AssessedChecks != null && !summary.AssessedChecks.Contains(check);
-
-        private static string SpfStatus(DomainSummary summary, bool symbols) {
-            if (summary.SpfDnsQueryFailed && !summary.HasSpfRecord)
-                return symbols ? "⚠ Query failed" : "Query failed";
-            if (!summary.HasSpfRecord) return symbols ? "✗ Missing" : "Missing";
-            return summary.SpfValid ? (symbols ? "✓ Valid" : "Valid") : (symbols ? "⚠ Invalid" : "Invalid");
-        }
-
-        private static string DmarcStatus(DomainSummary summary, bool symbols) {
-            if (summary.DmarcDnsQueryFailed)
-                return summary.HasDmarcRecord
-                    ? (symbols ? "⚠ Query incomplete" : "Query incomplete")
-                    : (symbols ? "⚠ Query failed" : "Query failed");
-            if (!summary.HasDmarcRecord) return symbols ? "✗ Missing" : "Missing";
-            if (!summary.DmarcValid) return symbols ? "⚠ Invalid" : "Invalid";
-            string policy = "Valid (" + summary.DmarcPolicy + ")";
-            return symbols ? "✓ " + policy : policy;
-        }
-
-        /// <summary>
-        /// Runs the interactive wizard that guides the user through domain
-        /// verification.
-        /// </summary>
-        /// <returns>A task that represents the asynchronous operation.</returns>
+        /// <summary>Asks the questions, runs the checks and shows or returns the results.</summary>
         protected override async Task ProcessRecordAsync() {
-            Host.UI.WriteLine("");
-            Host.UI.WriteLine("╔══════════════════════════════════════════════════════════╗");
-            Host.UI.WriteLine("║          DomainDetective Interactive Wizard             ║");
-            Host.UI.WriteLine("║       Comprehensive Domain Security Analysis Tool       ║");
-            Host.UI.WriteLine("╚══════════════════════════════════════════════════════════╝");
-            Host.UI.WriteLine("");
-            
-            Host.UI.Write("Enter domain(s) [comma separated]: ");
-            var domainInput = Host.UI.ReadLine();
-            if (string.IsNullOrWhiteSpace(domainInput)) {
-                WriteWarning("No domain provided.");
-                return;
-            }
+            string[] domains = new TextPrompt("Domains, separated by commas") { Placeholder = "example.com", Required = true }
+                .Show(cancellationToken: CancelToken)
+                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            Selection selection = AskSelection();
+            string output = new SelectPrompt<string>("What do you want back?", new[] {
+                new Choice("report", "Report") { Description = "Shown here: score, what to fix first and every check" },
+                new Choice("summary", "Summary objects") { Description = "One per domain, for the pipeline" },
+                new Choice("detailed", "Full result objects") { Description = "Everything collected, for the pipeline" },
+                new Choice("json", "JSON")
+            }).Show(cancellationToken: CancelToken);
 
-            var domains = domainInput
-                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(d => d.Trim())
-                .Where(d => d.Length > 0)
-                .ToArray();
-
-            // Enhanced check selection
-            var checkSelection = Host.UI.PromptForChoice(
-                "Check Selection",
-                "What type of analysis would you like to perform?",
-                new Collection<ChoiceDescription> {
-                    new("&Quick", "Quick analysis - Essential checks only"),
-                    new("&Full", "Full analysis - All available checks"),
-                    new("&Email", "Email security focused (SPF, DKIM, DMARC)"),
-                    new("&DNS", "DNS security focused (DNSSEC, CAA, DANE)"),
-                    new("&Custom", "Custom - Select specific checks")
-                },
-                0);
-
-            HealthCheckType[]? checks = null;
-            switch (checkSelection) {
-                case 0: // Quick
-                    checks = new[] { 
-                        HealthCheckType.SPF, HealthCheckType.DMARC, 
-                        HealthCheckType.MX, HealthCheckType.NS 
-                    };
-                    break;
-                case 1: // Full
-                    checks = null; // null means all checks
-                    break;
-                case 2: // Email
-                    checks = new[] { 
-                        HealthCheckType.SPF, HealthCheckType.DMARC, 
-                        HealthCheckType.DKIM, HealthCheckType.MX,
-                        HealthCheckType.SMTPBANNER, HealthCheckType.ARC
-                    };
-                    break;
-                case 3: // DNS
-                    checks = new[] { 
-                        HealthCheckType.DNSSEC, HealthCheckType.CAA, 
-                        HealthCheckType.DANE, HealthCheckType.NS,
-                        HealthCheckType.DELEGATION, HealthCheckType.ZONETRANSFER
-                    };
-                    break;
-                case 4: // Custom
-                    Host.UI.WriteLine("Available checks: " + string.Join(", ", Enum.GetNames(typeof(HealthCheckType))));
-                    Host.UI.Write("Enter checks (comma separated): ");
-                    var checksInput = Host.UI.ReadLine();
-                    if (!string.IsNullOrWhiteSpace(checksInput)) {
-                        var parts = checksInput
-                            .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                            .Select(p => p.Trim())
-                            .Where(p => p.Length > 0);
-                        var list = new List<HealthCheckType>();
-                        foreach (var part in parts) {
-                            if (Enum.TryParse(part, true, out HealthCheckType t)) {
-                                list.Add(t);
-                            } else {
-                                WriteWarning($"Unknown check '{part}'");
-                            }
-                        }
-                        if (list.Count > 0) {
-                            checks = list.ToArray();
-                        }
-                    }
-                    break;
-            }
-
-            // Additional options
-            var optional = GetOptionalChecksBehavior(checkSelection);
-            bool runHttp;
-            bool checkTakeover;
-            if (optional.PromptForOptionalChecks) {
-                // For Custom runs, ask about optional add-ons.
-                var httpChoice = Host.UI.PromptForChoice(
-                    "HTTP Check",
-                    "Perform plain HTTP security check?",
-                    new Collection<ChoiceDescription> { new("&Yes"), new("&No") },
-                    1);
-                runHttp = httpChoice == 0;
-
-                var takeoverChoice = Host.UI.PromptForChoice(
-                    "Subdomain Takeover",
-                    "Check for subdomain takeover vulnerabilities?",
-                    new Collection<ChoiceDescription> { new("&Yes"), new("&No") },
-                    1);
-                checkTakeover = takeoverChoice == 0;
-            } else {
-                // Presets map cleanly to their predefined checks.
-                runHttp = optional.RunHttp;
-                checkTakeover = optional.CheckTakeover;
-            }
-
-            var outputChoice = Host.UI.PromptForChoice(
-                "Output Format",
-                "How would you like the results displayed?",
-                new Collection<ChoiceDescription> { 
-                    new("&Summary", "Condensed summary view"),
-                    new("&Detailed", "Full detailed results"),
-                    new("&JSON", "JSON format for automation")
-                },
-                1);
-            var outputJson = outputChoice == 2;
-            var summaryOnly = outputChoice == 0;
-
-            Host.UI.WriteLine("");
-            Host.UI.WriteLine("Starting analysis...");
-            Host.UI.WriteLine("");
-
-            foreach (var domain in domains) {
-                Host.UI.WriteLine($"Analyzing domain: {domain}");
-                Host.UI.WriteLine(new string('-', 50));
-                
-                var hc = new DomainHealthCheck {
-                    Verbose = false,
-                    Progress = false // Disable progress for PowerShell
-                };
-                hc.ConfigureExecution();
-                
-                try {
-                    await hc.Verify(domain, checks);
-                } catch (DnsQueryFailureException ex) {
-                    WriteWarning($"Scan incomplete for {domain}: {ex.Message}");
+            var views = new List<object>();
+            var progress = new ProgressRecord(1, "Checking domains", "Starting");
+            for (int index = 0; index < domains.Length; index++) {
+                string domain = domains[index];
+                progress.StatusDescription = domain;
+                progress.PercentComplete = index * 100 / domains.Length;
+                WriteProgress(progress);
+                DomainHealthCheck health = await RunAsync(domain, selection).ConfigureAwait(false);
+                switch (output) {
+                    case "summary":
+                        WriteObject(health.BuildSummary());
+                        break;
+                    case "detailed":
+                        WriteObject(health);
+                        continue;
+                    case "json":
+                        WriteObject(health.ToJson());
+                        break;
+                    default:
+                        var errors = new List<string>();
+                        // Includes what the plain HTTP and takeover probes found, which are not among the selected checks.
+                        views.AddRange(HealthCheckReportItems.BuildItems(health, domain, null, true, errors));
+                        errors.ForEach(error => WriteWarning($"Report evidence is incomplete: {error}"));
+                        break;
                 }
-                
-                if (runHttp) {
-                    await hc.VerifyPlainHttp(domain);
-                }
-                
-                if (checkTakeover) {
-                    await hc.VerifyTakeoverCname(domain);
-                }
-                
-                if (outputJson) {
-                    WriteObject(hc.ToJson());
-                } else if (summaryOnly) {
-                    var summary = hc.BuildSummary();
-                    WriteObject(summary);
-                    
-                    // Display key summary info
-                    Host.UI.WriteLine("");
-                    Host.UI.WriteLine($"SPF: {SpfStatus(summary, symbols: true)}");
-                    Host.UI.WriteLine($"DMARC: {DmarcStatus(summary, symbols: true)}");
-                    Host.UI.WriteLine($"DKIM: {(NotAssessed(summary, HealthCheckType.DKIM) ? "⚠ Not verified" : summary.HasDkimRecord ? (summary.DkimValid ? "✓ Valid" : "⚠ Invalid") : "✗ Missing")}");
-                    Host.UI.WriteLine($"MX: {(NotAssessed(summary, HealthCheckType.MX) ? "⚠ Not verified" : summary.HasMxRecord ? "✓ Present" : "✗ Missing")}");
-                    Host.UI.WriteLine($"DNSSEC: {(summary.DnsSecValid ? "✓ Valid" : "✗ Not enabled")}");
-                    
-                    if (summary.ExpiresSoon) {
-                        Host.UI.WriteLine($"⚠ Domain expires soon: {summary.ExpiryDate}");
-                    }
-                    if (summary.Hints?.Count > 0) {
-                        Host.UI.WriteLine("");
-                        Host.UI.WriteLine("Recommendations:");
-                        foreach (var hint in summary.Hints.Take(5)) {
-                            Host.UI.WriteLine($"  • {hint}");
-                        }
-                        if (summary.Hints.Count > 5) {
-                            Host.UI.WriteLine($"  ... and {summary.Hints.Count - 5} more recommendations");
-                        }
-                    }
-                } else {
-                    // Detailed output
-                    WriteObject(hc);
-                    
-                    // Also write key findings to host
-                    var summary = hc.BuildSummary();
-                    Host.UI.WriteLine("");
-                    Host.UI.WriteLine("Quick Summary:");
-                    Host.UI.WriteLine($"  SPF: {SpfStatus(summary, symbols: false)}");
-                    Host.UI.WriteLine($"  DMARC: {DmarcStatus(summary, symbols: false)}");
-                    Host.UI.WriteLine($"  DKIM: {(NotAssessed(summary, HealthCheckType.DKIM) ? "Not verified" : summary.HasDkimRecord ? (summary.DkimValid ? "Valid" : "Invalid") : "Missing")}");
-                    Host.UI.WriteLine($"  DNSSEC: {(summary.DnsSecValid ? "Valid" : "Not enabled")}");
-                    
-                    if (summary.Hints?.Count > 0) {
-                        Host.UI.WriteLine("");
-                        Host.UI.WriteLine($"Found {summary.Hints.Count} recommendation(s). Use detailed output or generated report to see full details.");
-                    }
-                }
-                
-                Host.UI.WriteLine("");
+                health.Dispose();
             }
-            
-            Host.UI.WriteLine("Analysis complete!");
-            Host.UI.WriteLine("");
+            progress.RecordType = ProgressRecordType.Completed;
+            WriteProgress(progress);
+
+            DomainAssessmentReport report = DomainAssessmentBuilder.Build(views);
+            if (report.Domains.Count > 0) {
+                this.WriteReport(report);
+            }
+        }
+
+        private Selection AskSelection() {
+            string preset = new SelectPrompt<string>("What should be checked?", new[] {
+                new Choice("quick", "Quick") { Description = "SPF, DMARC, MX and name servers" },
+                new Choice("standard", "Standard") { Description = "The default checks, plain HTTP and subdomain takeover" },
+                new Choice("email", "Email") { Description = "Mail authentication, transport and servers" },
+                new Choice("dns", "DNS") { Description = "DNSSEC, CAA, DANE, delegation and zone transfer" },
+                new Choice("custom", "Custom") { Description = "Pick the checks" }
+            }) { Default = "standard" }.Show(cancellationToken: CancelToken);
+            if (GetPreset(preset) is { } selection) {
+                return selection;
+            }
+            HealthCheckType[] checks = new MultiSelectPrompt<HealthCheckType>("Checks", SelectableChecks(), DescribeCheck) { Minimum = 1 }
+                .Show(cancellationToken: CancelToken).ToArray();
+            return new Selection(checks,
+                new ConfirmPrompt("Also check the plain HTTP site?", false).Show(cancellationToken: CancelToken),
+                new ConfirmPrompt("Also look for subdomain takeover?", false).Show(cancellationToken: CancelToken));
+        }
+
+        private static IEnumerable<HealthCheckType> SelectableChecks() {
+            return Enum.GetValues(typeof(HealthCheckType)).Cast<HealthCheckType>().Where(DomainHealthCheck.SupportsDomainVerification);
+        }
+
+        private static string DescribeCheck(HealthCheckType check) {
+            return DomainHealthCheck.GetCheckDescription(check) is { } description ? $"{check}: {description.Summary}" : check.ToString();
+        }
+
+        /// <summary>Runs the checks. One that fails is reported, and what the others collected is kept.</summary>
+        private async Task<DomainHealthCheck> RunAsync(string domain, Selection selection) {
+            var health = new DomainHealthCheck { Verbose = false, Progress = false };
+            health.ConfigureExecution();
+            health.ExecutionOptions.IncludePlainHttp = selection.PlainHttp;
+            health.ExecutionOptions.IncludeTakeoverCname = selection.Takeover;
+            try {
+                await health.Verify(domain, selection.Checks, cancellationToken: CancelToken).ConfigureAwait(false);
+            } catch (Exception ex) when (!CancelToken.IsCancellationRequested) {
+                WriteWarning($"Scan incomplete for {domain}: {ex.Message}");
+            }
+            return health;
         }
     }
 }

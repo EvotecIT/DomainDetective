@@ -1,49 +1,41 @@
-using Spectre.Console;
-using Spectre.Console.Cli;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 
 namespace DomainDetective.CLI;
 
-internal sealed class SpfTestHostSettings : CommandSettings
+internal sealed class SpfTestHostSettings
 {
-    [CommandArgument(0, "<domain>")]
-    [Description("Domain to evaluate")] public string Domain { get; set; } = string.Empty;
+    public string Domain { get; set; } = string.Empty;
 
-    [CommandOption("--ip <IP>")]
-    [Description("IPv4/IPv6 address to test")] public string Ip { get; set; } = string.Empty;
+    public string Ip { get; set; } = string.Empty;
 
-    [CommandOption("--sender <SENDER>")]
-    [Description("Sender address for macro expansion")] public string? Sender { get; set; }
+    public string? Sender { get; set; }
 
-    [CommandOption("--helo <HELO>")]
-    [Description("HELO/EHLO domain for macro expansion")] public string? Helo { get; set; }
+    public string? Helo { get; set; }
 
-    [CommandOption("--json")]
-    [Description("Emit JSON output")] public bool Json { get; set; }
+    public bool Json { get; set; }
 }
 
-internal sealed class SpfTestHostCommand : AsyncCommand<SpfTestHostSettings>
+internal sealed class SpfTestHostCommand
 {
     [RequiresDynamicCode("Calls DomainDetective.SpfAnalysis.EvaluateHostAsync")]
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize")] 
-    public override async Task<int> ExecuteAsync(CommandContext context, SpfTestHostSettings settings, CancellationToken cancellationToken)
+    public async Task<int> ExecuteAsync(SpfTestHostSettings settings, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(settings.Domain))
         {
-            AnsiConsole.MarkupLine("[red]Domain is required[/]");
-            return 2;
+            CliOutput.Error("Domain is required");
+            return ExitCode.Usage;
         }
         if (!IPAddress.TryParse(settings.Ip, out var ip))
         {
-            AnsiConsole.MarkupLine("[red]--ip must be a valid IPv4/IPv6 address[/]");
-            return 2;
+            CliOutput.Error("--ip must be a valid IPv4/IPv6 address");
+            return ExitCode.Usage;
         }
 
         var logger = new InternalLogger(false);
         var hc = new DomainDetective.DomainHealthCheck(DnsClientX.DnsEndpoint.System, logger);
-        await hc.VerifySPF(settings.Domain);
+        await hc.VerifySPF(settings.Domain, cancellationToken);
         var sender = string.IsNullOrWhiteSpace(settings.Sender) ? $"postmaster@{settings.Domain}" : settings.Sender!;
         var helo = string.IsNullOrWhiteSpace(settings.Helo) ? $"mail.{settings.Domain}" : settings.Helo!;
         var eval = await hc.SpfAnalysis.EvaluateHostAsync(settings.Domain, ip, sender, helo, logger);
@@ -55,24 +47,22 @@ internal sealed class SpfTestHostCommand : AsyncCommand<SpfTestHostSettings>
             return 0;
         }
 
-        var table = new Table().Border(TableBorder.Rounded);
-        table.AddColumn("Field");
-        table.AddColumn("Value");
-        table.AddRow("Domain", settings.Domain);
-        table.AddRow("IP", eval.IpAddress);
-        table.AddRow("Sender", eval.Sender);
-        table.AddRow("HELO", eval.Helo);
-        table.AddRow("Verdict", eval.Verdict);
-        table.AddRow("MatchedType", eval.MatchedType ?? string.Empty);
-        table.AddRow("MatchedToken", eval.MatchedToken ?? string.Empty);
-        table.AddRow("MatchedDomain", eval.MatchedDomain ?? string.Empty);
-        table.AddRow("DNS Lookups", eval.DnsLookups.ToString());
-        table.AddRow("LookupsExceeded", eval.LookupsExceeded.ToString());
+        var result = new KeyValueList();
+        result.Value("Domain", settings.Domain);
+        result.Value("IP", eval.IpAddress);
+        result.Value("Sender", eval.Sender);
+        result.Value("HELO", eval.Helo);
+        result.Value("Verdict", eval.Verdict);
+        result.Value("Matched type", eval.MatchedType ?? string.Empty);
+        result.Value("Matched token", eval.MatchedToken ?? string.Empty);
+        result.Value("Matched domain", eval.MatchedDomain ?? string.Empty);
+        result.Value("DNS lookups", eval.DnsLookups.ToString());
+        result.Value("Lookup limit exceeded", eval.LookupsExceeded);
         if (eval.Chain != null && eval.Chain.Count > 0)
         {
-            table.AddRow("Chain", string.Join(" -> ", eval.Chain));
+            result.Value("Chain", string.Join(" -> ", eval.Chain));
         }
-        AnsiConsole.Write(table);
+        CliOutput.WriteSummary("SPF result", result);
         return 0;
     }
 }

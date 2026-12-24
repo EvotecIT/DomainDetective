@@ -1,9 +1,6 @@
 using DomainDetective.Helpers;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -16,110 +13,82 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// Settings for <see cref="CertificateInventoryPolicyDriftCommand"/>.
 /// </summary>
-internal sealed class CertificateInventoryPolicyDriftSettings : CommandSettings {
+internal sealed class CertificateInventoryPolicyDriftSettings {
     /// <summary>Certificate monitor cache directory (defaults to system temp path).</summary>
-    [Description("Certificate monitor cache directory (defaults to system temp path).")]
-    [CommandOption("--cache-dir <PATH>")]
     public string? CacheDirectory { get; set; }
 
     /// <summary>Only include snapshots captured since this UTC timestamp.</summary>
-    [Description("Only include snapshots captured since this UTC timestamp.")]
-    [CommandOption("--since-utc <UTC>")]
     public DateTime? SinceUtc { get; set; }
 
     /// <summary>Optional previous snapshot UTC selector (latest snapshot at or before timestamp).</summary>
-    [Description("Optional previous snapshot UTC selector (latest snapshot at or before timestamp).")]
-    [CommandOption("--previous-utc <UTC>")]
     public DateTime? PreviousUtc { get; set; }
 
     /// <summary>Optional zero-based selector for previous snapshot from latest to oldest (0 = latest).</summary>
-    [Description("Optional zero-based selector for previous snapshot from latest to oldest (0 = latest).")]
-    [CommandOption("--previous-index <N>")]
     public int? PreviousIndex { get; set; }
 
     /// <summary>Optional current snapshot UTC selector (latest snapshot at or before timestamp).</summary>
-    [Description("Optional current snapshot UTC selector (latest snapshot at or before timestamp).")]
-    [CommandOption("--current-utc <UTC>")]
     public DateTime? CurrentUtc { get; set; }
 
     /// <summary>Optional zero-based selector for current snapshot from latest to oldest (0 = latest).</summary>
-    [Description("Optional zero-based selector for current snapshot from latest to oldest (0 = latest).")]
-    [CommandOption("--current-index <N>")]
     public int? CurrentIndex { get; set; }
 
     /// <summary>Baseline policy profile (Strict, Balanced, Legacy).</summary>
-    [Description("Baseline policy profile (Strict, Balanced, Legacy).")]
-    [CommandOption("--baseline-profile <NAME>")]
-    [DefaultValue("Balanced")]
     public string BaselineProfile { get; set; } = "Balanced";
 
     /// <summary>Only return endpoint rows with detected policy drift.</summary>
-    [Description("Only return endpoint rows with detected policy drift.")]
-    [CommandOption("--changed-only")]
     public bool ChangedOnly { get; set; }
 
     /// <summary>Maximum endpoint rows returned.</summary>
-    [Description("Maximum endpoint rows returned.")]
-    [CommandOption("--max-endpoints <N>")]
-    [DefaultValue(300)]
     public int MaxEndpoints { get; set; } = 300;
 
     /// <summary>Output JSON instead of tables.</summary>
-    [Description("Output JSON instead of tables.")]
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
     /// <summary>Optional CSV output path for endpoint policy drift rows.</summary>
-    [Description("Optional CSV output path for endpoint policy drift rows.")]
-    [CommandOption("--csv-path <PATH>")]
     public string? CsvPath { get; set; }
 
     /// <summary>Optional NDJSON output path for endpoint policy drift rows (one JSON object per line).</summary>
-    [Description("Optional NDJSON output path for endpoint policy drift rows (one JSON object per line).")]
-    [CommandOption("--ndjson-path <PATH>")]
     public string? NdjsonPath { get; set; }
 
     /// <summary>Optional JSON file path with policy override rules.</summary>
-    [Description("Optional JSON file path with policy override rules.")]
-    [CommandOption("--policy-overrides-path <PATH>")]
     public string? PolicyOverridesPath { get; set; }
 }
 
 /// <summary>
 /// Displays endpoint-level policy drift between two persisted inventory snapshots.
 /// </summary>
-internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<CertificateInventoryPolicyDriftSettings> {
+internal sealed class CertificateInventoryPolicyDriftCommand {
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    public override Task<int> ExecuteAsync(CommandContext context, CertificateInventoryPolicyDriftSettings settings, CancellationToken cancellationToken) {
+    public Task<int> ExecuteAsync(CertificateInventoryPolicyDriftSettings settings, CancellationToken cancellationToken) {
         if (settings == null) {
             throw new ArgumentNullException(nameof(settings));
         }
 
         if (settings.MaxEndpoints < 0) {
-            AnsiConsole.MarkupLine("[red]--max-endpoints must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-endpoints must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.PreviousIndex.HasValue && settings.PreviousIndex.Value < 0) {
-            AnsiConsole.MarkupLine("[red]--previous-index must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--previous-index must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.CurrentIndex.HasValue && settings.CurrentIndex.Value < 0) {
-            AnsiConsole.MarkupLine("[red]--current-index must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--current-index must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.PreviousUtc.HasValue && settings.PreviousIndex.HasValue) {
-            AnsiConsole.MarkupLine("[red]Use either --previous-utc or --previous-index, not both.[/]");
+            CliOutput.Error("Use either --previous-utc or --previous-index, not both.");
             return Task.FromResult(1);
         }
         if (settings.CurrentUtc.HasValue && settings.CurrentIndex.HasValue) {
-            AnsiConsole.MarkupLine("[red]Use either --current-utc or --current-index, not both.[/]");
+            CliOutput.Error("Use either --current-utc or --current-index, not both.");
             return Task.FromResult(1);
         }
 
         if (!CertificateInventoryPolicyAnalyzer.TryResolveBaselineProfile(settings.BaselineProfile, out var normalizedProfile)) {
-            AnsiConsole.MarkupLine($"[red]--baseline-profile must be one of: {CertificateInventoryPolicyAnalyzer.BaselineProfileAcceptedValues}.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error($"--baseline-profile must be one of: {CertificateInventoryPolicyAnalyzer.BaselineProfileAcceptedValues}.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var cacheDirectory = CertificateInventoryCommandHelpers.ResolveCacheDirectory(settings.CacheDirectory);
@@ -128,7 +97,7 @@ internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<Cert
             try {
                 policyOverrides = CertificateInventoryPolicyOverrides.Load(settings.PolicyOverridesPath!);
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to load policy overrides:[/] {ex.Message}");
+                CliOutput.Error($"Failed to load policy overrides: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -148,16 +117,16 @@ internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<Cert
 
             if (settings.PreviousIndex.HasValue) {
                 if (!TryResolveSnapshotByIndex(snapshotIndex, settings.PreviousIndex.Value, out var selectedSnapshot)) {
-                    AnsiConsole.MarkupLine($"[red]--previous-index {settings.PreviousIndex.Value} is out of range.[/] Available snapshots: {snapshotIndex.Count}");
-                    return Task.FromResult(1);
+                    CliOutput.Error($"--previous-index {settings.PreviousIndex.Value} is out of range. Available snapshots: {snapshotIndex.Count}");
+                    return Task.FromResult(ExitCode.Usage);
                 }
                 previousCapturedAtUtc = selectedSnapshot.CapturedAtUtc;
             }
 
             if (settings.CurrentIndex.HasValue) {
                 if (!TryResolveSnapshotByIndex(snapshotIndex, settings.CurrentIndex.Value, out var selectedSnapshot)) {
-                    AnsiConsole.MarkupLine($"[red]--current-index {settings.CurrentIndex.Value} is out of range.[/] Available snapshots: {snapshotIndex.Count}");
-                    return Task.FromResult(1);
+                    CliOutput.Error($"--current-index {settings.CurrentIndex.Value} is out of range. Available snapshots: {snapshotIndex.Count}");
+                    return Task.FromResult(ExitCode.Usage);
                 }
                 currentCapturedAtUtc = selectedSnapshot.CapturedAtUtc;
             }
@@ -175,9 +144,9 @@ internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<Cert
         if (!string.IsNullOrWhiteSpace(settings.CsvPath)) {
             try {
                 WriteCsv(drift, settings.CsvPath!);
-                AnsiConsole.MarkupLine($"[grey]CSV written:[/] {settings.CsvPath}");
+                CliOutput.Note($"CSV written: {settings.CsvPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write CSV:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write CSV: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -185,9 +154,9 @@ internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<Cert
         if (!string.IsNullOrWhiteSpace(settings.NdjsonPath)) {
             try {
                 WriteNdjson(drift, settings.NdjsonPath!);
-                AnsiConsole.MarkupLine($"[grey]NDJSON written:[/] {settings.NdjsonPath}");
+                CliOutput.Note($"NDJSON written: {settings.NdjsonPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write NDJSON:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write NDJSON: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -198,35 +167,33 @@ internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<Cert
         }
 
         if (drift.SnapshotCount == 0) {
-            AnsiConsole.MarkupLine($"[yellow]No inventory snapshots found in:[/] {cacheDirectory}");
+            CliOutput.Warning($"No inventory snapshots found in: {cacheDirectory}");
             return Task.FromResult(0);
         }
 
-        var summary = new Table().Border(TableBorder.Rounded);
-        summary.AddColumn("Metric");
-        summary.AddColumn("Value");
-        summary.AddRow("Baseline Profile", drift.BaselineProfile);
-        summary.AddRow("Snapshots", drift.SnapshotCount.ToString());
-        summary.AddRow("Requested Previous Snapshot", drift.RequestedPreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("Requested Current Snapshot", drift.RequestedCurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("Previous Snapshot", drift.PreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("Current Snapshot", drift.CurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("Previous Endpoints", drift.PreviousEndpointCount.ToString());
-        summary.AddRow("Current Endpoints", drift.CurrentEndpointCount.ToString());
-        summary.AddRow("Union Endpoints", drift.EndpointCount.ToString());
-        summary.AddRow("Previous Violation Endpoints", drift.PreviousViolationEndpointCount.ToString());
-        summary.AddRow("Current Violation Endpoints", drift.CurrentViolationEndpointCount.ToString());
-        summary.AddRow("Added Violation Endpoints", drift.AddedViolationEndpointCount.ToString());
-        summary.AddRow("Resolved Violation Endpoints", drift.ResolvedViolationEndpointCount.ToString());
-        summary.AddRow("Increased Violation Endpoints", drift.IncreasedViolationEndpointCount.ToString());
-        summary.AddRow("Decreased Violation Endpoints", drift.DecreasedViolationEndpointCount.ToString());
-        summary.AddRow("Unchanged Violation Endpoints", drift.UnchangedViolationEndpointCount.ToString());
-        summary.AddRow("Endpoints with Any Policy Change", drift.EndpointsWithAnyPolicyChange.ToString());
-        summary.AddRow("Endpoints Matching Filters", drift.EndpointsMatchingFilters.ToString());
-        summary.AddRow("Excluded by ChangedOnly", drift.EndpointsExcludedByChangedOnly.ToString());
-        summary.AddRow("Returned Endpoints", drift.Endpoints.Count.ToString());
-        summary.AddRow("Truncated Endpoints", drift.EndpointsTruncatedByMaxEndpoints.ToString());
-        AnsiConsole.Write(summary);
+        var summary = new KeyValueList();
+        summary.Value("Baseline Profile", drift.BaselineProfile);
+        summary.Value("Snapshots", drift.SnapshotCount.ToString());
+        summary.Value("Requested Previous Snapshot", drift.RequestedPreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("Requested Current Snapshot", drift.RequestedCurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("Previous Snapshot", drift.PreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("Current Snapshot", drift.CurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("Previous Endpoints", drift.PreviousEndpointCount.ToString());
+        summary.Value("Current Endpoints", drift.CurrentEndpointCount.ToString());
+        summary.Value("Union Endpoints", drift.EndpointCount.ToString());
+        summary.Value("Previous Violation Endpoints", drift.PreviousViolationEndpointCount.ToString());
+        summary.Value("Current Violation Endpoints", drift.CurrentViolationEndpointCount.ToString());
+        summary.Value("Added Violation Endpoints", drift.AddedViolationEndpointCount.ToString());
+        summary.Value("Resolved Violation Endpoints", drift.ResolvedViolationEndpointCount.ToString());
+        summary.Value("Increased Violation Endpoints", drift.IncreasedViolationEndpointCount.ToString());
+        summary.Value("Decreased Violation Endpoints", drift.DecreasedViolationEndpointCount.ToString());
+        summary.Value("Unchanged Violation Endpoints", drift.UnchangedViolationEndpointCount.ToString());
+        summary.Value("Endpoints with Any Policy Change", drift.EndpointsWithAnyPolicyChange.ToString());
+        summary.Value("Endpoints Matching Filters", drift.EndpointsMatchingFilters.ToString());
+        summary.Value("Excluded by ChangedOnly", drift.EndpointsExcludedByChangedOnly.ToString());
+        summary.Value("Returned Endpoints", drift.Endpoints.Count.ToString());
+        summary.Value("Truncated Endpoints", drift.EndpointsTruncatedByMaxEndpoints.ToString());
+        CliOutput.WriteSummary("Certificate policy drift", summary);
 
         if (drift.Warnings.Count > 0) {
             foreach (var warning in drift.Warnings) {
@@ -234,73 +201,73 @@ internal sealed class CertificateInventoryPolicyDriftCommand : AsyncCommand<Cert
                     continue;
                 }
 
-                AnsiConsole.MarkupLine($"[yellow]Warning:[/] {Markup.Escape(warning)}");
+                CliOutput.Warning($"Warning: {warning}");
             }
         }
 
         if (drift.NewViolationCodeCounts.Count > 0) {
-            var addedCodes = new Table().Border(TableBorder.Rounded);
-            addedCodes.Title = new TableTitle("New Violation Codes");
-            addedCodes.AddColumn("Code");
-            addedCodes.AddColumn("Count");
+            var addedCodes = new Table();
+            addedCodes.Title = "New Violation Codes";
+            addedCodes.Column("Code");
+            addedCodes.Column("Count");
             foreach (var code in drift.NewViolationCodeCounts
                          .OrderByDescending(x => x.Value)
                          .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
                          .Take(20)) {
-                addedCodes.AddRow(code.Key, code.Value.ToString());
+                addedCodes.PlainRow(code.Key, code.Value.ToString());
             }
-            AnsiConsole.Write(addedCodes);
+            Terminal.Write(addedCodes);
         }
 
         if (drift.ResolvedViolationCodeCounts.Count > 0) {
-            var resolvedCodes = new Table().Border(TableBorder.Rounded);
-            resolvedCodes.Title = new TableTitle("Resolved Violation Codes");
-            resolvedCodes.AddColumn("Code");
-            resolvedCodes.AddColumn("Count");
+            var resolvedCodes = new Table();
+            resolvedCodes.Title = "Resolved Violation Codes";
+            resolvedCodes.Column("Code");
+            resolvedCodes.Column("Count");
             foreach (var code in drift.ResolvedViolationCodeCounts
                          .OrderByDescending(x => x.Value)
                          .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
                          .Take(20)) {
-                resolvedCodes.AddRow(code.Key, code.Value.ToString());
+                resolvedCodes.PlainRow(code.Key, code.Value.ToString());
             }
-            AnsiConsole.Write(resolvedCodes);
+            Terminal.Write(resolvedCodes);
         }
 
         if (drift.Endpoints.Count == 0) {
-            AnsiConsole.MarkupLine("[yellow]No endpoint policy drift rows to display.[/]");
+            CliOutput.Warning("No endpoint policy drift rows to display.");
             return Task.FromResult(0);
         }
 
         if (drift.Truncated) {
-            AnsiConsole.MarkupLine($"[yellow]Endpoint rows truncated by --max-endpoints:[/] {drift.EndpointsTruncatedByMaxEndpoints}");
+            CliOutput.Warning($"Endpoint rows truncated by --max-endpoints: {drift.EndpointsTruncatedByMaxEndpoints}");
         }
 
-        var rows = new Table().Border(TableBorder.Rounded);
-        rows.Title = new TableTitle("Certificate Policy Drift");
-        rows.AddColumn("Host");
-        rows.AddColumn("Port");
-        rows.AddColumn("Status");
-        rows.AddColumn("Prev Viol");
-        rows.AddColumn("Cur Viol");
-        rows.AddColumn("Prev Sev");
-        rows.AddColumn("Cur Sev");
-        rows.AddColumn("New Codes");
-        rows.AddColumn("Resolved Codes");
-        rows.AddColumn("Changes");
+        var rows = new Table();
+        rows.Title = "Certificate Policy Drift";
+        rows.Column("Host");
+        rows.Column("Port");
+        rows.Column("Status");
+        rows.Column("Prev Viol");
+        rows.Column("Cur Viol");
+        rows.Column("Prev Sev");
+        rows.Column("Cur Sev");
+        rows.Column("New Codes");
+        rows.Column("Resolved Codes");
+        rows.Column("Changes");
         foreach (var endpoint in drift.Endpoints) {
-            rows.AddRow(
-                Markup.Escape(endpoint.Host),
+            rows.PlainRow(
+                endpoint.Host,
                 endpoint.Port.ToString(),
-                Markup.Escape(endpoint.Status),
+                endpoint.Status,
                 endpoint.PreviousViolationCount.ToString(),
                 endpoint.CurrentViolationCount.ToString(),
-                Markup.Escape(endpoint.PreviousMaxViolationSeverity),
-                Markup.Escape(endpoint.CurrentMaxViolationSeverity),
-                Markup.Escape(endpoint.NewViolationCodes.Count == 0 ? "-" : string.Join(",", endpoint.NewViolationCodes)),
-                Markup.Escape(endpoint.ResolvedViolationCodes.Count == 0 ? "-" : string.Join(",", endpoint.ResolvedViolationCodes)),
-                Markup.Escape(endpoint.ChangeKinds.Count == 0 ? "-" : string.Join(",", endpoint.ChangeKinds)));
+                endpoint.PreviousMaxViolationSeverity,
+                endpoint.CurrentMaxViolationSeverity,
+                (endpoint.NewViolationCodes.Count == 0 ? "-" : string.Join(",", endpoint.NewViolationCodes)),
+                (endpoint.ResolvedViolationCodes.Count == 0 ? "-" : string.Join(",", endpoint.ResolvedViolationCodes)),
+                (endpoint.ChangeKinds.Count == 0 ? "-" : string.Join(",", endpoint.ChangeKinds)));
         }
-        AnsiConsole.Write(rows);
+        Terminal.Write(rows);
 
         return Task.FromResult(0);
     }

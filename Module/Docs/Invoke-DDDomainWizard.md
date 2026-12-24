@@ -6,7 +6,7 @@ schema: 2.0.0
 ---
 # Invoke-DDDomainWizard
 ## SYNOPSIS
-Starts an interactive wizard to run domain checks.
+Asks what to check and shows the result.
 
 ## SYNTAX
 ### __AllParameterSets
@@ -15,7 +15,7 @@ Invoke-DDDomainWizard [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-Part of the DomainDetective project.
+Asks for the domains, the checks and what to return. The report is the same one Show-DDSecurityReport draws.
 
 ## EXAMPLES
 
@@ -37,6 +37,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## OUTPUTS
 
 - `DomainDetective.DomainSummary`
+- `DomainDetective.DomainHealthCheck`
 - `System.String`
 
 ## RELATED LINKS

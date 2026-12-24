@@ -1,9 +1,6 @@
 using DomainDetective.Helpers;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -16,55 +13,33 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// Settings for <see cref="CertificateInventorySnapshotsCommand"/>.
 /// </summary>
-internal sealed class CertificateInventorySnapshotsSettings : CommandSettings {
+internal sealed class CertificateInventorySnapshotsSettings {
     /// <summary>Certificate monitor cache directory (defaults to system temp path).</summary>
-    [Description("Certificate monitor cache directory (defaults to system temp path).")]
-    [CommandOption("--cache-dir <PATH>")]
     public string? CacheDirectory { get; set; }
 
     /// <summary>Only include snapshots captured since this UTC timestamp.</summary>
-    [Description("Only include snapshots captured since this UTC timestamp.")]
-    [CommandOption("--since-utc <UTC>")]
     public DateTime? SinceUtc { get; set; }
 
     /// <summary>Only include snapshots captured up to this UTC timestamp.</summary>
-    [Description("Only include snapshots captured up to this UTC timestamp.")]
-    [CommandOption("--until-utc <UTC>")]
     public DateTime? UntilUtc { get; set; }
 
     /// <summary>Maximum snapshot rows returned.</summary>
-    [Description("Maximum snapshot rows returned.")]
-    [CommandOption("--max-snapshots <N>")]
-    [DefaultValue(200)]
     public int MaxSnapshots { get; set; } = 200;
 
     /// <summary>Output JSON instead of tables.</summary>
-    [Description("Output JSON instead of tables.")]
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
     /// <summary>Optional CSV output path for snapshot catalog rows.</summary>
-    [Description("Optional CSV output path for snapshot catalog rows.")]
-    [CommandOption("--csv-path <PATH>")]
     public string? CsvPath { get; set; }
 
     /// <summary>Optional NDJSON output path for snapshot catalog rows (one JSON object per line).</summary>
-    [Description("Optional NDJSON output path for snapshot catalog rows (one JSON object per line).")]
-    [CommandOption("--ndjson-path <PATH>")]
     public string? NdjsonPath { get; set; }
 }
 
 /// <summary>
 /// Lists persisted certificate inventory snapshots with high-level metrics.
 /// </summary>
-internal sealed class CertificateInventorySnapshotsCommand : AsyncCommand<CertificateInventorySnapshotsSettings> {
-    /// <summary>Runs the command implementation from tests without going through the Spectre command app.</summary>
-    [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    internal Task<int> ExecuteForTestingAsync(CommandContext context, CertificateInventorySnapshotsSettings settings, CancellationToken cancellationToken = default) {
-        return ExecuteAsync(context, settings, cancellationToken);
-    }
-
+internal sealed class CertificateInventorySnapshotsCommand {
     private sealed class SnapshotCatalogResult {
         public DateTimeOffset? SinceUtc { get; set; }
         public DateTimeOffset? UntilUtc { get; set; }
@@ -92,21 +67,21 @@ internal sealed class CertificateInventorySnapshotsCommand : AsyncCommand<Certif
 
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    public override Task<int> ExecuteAsync(CommandContext context, CertificateInventorySnapshotsSettings settings, CancellationToken cancellationToken) {
+    public Task<int> ExecuteAsync(CertificateInventorySnapshotsSettings settings, CancellationToken cancellationToken) {
         if (settings == null) {
             throw new ArgumentNullException(nameof(settings));
         }
 
         if (settings.MaxSnapshots < 0) {
-            AnsiConsole.MarkupLine("[red]--max-snapshots must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-snapshots must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var sinceUtc = CertificateInventoryCommandHelpers.ToUtc(settings.SinceUtc);
         var untilUtc = CertificateInventoryCommandHelpers.ToUtc(settings.UntilUtc);
         if (sinceUtc.HasValue && untilUtc.HasValue && sinceUtc.Value > untilUtc.Value) {
-            AnsiConsole.MarkupLine("[red]--since-utc must be less than or equal to --until-utc.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--since-utc must be less than or equal to --until-utc.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var cacheDirectory = CertificateInventoryCommandHelpers.ResolveCacheDirectory(settings.CacheDirectory);
@@ -138,9 +113,9 @@ internal sealed class CertificateInventorySnapshotsCommand : AsyncCommand<Certif
         if (!string.IsNullOrWhiteSpace(settings.CsvPath)) {
             try {
                 WriteCsv(result, settings.CsvPath!);
-                AnsiConsole.MarkupLine($"[grey]CSV written:[/] {settings.CsvPath}");
+                CliOutput.Note($"CSV written: {settings.CsvPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write CSV:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write CSV: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -148,9 +123,9 @@ internal sealed class CertificateInventorySnapshotsCommand : AsyncCommand<Certif
         if (!string.IsNullOrWhiteSpace(settings.NdjsonPath)) {
             try {
                 WriteNdjson(result, settings.NdjsonPath!);
-                AnsiConsole.MarkupLine($"[grey]NDJSON written:[/] {settings.NdjsonPath}");
+                CliOutput.Note($"NDJSON written: {settings.NdjsonPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write NDJSON:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write NDJSON: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -161,40 +136,38 @@ internal sealed class CertificateInventorySnapshotsCommand : AsyncCommand<Certif
         }
 
         if (rows.Count == 0) {
-            AnsiConsole.MarkupLine($"[yellow]No inventory snapshots found in:[/] {cacheDirectory}");
+            CliOutput.Warning($"No inventory snapshots found in: {cacheDirectory}");
             return Task.FromResult(0);
         }
 
-        var summary = new Table().Border(TableBorder.Rounded);
-        summary.AddColumn("Metric");
-        summary.AddColumn("Value");
-        summary.AddRow("Loaded Snapshots", result.LoadedSnapshotCount.ToString());
-        summary.AddRow("Returned Snapshots", result.ReturnedSnapshotCount.ToString());
+        var summary = new KeyValueList();
+        summary.Value("Loaded Snapshots", result.LoadedSnapshotCount.ToString());
+        summary.Value("Returned Snapshots", result.ReturnedSnapshotCount.ToString());
         if (result.ExcludedByUntilCount > 0) {
-            summary.AddRow("Excluded by UntilUtc", result.ExcludedByUntilCount.ToString());
+            summary.Value("Excluded by UntilUtc", result.ExcludedByUntilCount.ToString());
         }
-        summary.AddRow("SinceUtc", sinceUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("UntilUtc", untilUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        AnsiConsole.Write(summary);
+        summary.Value("SinceUtc", sinceUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("UntilUtc", untilUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        CliOutput.WriteSummary("Certificate snapshots", summary);
 
-        var rowsTable = new Table().Border(TableBorder.Rounded);
-        rowsTable.Title = new TableTitle("Certificate Inventory Snapshots");
-        rowsTable.AddColumn("Captured (UTC)");
-        rowsTable.AddColumn("Port");
-        rowsTable.AddColumn("Entries");
-        rowsTable.AddColumn("Unique Endpoints");
-        rowsTable.AddColumn("Valid");
-        rowsTable.AddColumn("Expired");
-        rowsTable.AddColumn("No ServerAuth");
-        rowsTable.AddColumn("ClientAuth");
-        rowsTable.AddColumn("Incomplete Chains");
-        rowsTable.AddColumn("CT Template Errors");
-        rowsTable.AddColumn("CT Diag");
-        rowsTable.AddColumn("CT Failed");
-        rowsTable.AddColumn("CT CircuitOpen");
+        var rowsTable = new Table();
+        rowsTable.Title = "Certificate Inventory Snapshots";
+        rowsTable.Column("Captured (UTC)");
+        rowsTable.Column("Port");
+        rowsTable.Column("Entries");
+        rowsTable.Column("Unique Endpoints");
+        rowsTable.Column("Valid");
+        rowsTable.Column("Expired");
+        rowsTable.Column("No ServerAuth");
+        rowsTable.Column("ClientAuth");
+        rowsTable.Column("Incomplete Chains");
+        rowsTable.Column("CT Template Errors");
+        rowsTable.Column("CT Diag");
+        rowsTable.Column("CT Failed");
+        rowsTable.Column("CT CircuitOpen");
 
         foreach (var row in rows) {
-            rowsTable.AddRow(
+            rowsTable.PlainRow(
                 row.CapturedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"),
                 row.Port.ToString(),
                 row.EntryCount.ToString(),
@@ -210,7 +183,7 @@ internal sealed class CertificateInventorySnapshotsCommand : AsyncCommand<Certif
                 row.NativeCtCircuitOpenCount.ToString());
         }
 
-        AnsiConsole.Write(rowsTable);
+        Terminal.Write(rowsTable);
         return Task.FromResult(0);
     }
 

@@ -1,8 +1,5 @@
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -10,25 +7,16 @@ using System.Text.Json;
 
 namespace DomainDetective.CLI.Commands;
 
-internal sealed class RunsListCommand : AsyncCommand<RunsListCommand.Settings>
+internal sealed class RunsListCommand
 {
-    public sealed class Settings : CommandSettings
+    public sealed class Settings
     {
-        [Description("Artifacts root directory (defaults to ./artifacts)")]
-        [CommandOption("--artifacts-dir <PATH>")]
         public string? ArtifactsDir { get; set; }
 
-        [Description("Subject filter (domain/URL)")]
-        [CommandOption("--subject <SUBJECT>")]
         public string? Subject { get; set; }
 
-        [Description("Maximum runs to list")]
-        [CommandOption("-n|--count <N>")]
-        [DefaultValue(10)]
         public int Count { get; set; } = 10;
 
-        [Description("Output JSON instead of a table")]
-        [CommandOption("--json")]
         public bool Json { get; set; }
     }
 
@@ -58,7 +46,7 @@ internal sealed class RunsListCommand : AsyncCommand<RunsListCommand.Settings>
 
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Deserialize")] 
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Deserialize")] 
-    public override Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
+    public Task<int> ExecuteAsync(Settings settings, CancellationToken cancellationToken)
     {
         var root = !string.IsNullOrWhiteSpace(settings.ArtifactsDir)
             ? settings.ArtifactsDir!
@@ -66,7 +54,10 @@ internal sealed class RunsListCommand : AsyncCommand<RunsListCommand.Settings>
 
         if (!Directory.Exists(root))
         {
-            AnsiConsole.MarkupLine($"[yellow]No artifacts directory found:[/] {root}");
+            CliOutput.Warning($"No artifacts directory found: {root}");
+            if (settings.Json) {
+                Console.WriteLine("[]");
+            }
             return Task.FromResult(0);
         }
 
@@ -93,7 +84,7 @@ internal sealed class RunsListCommand : AsyncCommand<RunsListCommand.Settings>
         }
         catch (Exception ex)
         {
-            AnsiConsole.MarkupLine($"[red]Failed to read artifacts:[/] {ex.Message}");
+            CliOutput.Error($"Failed to read artifacts: {ex.Message}");
             return Task.FromResult(1);
         }
 
@@ -113,16 +104,16 @@ internal sealed class RunsListCommand : AsyncCommand<RunsListCommand.Settings>
 
         if (sorted.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No runs found.[/]");
+            CliOutput.Warning("No runs found.");
             return Task.FromResult(0);
         }
 
-        var table = new Table().Border(TableBorder.Rounded);
-        table.AddColumn("Generated");
-        table.AddColumn("Subject");
-        table.AddColumn("Kind");
-        table.AddColumn("Dir");
-        table.AddColumn("Info/Warn/Error");
+        var table = new Table();
+        table.Column("Generated");
+        table.Column("Subject");
+        table.Column("Kind");
+        table.Column("Dir");
+        table.Column("Info/Warn/Error");
         foreach (var r in sorted)
         {
             var meta = r.meta!;
@@ -130,9 +121,9 @@ internal sealed class RunsListCommand : AsyncCommand<RunsListCommand.Settings>
             var counts = r.counts != null
                 ? $"{r.counts.AssessmentInfoCount}/{r.counts.AssessmentWarningCount}/{r.counts.AssessmentErrorCount}"
                 : "-";
-            table.AddRow(ts, meta.Subject ?? "-", meta.SubjectKind ?? "-", r.dir ?? "-", counts);
+            table.PlainRow(ts, meta.Subject ?? "-", meta.SubjectKind ?? "-", r.dir ?? "-", counts);
         }
-        AnsiConsole.Write(table);
+        Terminal.Write(table);
         return Task.FromResult(0);
     }
 

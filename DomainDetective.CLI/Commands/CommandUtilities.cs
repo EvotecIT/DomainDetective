@@ -1,7 +1,6 @@
 using DomainDetective;
 using DnsClientX;
 using PortScanProfile = DomainDetective.PortScanProfileDefinition.PortScanProfile;
-using Spectre.Console;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -41,7 +40,7 @@ internal static partial class CommandUtilities {
 
             foreach (var token in rawCheck.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (Enum.TryParse<HealthCheckType>(token, true, out var type))
+                if (Enum.TryParse<HealthCheckType>(token, true, out var type) && Enum.IsDefined(type))
                 {
                     selected.Add(type);
                 }
@@ -66,35 +65,17 @@ internal static partial class CommandUtilities {
             .ToArray();
     }
 
-    internal static DnsEndpoint[]? ParseDnsEndpoints(string[]? raw, out List<string> invalid)
-    {
-        invalid = new List<string>();
-        if (raw == null || raw.Length == 0)
-        {
-            return null;
-        }
-
+    /// <summary>Reads <c>--dns-endpoints</c> values, repeated or separated by commas.</summary>
+    /// <exception cref="CliUsageException">A value is not a known endpoint.</exception>
+    internal static DnsEndpoint[]? ParseDnsEndpoints(string[]? raw) {
         var endpoints = new List<DnsEndpoint>();
-        foreach (var part in raw)
-        {
-            if (string.IsNullOrWhiteSpace(part))
-            {
-                continue;
+        foreach (string token in (raw ?? Array.Empty<string>()).SelectMany(static part =>
+            (part ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))) {
+            if (!Enum.TryParse(token, true, out DnsEndpoint endpoint) || !Enum.IsDefined(endpoint)) {
+                throw new CliUsageException($"Unknown DNS endpoint '{token}'. Use: {string.Join(", ", Enum.GetNames<DnsEndpoint>())}.");
             }
-
-            foreach (var token in part.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (Enum.TryParse<DnsEndpoint>(token, true, out var ep))
-                {
-                    endpoints.Add(ep);
-                }
-                else
-                {
-                    invalid.Add(token);
-                }
-            }
+            endpoints.Add(endpoint);
         }
-
         return endpoints.Count == 0 ? null : endpoints.Distinct().ToArray();
     }
 
@@ -112,8 +93,7 @@ internal static partial class CommandUtilities {
         }
 
         if (string.IsNullOrWhiteSpace(headerText)) {
-            AnsiConsole.MarkupLine("[red]No header text provided.[/]");
-            return;
+            throw new CliUsageException("Give the message headers with --file or --header.");
         }
 
         var hc = new DomainHealthCheck();
@@ -159,46 +139,14 @@ internal static partial class CommandUtilities {
         }
     }
 
-    internal static async Task<int> RunWizard(CancellationToken cancellationToken) {
-        AnsiConsole.MarkupLine("[green]DomainDetective CLI Wizard[/]");
-        var domainInput = AnsiConsole.Prompt(new TextPrompt<string>("Enter domain(s) [comma separated]:")
-            .Validate(input => string.IsNullOrWhiteSpace(input)
-                ? ValidationResult.Error("[red]Domain is required[/]")
-                : ValidationResult.Success()));
-        var domains = domainInput.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        var checkPrompt = new MultiSelectionPrompt<string>()
-            .Title("Select checks to run")
-            .NotRequired()
-            .InstructionsText("[grey](Press [blue]space[/] to toggle, [green]enter[/] to accept)[/]")
-            .AddChoices(DomainCheckNames);
-
-        var selected = AnsiConsole.Prompt(checkPrompt);
-        var checks = selected.Count > 0
-            ? selected.Select(c => Enum.TryParse<HealthCheckType>(c, true, out var val) ? val : (HealthCheckType?)null)
-                .Where(v => v.HasValue)
-                .Select(v => v!.Value)
-                .ToArray()
-            : null;
-
-        var outputJson = AnsiConsole.Confirm("Output JSON?");
-        var summaryOnly = !outputJson && AnsiConsole.Confirm("Show condensed summary?");
-        var checkHttp = AnsiConsole.Confirm("Perform plain HTTP check?");
-        var subPolicy = AnsiConsole.Confirm("Evaluate subdomain policy?");
-
-        var autodiscoverEndpoints = AnsiConsole.Confirm("Show Autodiscover HTTP endpoints?");
-
-        var checkTakeover = AnsiConsole.Confirm("Check for takeover CNAMEs?");
-        return await RunChecks(domains, checks, checkHttp, false, checkTakeover, autodiscoverEndpoints, outputJson, summaryOnly, subPolicy, false, null, true, false, null, cancellationToken: cancellationToken);
-    }
-
-	internal static async Task<int> RunChecks(string[] domains, HealthCheckType[]? checks, bool checkHttp, bool checkWeb, bool checkTakeover, bool autodiscoverEndpoints, bool outputJson, bool summaryOnly, bool subdomainPolicy, bool unicodeOutput, int[]? danePorts, bool showProgress, bool skipRevocation, PortScanProfile[]? portScanProfiles, DnsEndpoint dnsEndpoint = DnsEndpoint.System, DnsEndpoint[]? dnsEndpoints = null, MultiResolverStrategy multiResolverStrategy = MultiResolverStrategy.FirstSuccess, int? multiResolverMaxParallelism = null, int? subdomainsMaxResolutionChecks = null, int? subdomainsResolutionConcurrency = null, int? subdomainsResolutionMinIntervalMs = null, CancellationToken cancellationToken = default) {
-            bool renderProgress = showProgress && !outputJson;
+    internal static async Task<int> RunChecks(string[] domains, HealthCheckType[]? checks, bool checkHttp, bool checkWeb, bool checkTakeover, bool autodiscoverEndpoints, bool outputJson, bool summaryOnly, bool subdomainPolicy, bool unicodeOutput, int[]? danePorts, bool showProgress, bool skipRevocation, PortScanProfile[]? portScanProfiles, DnsEndpoint dnsEndpoint = DnsEndpoint.System, DnsEndpoint[]? dnsEndpoints = null, MultiResolverStrategy multiResolverStrategy = MultiResolverStrategy.FirstSuccess, int? multiResolverMaxParallelism = null, int? subdomainsMaxResolutionChecks = null, int? subdomainsResolutionConcurrency = null, int? subdomainsResolutionMinIntervalMs = null, bool details = false, CancellationToken cancellationToken = default) {
+            Action<string, LogEventArgs>? progress = null;
             var activePlan = (checks == null || checks.Length == 0 ? DomainHealthCheck.DefaultChecks : checks)
                 .Concat(checkWeb ? new[] { HealthCheckType.WEBSITE } : Array.Empty<HealthCheckType>()).Distinct().ToArray();
             DomainHealthCheck CreateHealthCheck(string domain) {
-	            var logger = new InternalLogger { IsProgress = renderProgress };
-	            var hc = new DomainHealthCheck(dnsEndpoint, logger) { Verbose = false, UseSubdomainPolicy = subdomainPolicy, UnicodeOutput = unicodeOutput, Progress = renderProgress };
+                var logger = new InternalLogger();
+                logger.OnProgressMessage += (_, e) => progress?.Invoke(domain, e);
+	            var hc = new DomainHealthCheck(dnsEndpoint, logger) { Verbose = false, UseSubdomainPolicy = subdomainPolicy, UnicodeOutput = unicodeOutput, Progress = false };
                 if (dnsEndpoints != null && dnsEndpoints.Length > 0)
                 {
                     hc.DnsEndpoints.Clear();
@@ -222,10 +170,22 @@ internal static partial class CommandUtilities {
 	
                 return hc;
             }
-            var runs = await RunDomainBatchAsync(domains, activePlan, danePorts, portScanProfiles,
-                CreateHealthCheck, renderProgress, checkHttp, checkTakeover, cancellationToken);
+            Task<IReadOnlyList<DomainHealthCheckRun>> RunAsync() => RunDomainBatchAsync(domains, activePlan, danePorts, portScanProfiles,
+                CreateHealthCheck, checkHttp, checkTakeover, cancellationToken);
+            string title = domains.Length == 1 ? $"Checking {domains[0]}" : $"Checking {domains.Length} domains";
+            var runs = !showProgress || outputJson
+                ? await RunAsync()
+                : await CliOutput.RunWithStatusAsync(title, status => {
+                    progress = (domain, e) => {
+                        if (e.ProgressActivity == "HealthCheck") {
+                            string subject = domains.Length == 1 ? title : $"{title}: {domain}";
+                            status.Update(Markup.Escape($"{subject}, {e.ProgressCurrentSteps} of {e.ProgressTotalSteps} checks done"));
+                        }
+                    };
+                    return RunAsync();
+                });
             try {
-                return WriteBatchResults(runs, activePlan, checkHttp, checkWeb, checkTakeover, autodiscoverEndpoints, outputJson, summaryOnly, unicodeOutput);
+                return WriteBatchResults(runs, activePlan, checkHttp, checkWeb, checkTakeover, autodiscoverEndpoints, outputJson, summaryOnly, unicodeOutput, details);
             } finally {
                 foreach (var run in runs) { run.HealthCheck?.Dispose(); }
             }

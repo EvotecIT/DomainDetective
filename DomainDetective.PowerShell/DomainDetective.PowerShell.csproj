@@ -26,6 +26,7 @@
         <ProjectReference Include="..\DomainDetective.Reports.Html\DomainDetective.Reports.Html.csproj" />
         <ProjectReference Include="..\DomainDetective.Reports.Office\DomainDetective.Reports.Office.csproj" />
         <ProjectReference Include="..\DomainDetective.Reports.Markdown\DomainDetective.Reports.Markdown.csproj" />
+        <ProjectReference Include="..\DomainDetective.Reports.Console\DomainDetective.Reports.Console.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -50,7 +51,7 @@
     <ItemGroup>
       <PackageReference Include="AngleSharp" Version="1.11.1" />
         <PackageReference Include="PowerShellStandard.Library" Version="5.1.1" PrivateAssets="all" />
-        <PackageReference Include="Spectre.Console" Version="0.57.2" />
+        <PackageReference Include="ConsoleMonster" Version="3.2.2" />
     </ItemGroup>
 
 </Project>

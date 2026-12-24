@@ -1,7 +1,4 @@
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -9,20 +6,14 @@ using System.Text.Json;
 
 namespace DomainDetective.CLI.Commands;
 
-internal sealed class RunsOpenCommand : AsyncCommand<RunsOpenCommand.Settings>
+internal sealed class RunsOpenCommand
 {
-    public sealed class Settings : CommandSettings
+    public sealed class Settings
     {
-        [Description("Artifacts root directory (defaults to ./artifacts)")]
-        [CommandOption("--artifacts-dir <PATH>")]
         public string? ArtifactsDir { get; set; }
 
-        [Description("Subject (domain/URL) to open last run for")]
-        [CommandOption("--subject <SUBJECT>")]
         public string? Subject { get; set; }
 
-        [Description("Run directory to open (overrides subject lookup)")]
-        [CommandOption("--dir <PATH>")]
         public string? RunDirectory { get; set; }
     }
 
@@ -39,7 +30,7 @@ internal sealed class RunsOpenCommand : AsyncCommand<RunsOpenCommand.Settings>
 
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Deserialize")] 
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Deserialize")] 
-    public override Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
+    public Task<int> ExecuteAsync(Settings settings, CancellationToken cancellationToken)
     {
         string? targetDir = settings.RunDirectory;
         if (string.IsNullOrWhiteSpace(targetDir))
@@ -49,7 +40,7 @@ internal sealed class RunsOpenCommand : AsyncCommand<RunsOpenCommand.Settings>
                 : Path.Combine(Directory.GetCurrentDirectory(), "artifacts");
             if (!Directory.Exists(root))
             {
-                AnsiConsole.MarkupLine($"[yellow]No artifacts directory found:[/] {root}");
+                CliOutput.Warning($"No artifacts directory found: {root}");
                 return Task.FromResult(1);
             }
 
@@ -73,7 +64,7 @@ internal sealed class RunsOpenCommand : AsyncCommand<RunsOpenCommand.Settings>
 
         if (string.IsNullOrWhiteSpace(targetDir) || !Directory.Exists(targetDir))
         {
-            AnsiConsole.MarkupLine("[red]No run directory found to open.[/]");
+            CliOutput.Error("No run directory found to open.");
             return Task.FromResult(1);
         }
 
@@ -84,12 +75,12 @@ internal sealed class RunsOpenCommand : AsyncCommand<RunsOpenCommand.Settings>
         try
         {
             OpenWithShell(toOpen);
-            AnsiConsole.MarkupLine($"[green]Opened:[/] {toOpen}");
+            CliOutput.Success($"Opened: {toOpen}");
             return Task.FromResult(0);
         }
         catch (Exception ex)
         {
-            AnsiConsole.MarkupLine($"[red]Failed to open:[/] {ex.Message}");
+            CliOutput.Error($"Failed to open: {ex.Message}");
             return Task.FromResult(1);
         }
     }

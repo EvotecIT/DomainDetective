@@ -1,30 +1,30 @@
 namespace DomainDetective.CLI;
 
 using DomainDetective;
-using Spectre.Console.Cli;
 using System.Threading;
 using System.Threading.Tasks;
 
 /// <summary>
 /// Settings for <see cref="TestRdapAsCommand"/>.
 /// </summary>
-internal sealed class TestRdapAsSettings : CommandSettings {
+internal sealed class TestRdapAsSettings {
     /// <summary>Autonomous system number.</summary>
-    [CommandArgument(0, "<asn>")]
     public string Asn { get; set; } = string.Empty;
 }
 
 /// <summary>
 /// Queries RDAP information for an autonomous system.
 /// </summary>
-internal sealed class TestRdapAsCommand : AsyncCommand<TestRdapAsSettings> {
+internal sealed class TestRdapAsCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, TestRdapAsSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(TestRdapAsSettings settings, CancellationToken cancellationToken) {
         var client = new RdapClient();
         var result = await client.QueryAutnumAsync(settings.Asn, cancellationToken);
-        if (result != null) {
-            CliHelpers.ShowPropertiesTable($"RDAP AS {settings.Asn}", result, false);
+        if (result == null) {
+            CliOutput.Error($"No RDAP data for {settings.Asn}.");
+            return ExitCode.Failure;
         }
-        return 0;
+        CliHelpers.ShowPropertiesTable($"RDAP AS {settings.Asn}", result, false);
+        return ExitCode.Success;
     }
 }

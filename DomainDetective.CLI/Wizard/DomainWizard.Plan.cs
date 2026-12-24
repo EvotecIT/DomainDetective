@@ -43,10 +43,10 @@ public sealed partial class DomainWizard {
 
         var stages = new List<(string Title, HealthCheckType[] Types, bool Enabled)>
         {
-            ("🧭 DNS", dnsChecks, dnsChecks.Length > 0),
-            ("📧 Mail", mailChecksList.ToArray(), mailChecksList.Count > 0),
-            ("🌐 Web", webChecks, webChecks.Length > 0 && (explicitSelection || options.Mode != ScanMode.Quick)),
-            ("🛡 Reputation", repChecks, repChecks.Length > 0 && (explicitSelection || options.Mode == ScanMode.Full))
+            ("DNS", dnsChecks, dnsChecks.Length > 0),
+            ("Mail", mailChecksList.ToArray(), mailChecksList.Count > 0),
+            ("Web", webChecks, webChecks.Length > 0 && (explicitSelection || options.Mode != ScanMode.Quick)),
+            ("Reputation", repChecks, repChecks.Length > 0 && (explicitSelection || options.Mode == ScanMode.Full))
         };
 
         if (explicitSelection) {

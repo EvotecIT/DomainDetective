@@ -1,4 +1,3 @@
-using Spectre.Console.Cli;
 using DomainDetective;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,26 +7,23 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Settings for <see cref="TestNtpServerCommand"/>.
 /// </summary>
-internal sealed class TestNtpServerSettings : CommandSettings {
+internal sealed class TestNtpServerSettings {
     /// <summary>Custom NTP server to query.</summary>
-    [CommandArgument(0, "[server]")]
     public string? Server { get; set; }
 
     /// <summary>Built-in server selection.</summary>
-    [CommandOption("--builtin <BUILTIN>")]
     public NtpServer? Builtin { get; set; }
 
     /// <summary>NTP port number.</summary>
-    [CommandOption("--port <PORT>")]
     public int Port { get; set; } = 123;
 }
 
 /// <summary>
 /// Queries an NTP server for clock offset.
 /// </summary>
-internal sealed class TestNtpServerCommand : AsyncCommand<TestNtpServerSettings> {
+internal sealed class TestNtpServerCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, TestNtpServerSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(TestNtpServerSettings settings, CancellationToken cancellationToken) {
         var hc = new DomainHealthCheck();
         string host = !string.IsNullOrWhiteSpace(settings.Server)
             ? settings.Server!
