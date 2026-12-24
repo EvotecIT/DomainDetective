@@ -12,8 +12,10 @@ public class IPNeighborResult
     public string IpAddress { get; init; } = string.Empty;
     /// <summary>Domains associated with <see cref="IpAddress"/>.</summary>
     public List<string> Domains { get; set; } = new();
-    /// <summary>True when the origin is valid per RPKI.</summary>
-    public bool RPKIValid { get; init; }
+    /// <summary>True only when RPKI confirms the origin. See <see cref="RpkiState"/> for the reason it is false.</summary>
+    public bool RPKIValid => RpkiState == RpkiValidationState.Valid;
+    /// <summary>RPKI validation outcome for the prefix that announces the address.</summary>
+    public RpkiValidationState RpkiState { get; init; }
     /// <summary>Total number of co-hosted domains observed.</summary>
     public int CoHostCount { get; set; }
     /// <summary>Simple categorization of co-hosting density (Low/Medium/High/Extreme).</summary>

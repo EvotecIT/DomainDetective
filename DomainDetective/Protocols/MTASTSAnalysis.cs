@@ -380,6 +380,8 @@ public class MTASTSAnalysis : IHasAssessments {
             }
         }
 
+        // RFC 8461 section 3.3 suggests that senders limit the policy body to 64 KB.
+        private const int MaxPolicyBytes = 64 * 1024;
         private static readonly HttpClient _client;
 
         static MTASTSAnalysis()
@@ -408,7 +410,7 @@ public class MTASTSAnalysis : IHasAssessments {
                     return null;
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                return await response.Content.ReadAsStringAsync();
+                return await BoundedHttpContentReader.ReadTextAsync(response.Content, MaxPolicyBytes, client.Timeout, cancellationToken);
             } catch (OperationCanceledException) {
                 throw;
             } catch (Exception ex) {
@@ -539,8 +541,9 @@ public class MTASTSAnalysis : IHasAssessments {
             var h = host.TrimEnd('.');
             if (p.StartsWith("*.", StringComparison.Ordinal))
             {
-                var suf = p.Substring(1); // ".example.com"
-                return h.EndsWith(suf, StringComparison.OrdinalIgnoreCase);
+                // The wildcard stands for exactly one label (RFC 8461 section 4.1).
+                int label = h.IndexOf('.');
+                return label > 0 && string.Equals(h.Substring(label), p.Substring(1), StringComparison.OrdinalIgnoreCase);
             }
             return string.Equals(p, h, StringComparison.OrdinalIgnoreCase);
         }

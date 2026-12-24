@@ -97,9 +97,9 @@ public partial class WebStaticScanAnalysis
             if (_robotsCache.TryGetValue(host, out var cached)) return cached;
 
             var robotsUrl = new Uri(baseUri, "/robots.txt");
-            using var resp = await http.GetAsync(robotsUrl, token);
+            using var resp = await http.GetAsync(robotsUrl, HttpCompletionOption.ResponseHeadersRead, token);
             if (!resp.IsSuccessStatusCode) return null;
-            var text = await resp.Content.ReadAsStringAsync();
+            var text = await Helpers.BoundedHttpContentReader.ReadTextAsync(resp.Content, RobotsTxtAnalysis.MaxDownloadBytes, http.Timeout, token);
             if (string.IsNullOrWhiteSpace(text)) return null;
             var rules = ParseRobotsRules(text);
             _robotsCache[host] = rules;

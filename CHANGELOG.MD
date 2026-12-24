@@ -8,6 +8,13 @@
 - Trusted certificates stay valid when revocation cannot be checked (`RevocationStatusUnknown`); revoked certificates are invalid. The certificate inventory records the unknown status and lists it as a low risk reason
 - Sitemap and agent readiness checks parse pages in linear time
 - crt.sh timeouts and refused connections are transient again
+- A zone transfer check that times out is reported as not verified instead of refused (`UnverifiedServers`, `TransferAllowed`)
+- `IPNeighborResult.RPKIValid` is true only when RPKI confirms the origin; the new `RpkiState` tells invalid, uncovered and failed lookups apart
+- MTA-STS wildcards such as `*.example.com` match exactly one label
+- security.txt files may repeat fields such as `Contact`, and `Expires` is compared in UTC
+- Permissions-Policy values such as `camera=()` are no longer reported as weak
+- WHOIS dates such as `05.07.2035` are read with the day first
+- Downloads of BIMI logos and certificates, MTA-STS policies, security.txt and robots.txt files are limited in size
 
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade

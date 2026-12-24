@@ -385,9 +385,11 @@ namespace DomainDetective {
                     }
                     if (SecurityHeaders.TryGetValue("Permissions-Policy", out var pp)) {
                         ParsePermissionsPolicy(pp.Value);
-                        // Warn if any feature policy is wildcard or empty
-                        if (PermissionsPolicyPresent && PermissionsPolicy.Any(kv => string.IsNullOrWhiteSpace(kv.Value) || kv.Value == "*")) {
-                            logger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains empty or wildcard values");
+                        // An empty allow-list, such as camera=(), blocks the feature everywhere.
+                        if (PermissionsPolicyPresent && PermissionsPolicy.Any(kv => kv.Value == "*")) {
+                            logger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains wildcard values");
+                        } else if (_permissionsPolicyMissesValue) {
+                            logger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains a directive without a value");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Referrer-Policy", out var rp)) {
@@ -514,7 +516,7 @@ namespace DomainDetective {
                             logger?.WriteInformationCode(HttpCodes.XContentTypeOptionsPresent, "X-Content-Type-Options nosniff set");
                         }
                     }
-                    if (PermissionsPolicyPresent && !(PermissionsPolicy?.Any(kv => string.IsNullOrWhiteSpace(kv.Value) || kv.Value == "*") ?? false)) {
+                    if (PermissionsPolicyPresent && !_permissionsPolicyMissesValue && !(PermissionsPolicy?.Any(kv => kv.Value == "*") ?? false)) {
                         logger?.WriteInformationCode(HttpCodes.PermissionsPolicyPresent, "Permissions-Policy present");
                     }
                     if (!string.IsNullOrWhiteSpace(CrossOriginOpenerPolicy) && !(CrossOriginOpenerPolicy ?? "").Trim().Equals("unsafe-none", StringComparison.OrdinalIgnoreCase)) {

@@ -95,7 +95,7 @@ internal static class WizardExportUtilities
 
         result.Dns.Mx = BuildMxInfos(healthCheck.MXAnalysis?.MxRecords);
         result.Dns.DnssecEnabled = Observed(HealthCheckType.DNSSEC, healthCheck.DnsSecAnalysis?.ChainValid);
-        result.Dns.ZoneTransferOpen = Observed(HealthCheckType.ZONETRANSFER, healthCheck.ZoneTransferAnalysis?.ServerResults?.Values.Any(value => value));
+        result.Dns.ZoneTransferOpen = Observed(HealthCheckType.ZONETRANSFER, healthCheck.ZoneTransferAnalysis?.TransferAllowed);
 
         result.Mail.SpfRecord = NullIfWhiteSpace(healthCheck.SpfAnalysis?.SpfRecord);
         result.Mail.DmarcRecord = NullIfWhiteSpace(healthCheck.DmarcAnalysis?.DmarcRecord);
