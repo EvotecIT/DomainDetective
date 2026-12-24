@@ -11,7 +11,7 @@ public enum ChangeDirection {
     Better,
     /// <summary>The domain is in a worse state than before.</summary>
     Worse,
-    /// <summary>One of the two results lacked evidence, so it is not known whether the domain itself changed.</summary>
+    /// <summary>One of the two results lacked evidence, or its source returns other data each time, so it is not known whether the domain itself changed.</summary>
     Unknown
 }
 

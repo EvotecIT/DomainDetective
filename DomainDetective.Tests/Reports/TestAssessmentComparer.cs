@@ -87,6 +87,38 @@ public class TestAssessmentComparer {
     }
 
     [Fact]
+    public void HostsThatAnswerInAnotherOrderAreNotAChange() {
+        static CheckFinding On(string message, string target) => new() { Code = "NS.Name", Message = message, Target = target, Severity = AssessmentSeverity.Warning };
+        CheckAssessment before = Check(HealthCheckType.NS);
+        before.Findings.AddRange(new[] { On("Name exposed: a1", "ns1, ns2"), On("Name exposed: a2", "ns3") });
+        CheckAssessment after = Check(HealthCheckType.NS);
+        after.Findings.AddRange(new[] { On("Name exposed: a3", "ns3, ns1"), On("Name exposed: a1", "ns2") });
+        Assert.Null(AssessmentComparer.CompareCheck(before, after));
+
+        after.Findings[1].Target = "ns4";
+        Assert.Equal(ChangeDirection.Neutral, AssessmentComparer.CompareCheck(before, after)!.Direction);
+
+        after.Findings[1].Target = "ns2, ns4";
+        CheckChange worse = AssessmentComparer.CompareCheck(before, after)!;
+        Assert.Equal(ChangeDirection.Worse, worse.Direction);
+        Assert.Equal("ns4", Assert.Single(worse.Details).Target);
+    }
+
+    [Fact]
+    public void AnotherRegistrarIsReportedAndTheTimeOfTheLookupIsNot() {
+        CheckAssessment Registration(string registrar, string servers, string updated) {
+            CheckAssessment check = Check(HealthCheckType.RDAP);
+            check.Facts.Add(new CheckFact { Label = "Registrar", Value = registrar });
+            check.Evidence.Add(List("Name servers", servers));
+            check.Evidence.Add(List("Event summaries", updated));
+            return check;
+        }
+        Assert.Null(AssessmentComparer.CompareCheck(Registration("First Inc.", "NS1.EXAMPLE.COM", "10:00"), Registration("First Inc.", "ns1.example.com", "10:01")));
+        Assert.Equal("Registrar: First Inc. → Second Ltd.",
+            AssessmentComparer.CompareCheck(Registration("First Inc.", "ns1.example.com", "10:00"), Registration("Second Ltd.", "ns1.example.com", "10:01"))!.Summary);
+    }
+
+    [Fact]
     public void ChecksAndDomainsInOnlyOneResultAreListedApart() {
         DomainAssessmentReport before = Report(Check(HealthCheckType.SPF), Check(HealthCheckType.CAA));
         before.Domains.Add(new DomainAssessment { Domain = "old.example" });

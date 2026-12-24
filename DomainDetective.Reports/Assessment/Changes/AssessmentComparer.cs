@@ -16,6 +16,16 @@ public static class AssessmentComparer {
         HealthCheckType.SPF, HealthCheckType.DKIM, HealthCheckType.DMARC, HealthCheckType.DANE, HealthCheckType.MTASTS, HealthCheckType.RDAP
     };
 
+    // Of the additional facts, only these are settings. The others describe the lookup or count something.
+    private static readonly HashSet<string> SettingFacts = new(StringComparer.OrdinalIgnoreCase) {
+        "Registrar", "Creation date", "Expiry date", "Has hold status", "Policy id", "Sending services", "Validation status"
+    };
+
+    // Lists that describe how a check was made, or that hold the time of the answer.
+    private static readonly HashSet<string> LookupEvidence = new(StringComparer.OrdinalIgnoreCase) {
+        "Event summaries", "Queried names", "Queried ports", "Queried service types", "Failed DNS queries"
+    };
+
     private static readonly Regex DayCount = new(@"^-?\d+ days?$", RegexOptions.CultureInvariant);
 
     /// <summary>Compares two assessments.</summary>
@@ -93,7 +103,7 @@ public static class AssessmentComparer {
         if (!before) {
             // The problems found now may be old ones, so they are listed without calling the domain worse.
             foreach (CheckFinding finding in Problems(current)) {
-                change.Details.Add(Finding(ChangeKind.FindingAdded, finding, ChangeDirection.Unknown, ImportanceOf(finding.Severity)));
+                change.Details.Add(Finding(ChangeKind.FindingAdded, finding, finding.Target, ChangeDirection.Unknown, ImportanceOf(finding.Severity)));
             }
             change.Direction = ChangeDirection.Unknown;
             change.Importance = Highest(change.Details);
@@ -105,7 +115,11 @@ public static class AssessmentComparer {
         bool control = current.Check is { } kind && ControlChecks.Contains(kind);
         AddMetrics(change.Details, previous, current, control);
         AddFindings(change.Details, previous, current);
-        AddEvidence(change.Details, previous, current, control);
+        // Other checks list what they saw at that moment, such as remaining TTLs or the server that happened to answer.
+        if (control) {
+            AddFacts(change.Details, previous, current);
+            AddEvidence(change.Details, previous, current);
+        }
         if (change.Details.Count == 0) {
             return null;
         }
@@ -157,46 +171,104 @@ public static class AssessmentComparer {
         }
     }
 
-    private static void AddFindings(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
-        List<CheckFinding> left = Problems(previous).ToList();
-        foreach (CheckFinding finding in Problems(current)) {
-            int match = left.FindIndex(old => SameFinding(old, finding));
-            if (match < 0) {
-                details.Add(Finding(ChangeKind.FindingAdded, finding, ChangeDirection.Worse, ImportanceOf(finding.Severity)));
-                continue;
+    private static void AddFacts(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
+        Dictionary<string, CheckFact> before = First(previous.Facts, static fact => fact.Label);
+        foreach (CheckFact fact in First(current.Facts, static fact => fact.Label).Values) {
+            // A value that only one of the results has may not have been available to the other.
+            if (SettingFacts.Contains(fact.Label) && before.TryGetValue(fact.Label, out CheckFact? old)
+                && !string.Equals(old.Value, fact.Value, StringComparison.OrdinalIgnoreCase)) {
+                details.Add(new ChangeDetail { Kind = ChangeKind.Metric, Label = fact.Label, Previous = old.Value, Current = fact.Value, Importance = ChangeImportance.Medium });
             }
-            AssessmentSeverity old = left[match].Severity;
-            left.RemoveAt(match);
-            if (old != finding.Severity) {
-                bool worse = finding.Severity > old;
-                ChangeDetail detail = Finding(ChangeKind.FindingSeverity, finding, worse ? ChangeDirection.Worse : ChangeDirection.Better,
-                    worse ? ImportanceOf(finding.Severity) : ChangeImportance.Low);
-                detail.Previous = old.ToString();
-                detail.Current = finding.Severity.ToString();
-                details.Add(detail);
-            }
-        }
-        foreach (CheckFinding finding in left) {
-            details.Add(Finding(ChangeKind.FindingResolved, finding, ChangeDirection.Better, ChangeImportance.Low));
         }
     }
 
-    private static void AddEvidence(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current, bool control) {
-        ChangeImportance importance = control ? ChangeImportance.Medium : ChangeImportance.Low;
+    private static void AddFindings(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
+        List<FindingTarget> resolved = Targets(previous);
+        List<FindingTarget> added = Targets(current);
+        // The same message first, so that a finding whose text holds a moving number only pairs with what is left.
+        Pair(resolved, added, static (old, now) => string.Equals(old.Finding.Message, now.Finding.Message, StringComparison.Ordinal), details);
+        Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code), details);
+
+        // Certificate logs return another part of their data each time, so a name that is new here may have existed all along.
+        bool sampled = current.Check == HealthCheckType.SUBDOMAINS;
+        foreach (IGrouping<CheckFinding, FindingTarget> group in added.GroupBy(static item => item.Finding)) {
+            bool moved = Moved(group.Key, resolved, added);
+            details.Add(Finding(ChangeKind.FindingAdded, group.Key, Join(group),
+                sampled ? ChangeDirection.Unknown : moved ? ChangeDirection.Neutral : ChangeDirection.Worse,
+                moved ? ChangeImportance.Low : ImportanceOf(group.Key.Severity)));
+        }
+        foreach (IGrouping<CheckFinding, FindingTarget> group in resolved.GroupBy(static item => item.Finding)) {
+            details.Add(Finding(ChangeKind.FindingResolved, group.Key, Join(group),
+                sampled ? ChangeDirection.Unknown : added.Any(item => SameCode(item.Finding, group.Key)) ? ChangeDirection.Neutral : ChangeDirection.Better,
+                ChangeImportance.Low));
+        }
+    }
+
+    /// <summary>Removes the findings both results have, and reports those whose severity changed.</summary>
+    private static void Pair(List<FindingTarget> before, List<FindingTarget> after, Func<FindingTarget, FindingTarget, bool> same, List<ChangeDetail> details) {
+        var changed = new List<(FindingTarget Now, AssessmentSeverity Old)>();
+        for (int i = after.Count - 1; i >= 0; i--) {
+            FindingTarget now = after[i];
+            int match = before.FindIndex(old => string.Equals(old.Target, now.Target, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(old.Finding.Code, now.Finding.Code, StringComparison.OrdinalIgnoreCase) && same(old, now));
+            if (match < 0) {
+                continue;
+            }
+            if (before[match].Finding.Severity != now.Finding.Severity) {
+                changed.Insert(0, (now, before[match].Finding.Severity));
+            }
+            before.RemoveAt(match);
+            after.RemoveAt(i);
+        }
+        foreach (var group in changed.GroupBy(static item => (item.Now.Finding, item.Old))) {
+            CheckFinding finding = group.Key.Finding;
+            bool worse = finding.Severity > group.Key.Old;
+            ChangeDetail detail = Finding(ChangeKind.FindingSeverity, finding, Join(group.Select(static item => item.Now)),
+                worse ? ChangeDirection.Worse : ChangeDirection.Better, worse ? ImportanceOf(finding.Severity) : ChangeImportance.Low);
+            detail.Previous = group.Key.Old.ToString();
+            detail.Current = finding.Severity.ToString();
+            details.Add(detail);
+        }
+    }
+
+    /// <summary>Whether a problem is now on other hosts, but on no more of them and no more severe than before.</summary>
+    private static bool Moved(CheckFinding finding, List<FindingTarget> resolved, List<FindingTarget> added) {
+        List<FindingTarget> before = resolved.Where(item => SameCode(item.Finding, finding)).ToList();
+        return before.Count >= added.Count(item => SameCode(item.Finding, finding))
+            && before.Any(item => item.Finding.Severity >= finding.Severity);
+    }
+
+    private static bool SameCode(CheckFinding first, CheckFinding second) =>
+        !string.IsNullOrWhiteSpace(first.Code) && string.Equals(first.Code, second.Code, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>One entry per host of a finding, because reports join the hosts in the order they answered.</summary>
+    private static List<FindingTarget> Targets(CheckAssessment check) => Problems(check)
+        .SelectMany(static finding => (finding.Target ?? string.Empty).Split(new[] { ", " }, StringSplitOptions.None)
+            .Select(target => new FindingTarget(finding, target.Trim()))).ToList();
+
+    private static string? Join(IEnumerable<FindingTarget> items) {
+        string targets = string.Join(", ", items.Select(static item => item.Target).Where(static target => target.Length > 0));
+        return targets.Length == 0 ? null : targets;
+    }
+
+    private static void AddEvidence(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
+        // Registries write host names in different cases; keys and policies are compared as they are.
+        StringComparer comparer = current.Check is HealthCheckType.NS or HealthCheckType.DELEGATION or HealthCheckType.MX or HealthCheckType.RDAP
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         Dictionary<string, List<string>> before = EvidenceItems(previous);
         Dictionary<string, List<string>> after = EvidenceItems(current);
         // Evidence that is present on one side only comes with a metric or finding that says why.
         foreach (string title in after.Keys.Where(before.ContainsKey)) {
-            List<string> added = Without(after[title], before[title]);
-            List<string> removed = Without(before[title], after[title]);
+            List<string> added = Without(after[title], before[title], comparer);
+            List<string> removed = Without(before[title], after[title], comparer);
             for (int i = 0; i < Math.Max(added.Count, removed.Count); i++) {
                 // A single replaced value reads better as "old → new" than as two lines.
                 bool replaced = added.Count == 1 && removed.Count == 1;
                 if (i < removed.Count) {
-                    details.Add(new ChangeDetail { Kind = ChangeKind.Evidence, Label = title, Previous = removed[i], Current = replaced ? added[i] : null, Importance = importance });
+                    details.Add(new ChangeDetail { Kind = ChangeKind.Evidence, Label = title, Previous = removed[i], Current = replaced ? added[i] : null, Importance = ChangeImportance.Medium });
                 }
                 if (i < added.Count && !replaced) {
-                    details.Add(new ChangeDetail { Kind = ChangeKind.Evidence, Label = title, Current = added[i], Importance = importance });
+                    details.Add(new ChangeDetail { Kind = ChangeKind.Evidence, Label = title, Current = added[i], Importance = ChangeImportance.Medium });
                 }
             }
         }
@@ -207,7 +279,7 @@ public static class AssessmentComparer {
         var items = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var skipped = new HashSet<string>(StringComparer.Ordinal);
         foreach (CheckEvidence evidence in check.Evidence) {
-            if (evidence.Volatile || evidence.Omitted > 0) {
+            if (evidence.Volatile || evidence.Omitted > 0 || LookupEvidence.Contains(evidence.Title)) {
                 skipped.Add(evidence.Title);
                 continue;
             }
@@ -226,8 +298,8 @@ public static class AssessmentComparer {
         return items;
     }
 
-    private static List<string> Without(List<string> items, List<string> other) {
-        var remaining = other.GroupBy(static item => item, StringComparer.Ordinal).ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
+    private static List<string> Without(List<string> items, List<string> other, StringComparer comparer) {
+        var remaining = other.GroupBy(static item => item, comparer).ToDictionary(static group => group.Key, static group => group.Count(), comparer);
         var result = new List<string>();
         foreach (string item in items) {
             if (remaining.TryGetValue(item, out int count) && count > 0) {
@@ -244,14 +316,8 @@ public static class AssessmentComparer {
     private static IEnumerable<CheckFinding> Problems(CheckAssessment check) =>
         check.Findings.Where(static finding => finding.Severity != AssessmentSeverity.Info && !finding.IsEvidenceGap);
 
-    // Messages can hold numbers that move, so the code identifies a finding when there is one.
-    private static bool SameFinding(CheckFinding first, CheckFinding second) =>
-        string.Equals(first.Target, second.Target, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(first.Code, second.Code, StringComparison.OrdinalIgnoreCase)
-        && (!string.IsNullOrWhiteSpace(first.Code) || string.Equals(first.Message, second.Message, StringComparison.Ordinal));
-
-    private static ChangeDetail Finding(ChangeKind kind, CheckFinding finding, ChangeDirection direction, ChangeImportance importance) => new() {
-        Kind = kind, Label = finding.Message, Code = finding.Code, Target = finding.Target, Direction = direction, Importance = importance
+    private static ChangeDetail Finding(ChangeKind kind, CheckFinding finding, string? target, ChangeDirection direction, ChangeImportance importance) => new() {
+        Kind = kind, Label = finding.Message, Code = finding.Code, Target = target, Direction = direction, Importance = importance
     };
 
     private static ChangeImportance ImportanceOf(AssessmentSeverity severity) => severity == AssessmentSeverity.Error ? ChangeImportance.High : ChangeImportance.Medium;
@@ -270,7 +336,21 @@ public static class AssessmentComparer {
         if (change.Details.Any(static detail => detail.Direction == ChangeDirection.Worse)) {
             return ChangeDirection.Worse;
         }
-        return change.Details.Any(static detail => detail.Direction == ChangeDirection.Better) ? ChangeDirection.Better : ChangeDirection.Neutral;
+        if (change.Details.Any(static detail => detail.Direction == ChangeDirection.Better)) {
+            return ChangeDirection.Better;
+        }
+        return change.Details.Any(static detail => detail.Direction == ChangeDirection.Unknown) ? ChangeDirection.Unknown : ChangeDirection.Neutral;
+    }
+
+    private readonly struct FindingTarget {
+        internal FindingTarget(CheckFinding finding, string target) {
+            Finding = finding;
+            Target = target;
+        }
+
+        internal CheckFinding Finding { get; }
+
+        internal string Target { get; }
     }
 
     private static int Rank(CheckChange change) => Rank(change.Direction, change.Importance);
