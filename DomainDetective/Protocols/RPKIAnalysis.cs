@@ -95,7 +95,8 @@ public class RPKIAnalysis : IHasAssessments {
         Subject = domainName;
         Results = new List<RPKIResult>();
         Assessments.Clear();
-        using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RPKI", target: domainName) : null;
+        logger ??= new InternalLogger(); // Findings are collected through it.
+        using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RPKI", target: domainName);
         var a = await QueryDns(domainName, DnsRecordType.A, ct);
         var aaaa = await QueryDns(domainName, DnsRecordType.AAAA, ct);
 
@@ -124,13 +125,13 @@ public class RPKIAnalysis : IHasAssessments {
                 _ => null
             };
             if (problem != null) {
-                logger?.WriteErrorCode(RpkiCodes.InvalidRoute, "The route to {0} ({1}, AS{2}) is invalid: {3}.", ip, prefix, asn, problem);
+                logger.WriteErrorCode(RpkiCodes.InvalidRoute, "The route to {0} ({1}, AS{2}) is invalid: {3}.", ip, prefix, asn, problem);
             }
 
             if (!string.IsNullOrWhiteSpace(prefix)) {
-                logger?.WriteInformationCode(RpkiCodes.PrefixCovered, $"IP {ip} covered by {prefix} (AS{asn}).");
+                logger.WriteInformationCode(RpkiCodes.PrefixCovered, $"IP {ip} covered by {prefix} (AS{asn}).");
                 if (valid) {
-                    logger?.WriteInformationCode(RpkiCodes.ValidRoa, $"ROA valid for {prefix} (AS{asn}).");
+                    logger.WriteInformationCode(RpkiCodes.ValidRoa, $"ROA valid for {prefix} (AS{asn}).");
                 }
             }
         });
@@ -141,7 +142,7 @@ public class RPKIAnalysis : IHasAssessments {
         try {
             if (Results.Count > 0 && AllValid)
             {
-                logger?.WriteInformationCode(RpkiCodes.AllValid, "All apex IPs covered by valid ROAs");
+                logger.WriteInformationCode(RpkiCodes.AllValid, "All apex IPs covered by valid ROAs");
             }
         } catch { /* best effort */ }
     }

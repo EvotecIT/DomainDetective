@@ -36,6 +36,10 @@ public class TestRpkiValidationContract {
         analysis.QueryRpkiOverride = _ => Task.FromResult(("192.0.2.0/24", 64512, true));
         await analysis.Analyze("example.com", new InternalLogger());
         Assert.DoesNotContain(analysis.Assessments, item => item.Severity >= AssessmentSeverity.Warning);
+
+        analysis.QueryRpkiOverride = _ => throw new HttpRequestException("unreachable");
+        await analysis.Analyze("example.com");
+        Assert.Contains(analysis.Assessments, item => item.Code == "RPKI.Query.Failed");
     }
 
     [Fact]
