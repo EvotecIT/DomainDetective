@@ -14,6 +14,8 @@
 - Added `AssessmentHtmlReport`, a single offline HTML report on the HtmlForgeX report shell with a summary, "fix first" list ordered by security exposure, coverage matrix across domains and a section per domain; it is the only HTML layout of the CLI `report` command and `Export-DDSecurityReport` (the Document and Dashboard layouts are removed; `-HtmlProfile` values stay accepted and are obsolete)
 - Moved the HTML report to HtmlForgeX 3: pages for the summary, every check and each domain, charts and tables that work on a phone, a complete printable copy, and files about half the size. `AssessmentHtmlReport.Build` now returns a `ReportPackage`, and `AssessmentHtmlOptions.LibraryMode` is gone because the file is always self-contained
 - Curated sections for Microsoft 365 and Desired state; a failed SPF or DMARC lookup reads as Unknown instead of Missing record
+- Added `Show-DDSecurityReport` and the `DomainDetective.Reports.Console` package, which draw the assessment in the terminal: score, what to fix first, checks by area, SPF lookups and certificate expiry
+- DMARC advice for deprecated tags now lists the RFC 9989 tags and no longer suggests keeping `pct` and `ri`
 - `Export-DDSecurityReport -ExportFormat Json` now writes the assessment model
 - Added `Converters.ConvertChecks(healthCheck)` and `DomainHealthCheck.LastVerifiedChecks` so every renderer converts exactly the checks that ran; the CLI, `Test-DDDomainHealth` and the HTML report generator share it
 - Added `HealthCheckMonitoring` (routine, slow, intrusive or not per domain) and `DomainAssessmentBuilder.Rescore` for monitoring tools
@@ -24,7 +26,7 @@
 - Wildcard DNS results now name the analyzed domain, so they appear in reports
 
 ### Packaging and releases
-- Build and publish the eight NuGet packages and PowerShell module with one three-part version in the `1.0.x` series
+- Build and publish the nine NuGet packages and PowerShell module with one three-part version in the `1.0.x` series
 - Synchronize internal package references, module and CLI versions, and GitHub tags through the shared release pipeline
 - Attach package and module artifacts to one GitHub release with generated release notes
 

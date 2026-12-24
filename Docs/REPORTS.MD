@@ -12,6 +12,14 @@ Test-DDDomainOverallHealth -DomainName example.test -ExportFormat Word,Pdf -Expo
 Set-DDExportOptions -DefaultFormat Pdf
 ```
 
+To read an assessment in the terminal instead of a file, use `Show-DDSecurityReport`. It draws the score, priority actions, every check by area, SPF lookups and certificate expiry, and follows the terminal width:
+
+```powershell
+Test-DDDomainOverallHealth -DomainName example.test | Show-DDSecurityReport
+```
+
+In C#, `AssessmentConsoleReport.Build` in `DomainDetective.Reports.Console` returns the same view for `Terminal.Write`.
+
 The CLI accepts repeated or comma-separated format values:
 
 ```sh
