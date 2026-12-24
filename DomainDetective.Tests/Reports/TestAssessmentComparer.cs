@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ConsoleMonster;
+using ConsoleMonster.Capabilities;
+using DomainDetective.Reports;
+using DomainDetective.Reports.Console;
+using DomainDetective.Reports.Html;
+using Xunit;
+
+namespace DomainDetective.Tests.Reports;
+
+public class TestAssessmentComparer {
+    private static CheckAssessment Check(HealthCheckType type, params CheckMetric[] metrics) => new() {
+        Key = type.ToString().ToLowerInvariant(), Check = type, Title = type.ToString(), Scored = true, Metrics = metrics.ToList()
+    };
+
+    private static CheckMetric Metric(string label, string value, MetricState state = MetricState.Neutral) => new() { Label = label, Value = value, State = state };
+
+    private static CheckFinding Finding(string? code, string message, AssessmentSeverity severity = AssessmentSeverity.Warning, bool gap = false) =>
+        new() { Code = code, Message = message, Severity = severity, IsEvidenceGap = gap };
+
+    private static CheckEvidence List(string title, params string[] items) => new() { Title = title, Kind = CheckEvidenceKind.List, Items = items.ToList() };
+
+    private static DomainAssessmentReport Report(params CheckAssessment[] checks) => new() {
+        Domains = { new DomainAssessment { Domain = "example.com", Checks = checks.ToList() } }
+    };
+
+    [Fact]
+    public void WorstChangesComeFirst() {
+        CheckAssessment oldMx = Check(HealthCheckType.MX);
+        oldMx.Evidence.Add(List("Mail servers", "10 mx1.example.com", "20 mx2.example.com"));
+        CheckAssessment newMx = Check(HealthCheckType.MX);
+        newMx.Evidence.Add(List("Mail servers", "20 mx2.example.com", "10 mail.example.net"));
+        CheckAssessment oldSpf = Check(HealthCheckType.SPF);
+        oldSpf.Findings.Add(Finding("SPF.Loose", "Ends with ~all"));
+
+        AssessmentChanges changes = AssessmentComparer.Compare(
+            Report(oldSpf, oldMx, Check(HealthCheckType.DMARC, Metric("Policy", "reject", MetricState.Good))),
+            Report(Check(HealthCheckType.SPF), newMx, Check(HealthCheckType.DMARC, Metric("Policy", "none", MetricState.Error))));
+
+        Assert.Equal(new[] { "dmarc", "mx", "spf" }, changes.Changes.Select(static change => change.Key));
+        Assert.Equal(new[] { ChangeDirection.Worse, ChangeDirection.Neutral, ChangeDirection.Better }, changes.Changes.Select(static change => change.Direction));
+        Assert.Equal(new[] { ChangeImportance.High, ChangeImportance.Medium, ChangeImportance.Low }, changes.Changes.Select(static change => change.Importance));
+        Assert.Equal("Policy: reject → none", changes.Changes[0].Summary);
+        Assert.Equal("Mail servers: 10 mx1.example.com → 10 mail.example.net", changes.Changes[1].Summary);
+        Assert.Equal("Resolved: Ends with ~all", changes.Changes[2].Summary);
+    }
+
+    [Fact]
+    public void MissingEvidenceIsNotAChangeOfTheDomain() {
+        CheckAssessment good = Check(HealthCheckType.DNSSEC, Metric("Chain", "valid", MetricState.Good));
+        CheckAssessment broken = Check(HealthCheckType.DNSSEC);
+        broken.Findings.Add(Finding("DNSSEC.Broken", "Chain is broken", AssessmentSeverity.Error));
+        CheckAssessment failed = Check(HealthCheckType.DNSSEC);
+        failed.Outcome = CheckOutcome.Incomplete;
+        failed.EvidenceComplete = false;
+        failed.Findings.Add(Finding(null, "Lookup timed out", gap: true));
+
+        CheckChange lost = AssessmentComparer.CompareCheck(broken, failed)!;
+        Assert.Equal(ChangeDirection.Unknown, lost.Direction);
+        Assert.Empty(lost.Details);
+
+        CheckChange back = AssessmentComparer.CompareCheck(failed, broken)!;
+        Assert.Equal(ChangeDirection.Unknown, back.Direction);
+        Assert.Equal(ChangeImportance.High, back.Importance);
+        Assert.Equal("Checked again: Chain is broken", back.Summary);
+
+        Assert.Null(AssessmentComparer.CompareCheck(failed, failed));
+        Assert.Equal(ChangeImportance.Low, AssessmentComparer.CompareCheck(failed, good)!.Importance);
+    }
+
+    [Fact]
+    public void ValuesThatMoveByThemselvesAreIgnored() {
+        CheckAssessment before = Check(HealthCheckType.HTTP, Metric("Certificate expires in", "30 days", MetricState.Good));
+        before.Findings.Add(Finding("TTL.Low", "TTL is 120 seconds"));
+        before.Evidence.Add(new CheckEvidence { Title = "Replies", Kind = CheckEvidenceKind.List, Items = { "a" }, Volatile = true });
+        before.Evidence.Add(new CheckEvidence { Title = "Names", Kind = CheckEvidenceKind.List, Items = { "a" }, Omitted = 4 });
+        CheckAssessment after = Check(HealthCheckType.HTTP, Metric("Certificate expires in", "29 days", MetricState.Good));
+        after.Findings.Add(Finding("TTL.Low", "TTL is 90 seconds"));
+        after.Evidence.Add(new CheckEvidence { Title = "Replies", Kind = CheckEvidenceKind.List, Items = { "b" }, Volatile = true });
+        after.Evidence.Add(new CheckEvidence { Title = "Names", Kind = CheckEvidenceKind.List, Items = { "b" }, Omitted = 4 });
+        Assert.Null(AssessmentComparer.CompareCheck(before, after));
+
+        after.Metrics[0] = Metric("Certificate expires in", "5 days", MetricState.Warning);
+        Assert.Equal(ChangeDirection.Worse, AssessmentComparer.CompareCheck(before, after)!.Direction);
+    }
+
+    [Fact]
+    public void ChecksAndDomainsInOnlyOneResultAreListedApart() {
+        DomainAssessmentReport before = Report(Check(HealthCheckType.SPF), Check(HealthCheckType.CAA));
+        before.Domains.Add(new DomainAssessment { Domain = "old.example" });
+        DomainAssessmentReport after = Report(Check(HealthCheckType.SPF));
+        after.Domains.Add(new DomainAssessment { Domain = "new.example" });
+
+        AssessmentChanges changes = AssessmentComparer.Compare(before, after);
+        Assert.Empty(changes.Changes);
+        Assert.Equal(new[] { "new.example" }, changes.AddedDomains);
+        Assert.Equal(new[] { "old.example" }, changes.RemovedDomains);
+        Assert.Equal(new[] { "caa" }, Assert.Single(changes.Domains).NotCompared);
+    }
+
+    [Fact]
+    public void TerminalAndHtmlShowTheChanges() {
+        DomainAssessmentReport before = Report(Check(HealthCheckType.DMARC, Metric("Policy", "reject", MetricState.Good)));
+        DomainAssessmentReport after = Report(Check(HealthCheckType.DMARC, Metric("Policy", "none", MetricState.Error)));
+
+        string text = Terminal.RenderText(AssessmentChangesConsoleView.Build(AssessmentComparer.Compare(before, after)),
+            TerminalProfile.Fixed(140, 40, ColorDepth.None, GlyphTier.Ascii));
+        Assert.Contains("1 change, 1 for the worse", text);
+        Assert.Contains("Policy: reject", text);
+
+        Assert.Contains("1 change, 1 for the worse", AssessmentHtmlReport.Render(after, new AssessmentHtmlOptions { Previous = before }));
+        Assert.DoesNotContain("for the worse", AssessmentHtmlReport.Render(after));
+    }
+}

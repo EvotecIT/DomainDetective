@@ -58,6 +58,11 @@
 - RDAP name servers include their addresses, status and dates, and SMIMEA results list the published records
 - `DnsPropagationResult` now carries the domain that was looked up
 
+### What changed
+- Added `AssessmentComparer`, which compares two assessments and lists the checks that changed, worst first: new and resolved findings, changed settings and changed records. A check that could not run is "not known", never fixed or broken, and counters such as days until expiry are left out
+- Added the `compare` command (`--json`, `--html`, `--fail-on-worse`), `report --save-result` to keep a result for it, and `Compare-DDSecurityReport`
+- `AssessmentHtmlOptions.Previous` adds a page with the changes since an earlier assessment to the HTML report
+
 ### Subnets
 - Added `Get-DDNetworkSubnet`, `Test-DDNetworkSubnet`, `Split-DDNetworkSubnet` and `Merge-DDNetworkSubnet` for IPv4 and IPv6, with the same calculations in `IpSubnetCalculator` for .NET
 - Added a subnet calculator to the website that runs entirely in the browser

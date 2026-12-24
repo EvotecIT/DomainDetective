@@ -14,6 +14,7 @@ internal static partial class CommandBindings {
         binding.Argument<string>("domain", "Domain to analyze.", required: true, (s, v) => s.Domain = v);
         binding.Option(new[] { "--format", "--report", "-f" }, "Report formats: html, json, word, pdf, excel, markdown, markdownhtml. Repeat the flag or separate formats with commas.", "format", s => s.Formats, (s, v) => s.Formats = v);
         binding.Option(new[] { "--output", "-o" }, "Output file path.", "path", s => s.OutputPath, (s, v) => s.OutputPath = v);
+        binding.Option(new[] { "--save-result" }, "Also keep the result as JSON, so a later one can be compared with it.", "path", s => s.ResultPath, (s, v) => s.ResultPath = v);
         binding.Option(new[] { "--template", "-t" }, "Assessment template. Only default is supported; document and executive are retired.", "template", s => s.Template, (s, v) => s.Template = v);
         binding.Option(new[] { "--theme" }, "HTML theme (system, light, dark). Include HTML to use light or dark in a combined export.", "theme", s => s.Theme, (s, v) => s.Theme = v);
         binding.Option(new[] { "--open" }, "Open generated reports in their associated application.", null, s => s.OpenInBrowser, (s, v) => s.OpenInBrowser = v);

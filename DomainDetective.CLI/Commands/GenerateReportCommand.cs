@@ -22,6 +22,9 @@ internal sealed class GenerateReportCommand {
         
         public string? OutputPath { get; set; }
         
+        /// <summary>Where to keep the assessment as JSON, for <c>compare</c>.</summary>
+        public string? ResultPath { get; set; }
+
         public string Template { get; set; } = "default";
         
         public string Theme { get; set; } = "system";
@@ -131,6 +134,9 @@ internal sealed class GenerateReportCommand {
         foreach (ReportResult report in exports.Reports) {
             written.Value(report.Format.ToString(), report.FilePath);
         }
+        if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
+            written.Value("Result", Path.GetFullPath(settings.ResultPath));
+        }
         written.Value("Artifacts", runDir);
         CliOutput.WriteSummary("Report", written);
         return ExitCode.Success;
@@ -192,6 +198,11 @@ internal sealed class GenerateReportCommand {
         }
         if (result.Reports.Count == 0) { throw new InvalidOperationException("No completed report inputs are available to export."); }
         foreach (var report in result.Reports) { EnsureReportSucceeded(report); }
+        if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
+            string path = Path.GetFullPath(settings.ResultPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
+        }
         return result;
     }
 
