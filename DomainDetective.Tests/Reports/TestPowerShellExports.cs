@@ -94,6 +94,9 @@ public sealed class TestPowerShellExports : IDisposable {
         var finding = Assert.Single(CmdletTestDkimRecord.NoSelectorsFound("some.example", analysis).Assessments);
 
         Assert.Contains("queries failed for 1 of", finding.Message);
+
+        await analysis.QueryWellKnownSelectors("some.example", dns, new InternalLogger());
+        Assert.Empty(analysis.Assessments);
     }
 
     [Fact]

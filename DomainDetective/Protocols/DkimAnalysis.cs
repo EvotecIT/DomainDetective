@@ -50,6 +50,7 @@ namespace DomainDetective {
 
         /// <summary>Clears <see cref="AnalysisResults"/>.</summary>
         public void Reset() {
+            Assessments.Clear();
             AnalysisResults = new Dictionary<string, DkimRecordAnalysis>();
             AdspRecord = null;
             AdspRecordExists = false;
