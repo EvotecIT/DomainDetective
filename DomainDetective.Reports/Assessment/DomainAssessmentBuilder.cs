@@ -357,12 +357,12 @@ public static class DomainAssessmentBuilder {
             check.Summary = AssessmentReportWording.NoTlsRptRecord;
         }
         // Nor is a route check without an address to look up, or one that found routes without any authorization.
-        if (check.Check == HealthCheckType.RPKI && check.ErrorCount == 0 && check.WarningCount == 0
+        if (check.Check == HealthCheckType.RPKI && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
             && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().Any()
             && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().All(static v => !v.AllValid)) {
             check.Scored = false;
         }
-        if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0
+        if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
             && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().Any()
             && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().All(static v => v.NumberOfRecords == 0)) {
             check.Scored = false;

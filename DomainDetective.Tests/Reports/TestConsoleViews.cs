@@ -137,6 +137,8 @@ public class TestConsoleViews {
         Assert.DoesNotContain("100/100", nothing);
         string unauthorized = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", TotalChecked = 1, Summary = "0 of 1 addresses have a valid route origin" })!);
         Assert.DoesNotContain("100/100", unauthorized);
+        var failed = DomainAssessmentBuilder.Build(new[] { new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", TotalChecked = 1, Assessments = new[] { new Assessment { Severity = AssessmentSeverity.Warning, Code = "RPKI.Query.Failed", Message = "Lookup failed" } } } });
+        Assert.Equal((CheckOutcome.Incomplete, true), (failed.Domains[0].Checks[0].Outcome, failed.Domains[0].Checks[0].Scored));
         string address = Render(ResultConsoleView.Build(new DnsblInfo { Check = HealthCheckType.DNSBL, Summary = "192.0.2.1 is not listed" })!);
         Assert.Contains("192.0.2.1 is not listed", address);
         Assert.Null(ResultConsoleView.Build(new object()));
