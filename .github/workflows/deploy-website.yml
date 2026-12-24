@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   website-deploy:
-    uses: EvotecIT/PSPublishModule/.github/workflows/powerforge-website-deploy.yml@d8c2ec67be263e69467ff20cc107ed217731a0af
+    uses: EvotecIT/PSPublishModule/.github/workflows/powerforge-website-deploy.yml@3d4137b6b6346ba74c1d7776b666c66a1d40efcf
     with:
       website_root: Website
       pipeline_config: Website/pipeline.json
@@ -29,7 +29,7 @@ jobs:
       engine_mode: source
       runner_labels_json: ${{ github.event.repository.private && '["self-hosted","linux"]' || '["ubuntu-latest"]' }}
       powerforge_repository: EvotecIT/PSPublishModule
-      powerforge_ref: d8c2ec67be263e69467ff20cc107ed217731a0af
+      powerforge_ref: 3d4137b6b6346ba74c1d7776b666c66a1d40efcf
       powerforge_web_tag: PowerForgeWeb-v1.0.0-preview-202604140746
       # DomainDetective uses the PowerForge doctor audit step rather than the localized seo-doctor guardrail contract.
       require_seo_doctor_guardrail: false

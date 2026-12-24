@@ -68,7 +68,7 @@ if (-not (Test-Path -LiteralPath $DeployWorkflowPath)) {
 }
 
 $deployWorkflowLines = @(Get-Content -LiteralPath $DeployWorkflowPath)
-$expectedDeployWorkflowUses = 'EvotecIT/PSPublishModule/.github/workflows/powerforge-website-deploy.yml@d8c2ec67be263e69467ff20cc107ed217731a0af'
+$expectedDeployWorkflowUses = 'EvotecIT/PSPublishModule/.github/workflows/powerforge-website-deploy.yml@3d4137b6b6346ba74c1d7776b666c66a1d40efcf'
 $deployWorkflowUses = $null
 $guardrailValue = $null
 $inDeployJob = $false
