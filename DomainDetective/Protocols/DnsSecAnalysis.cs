@@ -53,6 +53,9 @@ namespace DomainDetective {
         /// <summary>Gets the DS records returned for the domain.</summary>
         public IReadOnlyList<string> DsRecords { get; private set; } = new List<string>();
 
+        /// <summary>Whether the DS lookup was answered, so that an empty <see cref="DsRecords"/> means that there are none.</summary>
+        public bool DsRecordsRead { get; private set; }
+
         /// <summary>Gets the DNSKEY records returned for the domain.</summary>
         public IReadOnlyList<string> DnsKeys { get; private set; } = new List<string>();
 
@@ -232,9 +235,11 @@ namespace DomainDetective {
                 Rrsigs = Signatures.Select(ParseRrsig).ToList();
                 CheckSignatureExpirations(ValidatedZone!, effectiveLogger);
 
+                int failures = _metadataQueryFailures.Count;
                 (List<string> records, int ttl, bool ad) ds = await FetchDsRecordsWithFallback(
                     ValidatedZone!, metadataResolver, responseOverride, ct).ConfigureAwait(false);
                 DsRecords = ds.records;
+                DsRecordsRead = _metadataQueryFailures.Count == failures;
                 DsTtls = ds.ttl > 0 ? new[] { ds.ttl } : Array.Empty<int>();
                 DsAuthenticData = ds.ad;
                 InspectDsMetadata(ValidatedZone!, effectiveLogger);
@@ -296,6 +301,7 @@ namespace DomainDetective {
             Signatures = Array.Empty<string>();
             Rrsigs = Array.Empty<RrsigInfo>();
             DsRecords = Array.Empty<string>();
+            DsRecordsRead = false;
             DsTtls = Array.Empty<int>();
             RootKeyTag = 0;
         }

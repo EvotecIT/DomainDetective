@@ -185,8 +185,8 @@ public class TestAssessmentComparer {
 
     [Fact]
     public void APolicyThatWasNotFetchedWasNotWithdrawn() {
-        static CheckAssessment MtaSts(bool fetched) {
-            var view = new DomainDetective.Views.MtastsInfo { Check = HealthCheckType.MTASTS, Subject = "example.com", DnsRecordPresent = true, PolicyFetchSkipped = !fetched };
+        static CheckAssessment MtaSts(bool fetched, string id = "1") {
+            var view = new DomainDetective.Views.MtastsInfo { Check = HealthCheckType.MTASTS, Subject = "example.com", DnsRecordPresent = true, PolicyId = id, PolicyFetchSkipped = !fetched };
             if (fetched) {
                 view.PolicyValid = true;
                 view.Mode = "testing";
@@ -196,23 +196,39 @@ public class TestAssessmentComparer {
             return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
         }
         CheckChange change = AssessmentComparer.CompareCheck(MtaSts(fetched: true), MtaSts(fetched: false))!;
-        Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
-        Assert.Equal(ChangeDirection.Unknown, AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: true))!.Direction);
+        Assert.Equal((ChangeDirection.Unknown, "Policy file: read → not read"), (change.Direction, change.Summary));
+        Assert.Equal("Policy file: not read → read", AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: true))!.Summary);
+        Assert.Contains(AssessmentComparer.CompareCheck(MtaSts(fetched: true), MtaSts(fetched: false, id: "2"))!.Details, static detail => (detail.Label, detail.Current) == ("Policy id", "2"));
+        Assert.Contains(AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: true, id: "2"))!.Details, static detail => (detail.Label, detail.Current) == ("Policy id", "2"));
         Assert.Null(AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: false)));
     }
 
     [Fact]
     public void ANewKeySigningKeyIsReportedUnlessALookupFailed() {
-        static CheckAssessment Dnssec(string? ds) {
+        static CheckAssessment Dnssec(string? ds, bool read = true) {
             var view = new DomainDetective.Views.DnssecStatusInfo {
                 Check = HealthCheckType.DNSSEC, Subject = "example.com", ValidationStatus = DnssecValidationStatus.Secure,
-                DsRecords = ds == null ? Array.Empty<string>() : new[] { ds }, MetadataQueryFailures = ds == null ? new[] { "DS: timed out" } : Array.Empty<string>()
+                DsRecords = ds == null ? Array.Empty<string>() : new[] { ds }, DsRecordsRead = read, MetadataQueryFailures = new[] { "NSEC3: timed out" }
             };
             return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
         }
         Assert.Contains("2371 13 2 AA → 4242 13 2 BB", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("4242 13 2 BB"))!.Summary);
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("2371 13 2 aa")));
-        Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null)));
+        Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null, read: false)));
+        Assert.Contains("removed 2371", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null))!.Summary);
+    }
+
+    [Fact]
+    public void ServicesThatWereNotCheckedAgainWereNotFixed() {
+        static CheckAssessment Dane(params int[] ports) {
+            var view = new DomainDetective.Views.DaneRecordInfo { Check = HealthCheckType.DANE, Subject = "example.com", QueriedPorts = ports };
+            CheckAssessment check = Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
+            check.Findings.AddRange(ports.Select(static port => Finding("DANE", "Invalid on port " + port + "/tcp")));
+            return check;
+        }
+        CheckChange change = AssessmentComparer.CompareCheck(Dane(25, 443), Dane(25))!;
+        Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
+        Assert.Null(AssessmentComparer.CompareCheck(Dane(25, 443), Dane(443, 25)));
     }
 
     [Theory]

@@ -21,6 +21,10 @@ internal sealed class CompareReportsCommand {
     }
 
     public Task<int> ExecuteAsync(Settings settings, CancellationToken cancellationToken) {
+        if (!string.IsNullOrWhiteSpace(settings.HtmlPath) && new[] { settings.Previous, settings.Current }.Any(path =>
+            string.Equals(Path.GetFullPath(path), Path.GetFullPath(settings.HtmlPath), StringComparison.OrdinalIgnoreCase))) {
+            throw new CliUsageException("--html would overwrite one of the results. Use another file name.");
+        }
         DomainAssessmentReport previous = Read(settings.Previous);
         DomainAssessmentReport current = Read(settings.Current);
         cancellationToken.ThrowIfCancellationRequested();

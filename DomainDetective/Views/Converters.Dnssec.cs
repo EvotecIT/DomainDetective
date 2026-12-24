@@ -23,6 +23,7 @@ public static partial class Converters
             ValidatedZone = analysis.ValidatedZone ?? string.Empty,
             ValidationMethod = analysis.ValidationMethod,
             DsRecords = analysis.DsRecords,
+            DsRecordsRead = analysis.DsRecordsRead,
             MetadataQueriesComplete = analysis.MetadataQueriesComplete,
             MetadataQueryFailures = analysis.MetadataQueryFailures,
             RootAnchorExpiration = analysis.RootAnchorExpiration,
@@ -66,6 +67,8 @@ public class DnssecStatusInfo
     public string ValidatedZone { get; set; } = string.Empty;
     /// <summary>DS records of the validated zone at its parent, which name the key-signing keys in use.</summary>
     public IReadOnlyList<string> DsRecords { get; set; } = System.Array.Empty<string>();
+    /// <summary>Whether the DS lookup was answered, so that an empty list means that there are no records.</summary>
+    public bool DsRecordsRead { get; set; }
     /// <summary>Evidence method used to classify the result.</summary>
     public string ValidationMethod { get; set; } = string.Empty;
     /// <summary>Gets or sets the root anchor expiration value.</summary>
