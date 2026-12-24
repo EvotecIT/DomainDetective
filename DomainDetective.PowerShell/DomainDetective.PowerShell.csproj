@@ -50,7 +50,7 @@
     <ItemGroup>
       <PackageReference Include="AngleSharp" Version="1.11.1" />
         <PackageReference Include="PowerShellStandard.Library" Version="5.1.1" PrivateAssets="all" />
-        <PackageReference Include="Spectre.Console" Version="0.57.2" />
+        <PackageReference Include="ConsoleMonster" Version="3.2.2" />
     </ItemGroup>
 
 </Project>
