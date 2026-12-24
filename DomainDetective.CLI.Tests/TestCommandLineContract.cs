@@ -20,6 +20,16 @@ public class TestCommandLineContract {
     }
 
     [Fact]
+    public void ExamplesInTheHelpUseOptionsThatExist() {
+        var app = Program.CreateApp();
+        var broken = app.Subcommands.SelectMany(static command => command.Examples)
+            .Select(example => (example.Code, Problems: app.Parse(example.Code.Substring("DomainDetective ".Length)).Errors))
+            .Where(static example => example.Problems.Count > 0)
+            .Select(static example => $"{example.Code}: {string.Join("; ", example.Problems.Select(static problem => problem.Message))}");
+        Assert.Empty(broken);
+    }
+
+    [Fact]
     public async Task JsonResultsStayParseableWhenThereIsAlsoAWarning() {
         string missing = Path.Combine(Path.GetTempPath(), "dd-no-runs-" + Guid.NewGuid().ToString("N"));
         using var output = new ConsoleCapture();
