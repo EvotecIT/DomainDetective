@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http;
 using DnsClientX;
+using DomainDetective.DesiredState;
 using DomainDetective.Views;
 
 namespace DomainDetective.Tests;
@@ -131,6 +132,30 @@ public class TestDnsFailureIsNotAbsence {
 
         var overview = Converters.ConvertDomainOverview(health, "fixture.example");
         Assert.Equal(expected, overview.MailDnsChecks.Single(item => item.Key == "mx").Value);
+    }
+
+    [Fact]
+    public async Task DesiredStateDoesNotReuseAnAnswerFromBeforeAFailedDirectCheck() {
+        using var health = new DomainHealthCheck();
+        health.ExecutionOptions.EnableSharedMxCache = false;
+        var status = DnsResponseCode.NoError;
+        health.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse {
+            Status = status,
+            Answers = status == DnsResponseCode.NoError && type == DnsRecordType.MX
+                ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "10 mail.fixture.example" } } : Array.Empty<DnsAnswer>()
+        });
+        var profile = new DesiredStateProfile { Mx = new DesiredStateMxPolicy { RequireRecord = true } };
+        bool QueryFailed() => DesiredStateEvaluator.Evaluate("fixture.example", health, profile)
+            .Assessments.Any(value => value.Code == "DesiredState.Check.QueryFailed");
+
+        await health.VerifyMX("fixture.example");
+        Assert.False(QueryFailed());
+        status = DnsResponseCode.ServerFailure;
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => health.VerifyMX("fixture.example"));
+        Assert.True(QueryFailed());
+        status = DnsResponseCode.NoError;
+        await health.VerifyMX("fixture.example");
+        Assert.False(QueryFailed());
     }
 
     [Fact]

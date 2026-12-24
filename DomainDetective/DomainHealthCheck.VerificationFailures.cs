@@ -92,22 +92,15 @@ public partial class DomainHealthCheck : IHasAssessments {
         lock (_executionLock) {
             foreach (var failure in _checkFailures) {
                 if (!active.Contains(failure.Key)) { continue; }
-                var copy = CopyFailure(failure.Value);
+                var copy = new Assessment {
+                    Severity = failure.Value.Severity, Code = failure.Value.Code, Category = failure.Value.Category,
+                    Source = failure.Value.Source, Target = failure.Value.Target, Message = failure.Value.Message,
+                    Timestamp = failure.Value.Timestamp,
+                    Metadata = new Dictionary<string, string>(failure.Value.Metadata ?? new Dictionary<string, string>())
+                };
                 filtered._checkFailures[failure.Key] = copy;
                 filtered.Assessments.Add(copy);
             }
-            // Direct calls on an instance without a run keep their failures only as assessments.
-            foreach (var failure in Assessments.Where(value => value.Code == "Verification.Check.Failed" && !_checkFailures.ContainsValue(value)
-                && active.Any(check => check.ToString() == value.Category))) {
-                filtered.Assessments.Add(CopyFailure(failure));
-            }
         }
     }
-
-    private static Assessment CopyFailure(Assessment failure) => new() {
-        Severity = failure.Severity, Code = failure.Code, Category = failure.Category,
-        Source = failure.Source, Target = failure.Target, Message = failure.Message,
-        Timestamp = failure.Timestamp,
-        Metadata = new Dictionary<string, string>(failure.Metadata ?? new Dictionary<string, string>())
-    };
 }

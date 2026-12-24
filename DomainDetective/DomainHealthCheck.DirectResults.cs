@@ -92,8 +92,10 @@ public partial class DomainHealthCheck {
             // A Verify run that started in the meantime owns the stored results.
             if (VerificationDomain != null) { return; }
             // Overloads that forward to each other pass here once per call.
-            Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
-            if (failure != null) { Assessments.Add(failure); }
+            RemoveCheckFailure(check);
+            if (failure == null) { return; }
+            _checkFailures[check] = failure;
+            Assessments.Add(failure);
         }
     }
 
