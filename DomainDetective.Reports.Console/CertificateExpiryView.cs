@@ -23,7 +23,7 @@ internal static class CertificateExpiryView {
         }
         var bars = new BarChart("certificate-days");
         foreach ((string host, int days) in certificates.Take(MaxRows)) {
-            bars.Add(RichText.Plain(host), Math.Max(0, days), days < 0 ? ThemeToken.Fail : days <= SoonDays ? ThemeToken.Warn : ThemeToken.Pass);
+            bars.Add(RichText.Plain(days < 0 ? $"{host}, expired" : host), Math.Max(0, days), days < 0 ? ThemeToken.Fail : days <= SoonDays ? ThemeToken.Warn : ThemeToken.Pass);
         }
         var rows = new Rows(bars) { Gap = 1 };
         if (certificates.Count > MaxRows) {
@@ -36,7 +36,7 @@ internal static class CertificateExpiryView {
     internal static List<(string Host, int Days)> Certificates(DomainAssessment domain) {
         List<object> sources = domain.Checks.SelectMany(static c => c.Sources).Distinct().ToList();
         IEnumerable<(string Host, int Days)> web = sources.OfType<CertificateInfo>().Concat(sources.OfType<WebsiteInfo>().Select(static w => w.Certificate).OfType<CertificateInfo>())
-            .Where(static c => c.IsReachable || c.ProvidedCertificateInspection)
+            .Where(static c => c.ValidTo.HasValue)
             .Select(static c => (Host(c.Url ?? c.Subject), c.DaysToExpire));
         IEnumerable<(string Host, int Days)> mail = sources.OfType<MailTlsInfo>().SelectMany(static m => m.Servers)
             .Where(static s => s.CertificateNotAfter.HasValue)
