@@ -30,7 +30,7 @@ public class ZoneTransferAnalysis : IHasAssessments {
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>Gets the assessments value.</summary>
-    public List<Assessment> Assessments { get; } = new();
+    public List<Assessment> Assessments { get; private set; } = new();
 
     /// <summary>Checks all provided name servers for zone transfer capability.</summary>
     public async Task AnalyzeServers(string domain, IEnumerable<string> nameServers, InternalLogger logger,
@@ -38,7 +38,7 @@ public class ZoneTransferAnalysis : IHasAssessments {
         Subject = domain;
         ServerResults = new();
         UnverifiedServers = new();
-        Assessments.Clear();
+        Assessments = new();
         foreach (string server in nameServers.Where(value => !string.IsNullOrWhiteSpace(value)).Distinct()) {
             cancellationToken.ThrowIfCancellationRequested();
             string nameServer = server.Trim().TrimEnd('.');
