@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using DomainDetective.Network;
@@ -116,5 +117,30 @@ public class TestIpSubnetCalculator {
 
         Assert.Equal(expected, string.Join(", ", match.MatchingSubnets));
         Assert.Equal(expected.Length > 0, match.IsInside);
+    }
+
+    [Theory]
+    [InlineData("::ffff:10.1.2.3", "::/0", true)]
+    [InlineData("::ffff:10.1.2.0/120", "::fffe:0:0/95", true)]
+    [InlineData("::ffff:10.1.2.3", "::fffe:0:0/96", false)]
+    [InlineData("10.1.2.3", "::/0", false)]
+    public void IPv4MappedAddressesMatchIPv6Subnets(string address, string subnet, bool expected) =>
+        Assert.Equal(expected, IpSubnetCalculator.Parse(subnet).Contains(IpSubnetCalculator.Parse(address)));
+
+    [Fact]
+    public void SplitIPv4MappedBlockContainsItsAddresses() {
+        IpCidrRange mapped = IpSubnetCalculator.Split(IpSubnetCalculator.Parse("::fffe:0:0/95"), 96).Last();
+
+        Assert.True(mapped.Contains(IpSubnetCalculator.Parse("::ffff:10.1.2.3")));
+        Assert.True(IpSubnetCalculator.Parse("0.0.0.0/0").Contains(mapped));
+        Assert.Equal(IpSubnetCalculator.Parse("10.0.0.0/8"), IpSubnetCalculator.Parse("::ffff:10.0.0.0/104"));
+    }
+
+    [Fact]
+    public void MergeAcceptsRangesThatEnterTheIPv4MappedBlock() {
+        IReadOnlyList<IpCidrRange> merged = IpSubnetCalculator.Merge(new[] { "::fffe:ffff:ffff - ::ffff:0:1" });
+
+        Assert.Equal(new[] { "::fffe:ffff:ffff", "::ffff:0:0" }.Select(System.Net.IPAddress.Parse), merged.Select(subnet => subnet.Network));
+        Assert.Equal(new[] { 128, 127 }, merged.Select(subnet => subnet.PrefixLength));
     }
 }

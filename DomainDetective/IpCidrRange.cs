@@ -12,12 +12,16 @@ public readonly struct IpCidrRange {
     /// <summary>Prefix length.</summary>
     public int PrefixLength { get; }
 
+    // Set when an IPv4-mapped IPv6 range was turned into IPv4, so that IPv6 ranges can still recognize it.
+    private readonly bool _wasMapped;
+
     /// <summary>Initializes a new instance of the IpCidrRange class.</summary>
     public IpCidrRange(IPAddress network, int prefixLength) {
         if (network == null) {
             throw new ArgumentNullException(nameof(network));
         }
-        if (network.IsIPv4MappedToIPv6 && prefixLength >= 96) {
+        _wasMapped = network.IsIPv4MappedToIPv6 && prefixLength >= 96;
+        if (_wasMapped) {
             network = network.MapToIPv4();
             prefixLength -= 96;
         }
@@ -30,6 +34,7 @@ public readonly struct IpCidrRange {
     }
 
     private IpCidrRange(int prefixLength, IPAddress network) {
+        _wasMapped = false;
         Network = network;
         PrefixLength = prefixLength;
     }
@@ -63,8 +68,24 @@ public readonly struct IpCidrRange {
     }
 
     /// <summary>Checks if the range contains the whole of another range.</summary>
-    public bool Contains(IpCidrRange other) => other.PrefixLength >= PrefixLength &&
-        other.Network.AddressFamily == Network.AddressFamily && Contains(other.Network);
+    public bool Contains(IpCidrRange other) {
+        if (Network.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) {
+            if (other.Network.IsIPv4MappedToIPv6) {
+                other = new IpCidrRange(other.Network, other.PrefixLength);
+            }
+        } else if (other._wasMapped) {
+            other = FromFirstAddress(other.Network.MapToIPv6(), other.PrefixLength + 96);
+        }
+        return other.PrefixLength >= PrefixLength && other.Network.AddressFamily == Network.AddressFamily &&
+            Contains(other.Network);
+    }
+
+    /// <summary>Two ranges are equal when their network and prefix length are.</summary>
+    public override bool Equals(object? obj) => obj is IpCidrRange other && PrefixLength == other.PrefixLength &&
+        Equals(Network, other.Network);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => ((Network?.GetHashCode() ?? 0) * 397) ^ PrefixLength;
 
     /// <summary>Parses a CIDR string.</summary>
     public static bool TryParse(string? text, out IpCidrRange range) {

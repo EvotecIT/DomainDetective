@@ -221,6 +221,11 @@ public static class IpSubnetCalculator {
         }
         first = IpNumber.From(start!);
         last = IpNumber.From(end!);
+        if (first.IsIPv6 != last.IsIPv6) {
+            // An IPv6 range can start before or end after the IPv4-mapped block.
+            first = IpNumber.FromExact(start!);
+            last = IpNumber.FromExact(end!);
+        }
         return first.IsIPv6 == last.IsIPv6 && first.CompareTo(last) <= 0;
     }
 
