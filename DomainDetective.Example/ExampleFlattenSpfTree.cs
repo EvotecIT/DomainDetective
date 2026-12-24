@@ -10,6 +10,6 @@ public static partial class Program {
         var healthCheck = new DomainHealthCheck();
         await healthCheck.Verify("github.com", [HealthCheckType.SPF]);
         var tree = await healthCheck.SpfAnalysis.GetFlattenedSpfTree();
-        Helpers.ShowPropertiesTable("Flattened SPF tree for github.com", tree, unicode: true);
+        Helpers.ShowPropertiesTable("Flattened SPF tree for github.com", tree);
     }
 }
