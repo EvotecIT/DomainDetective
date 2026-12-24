@@ -27879,9 +27879,10 @@ SummaryColumnCap accepts only its neutral default of 4. Use Reset to clear retir
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Draws certificate inventory, DNS propagation, baseline, registration, SPF server and email address results. The&#xD;
-layout follows the terminal width.</maml:para>
-      <maml:para>Nothing is written to the pipeline. Use Show-DDSecurityReport for the checks of a domain.</maml:para>
+      <maml:para>Draws the result of any check with its evidence, and has views of their own for certificate inventory, DNS&#xD;
+propagation, baselines, registration data, message headers, DMARC failure reports, SPF server and email address&#xD;
+results. The layout follows the terminal width.</maml:para>
+      <maml:para>Nothing is written to the pipeline. Use Show-DDSecurityReport to see all checks of a domain in one report.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -27946,6 +27947,16 @@ layout follows the terminal width.</maml:para>
         <dev:code>Test-DDDnsPropagation -DomainName 'example.com' -RecordType A | Show-DDResult</dev:code>
         <dev:remarks>
           <maml:para>Draws how many servers agree, what the others answer and which countries differ.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>See everything about one check.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Test-DDRpki -DomainName 'example.com' | Show-DDResult</dev:code>
+        <dev:remarks>
+          <maml:para>Draws the verdict, what to do about it and the evidence.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
