@@ -1,5 +1,6 @@
 using System;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using DnsClientX;
 using Xunit;
@@ -12,6 +13,10 @@ public class TestSpfVoidLookups {
     [InlineData("v=spf1 a:gone1.test mx:gone2.test exists:gone3.test -all", 3, true)]
     [InlineData("v=spf1 a:gone1.test mx:gone2.test include:partner.test -all", 3, true)]
     [InlineData("v=spf1 a:live.test a:ipv6.test exists:%{i}.gone.test include:%{d2}.gone.test ptr a:broken.test -all", 0, false)]
+    [InlineData("v=spf1 a:gone1.test include:gone2.test -all", 2, false)]
+    [InlineData("v=spf1 -exists:live.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
+    [InlineData("v=spf1 include:everyone.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
+    [InlineData("v=spf1 a:alias.test mx:alias.test exists:alias.test -all", 0, false)]
     [InlineData("v=spf1 a:live.test -all a:gone1.test a:gone2.test a:gone3.test", 0, false)]
     public async Task NamesWithoutAnswersCountTowardTheLimit(string record, int count, bool exceeded) {
         using var health = CreateHealthCheck();
@@ -20,6 +25,7 @@ public class TestSpfVoidLookups {
 
         Assert.Equal(count, health.SpfAnalysis.VoidLookups.Count);
         Assert.Equal(exceeded, health.SpfAnalysis.ExceedsVoidLookups);
+        Assert.Equal(exceeded, health.SpfAnalysis.Advisory.Contains("find nothing"));
         Assert.Equal(exceeded, health.SpfAnalysis.Assessments.Exists(item => item.Code == SpfCodes.VoidLookupsExceeded && item.Message.Contains("gone1.test")));
     }
 
@@ -36,12 +42,26 @@ public class TestSpfVoidLookups {
         Assert.Equal(exceeded, evaluation.VoidLookupsExceeded);
     }
 
+    [Fact]
+    public async Task CancellingTheCheckStopsTheLookups() {
+        using var cancellation = new CancellationTokenSource();
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsOverride = (_, _) => {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => health.CheckSPF("v=spf1 a:slow.test -all", cancellation.Token));
+    }
+
     private static DomainHealthCheck CreateHealthCheck() {
         var health = new DomainHealthCheck();
         health.DnsConfiguration.QueryDnsOverride = (name, type) => (name, type) switch {
             ("live.test", DnsRecordType.A) => Answer(type, "192.0.2.80"),
             ("ipv6.test", DnsRecordType.AAAA) => Answer(type, "2001:db8::80"),
             ("partner.test", DnsRecordType.TXT) => Answer(type, "v=spf1 a:gone4.test -all"),
+            ("everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 +all"),
+            ("alias.test", _) => Task.FromResult(new[] { new DnsAnswer { Type = DnsRecordType.CNAME, DataRaw = "other.test." } }),
             ("broken.test", _) => throw new TimeoutException(),
             _ => Task.FromResult(Array.Empty<DnsAnswer>())
         };

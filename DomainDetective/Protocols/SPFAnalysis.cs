@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using DomainDetective.Helpers;
@@ -199,6 +200,7 @@ namespace DomainDetective {
             ExceedsDnsLookups = false;
             VoidLookups = new List<string>();
             _addressTerms.Clear();
+            _policyRecords.Clear();
             MultipleAllMechanisms = false;
             ContainsCharactersAfterAll = false;
             HasPtrType = false;
@@ -249,7 +251,7 @@ namespace DomainDetective {
         }
 
         /// <summary>Analyzes spf records.</summary>
-        public async Task AnalyzeSpfRecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger) {
+        public async Task AnalyzeSpfRecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger, CancellationToken cancellationToken = default) {
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "SPF", target: Subject);
             Reset();
             if (dnsResults == null) {
@@ -325,7 +327,7 @@ namespace DomainDetective {
             int dnsLookups = PermError || MultipleSpfRecords ? 0 : await CountDnsLookups(parts, _visitedDomains, new List<string>(), logger);
             DnsLookupsCount = dnsLookups;
             ExceedsDnsLookups = ExceedsDnsLookups || DnsLookupsCount > 10;
-            await FindVoidLookupsAsync(logger);
+            await FindVoidLookupsAsync(parts, logger, cancellationToken);
 
             // check that the SPF record does not have more than one "all" mechanism
             MultipleAllMechanisms = MultipleAllMechanisms || CountAllMechanisms(parts) > 1;

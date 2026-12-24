@@ -40,7 +40,7 @@ namespace DomainDetective {
                 SpfAnalysis.RecordDnsQueryFailure(ex, _logger);
                 return;
             }
-            await SpfAnalysis.AnalyzeSpfRecords(spf, _logger);
+            await SpfAnalysis.AnalyzeSpfRecords(spf, _logger, cancellationToken);
             await SpfAnalysis.GetFlattenedIpAnalysis(domainName, _logger);
             await SpfAnalysis.ComputeEffectiveSpfSendsAsync(_logger);
 
@@ -101,7 +101,7 @@ namespace DomainDetective {
                     DataRaw = spfRecord,
                     Type = DnsRecordType.TXT
                 }
-            }, _logger);
+            }, _logger, cancellationToken);
         }
     }
 }

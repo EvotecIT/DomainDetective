@@ -319,7 +319,11 @@ namespace DomainDetective.Tests {
         [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' x='0'", "<title>Example</title>", "x and y")]
         [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><g><script/></g>", "not allowed: script")]
         [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><use href='https://example.net/a.svg'/>", "outside the file")]
-        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><use href='#shape'/>", null)]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title/><title>Example</title>", "exactly one title")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' onload='alert(1)'", "<title>Example</title>", "onload")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><path fill='url(https://example.net/a.svg#b)'/>", "outside the file")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><style>@import 'a.css';</style>", "outside the file")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='-50 -50 100 100'", "<title>Example</title><use href='#shape'/><path style='fill: url( \"#brand\" )'/>", null)]
         public async Task LogoHasToFollowTheTinyPsProfile(string attributes, string content, string? problem) {
             var mock = new MockHttpMessageHandler();
             mock.When("https://example.com/logo.svg").Respond("image/svg+xml", $"<svg xmlns='http://www.w3.org/2000/svg' {attributes}>{content}</svg>");
@@ -335,6 +339,21 @@ namespace DomainDetective.Tests {
             } else {
                 Assert.Contains(problem, Assert.Single(analysis.SvgProfileProblems));
             }
+        }
+
+        [Theory]
+        [InlineData("width='100%' height='100%' viewBox='0 0 64 64'", true, true)]
+        [InlineData("width='0' height='64' viewBox='0 0 64 64'", false, true)]
+        [InlineData("viewBox='a b 100 100'", true, false)]
+        [InlineData("viewBox='0 0 100px 100px'", true, false)]
+        public async Task LogoShapeHasToBeReadable(string attributes, bool dimensions, bool viewBox) {
+            var mock = new MockHttpMessageHandler();
+            mock.When("https://example.com/logo.svg").Respond("image/svg+xml", $"<svg {attributes}></svg>");
+            var analysis = new BimiAnalysis { HttpHandlerFactory = () => mock };
+
+            await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=BIMI1; l=https://example.com/logo.svg", Type = DnsRecordType.TXT } }, new InternalLogger());
+
+            Assert.Equal((dimensions, viewBox), (analysis.DimensionsValid, analysis.ViewBoxValid));
         }
 
         [Fact]

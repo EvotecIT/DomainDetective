@@ -355,25 +355,30 @@ public partial class BimiAnalysis : IHasAssessments {
             if (!SvgAttributesPresent) {
                 logger.WriteWarningCode(BimiCodes.SvgMissingAttributes, "BIMI SVG has neither a viewBox nor a width and height");
             }
-            DimensionsValid = width == null || height == null || width == height;
+            DimensionsValid = !IsEmptyLength(root.Attribute("width")?.Value) && !IsEmptyLength(root.Attribute("height")?.Value) && (width == null || height == null || width == height);
             if (!DimensionsValid) {
                 logger.WriteWarningCode(BimiCodes.SvgWrongDimensions, "BIMI SVG width and height should be equal, so the logo is square");
             }
-            string[] box = (viewBox ?? string.Empty).Split(new[] { ' ', ',', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            ViewBoxValid = viewBox == null || box.Length == 4 && ParseLength(box[2]) is { } boxWidth && boxWidth == ParseLength(box[3]);
+            // Four plain numbers: the origin, which can be negative, and the size.
+            double?[] box = (viewBox ?? string.Empty).Split(new[] { ' ', ',', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(ParseNumber).ToArray();
+            ViewBoxValid = viewBox == null || box.Length == 4 && box.All(static number => number != null) && box[2] > 0 && box[2] == box[3];
             if (!ViewBoxValid) {
                 logger.WriteWarningCode(BimiCodes.SvgWrongViewBox, "BIMI SVG viewBox should be square");
             }
         }
 
         /// <summary>Reads a length such as 400 or 400px. Relative lengths say nothing about the shape and give null.</summary>
-        private static double? ParseLength(string? value) {
+        private static double? ParseLength(string? value) => ParseNumber(WithoutUnit(value)) is { } length && length > 0 ? length : null;
+
+        private static bool IsEmptyLength(string? value) => ParseNumber(WithoutUnit(value)) <= 0;
+
+        private static string WithoutUnit(string? value) {
             string number = (value ?? string.Empty).Trim();
-            if (number.EndsWith("px", StringComparison.OrdinalIgnoreCase)) {
-                number = number.Substring(0, number.Length - 2);
-            }
-            return double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double length) && length > 0 ? length : null;
+            return number.EndsWith("px", StringComparison.OrdinalIgnoreCase) ? number.Substring(0, number.Length - 2) : number;
         }
+
+        private static double? ParseNumber(string value) =>
+            double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) && !double.IsNaN(number) && !double.IsInfinity(number) ? number : null;
 
         private static bool CertificateHasLogo(X509Certificate2 cert) {
             foreach (var ext in cert.Extensions) {

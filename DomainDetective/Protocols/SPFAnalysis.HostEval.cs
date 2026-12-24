@@ -55,8 +55,8 @@ public partial class SpfAnalysis {
             return false;
         }
 
-        bool ConsumeVoidLookup(DnsAnswer[] answers, DnsRecordType type) {
-            if (answers.Any(answer => answer.Type == type)) {
+        bool ConsumeVoidLookup(bool isVoid) {
+            if (!isVoid) {
                 return true;
             }
             evaluation.VoidLookups++;
@@ -173,8 +173,8 @@ public partial class SpfAnalysis {
                         target = await ExpandMacrosAsync(target, ip, evaluation.Sender, evaluation.Helo, currentDomain, logger);
                         try {
                             var type = ip.AddressFamily == AddressFamily.InterNetwork ? DnsRecordType.A : DnsRecordType.AAAA;
-                            var answers = await QueryAsync(target, type);
-                            if (!ConsumeVoidLookup(answers, type)) {
+                            var (answers, isVoid) = await QueryTermAsync(target, type, cancellationToken);
+                            if (!ConsumeVoidLookup(isVoid)) {
                                 return HostEvaluationResult.Match("permerror", rawToken, "a", currentDomain, chain);
                             }
                             var prefix = ip.AddressFamily == AddressFamily.InterNetwork ? ipv4Prefix : ipv6Prefix;
@@ -198,8 +198,8 @@ public partial class SpfAnalysis {
                         }
                         target = await ExpandMacrosAsync(target, ip, evaluation.Sender, evaluation.Helo, currentDomain, logger);
                         try {
-                            var mxAnswers = await QueryAsync(target, DnsRecordType.MX);
-                            if (!ConsumeVoidLookup(mxAnswers, DnsRecordType.MX)) {
+                            var (mxAnswers, isVoid) = await QueryTermAsync(target, DnsRecordType.MX, cancellationToken);
+                            if (!ConsumeVoidLookup(isVoid)) {
                                 return HostEvaluationResult.Match("permerror", rawToken, "mx", currentDomain, chain);
                             }
                             if (mxAnswers.Length > 10) {
@@ -235,8 +235,8 @@ public partial class SpfAnalysis {
                         }
                         target = await ExpandMacrosAsync(target, ip, evaluation.Sender, evaluation.Helo, currentDomain, logger);
                         try {
-                            var answers = await QueryAsync(target, DnsRecordType.A);
-                            if (!ConsumeVoidLookup(answers, DnsRecordType.A)) {
+                            var (answers, isVoid) = await QueryTermAsync(target, DnsRecordType.A, cancellationToken);
+                            if (!ConsumeVoidLookup(isVoid)) {
                                 return HostEvaluationResult.Match("permerror", rawToken, "exists", currentDomain, chain);
                             }
                             if (answers.Any(answer => answer.Type == DnsRecordType.A)) {
@@ -257,8 +257,8 @@ public partial class SpfAnalysis {
                         var target = token.Length > 3 ? token.Substring(4) : currentDomain;
                         target = await ExpandMacrosAsync(target, ip, evaluation.Sender, evaluation.Helo, currentDomain, logger);
                         try {
-                            var ptrAnswers = await QueryAsync(ToReverseDnsName(ip), DnsRecordType.PTR);
-                            if (!ConsumeVoidLookup(ptrAnswers, DnsRecordType.PTR)) {
+                            var (ptrAnswers, isVoid) = await QueryTermAsync(ToReverseDnsName(ip), DnsRecordType.PTR, cancellationToken);
+                            if (!ConsumeVoidLookup(isVoid)) {
                                 return HostEvaluationResult.Match("permerror", rawToken, "ptr", currentDomain, chain);
                             }
                             if (ptrAnswers.Length > 10) {

@@ -41,6 +41,11 @@ namespace DomainDetective {
                 logger?.WriteWarningCode(SpfCodes.LookupsExceeded, Advisory);
                 return;
             }
+            if (ExceedsVoidLookups) {
+                // The finding with the names is already recorded.
+                Advisory = "SPF record needs too many lookups that find nothing.";
+                return;
+            }
             if (PermError) {
                 Advisory = "SPF record is broken: evaluation ends in a permanent error (PermError).";
                 logger?.WriteWarningCode(SpfCodes.PermError, Advisory);
@@ -80,7 +85,8 @@ namespace DomainDetective {
 
                         DnsLookups.Add(domain);
                         path.Add(domain);
-                        var record = await ResolveSpfRecordForCounting(domain, logger, "include");
+                        var (record, isVoid) = await ResolveSpfRecordAsync(domain, logger, "include");
+                        _policyRecords[domain] = (record, isVoid);
                         if (!string.IsNullOrWhiteSpace(record)) {
                             var resultParts = TokenizeSpfRecord(record!).ToArray();
                             foreach (var rp in resultParts) {
@@ -105,7 +111,8 @@ namespace DomainDetective {
 
                         DnsLookups.Add(domain);
                         path.Add(domain);
-                        var record = await ResolveSpfRecordForCounting(domain, logger, "redirect");
+                        var (record, isVoid) = await ResolveSpfRecordAsync(domain, logger, "redirect");
+                        _policyRecords[domain] = (record, isVoid);
                         if (!string.IsNullOrWhiteSpace(record)) {
                             var resultParts = TokenizeSpfRecord(record!).ToArray();
                             foreach (var rp in resultParts) {
@@ -135,20 +142,19 @@ namespace DomainDetective {
             return dnsLookups;
         }
 
-        private async Task<string?> ResolveSpfRecordForCounting(string domain, InternalLogger? logger, string mechanism) {
+        private async Task<string?> ResolveSpfRecordForCounting(string domain, InternalLogger? logger, string mechanism) =>
+            (await ResolveSpfRecordAsync(domain, logger, mechanism)).Record;
+
+        private async Task<(string? Record, bool IsVoid)> ResolveSpfRecordAsync(string domain, InternalLogger? logger, string mechanism) {
             if (TestSpfRecords.TryGetValue(domain, out var testRecord)) {
-                return testRecord;
+                return (testRecord, false);
             }
 
             try {
-                var answers = await DnsConfiguration.QueryPolicyDNS(
+                var (answers, isVoid) = await DnsConfiguration.QueryPolicyTermAsync(
                     domain,
                     DnsRecordType.TXT,
                     includeAliasesInFilter: true);
-                // A macro makes the name depend on the sender, so its literal text says nothing.
-                if (domain.IndexOf('%') < 0 && !answers.Any(static answer => answer.Type == DnsRecordType.TXT)) {
-                    VoidLookups.Add(domain);
-                }
                 var records = answers
                     .Where(answer => answer.Type == DnsRecordType.TXT)
                     .Select(answer => answer.TxtConcatenatedData)
@@ -157,12 +163,12 @@ namespace DomainDetective {
                 if (records.Length > 1) {
                     PermError = true;
                     logger?.WriteWarningCode(SpfCodes.MultipleRecords, "Multiple SPF records found while resolving {0} target {1}.", mechanism, domain);
-                    return null;
+                    return (null, false);
                 }
-                return records.FirstOrDefault();
+                return (records.FirstOrDefault(), isVoid);
             } catch (Exception ex) when (ex is DnsQueryFailureException || ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException) {
                 logger?.WriteWarningCode(SpfCodes.QueryFailed, "SPF {0} lookup failed for {1}: {2}", mechanism, domain, ex.Message);
-                return null;
+                return (null, false);
             }
         }
 

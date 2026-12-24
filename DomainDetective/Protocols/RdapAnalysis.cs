@@ -63,6 +63,8 @@ public class RdapAnalysis : IHasAssessments
             throw new ArgumentNullException(nameof(domain));
         }
 
+        // An earlier answer of the same instance must not leave its findings behind.
+        Assessments.Clear();
         DomainName = domain;
         Registrar = null;
         RegistrarId = null;

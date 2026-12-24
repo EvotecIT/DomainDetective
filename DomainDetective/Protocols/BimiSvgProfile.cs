@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace DomainDetective;
@@ -16,6 +17,9 @@ internal static class BimiSvgProfile {
         "a", "animate", "animateColor", "animateMotion", "animateTransform", "animation", "audio", "discard", "handler", "image", "listener", "script", "set", "switch", "video"
     };
 
+    // url(...) in a paint or style value that points anywhere but into the file itself.
+    private static readonly Regex ExternalReference = new(@"url\(\s*[""']?\s*(?![""'\s#])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     internal static IReadOnlyList<string> FindProblems(XDocument document) {
         var problems = new List<string>();
         if (document.Root is not { } root) {
@@ -30,8 +34,9 @@ internal static class BimiSvgProfile {
         if (root.Attribute("baseProfile")?.Value != "tiny-ps") {
             problems.Add("baseProfile must be \"tiny-ps\"");
         }
-        if (root.Elements().Count(static element => element.Name.LocalName == "title" && element.Value.Trim().Length > 0) != 1) {
-            problems.Add("a title is required");
+        XElement[] titles = root.Elements().Where(static element => element.Name.LocalName == "title").ToArray();
+        if (titles.Length != 1 || titles[0].Value.Trim().Length == 0) {
+            problems.Add("exactly one title with text is required");
         }
         if (root.Attribute("x") != null || root.Attribute("y") != null) {
             problems.Add("x and y are not allowed on the svg element");
@@ -40,7 +45,14 @@ internal static class BimiSvgProfile {
         if (forbidden.Length > 0) {
             problems.Add($"not allowed: {string.Join(", ", forbidden)}");
         }
-        if (root.Descendants().Attributes().Any(static attribute => attribute.Name.LocalName == "href" && !attribute.Value.TrimStart().StartsWith("#", StringComparison.Ordinal))) {
+        string[] handlers = root.DescendantsAndSelf().Attributes().Where(static attribute => attribute.Name.NamespaceName.Length == 0).Select(static attribute => attribute.Name.LocalName)
+            .Where(static name => name.StartsWith("on", StringComparison.OrdinalIgnoreCase)).Distinct().OrderBy(static name => name, StringComparer.Ordinal).ToArray();
+        if (handlers.Length > 0) {
+            problems.Add($"scripts are not allowed: {string.Join(", ", handlers)}");
+        }
+        if (root.DescendantsAndSelf().Attributes().Any(static attribute => attribute.Name.LocalName == "href"
+                ? !attribute.Value.TrimStart().StartsWith("#", StringComparison.Ordinal) : ExternalReference.IsMatch(attribute.Value))
+            || root.Descendants().Any(static element => element.Name.LocalName == "style" && (ExternalReference.IsMatch(element.Value) || element.Value.IndexOf("@import", StringComparison.OrdinalIgnoreCase) >= 0))) {
             problems.Add("links to anything outside the file are not allowed");
         }
         return problems;
