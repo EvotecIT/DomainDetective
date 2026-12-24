@@ -31,6 +31,7 @@ public static class ZoneTransferNarrative
         var remediations = new List<string>();
 
         var results = analysis?.ServerResults ?? new Dictionary<string, bool>();
+        var unverified = analysis?.UnverifiedServers ?? new List<string>();
         var total = results.Count;
         var opens = results.Count(kv => kv.Value);
 
@@ -38,12 +39,15 @@ public static class ZoneTransferNarrative
             hi.Add($"Servers tested: {total}");
         if (opens > 0)
             hi.Add($"{opens} server(s) allowed AXFR.");
-        else if (total > 0)
+        else if (total > 0 && unverified.Count == 0)
             hi.Add("All tested servers refused AXFR.");
+
+        if (unverified.Count > 0)
+            hi.Add($"{unverified.Count} server(s) could not be verified.");
 
         foreach (var kv in results)
         {
-            det.Add($"{kv.Key}: {(kv.Value ? "allowed" : "refused")}");
+            det.Add($"{kv.Key}: {(kv.Value ? "allowed" : unverified.Contains(kv.Key) ? "not verified" : "refused")}");
         }
 
         var refs = new List<string>

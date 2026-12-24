@@ -24,6 +24,8 @@ namespace DomainDetective {
     /// validates presence and accessibility of those resources.
     /// </remarks>
 public partial class BimiAnalysis : IHasAssessments {
+        // Logos may use 32 KB; the larger bound still lets the analysis report the size of an oversized one.
+        private const int MaxDownloadBytes = 1024 * 1024;
         private const int SvgRequiredDimension = 64;
         private const string SvgRequiredViewBox = "0 0 64 64";
         /// <summary>Gets or sets the subject value.</summary>
@@ -173,13 +175,14 @@ public partial class BimiAnalysis : IHasAssessments {
         static BimiAnalysis()
         {
             _client = HttpClientPlatformFactory.CreateRedirectClient(userAgent: "Mozilla/5.0");
+            _client.MaxResponseContentBufferSize = MaxDownloadBytes;
         }
 
         private (HttpClient client, bool dispose) GetOrCreateClient()
         {
             if (HttpHandlerFactory != null)
             {
-                return (new HttpClient(HttpHandlerFactory(), disposeHandler: true), true);
+                return (new HttpClient(HttpHandlerFactory(), disposeHandler: true) { MaxResponseContentBufferSize = MaxDownloadBytes }, true);
             }
 
             return (_client, false);
@@ -203,10 +206,7 @@ public partial class BimiAnalysis : IHasAssessments {
 
                 var bytes = await response.Content.ReadAsByteArrayAsync();
                 if (url.EndsWith(".svgz", StringComparison.OrdinalIgnoreCase)) {
-                    using var ms = new MemoryStream(bytes);
-                    using var gz = new GZipStream(ms, CompressionMode.Decompress);
-                    using var reader = new StreamReader(gz);
-                    var text = await reader.ReadToEndAsync();
+                    var text = await DecompressIndicatorAsync(bytes);
                     return (text, System.Text.Encoding.UTF8.GetByteCount(text));
                 }
                 var str = System.Text.Encoding.UTF8.GetString(bytes);
@@ -224,6 +224,22 @@ public partial class BimiAnalysis : IHasAssessments {
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "Error downloading BIMI indicator {0}: {1}", url, ex.Message);
                 return (null, 0);
             }
+        }
+
+        private static async Task<string> DecompressIndicatorAsync(byte[] compressed) {
+            using var source = new GZipStream(new MemoryStream(compressed), CompressionMode.Decompress);
+            using var output = new MemoryStream();
+            var buffer = new byte[16 * 1024];
+            int read;
+            while ((read = await source.ReadAsync(buffer, 0, buffer.Length)) > 0) {
+                if (output.Length + read > MaxDownloadBytes) {
+                    throw new InvalidDataException($"The decompressed indicator exceeds {MaxDownloadBytes} bytes.");
+                }
+                output.Write(buffer, 0, read);
+            }
+            output.Position = 0;
+            using var reader = new StreamReader(output);
+            return await reader.ReadToEndAsync();
         }
 
         private async Task<(bool valid, bool signedByKnownRoot, bool hasLogo)> DownloadAndValidateVmc(string url, InternalLogger? logger, CancellationToken cancellationToken) {

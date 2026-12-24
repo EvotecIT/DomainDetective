@@ -150,8 +150,8 @@ public static partial class DomainPortfolioSnapshotBuilder {
         public DateTimeOffset? Date(string sectionKey, params string[] keys) {
             var value = String(sectionKey, keys);
             if (string.IsNullOrWhiteSpace(value)) return null;
-            if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)) {
-                return parsed.ToUniversalTime();
+            if (Helpers.RegistryDate.TryParse(value, out var parsed)) {
+                return parsed;
             }
 
             return null;

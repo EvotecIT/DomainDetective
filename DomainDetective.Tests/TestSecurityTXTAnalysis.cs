@@ -268,6 +268,23 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public async Task RepeatedContactsKeepTheRecordValid() {
+            SecurityTXTAnalysis.ClearCache();
+            var content = "Contact: mailto:security@example.com\nContact: https://example.com/report\n" +
+                $"Expires: {DateTime.UtcNow.AddDays(30):yyyy-MM-ddTHH:mm:ssZ}";
+            var analysis = new SecurityTXTAnalysis {
+                HttpHandlerFactory = () => new HttpStubMessageHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK) {
+                    Content = new StringContent(content, Encoding.UTF8, "text/plain")
+                })
+            };
+
+            await analysis.AnalyzeSecurityTxtRecord("example.com", new InternalLogger());
+
+            Assert.True(analysis.RecordValid);
+            Assert.Empty(analysis.DuplicateTags);
+        }
+
+        [Fact]
         public async Task SignedSecurityTxtWarnsWhenPgpVerificationIsUnavailable() {
             using var listener = StartListener(out var prefix);
             var expires = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddTHH:mm:ssZ");

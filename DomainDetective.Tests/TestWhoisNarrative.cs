@@ -23,4 +23,17 @@ public class TestWhoisNarrative
         Assert.Contains(WhoisCodes.ContactValid, codes);
         Assert.Contains(WhoisCodes.ExpiryFuture, codes);
     }
+
+    [Fact]
+    public void DottedRegistryDatesPutTheDayFirst()
+    {
+        var whois = new WhoisAnalysis { WhoisData = "domain: example.cz\nregistered: 04.07.2014 10:34:38\nexpire: 05.07.2035\n" };
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        typeof(WhoisAnalysis).GetProperty("TLD", flags)!.SetValue(whois, "cz");
+        typeof(WhoisAnalysis).GetMethod("ParseWhoisData", flags)!.Invoke(whois, null);
+
+        Assert.Equal("2035-07-05T00:00:00Z", whois.ExpiryDate);
+        var snapshot = DomainDetective.TimeSeries.Registration.RegistrationSnapshotBuilder.Build("example.cz", null, whois);
+        Assert.Equal(new System.DateTimeOffset(2014, 7, 4, 10, 34, 38, System.TimeSpan.Zero), snapshot.CreatedAtUtc);
+    }
 }

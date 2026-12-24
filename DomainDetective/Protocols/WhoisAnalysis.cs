@@ -171,9 +171,7 @@ public partial class WhoisAnalysis : IHasAssessments {
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private void SetExpiryDate(string value) {
-        if (DateTime.TryParse(value, CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out var expiry)) {
+        if (RegistryDate.TryParse(value, out var expiry)) {
             ExpiryDate = expiry.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         } else {
             ExpiryDate = value.Trim();

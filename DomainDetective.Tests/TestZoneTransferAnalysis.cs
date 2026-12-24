@@ -140,6 +140,24 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public async Task SilentServerIsNotReportedAsRefusing() {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            try {
+                string server = "127.0.0.1:" + ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+                var analysis = new ZoneTransferAnalysis { Timeout = System.TimeSpan.FromMilliseconds(300) };
+                await analysis.AnalyzeServers("example.com", new[] { server }, new InternalLogger());
+
+                Assert.Equal(server, Assert.Single(analysis.UnverifiedServers));
+                Assert.Null(analysis.TransferAllowed);
+                Assert.Equal(ZoneTransferCodes.CheckFailed, Assert.Single(analysis.Assessments).Code);
+                Assert.Contains($"{server}: not verified", DomainDetective.Narratives.ZoneTransferNarrative.Build(analysis).Details);
+            } finally {
+                listener.Stop();
+            }
+        }
+
+        [Fact]
         public async Task DetectOpenZoneTransferLargeZone() {
             var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
             listener.Start();

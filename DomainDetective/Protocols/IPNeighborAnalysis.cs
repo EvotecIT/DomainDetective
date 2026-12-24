@@ -32,6 +32,8 @@ public class IPNeighborAnalysis : IHasAssessments
     /// <summary>Override for RPKI validity checks.</summary>
     public Func<string, Task<bool>>? RPKIValidationOverride { private get; set; }
 
+    internal HttpClient HttpClient { get; set; } = SharedHttpClient.Instance;
+
     /// <summary>Gets the assessments value.</summary>
     public List<Assessment> Assessments { get; } = new();
     /// <summary>TTL for passive DNS cache entries.</summary>
@@ -91,35 +93,19 @@ public class IPNeighborAnalysis : IHasAssessments
         }
     }
 
-    private async Task<bool> QueryRpki(string ip, InternalLogger logger)
-    {
-        if (RPKIValidationOverride != null)
-        {
-            return await RPKIValidationOverride(ip);
+    private async Task<RpkiValidationState> QueryRpki(string ip, InternalLogger logger, CancellationToken ct) {
+        if (RPKIValidationOverride != null) {
+            return await RPKIValidationOverride(ip) ? RpkiValidationState.Valid : RpkiValidationState.Invalid;
         }
 
-        try
-        {
-            var client = SharedHttpClient.Instance;
-            var prefixResp = await client.GetAsync($"https://stat.ripe.net/data/prefix-overview/data.json?resource={ip}");
-            prefixResp.EnsureSuccessStatusCode();
-            using var prefixStream = await prefixResp.Content.ReadAsStreamAsync();
-            var prefixDoc = await JsonDocument.ParseAsync(prefixStream);
-            var prefix = prefixDoc.RootElement.GetProperty("data").GetProperty("resource").GetString();
-            var asn = prefixDoc.RootElement.GetProperty("data").GetProperty("asns")[0].GetProperty("asn").GetInt32();
-            var rpkiUrl = $"https://stat.ripe.net/data/rpki-validation/data.json?prefix={prefix}&resource=AS{asn}";
-            using var rpkiResp = await client.GetAsync(rpkiUrl);
-            rpkiResp.EnsureSuccessStatusCode();
-            using var rpkiStream = await rpkiResp.Content.ReadAsStreamAsync();
-            var rpkiDoc = await JsonDocument.ParseAsync(rpkiStream);
-            var status = rpkiDoc.RootElement.GetProperty("data").GetProperty("status").GetString();
-            return !string.Equals(status, "invalid", StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex)
-        {
+        try {
+            var (prefix, asn) = await Helpers.IpNetworkMetadata.PrefixAsync(HttpClient, ip, ct).ConfigureAwait(false);
+            string? status = await Helpers.IpNetworkMetadata.RpkiStatusAsync(HttpClient, prefix, asn, ct).ConfigureAwait(false);
+            return Helpers.IpNetworkMetadata.ParseRpkiStatus(status);
+        } catch (Exception ex) when (!ct.IsCancellationRequested) {
             // Downgrade external dependency failures to warnings to avoid terminating error records in PowerShell.
             logger?.WriteWarningCode(RpkiCodes.QueryFailed, "RPKI query failed for {0}: {1}", ip, ex.Message);
-            return true; // assume valid to avoid false negatives on transient failures
+            return RpkiValidationState.QueryFailed;
         }
     }
 
@@ -159,14 +145,14 @@ public class IPNeighborAnalysis : IHasAssessments
                     list.Add(dom);
                 }
 
-                var rpkiValid = await QueryRpki(ipStr, logger);
+                var rpkiState = await QueryRpki(ipStr, logger, ct);
 
                 lock (Results)
                 {
                     Results.Add(new IPNeighborResult {
                         IpAddress = ipStr,
                         Domains = list.ToList(),
-                        RPKIValid = rpkiValid,
+                        RpkiState = rpkiState,
                         CoHostCount = list.Count,
                         Category = Categorize(list.Count),
                         Type = "Apex"
@@ -219,13 +205,13 @@ public class IPNeighborAnalysis : IHasAssessments
                 try
                 {
                     foreach (var dom in await QueryPassiveDns(ipStr, logger)) list.Add(dom);
-                    var rpkiValid = await QueryRpki(ipStr, logger);
+                    var rpkiState = await QueryRpki(ipStr, logger, ct);
                     lock (Results)
                     {
                         Results.Add(new IPNeighborResult {
                             IpAddress = ipStr,
                             Domains = list.ToList(),
-                            RPKIValid = rpkiValid,
+                            RpkiState = rpkiState,
                             CoHostCount = list.Count,
                             Category = Categorize(list.Count),
                             Type = "MX"

@@ -10,6 +10,15 @@ namespace DomainDetective.Narratives
         /// <summary>Provides sections functionality.</summary>
         public sealed class Sections : NarrativeSections { }
 
+        private static string DescribeRpki(RpkiValidationState state) => state switch {
+            RpkiValidationState.Valid => "valid",
+            RpkiValidationState.InvalidOriginAsn => "invalid (origin AS)",
+            RpkiValidationState.InvalidPrefixLength => "invalid (prefix length)",
+            RpkiValidationState.Invalid => "invalid",
+            RpkiValidationState.NotFound => "not covered by a ROA",
+            _ => "unknown"
+        };
+
         /// <summary>Executes the build operation.</summary>
         public static Sections Build(IPNeighborAnalysis? analysis)
         {
@@ -45,7 +54,7 @@ namespace DomainDetective.Narratives
                 {
                     doms += ", ...";
                 }
-                det.Add($"{r.IpAddress} RPKI {(r.RPKIValid ? "valid" : "invalid")}; {doms}");
+                det.Add($"{r.IpAddress} RPKI {DescribeRpki(r.RpkiState)}; {doms}");
             }
 
             var refs = new List<string>

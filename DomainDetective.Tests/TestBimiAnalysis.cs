@@ -331,6 +331,32 @@ namespace DomainDetective.Tests {
             Assert.False(analysis.SvgAttributesPresent);
         }
 
+        [Theory]
+        [InlineData("https://example.com/logo.svg", false)]
+        [InlineData("https://example.com/logo.svgz", true)]
+        public async Task OversizedIndicatorIsNotLoaded(string url, bool compressed) {
+            byte[] body = Encoding.ASCII.GetBytes("<svg>" + new string(' ', 2 * 1024 * 1024) + "</svg>");
+            if (compressed) {
+                using var output = new MemoryStream();
+                using (var gzip = new System.IO.Compression.GZipStream(output, System.IO.Compression.CompressionMode.Compress)) {
+                    gzip.Write(body, 0, body.Length);
+                }
+                body = output.ToArray();
+            }
+            var analysis = new BimiAnalysis {
+                HttpHandlerFactory = () => new HttpStubMessageHandler((_, _) => {
+                    var content = new ByteArrayContent(body);
+                    content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/svg+xml");
+                    return new HttpResponseMessage { Content = content };
+                })
+            };
+            await analysis.AnalyzeBimiRecords(new[] {
+                new DnsAnswer { DataRaw = "v=BIMI1; l=" + url, Type = DnsRecordType.TXT }
+            }, new InternalLogger());
+
+            Assert.False(analysis.SvgFetched);
+        }
+
         [Fact]
         public async Task SkipDownloadOptionPreventsRetrieval() {
             var svg = File.ReadAllText(Path.Combine("Data", "bimi-valid.svg"));

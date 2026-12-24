@@ -465,7 +465,7 @@ internal static partial class Ui
             new Markup($"DNSSEC: {EvidenceStatus(hc, HealthCheckType.DNSSEC, hc.DnsSecAnalysis?.ChainValid == true ? "[green]OK[/]" : "[red]NO[/]")}"),
             new Markup($"Wildcard: {EvidenceStatus(hc, HealthCheckType.WILDCARDDNS, hc.WildcardDnsAnalysis?.CatchAll == true ? "[red]YES[/]" : "[green]NO[/]")}"),
             new Markup($"Open Resolver: {EvidenceStatus(hc, HealthCheckType.OPENRESOLVER, hc.OpenResolverAnalysis?.ServerResults?.Any(kv => kv.Value) == true ? "[red]YES[/]" : "[green]NO[/]")}"),
-            new Markup($"AXFR: {EvidenceStatus(hc, HealthCheckType.ZONETRANSFER, hc.ZoneTransferAnalysis?.ServerResults?.Any(kv => kv.Value) == true ? "[red]OPEN[/]" : "[green]CLOSED[/]")}")
+            new Markup($"AXFR: {EvidenceStatus(hc, HealthCheckType.ZONETRANSFER, DescribeZoneTransfer(hc))}")
         )) { Header = new PanelHeader("[bold]DNS Posture[/]"), Border = BoxBorder.Rounded };
 
         var httpPanel = new Panel(new Rows(
@@ -506,7 +506,7 @@ internal static partial class Ui
             new Markup($"DNSSEC: {(hc.DnsSecAnalysis?.ChainValid == true ? "[green]OK[/]" : "[red]NO[/]")}"),
             new Markup($"Wildcard: {(hc.WildcardDnsAnalysis?.CatchAll == true ? "[red]YES[/]" : "[green]NO[/]")}"),
             new Markup($"Open Resolver: {(hc.OpenResolverAnalysis?.ServerResults?.Any(kv => kv.Value) == true ? "[red]YES[/]" : "[green]NO[/]")}"),
-            new Markup($"AXFR: {(hc.ZoneTransferAnalysis?.ServerResults?.Any(kv => kv.Value) == true ? "[red]OPEN[/]" : "[green]CLOSED[/]")}"),
+            new Markup($"AXFR: {DescribeZoneTransfer(hc)}"),
             new Markup($"TTL(min): {(ttlAll.Length>0? TimeSpan.FromSeconds(ttlAll.Min()).ToString():"—")}"),
             new Markup($"TTL(max): {(ttlAll.Length>0? TimeSpan.FromSeconds(ttlAll.Max()).ToString():"—")}")
         )) { Header = new PanelHeader("[bold]DNS Posture[/]"), Border = BoxBorder.Rounded };

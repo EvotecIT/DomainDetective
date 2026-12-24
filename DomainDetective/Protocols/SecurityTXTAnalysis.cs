@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net.Http;
 using System.Net.Mail;
 using System.Threading;
@@ -128,11 +129,13 @@ public class SecurityTXTAnalysis : IHasAssessments {
         /// Downloads the security.txt file from the specified URL.
         /// </summary>
         private static readonly HttpClient _client;
+        private const int MaxDownloadBytes = 256 * 1024;
 
         static SecurityTXTAnalysis()
         {
             _client = HttpClientPlatformFactory.CreateRedirectClient(
                 userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537");
+            _client.MaxResponseContentBufferSize = MaxDownloadBytes;
         }
 
         private async Task<DownloadResult?> GetSecurityTxt(string url, CancellationToken cancellationToken) {
@@ -146,7 +149,7 @@ public class SecurityTXTAnalysis : IHasAssessments {
                     return null;
                 }
 
-                using var client = new HttpClient(HttpHandlerFactory(), disposeHandler: true);
+                using var client = new HttpClient(HttpHandlerFactory(), disposeHandler: true) { MaxResponseContentBufferSize = MaxDownloadBytes };
                 var currentUri = new Uri(url);
                 var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 for (var redirects = 0; redirects <= MaxRedirects; redirects++) {
@@ -182,6 +185,10 @@ public class SecurityTXTAnalysis : IHasAssessments {
             }
         }
 
+
+        private static readonly HashSet<string> SingleUseFields = new(StringComparer.OrdinalIgnoreCase) {
+            "Expires", "Preferred-Languages", "Signature-Encryption"
+        };
 
         /// <summary>
         /// Parses the contents of a security.txt file.
@@ -232,7 +239,8 @@ public class SecurityTXTAnalysis : IHasAssessments {
                     string currentField = line.Substring(0, colonIndex).Trim();
                     string value = line.Substring(colonIndex + 1).Trim();
 
-                    if (!seenTags.Add(currentField)) {
+                    // RFC 9116 allows every other field, such as Contact, to repeat.
+                    if (SingleUseFields.Contains(currentField) && !seenTags.Add(currentField)) {
                         DuplicateTags.Add(currentField);
                         RecordValid = false;
                     }
@@ -319,7 +327,8 @@ public class SecurityTXTAnalysis : IHasAssessments {
                 Logger.WriteWarningCode(SecurityTxtCodes.MissingExpires, "Missing required Expires field");
                 RecordValid = false;
             } else {
-                if (!DateTime.TryParse(Expires, out DateTime expiresDate)) {
+                if (!DateTime.TryParse(Expires, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTime expiresDate)) {
                     Logger.WriteWarningCode(SecurityTxtCodes.InvalidExpiresFormat, "Invalid Expires date format");
                     RecordValid = false;
                 } else {

@@ -521,6 +521,7 @@ namespace DomainDetective.Tests {
                 Assert.True(analysis.PermissionsPolicyPresent);
                 Assert.Equal(string.Empty, analysis.PermissionsPolicy["geolocation"]);
                 Assert.Equal("self https://example.com", analysis.PermissionsPolicy["microphone"]);
+                Assert.Contains(analysis.Assessments, a => a.Code == HttpCodes.PermissionsPolicyPresent);
             } finally {
                 listener.Stop();
                 await serverTask;

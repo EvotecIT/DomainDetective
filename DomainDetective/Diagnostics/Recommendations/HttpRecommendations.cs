@@ -162,8 +162,8 @@ internal sealed class HttpRecommendations : IRecommendationProvider {
         map[HttpCodes.PermissionsPolicyWeak] = new RecommendationAdvice {
             Code = HttpCodes.PermissionsPolicyWeak,
             Title = "Tighten Permissions-Policy values",
-            Why = "Empty or wildcard feature policies do not restrict powerful APIs and defeat the purpose of the header.",
-            How = "Set explicit allow-lists per feature (e.g., camera=(), geolocation=()). Avoid '*' or empty lists.",
+            Why = "Wildcard feature policies do not restrict powerful APIs and defeat the purpose of the header.",
+            How = "Set explicit allow-lists per feature (e.g., camera=(), geolocation=()). Avoid '*'.",
             Links = new [] { "https://developer.mozilla.org/docs/Web/HTTP/Headers/Permissions-Policy" },
             Domain = RecommendationDomain.Http,
             Tags = new [] { "headers" },
