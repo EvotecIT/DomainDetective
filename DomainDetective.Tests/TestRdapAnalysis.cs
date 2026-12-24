@@ -31,6 +31,24 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public async Task ExpiredRegistrationIsAnError() {
+            string year = "2020";
+            var analysis = new RdapAnalysis {
+                CacheDuration = TimeSpan.Zero,
+                QueryOverride = _ => Task.FromResult("{\"ldhName\":\"expired.example\",\"events\":[{\"eventAction\":\"expiration\",\"eventDate\":\"" + year + "-01-31T00:00:00Z\"}]}")
+            };
+
+            await analysis.Analyze("expired.example");
+
+            var finding = Assert.Single(analysis.Assessments, item => item.Severity == AssessmentSeverity.Error);
+            Assert.Contains("expired on 2020-01-31", finding.Message);
+
+            year = "2099";
+            await analysis.Analyze("expired.example", new InternalLogger());
+            Assert.DoesNotContain(analysis.Assessments, item => item.Severity == AssessmentSeverity.Error);
+        }
+
+        [Fact]
         public async Task CachedResultReusedUntilExpiration() {
             RdapAnalysis.ClearCache();
             int hitCount = 0;

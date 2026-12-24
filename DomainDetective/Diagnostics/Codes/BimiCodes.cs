@@ -10,6 +10,7 @@ internal static class BimiCodes {
     public const string SvgMissingAttributes = "BIMI.SVG.MissingAttributes";
     public const string SvgWrongDimensions = "BIMI.SVG.WrongDimensions";
     public const string SvgWrongViewBox = "BIMI.SVG.WrongViewBox";
+    public const string SvgProfile = "BIMI.SVG.Profile";
     public const string SvgValid = "BIMI.SVG.Valid";
     public const string VmcVerified = "BIMI.VMC.Verified";
     public const string MissingRecord = "BIMI.Record.Missing";

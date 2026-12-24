@@ -35,6 +35,7 @@ public static partial class Converters
             DimensionsValid = analysis.DimensionsValid,
             ViewBoxValid = analysis.ViewBoxValid,
             SvgAttributesPresent = analysis.SvgAttributesPresent,
+            SvgProfileProblems = analysis.SvgProfileProblems,
             ValidVmc = analysis.ValidVmc,
             VmcSignedByKnownRoot = analysis.VmcSignedByKnownRoot,
             VmcContainsLogo = analysis.VmcContainsLogo,
@@ -107,6 +108,8 @@ public class BimiRecordInfo
     public bool ViewBoxValid { get; set; }
     /// <summary>Gets or sets the svg attributes present value.</summary>
     public bool SvgAttributesPresent { get; set; }
+    /// <summary>What keeps the logo from following the SVG Tiny PS profile.</summary>
+    public IReadOnlyList<string> SvgProfileProblems { get; set; } = System.Array.Empty<string>();
     /// <summary>Gets or sets the valid vmc value.</summary>
     public bool ValidVmc { get; set; }
     /// <summary>Gets or sets the vmc signed by known root value.</summary>

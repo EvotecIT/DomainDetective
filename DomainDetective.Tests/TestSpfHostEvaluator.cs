@@ -58,9 +58,9 @@ namespace DomainDetective.Tests
         public async Task EvaluateHost_LookupsExceeded_PermError()        
         {
             var hc = new DomainDetective.DomainHealthCheck();
-            // 11 'a:' mechanisms to drive lookup counter over 10
+            // The names resolve, to other addresses, so only the limit of 10 lookups stops the evaluation.
+            hc.DnsConfiguration.QueryDnsOverride = (name, type) => Task.FromResult(new[] { new DnsClientX.DnsAnswer { Type = type, DataRaw = "192.0.2.1" } });
             await hc.CheckSPF("v=spf1 a:a1.example a:a2.example a:a3.example a:a4.example a:a5.example a:a6.example a:a7.example a:a8.example a:a9.example a:a10.example a:a11.example -all");
-            hc.DnsConfiguration.QueryDnsOverride = (name, type) => Task.FromResult(System.Array.Empty<DnsClientX.DnsAnswer>());
             var eval = await hc.SpfAnalysis.EvaluateHostAsync("example.com", IPAddress.Parse("198.51.100.20"), "postmaster@example.com", "mail.example.com");
             Assert.True(eval.LookupsExceeded);
             Assert.Equal("permerror", eval.Verdict);
