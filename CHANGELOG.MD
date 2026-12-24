@@ -5,7 +5,7 @@
 - Failed DNS lookups are reported as failed checks instead of missing records. Direct calls such as `VerifyMX` now throw the public `DnsQueryFailureException`; overviews, reports and desired state keep the completed checks
 - Email address validation reports "unknown" instead of "invalid" when the MX or fallback address lookup fails
 - SPF records that use `redirect=` are no longer told to add `-all`, and records that end in PermError get the `SPF.Record.PermError` finding
-- Trusted certificates stay valid when revocation cannot be checked (`RevocationStatusUnknown`); revoked certificates are invalid
+- Trusted certificates stay valid when revocation cannot be checked (`RevocationStatusUnknown`); revoked certificates are invalid. The certificate inventory records the unknown status and lists it as a low risk reason
 - Sitemap and agent readiness checks parse pages in linear time
 - crt.sh timeouts and refused connections are transient again
 

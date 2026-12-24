@@ -134,6 +134,44 @@ public class TestDnsFailureIsNotAbsence {
     }
 
     [Fact]
+    public async Task CancelledRetryKeepsTheEarlierFailure() {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse {
+            Status = DnsResponseCode.ServerFailure, Answers = Array.Empty<DnsAnswer>()
+        });
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => health.VerifyMTASTSBootstrap("fixture.example"));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            health.VerifyMTASTSBootstrap("fixture.example", new CancellationToken(true)));
+
+        Assert.Single(health.Assessments, value => value.Code == "Verification.Check.Failed");
+    }
+
+    [Fact]
+    public async Task LateDirectFailureDoesNotReplaceANewerRun() {
+        using var health = new DomainHealthCheck();
+        health.ExecutionOptions.EnableSharedMxCache = false;
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        health.DnsConfiguration.QueryDnsResponseOverride = async (name, _, _) => {
+            var late = name == "late.example";
+            if (late) {
+                started.TrySetResult(true);
+                await release.Task;
+            }
+            return new DnsResponse { Status = late ? DnsResponseCode.ServerFailure : DnsResponseCode.NXDomain, Answers = Array.Empty<DnsAnswer>() };
+        };
+
+        var direct = health.VerifyMX("late.example");
+        await started.Task;
+        await health.Verify("fixture.example", new[] { HealthCheckType.MX });
+        release.SetResult(true);
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => direct);
+
+        Assert.DoesNotContain(health.Assessments, value => value.Code == "Verification.Check.Failed");
+    }
+
+    [Fact]
     public async Task SmimeaLookupFailureIsReported() {
         using var health = new DomainHealthCheck();
         health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse {

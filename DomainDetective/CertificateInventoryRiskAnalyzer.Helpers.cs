@@ -28,6 +28,7 @@ namespace DomainDetective {
                 Valid = entry.Valid,
                 Expired = entry.Expired,
                 ChainComplete = entry.ChainComplete,
+                RevocationStatusUnknown = entry.RevocationStatusUnknown,
                 ChainLength = Math.Max(0, entry.CertificateChainLength),
                 IntermediateCount = Math.Max(0, entry.CertificateIntermediateCount),
                 HostnameMatch = entry.HostnameMatch,
@@ -90,6 +91,11 @@ namespace DomainDetective {
             if (!row.ChainComplete && row.IsReachable && !row.IsSelfSigned) {
                 score += 35;
                 row.Reasons.Add("ChainIncomplete");
+            }
+
+            if (row.RevocationStatusUnknown && row.IsReachable) {
+                score += 10;
+                row.Reasons.Add("RevocationStatusUnknown");
             }
 
             if (!row.HostnameMatch && row.IsReachable) {

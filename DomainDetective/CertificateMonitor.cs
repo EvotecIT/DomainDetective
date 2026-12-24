@@ -348,6 +348,7 @@ namespace DomainDetective {
                 Valid = entry.Valid,
                 Expired = entry.Expired,
                 ChainComplete = entry.ChainComplete,
+                RevocationStatusUnknown = analysis.RevocationStatusUnknown,
                 IsReachable = analysis.IsReachable || hasLiveCertificateEvidence,
                 FailureReason = failureReason,
                 FailureKind = failureKind,

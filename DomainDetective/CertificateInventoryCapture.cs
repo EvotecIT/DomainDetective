@@ -679,7 +679,7 @@ public sealed partial class CertificateInventoryCapture {
         public List<string> TargetOrigins { get; set; } = new();
     }
 
-    private sealed class FtpTlsEndpointTarget {
+    internal sealed class FtpTlsEndpointTarget {
         public string Host { get; set; } = string.Empty;
         public int Port { get; set; }
         public FtpTlsMode Mode { get; set; }

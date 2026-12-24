@@ -17,11 +17,14 @@ internal static class CertificateTrust {
     internal static bool IsTrusted(SslPolicyErrors errors, X509Chain? chain, out bool revocationUnknown) =>
         IsTrusted(errors, chain?.ChainStatus, out revocationUnknown);
 
+    /// <summary>Whether a chain status only says that revocation could not be checked.</summary>
+    internal static bool IsRevocationUnknown(X509ChainStatusFlags status) => (status & RevocationUnknown) != 0;
+
     /// <summary>
     /// Whether the revocation status of a certificate above the leaf is open. Statuses are in chain order, leaf first.
     /// </summary>
     internal static bool IsIssuerRevocationUnknown(IEnumerable<X509ChainStatus[]> elementStatuses) =>
-        elementStatuses.Skip(1).Any(static statuses => statuses.Any(static status => (status.Status & RevocationUnknown) != 0));
+        elementStatuses.Skip(1).Any(static statuses => statuses.Any(static status => IsRevocationUnknown(status.Status)));
 
     internal static bool IsTrusted(SslPolicyErrors errors, IReadOnlyCollection<X509ChainStatus>? statuses, out bool revocationUnknown) {
         revocationUnknown = false;

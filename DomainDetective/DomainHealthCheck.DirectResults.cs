@@ -15,10 +15,10 @@ public partial class DomainHealthCheck {
         CancellationToken cancellationToken = default, string? ownerDomain = null, IEnumerable<string>? ownerDomains = null) {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
-            PrepareDirectRetry(check);
+            var freshVersion = PrepareDirectRetry(check);
             // Other checks return their shared in-flight task, which must stay the same instance for every caller.
             return Views.OverviewQueryFailures.Covers(check)
-                ? RetainQueryFailureAsync(check, operation, ownerDomain) : operation();
+                ? RetainQueryFailureAsync(check, operation, ownerDomain, freshVersion) : operation();
         }
         var owners = ownerDomains?.ToArray();
         return CompleteAsync();
@@ -69,26 +69,31 @@ public partial class DomainHealthCheck {
 
     // Without a Verify run there is no stored result to repair, but a caller that handles the
     // exception and converts this instance must still be able to tell a failed lookup from absence.
-    private async Task RetainQueryFailureAsync(HealthCheckType check, Func<Task> operation, string? domain) {
-        lock (_executionLock) {
-            Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
-        }
+    // Only an answer replaces the earlier failure; a cancelled retry leaves it in place.
+    private async Task RetainQueryFailureAsync(HealthCheckType check, Func<Task> operation, string? domain, long version) {
         try {
             await operation().ConfigureAwait(false);
+            ReplaceRetainedFailure(check, version, null);
         } catch (DnsQueryFailureException exception) {
-            lock (_executionLock) {
-                // Overloads that forward to each other pass here once per call.
-                Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
-                Assessments.Add(new Assessment {
-                    Severity = AssessmentSeverity.Error,
-                    Code = "Verification.Check.Failed",
-                    Category = check.ToString(),
-                    Source = nameof(Verify),
-                    Target = domain,
-                    Message = $"{check}: {exception.Message}"
-                });
-            }
+            ReplaceRetainedFailure(check, version, new Assessment {
+                Severity = AssessmentSeverity.Error,
+                Code = "Verification.Check.Failed",
+                Category = check.ToString(),
+                Source = nameof(Verify),
+                Target = domain,
+                Message = $"{check}: {exception.Message}"
+            });
             throw;
+        }
+    }
+
+    private void ReplaceRetainedFailure(HealthCheckType check, long version, Assessment? failure) {
+        lock (_executionLock) {
+            // A Verify run that started in the meantime owns the stored results.
+            if (_executionStateVersion != version) { return; }
+            // Overloads that forward to each other pass here once per call.
+            Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
+            if (failure != null) { Assessments.Add(failure); }
         }
     }
 
