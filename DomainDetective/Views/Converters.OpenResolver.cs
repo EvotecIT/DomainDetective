@@ -22,7 +22,8 @@ public static partial class Converters
             TotalChecked = total,
             OpenResolvers = openCount,
             FailedChecks = failedCount,
-            Details = analysis.ServerDetails ?? new Dictionary<string, OpenResolverResult>(),
+            // A copy, because the next check clears the results of the analysis.
+            Details = new Dictionary<string, OpenResolverResult>(analysis.ServerDetails ?? new Dictionary<string, OpenResolverResult>()),
             Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
