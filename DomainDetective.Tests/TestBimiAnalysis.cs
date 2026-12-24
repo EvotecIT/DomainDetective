@@ -352,6 +352,8 @@ namespace DomainDetective.Tests {
         [InlineData("width='100%' height='100%' viewBox='0 0 64 64'", true, true)]
         [InlineData("width='0' height='64' viewBox='0 0 64 64'", false, true)]
         [InlineData("width='wide' height='wide' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='1in' height='2in' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='1in' height='2.54cm'", true, true)]
         [InlineData("width='2em' height='2em' viewBox='0 0 64 64'", true, true)]
         [InlineData("viewBox='a b 100 100'", true, false)]
         [InlineData("viewBox='0 0 100px 100px'", true, false)]

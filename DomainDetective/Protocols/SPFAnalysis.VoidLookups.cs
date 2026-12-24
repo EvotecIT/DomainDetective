@@ -16,8 +16,9 @@ public partial class SpfAnalysis {
     private readonly Dictionary<string, (string? Record, bool IsVoid, bool Failed)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Names that resolve to nothing, one for each lookup, for the senders that need the most of them. Names that contain
-    /// macros or depend on the sender, as with <c>ptr</c>, are not looked up.
+    /// Names that resolve to nothing, one for each lookup, on the longest way through the policy. A name with only IPv4 or
+    /// only IPv6 addresses is listed when it takes senders that the policy allows past the limit. Names that contain macros or
+    /// depend on the sender, as with <c>ptr</c>, are not looked up.
     /// </summary>
     public List<string> VoidLookups { get; private set; } = new();
 
@@ -68,18 +69,35 @@ public partial class SpfAnalysis {
     private async Task FindVoidLookupsAsync(string[] policy, InternalLogger? logger, CancellationToken cancellationToken) {
         var queries = _addressTerms.ToDictionary(static term => term, QueryAsync);
         await Task.WhenAll(queries.Values);
-        var (passing, others) = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-        VoidPath worst = VoidPath.Worse(passing, others) ?? VoidPath.Empty;
-        VoidLookups = worst.Names.ToList();
-        VoidLookupsInconclusive = !ExceedsVoidLookups && worst.Possible > MaxVoidLookups;
+        // An IPv4 sender asks for A records and an IPv6 sender for AAAA records, so the two can meet different void lookups.
+        var ipv4 = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase), ipv6: false);
+        var ipv6 = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase), ipv6: true);
+        VoidPath worst4 = VoidPath.Worse(ipv4.Passing, ipv4.Others) ?? VoidPath.Empty;
+        VoidPath worst6 = VoidPath.Worse(ipv6.Passing, ipv6.Others) ?? VoidPath.Empty;
+        var (fewer, more) = worst4.Names.Length <= worst6.Names.Length ? (worst4.Names, worst6.Names) : (worst6.Names, worst4.Names);
+        string senders = string.Empty;
+        if (fewer.Length > MaxVoidLookups) {
+            VoidLookups = fewer.ToList();
+        } else if (ipv4.Passing?.Names.Length > MaxVoidLookups) {
+            VoidLookups = ipv4.Passing.Names.ToList();
+            senders = " for IPv4 senders";
+        } else if (ipv6.Passing?.Names.Length > MaxVoidLookups) {
+            VoidLookups = ipv6.Passing.Names.ToList();
+            senders = " for IPv6 senders";
+        } else {
+            // A name with only one kind of address is no problem as long as it stops nobody.
+            VoidLookups = fewer.Where(name => more.Contains(name, StringComparer.OrdinalIgnoreCase)).ToList();
+        }
+        VoidLookupsInconclusive = !ExceedsVoidLookups && (Math.Min(worst4.Possible, worst6.Possible) > MaxVoidLookups
+            || ipv4.Passing?.Possible > MaxVoidLookups || ipv6.Passing?.Possible > MaxVoidLookups);
         if (ExceedsVoidLookups) {
-            logger?.WriteWarningCode(SpfCodes.VoidLookupsExceeded, "SPF policy needs {0} lookups that find nothing, more than the {1} that receivers allow: {2}",
-                VoidLookups.Count, MaxVoidLookups, string.Join(", ", VoidLookups.Distinct(StringComparer.OrdinalIgnoreCase)));
+            logger?.WriteWarningCode(SpfCodes.VoidLookupsExceeded, "SPF policy needs {0} lookups that find nothing{1}, more than the {2} that receivers allow: {3}",
+                VoidLookups.Count, senders, MaxVoidLookups, string.Join(", ", VoidLookups.Distinct(StringComparer.OrdinalIgnoreCase)));
         }
 
         // Follows a policy in order. A sender takes one path through it, so the lookups of senders that pass are kept apart
         // from those of all others: in an include, only the others go on to the next mechanism. A path nobody takes is null.
-        (VoidPath? Passing, VoidPath? Others) Follow(string[] terms, string? domain, VoidPath path, HashSet<string> parents) {
+        (VoidPath? Passing, VoidPath? Others) Follow(string[] terms, string? domain, VoidPath path, HashSet<string> parents, bool ipv6) {
             string? redirect = null;
             VoidPath? passing = null;
             VoidPath? others = null;
@@ -100,7 +118,7 @@ public partial class SpfAnalysis {
                 }
                 if (token.StartsWith("include:", StringComparison.OrdinalIgnoreCase)) {
                     // An include matches only when the included policy ends in a pass.
-                    var included = FollowRecord(token.Substring("include:".Length), path, parents);
+                    var included = FollowRecord(token.Substring("include:".Length), path, parents, ipv6);
                     End(included.Passing, qualifier);
                     if (included.Others == null) {
                         return (passing, others);
@@ -108,15 +126,27 @@ public partial class SpfAnalysis {
                     path = included.Others;
                     continue;
                 }
+                bool ip4Term = token.StartsWith("ip4:", StringComparison.OrdinalIgnoreCase);
+                if (ip4Term || token.StartsWith("ip6:", StringComparison.OrdinalIgnoreCase)) {
+                    if (ip4Term == ipv6) {
+                        continue; // Matches only the other kind of sender.
+                    }
+                    End(path, qualifier);
+                    if (token.EndsWith("/0", StringComparison.Ordinal)) {
+                        return (passing, others);
+                    }
+                    continue;
+                }
                 if (AddressTerm(token, domain) is { } term && queries.TryGetValue(term, out var query)) {
-                    if (query.Result.IsVoid) {
+                    TermAnswer answer = ipv6 ? query.Result.Ipv6 : query.Result.Ipv4;
+                    if (answer == TermAnswer.Void) {
                         path = path.With(term.Name); // Matches nobody.
                         continue;
                     }
-                    if (query.Result.Failed) {
+                    if (answer == TermAnswer.Failed) {
                         path = path.WithUnknown(1);
                     } else if (term.Term == "exists") {
-                        if (query.Result.Matches) {
+                        if (answer == TermAnswer.Address) {
                             End(path, qualifier);
                             return (passing, others);
                         }
@@ -128,7 +158,7 @@ public partial class SpfAnalysis {
                 End(path, qualifier); // Matches some senders; the rest go on.
             }
             if (redirect != null) {
-                var redirected = FollowRecord(redirect, path, parents);
+                var redirected = FollowRecord(redirect, path, parents, ipv6);
                 return (VoidPath.Worse(passing, redirected.Passing), VoidPath.Worse(others, redirected.Others));
             }
             return (passing, VoidPath.Worse(others, path));
@@ -142,7 +172,7 @@ public partial class SpfAnalysis {
             }
         }
 
-        (VoidPath? Passing, VoidPath? Others) FollowRecord(string name, VoidPath path, HashSet<string> parents) {
+        (VoidPath? Passing, VoidPath? Others) FollowRecord(string name, VoidPath path, HashSet<string> parents, bool ipv6) {
             _policyRecords.TryGetValue(name, out var found);
             // A macro makes the name depend on the sender, so its literal text says nothing. The policy behind it, like one
             // that could not be read, may need any number of lookups.
@@ -156,33 +186,36 @@ public partial class SpfAnalysis {
             if (string.IsNullOrWhiteSpace(found.Record) || !parents.Add(name)) {
                 return (null, path);
             }
-            var result = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path, parents);
+            var result = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path, parents, ipv6);
             parents.Remove(name);
             return result;
         }
 
-        async Task<(bool IsVoid, bool Matches, bool Failed)> QueryAsync((string Term, string Name) term) {
-            DnsRecordType[] types = term.Term switch {
-                "mx" => new[] { DnsRecordType.MX },
-                "exists" => new[] { DnsRecordType.A },
-                // The sender's address decides which of the two is asked for, so only a name without both is void for everyone.
-                _ => new[] { DnsRecordType.A, DnsRecordType.AAAA }
-            };
+        async Task<(TermAnswer Ipv4, TermAnswer Ipv6)> QueryAsync((string Term, string Name) term) {
+            if (term.Term == "a") {
+                Task<TermAnswer> ipv4Answer = AskAsync(term.Name, DnsRecordType.A);
+                Task<TermAnswer> ipv6Answer = AskAsync(term.Name, DnsRecordType.AAAA);
+                return (await ipv4Answer, await ipv6Answer);
+            }
+            // Both kinds of sender ask the same question: exists always looks for an A record.
+            TermAnswer answer = await AskAsync(term.Name, term.Term == "mx" ? DnsRecordType.MX : DnsRecordType.A);
+            return (answer, answer);
+        }
+
+        async Task<TermAnswer> AskAsync(string name, DnsRecordType type) {
             try {
-                foreach (DnsRecordType type in types) {
-                    var (answers, isVoid) = await QueryTermAsync(term.Name, type, cancellationToken);
-                    if (!isVoid) {
-                        return (false, answers.Any(answer => answer.Type == type), false);
-                    }
-                }
-                return (true, false, false);
+                var (answers, isVoid) = await QueryTermAsync(name, type, cancellationToken);
+                return isVoid ? TermAnswer.Void : answers.Any(answer => answer.Type == type) ? TermAnswer.Address : TermAnswer.Other;
             } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 // A lookup that fails says nothing about the name.
-                logger?.WriteVerbose("SPF {0} lookup of {1} failed: {2}", term.Term, term.Name, ex.Message);
-                return (false, false, true);
+                logger?.WriteVerbose("SPF {0} lookup of {1} failed: {2}", type, name, ex.Message);
+                return TermAnswer.Failed;
             }
         }
     }
+
+    // Address stands for any record of the requested type, and Other for an answer with other records only.
+    private enum TermAnswer { Address, Other, Void, Failed }
 
     private async Task<(DnsAnswer[] Answers, bool IsVoid)> QueryTermAsync(string name, DnsRecordType type, CancellationToken cancellationToken) {
         if (QueryDnsOverride != null) {

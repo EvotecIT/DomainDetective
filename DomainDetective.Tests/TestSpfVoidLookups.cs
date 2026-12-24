@@ -33,6 +33,20 @@ public class TestSpfVoidLookups {
     }
 
     [Theory]
+    [InlineData("v=spf1 a:live.test a:live.test a:live.test ip6:2001:db8::/32 -all", "for IPv6 senders")]
+    [InlineData("v=spf1 a:ipv6.test a:ipv6.test a:ipv6.test ip4:192.0.2.0/24 -all", "for IPv4 senders")]
+    [InlineData("v=spf1 a:live.test a:live.test a:live.test -all", null)]
+    [InlineData("v=spf1 ip4:0.0.0.0/0 ip6:::/0 a:gone1.test a:gone2.test a:gone3.test -all", null)]
+    public async Task SendersOfOneAddressFamilyCountWhenThePolicyAllowsThem(string record, string? senders) {
+        using var health = CreateHealthCheck();
+
+        await health.CheckSPF(record);
+
+        Assert.Equal(senders != null, health.SpfAnalysis.ExceedsVoidLookups);
+        Assert.Equal(senders != null, health.SpfAnalysis.Assessments.Exists(item => item.Code == SpfCodes.VoidLookupsExceeded && item.Message.Contains(senders!)));
+    }
+
+    [Theory]
     [InlineData("v=spf1 exists:%{i}.one.test -all", false)]
     [InlineData("v=spf1 exists:%{i}.one.test a:gone1.test a:gone2.test -all", true)]
     [InlineData("v=spf1 include:%{d2}.one.test -all", true)]
@@ -107,8 +121,8 @@ public class TestSpfVoidLookups {
             ("ipv6.test", DnsRecordType.AAAA) => Answer(type, "2001:db8::80"),
             ("partner.test", DnsRecordType.TXT) => Answer(type, "v=spf1 a:gone4.test -all"),
             ("everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 +all"),
-            ("almost-everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 +all"),
-            ("mixed.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 a:gone1.test a:gone2.test +all"),
+            ("almost-everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 -ip6:2001:db8::1 +all"),
+            ("mixed.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 -ip6:2001:db8::1 a:gone1.test a:gone2.test +all"),
             ("harmless.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -include:nobody.test +all"),
             ("nobody.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -all"),
             ("alias.test", _) => Task.FromResult(new[] { new DnsAnswer { Type = DnsRecordType.CNAME, DataRaw = "other.test." } }),
