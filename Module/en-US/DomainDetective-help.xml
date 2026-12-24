@@ -1672,6 +1672,378 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Find-DDUnexpectedCertificate</command:name>
+      <command:verb>Find</command:verb>
+      <command:noun>DDUnexpectedCertificate</command:noun>
+      <maml:description>
+        <maml:para>Finds certificates for a domain that come from an issuer it does not use.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Reads the valid certificates of the domain and its subdomains from certificate transparency and returns those whose&#xD;
+issuer is not allowed by the CAA policy, or is not one of the expected issuers. Nothing is returned when all fit.</maml:para>
+      <maml:para>Authorities apply CAA when they issue a certificate, so one that is older than the policy can be legitimate.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Find-DDUnexpectedCertificate</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>DisableParallel</maml:name>
+          <maml:description>
+            <maml:para>Disable parallel execution for cmdlet-level work.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>DnsEndpoints</maml:name>
+          <maml:description>
+            <maml:para>Optional list of resolver endpoints to use (multi-resolver).</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">DnsEndpoint[]</command:parameterValue>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" variableLength="false">System</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">SystemTcp</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Cloudflare</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareSecurity</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareFamily</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareWireFormat</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareWireFormatPost</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareJsonPost</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Google</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">GoogleWireFormat</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">GoogleWireFormatPost</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">GoogleJsonPost</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Quad9</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Quad9ECS</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Quad9Unsecure</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">OpenDNS</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">OpenDNSFamily</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareQuic</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Quad9Http3</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Quad9Quic</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">GoogleQuic</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">AdGuard</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">AdGuardFamily</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">AdGuardNonFiltering</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">NextDNS</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DnsCryptCloudflare</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DnsCryptQuad9</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DnsCryptRelay</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">RootServer</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CloudflareOdoh</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Custom</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CleanBrowsingSecurity</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CleanBrowsingAdult</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">CleanBrowsingFamily</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">ControlD</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">ControlDMalware</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">ControlDAds</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">ControlDFamily</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">ComodoSecureDns</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DnsWatch</command:parameterValue>
+          </command:parameterValueGroup>
+          <dev:type>
+            <maml:name>DnsEndpoint[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>DnsParallelism</maml:name>
+          <maml:description>
+            <maml:para>DNS resolver concurrency hint for health checks.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+          <maml:name>DomainName</maml:name>
+          <maml:description>
+            <maml:para>Domain name(s) to look at, with their subdomains.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>ExpectedIssuer</maml:name>
+          <maml:description>
+            <maml:para>Issuers the domain uses, by authority ("DigiCert"), organization or CAA name ("digicert.com").</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>MaxParallelism</maml:name>
+          <maml:description>
+            <maml:para>Maximum concurrent health checks within a single domain run.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>MultiResolverMaxParallelism</maml:name>
+          <maml:description>
+            <maml:para>Maximum number of resolvers to query in parallel (null = all).</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>MultiResolverStrategy</maml:name>
+          <maml:description>
+            <maml:para>Strategy used when multiple DNS endpoints are provided.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">MultiResolverStrategy</command:parameterValue>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" variableLength="false">FirstSuccess</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">FastestWins</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">SequentialFallback</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">RoundRobin</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Random</command:parameterValue>
+          </command:parameterValueGroup>
+          <dev:type>
+            <maml:name>MultiResolverStrategy</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>ThrottleLimit</maml:name>
+          <maml:description>
+            <maml:para>Maximum number of concurrent items for cmdlet-level parallel work.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>DisableParallel</maml:name>
+        <maml:description>
+          <maml:para>Disable parallel execution for cmdlet-level work.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>DnsEndpoints</maml:name>
+        <maml:description>
+          <maml:para>Optional list of resolver endpoints to use (multi-resolver).</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">DnsEndpoint[]</command:parameterValue>
+        <command:parameterValueGroup>
+          <command:parameterValue required="false" variableLength="false">System</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">SystemTcp</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Cloudflare</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareSecurity</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareFamily</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareWireFormat</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareWireFormatPost</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareJsonPost</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Google</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">GoogleWireFormat</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">GoogleWireFormatPost</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">GoogleJsonPost</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Quad9</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Quad9ECS</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Quad9Unsecure</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">OpenDNS</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">OpenDNSFamily</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareQuic</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Quad9Http3</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Quad9Quic</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">GoogleQuic</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">AdGuard</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">AdGuardFamily</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">AdGuardNonFiltering</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">NextDNS</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DnsCryptCloudflare</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DnsCryptQuad9</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DnsCryptRelay</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">RootServer</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CloudflareOdoh</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Custom</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CleanBrowsingSecurity</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CleanBrowsingAdult</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CleanBrowsingFamily</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">ControlD</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">ControlDMalware</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">ControlDAds</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">ControlDFamily</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">ComodoSecureDns</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DnsWatch</command:parameterValue>
+        </command:parameterValueGroup>
+        <dev:type>
+          <maml:name>DnsEndpoint[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>DnsParallelism</maml:name>
+        <maml:description>
+          <maml:para>DNS resolver concurrency hint for health checks.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+        <maml:name>DomainName</maml:name>
+        <maml:description>
+          <maml:para>Domain name(s) to look at, with their subdomains.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>ExpectedIssuer</maml:name>
+        <maml:description>
+          <maml:para>Issuers the domain uses, by authority ("DigiCert"), organization or CAA name ("digicert.com").</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>MaxParallelism</maml:name>
+        <maml:description>
+          <maml:para>Maximum concurrent health checks within a single domain run.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>MultiResolverMaxParallelism</maml:name>
+        <maml:description>
+          <maml:para>Maximum number of resolvers to query in parallel (null = all).</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>MultiResolverStrategy</maml:name>
+        <maml:description>
+          <maml:para>Strategy used when multiple DNS endpoints are provided.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">MultiResolverStrategy</command:parameterValue>
+        <command:parameterValueGroup>
+          <command:parameterValue required="false" variableLength="false">FirstSuccess</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">FastestWins</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">SequentialFallback</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">RoundRobin</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Random</command:parameterValue>
+        </command:parameterValueGroup>
+        <dev:type>
+          <maml:name>MultiResolverStrategy</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>ThrottleLimit</maml:name>
+        <maml:description>
+          <maml:para>Maximum number of concurrent items for cmdlet-level parallel work.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DomainDetective.UnexpectedCertificate</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Compare the certificates of a domain with its CAA policy.</maml:title>
+        <dev:code>Find-DDUnexpectedCertificate -DomainName example.com</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>List every valid certificate that is not from the two authorities in use.</maml:title>
+        <dev:code>Find-DDUnexpectedCertificate -DomainName example.com -ExpectedIssuer 'DigiCert', "Let's Encrypt"</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>Get-DDApexAddressInfo</command:name>
       <command:verb>Get</command:verb>
       <command:noun>DDApexAddressInfo</command:noun>

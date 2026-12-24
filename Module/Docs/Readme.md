@@ -19,6 +19,9 @@ Removes all DNSBL providers from an analysis object.
 ### [Export-DDSecurityReport](Export-DDSecurityReport.md)
 Exports an assessment as Word, PDF, HTML, Excel, JSON or Markdown from pipeline view objects.
 
+### [Find-DDUnexpectedCertificate](Find-DDUnexpectedCertificate.md)
+Finds certificates for a domain that come from an issuer it does not use.
+
 ### [Get-DDApexAddressInfo](Get-DDApexAddressInfo.md)
 Gets apex A/AAAA analysis including PTR, FCrDNS, ASN and RPKI details.
 
