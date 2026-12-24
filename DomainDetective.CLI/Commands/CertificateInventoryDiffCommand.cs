@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Collections.Generic;
@@ -149,65 +150,7 @@ internal sealed class CertificateInventoryDiffCommand {
             return Task.FromResult(0);
         }
 
-        var summary = new KeyValueList();
-        summary.Value("Requested Previous Snapshot", diff.RequestedPreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Requested Current Snapshot", diff.RequestedCurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Previous Snapshot", diff.PreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Current Snapshot", diff.CurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Previous Endpoints", diff.PreviousEndpointCount.ToString());
-        summary.Value("Current Endpoints", diff.CurrentEndpointCount.ToString());
-        summary.Value("Added", diff.AddedCount.ToString());
-        summary.Value("Removed", diff.RemovedCount.ToString());
-        summary.Value("Changed", diff.ChangedCount.ToString());
-        summary.Value("Unchanged", diff.UnchangedCount.ToString());
-        summary.Value("Returned Rows", diff.Endpoints.Count.ToString());
-        CliOutput.WriteSummary("Certificate snapshot diff", summary);
-
-        if (diff.Warnings.Count > 0) {
-            foreach (var warning in diff.Warnings) {
-                if (string.IsNullOrWhiteSpace(warning)) {
-                    continue;
-                }
-
-                CliOutput.Warning($"Warning: {warning}");
-            }
-        }
-
-        if (diff.Endpoints.Count == 0) {
-            CliOutput.Warning("No endpoint deltas to display.");
-            return Task.FromResult(0);
-        }
-
-        var rows = new Table();
-        rows.Title = "Certificate Snapshot Diff";
-        rows.Column("Host");
-        rows.Column("Port");
-        rows.Column("Vantage");
-        rows.Column("Service");
-        rows.Column("Status");
-        rows.Column("Reasons");
-        rows.Column("Issuer");
-        rows.Column("Root");
-        rows.Column("Expiry");
-        foreach (var endpoint in diff.Endpoints.OrderBy(x => x.Host, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Port)) {
-            var reasons = endpoint.ChangeReasons.Count > 0 ? string.Join(",", endpoint.ChangeReasons) : "-";
-            var issuer = endpoint.CurrentIssuer ?? endpoint.PreviousIssuer ?? "-";
-            var root = endpoint.CurrentRoot ?? endpoint.PreviousRoot ?? "-";
-            var expiry = endpoint.CurrentNotAfterUtc?.UtcDateTime.ToString("yyyy-MM-dd") ??
-                         endpoint.PreviousNotAfterUtc?.UtcDateTime.ToString("yyyy-MM-dd") ??
-                         "-";
-            rows.PlainRow(
-                endpoint.Host,
-                endpoint.Port.ToString(),
-                endpoint.ProbeVantage,
-                (endpoint.CurrentService ?? endpoint.PreviousService ?? "-"),
-                endpoint.Status,
-                reasons,
-                issuer,
-                root,
-                expiry);
-        }
-        Terminal.Write(rows);
+        Terminal.Write(CertificateInventoryConsoleView.Build(diff, diff.Endpoints.Count));
 
         return Task.FromResult(0);
     }

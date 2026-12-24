@@ -14,6 +14,9 @@ namespace DomainDetective {
         public int Port { get; set; }
         /// <summary>Gets or sets the entries value.</summary>
         public List<CertificateInventoryEntry> Entries { get; set; } = new();
+        /// <summary>True when the entries were left out on request, so an empty list says nothing about the inventory. Not stored.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool EntriesOmitted { get; set; }
         /// <summary>Gets or sets the native ct log diagnostics value.</summary>
         public List<NativeCtLogDiagnosticEntry> NativeCtLogDiagnostics { get; set; } = new();
         /// <summary>Gets or sets the native ct log diagnostics raw value.</summary>

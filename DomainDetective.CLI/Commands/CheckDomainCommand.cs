@@ -69,6 +69,7 @@ internal sealed class CheckDomainCommand {
             subdomainsResolutionConcurrency: settings.SubdomainsResolutionConcurrency,
             subdomainsResolutionMinIntervalMs: settings.SubdomainsResolutionMinIntervalMs,
             details: settings.Details,
+            browse: settings.Browse,
             cancellationToken: cancellationToken);
     }
 

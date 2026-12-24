@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -108,50 +109,7 @@ internal sealed class CertificateInventoryReuseCommand {
             return Task.FromResult(0);
         }
 
-        var summary = new KeyValueList();
-        summary.Value("Snapshots", reuse.SnapshotCount.ToString());
-        summary.Value("Endpoints (Latest)", reuse.EndpointCount.ToString());
-        summary.Value("Certificates (Latest)", reuse.CertificateCount.ToString());
-        summary.Value("Multi-Endpoint Certs", reuse.MultiEndpointCertificateCount.ToString());
-        summary.Value("Cross-Service Certs", reuse.CrossServiceCertificateCount.ToString());
-        summary.Value("Wildcard Certs", reuse.WildcardCertificateCount.ToString());
-        summary.Value("Returned Rows", reuse.Certificates.Count.ToString());
-        CliOutput.WriteSummary("Certificate reuse", summary);
-
-        if (reuse.Certificates.Count == 0) {
-            CliOutput.Warning("No certificate reuse rows to display.");
-            return Task.FromResult(0);
-        }
-
-        var rows = new Table();
-        rows.Title = "Certificate Reuse";
-        rows.Column("Subject");
-        rows.Column("Issuer");
-        rows.Column("Endpoints");
-        rows.Column("Services");
-        rows.Column("Ports");
-        rows.Column("Expiry");
-        rows.Column("Flags");
-        rows.Column("Sample Endpoints");
-        foreach (var certificate in reuse.Certificates
-                     .OrderByDescending(x => x.EndpointCount)
-                     .ThenBy(x => x.Subject, StringComparer.OrdinalIgnoreCase)) {
-            var expiry = certificate.NotAfterUtc?.UtcDateTime.ToString("yyyy-MM-dd") ?? "-";
-            var flags = BuildFlags(certificate);
-            var sampleEndpoints = certificate.Endpoints.Count == 0
-                ? "-"
-                : string.Join(", ", certificate.Endpoints.Select(x => $"{x.Host}:{x.Port}"));
-            rows.PlainRow(
-                string.IsNullOrWhiteSpace(certificate.Subject) ? "-" : certificate.Subject,
-                certificate.Issuer,
-                certificate.EndpointCount.ToString(),
-                certificate.DistinctServiceCount.ToString(),
-                certificate.DistinctPortCount.ToString(),
-                expiry,
-                flags,
-                sampleEndpoints);
-        }
-        Terminal.Write(rows);
+        Terminal.Write(CertificateInventoryConsoleView.Build(reuse, reuse.Certificates.Count));
 
         return Task.FromResult(0);
     }
@@ -213,23 +171,6 @@ internal sealed class CertificateInventoryReuseCommand {
         }
 
         CertificateInventoryCommandHelpers.WriteUtf8Text(fullPath, sb.ToString());
-    }
-
-    private static string BuildFlags(CertificateInventoryCertificateReuse certificate) {
-        var flags = string.Empty;
-        if (certificate.HasWildcardSan) {
-            flags += "W";
-        }
-        if (certificate.IsKnownCertificateAuthority) {
-            flags += "K";
-        }
-        if (certificate.AllowsServerAuthentication) {
-            flags += "S";
-        }
-        if (certificate.AllowsClientAuthentication) {
-            flags += "C";
-        }
-        return flags.Length == 0 ? "-" : flags;
     }
 
 }

@@ -51,7 +51,7 @@ internal static partial class CliHelpers {
         Terminal.Write(new Panel(content, Markup.Escape(title)));
     }
 
-    private static string ToUnicode(string text) {
+    internal static string ToUnicode(string text) {
         if (!text.Contains("xn--", StringComparison.OrdinalIgnoreCase)) {
             return text;
         }

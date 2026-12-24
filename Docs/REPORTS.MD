@@ -16,6 +16,7 @@ To read an assessment in the terminal instead of a file, use `Show-DDSecurityRep
 
 ```powershell
 Test-DDDomainOverallHealth -DomainName example.test | Show-DDSecurityReport
+Get-DDCertificateInventoryRisk | Show-DDResult
 ```
 
 In C#, `AssessmentConsoleReport.Build` in `DomainDetective.Reports.Console` returns the same view for `Terminal.Write`.

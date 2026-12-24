@@ -78,7 +78,8 @@ public sealed class CmdletGetCertificateInventorySnapshot : PSCmdlet {
                 Port = snapshot.Port,
                 NativeCtLogDiagnostics = snapshot.NativeCtLogDiagnostics ?? new List<NativeCtLogDiagnosticEntry>(),
                 NativeCtLogDiagnosticsRaw = snapshot.NativeCtLogDiagnosticsRaw ?? new List<string>(),
-                Entries = new List<CertificateInventoryEntry>()
+                Entries = new List<CertificateInventoryEntry>(),
+                EntriesOmitted = true
             });
         }
         WriteObject(metadataOnly, true);

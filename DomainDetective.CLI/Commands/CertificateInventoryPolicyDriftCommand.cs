@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Collections.Generic;
@@ -171,103 +172,7 @@ internal sealed class CertificateInventoryPolicyDriftCommand {
             return Task.FromResult(0);
         }
 
-        var summary = new KeyValueList();
-        summary.Value("Baseline Profile", drift.BaselineProfile);
-        summary.Value("Snapshots", drift.SnapshotCount.ToString());
-        summary.Value("Requested Previous Snapshot", drift.RequestedPreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Requested Current Snapshot", drift.RequestedCurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Previous Snapshot", drift.PreviousCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Current Snapshot", drift.CurrentCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("Previous Endpoints", drift.PreviousEndpointCount.ToString());
-        summary.Value("Current Endpoints", drift.CurrentEndpointCount.ToString());
-        summary.Value("Union Endpoints", drift.EndpointCount.ToString());
-        summary.Value("Previous Violation Endpoints", drift.PreviousViolationEndpointCount.ToString());
-        summary.Value("Current Violation Endpoints", drift.CurrentViolationEndpointCount.ToString());
-        summary.Value("Added Violation Endpoints", drift.AddedViolationEndpointCount.ToString());
-        summary.Value("Resolved Violation Endpoints", drift.ResolvedViolationEndpointCount.ToString());
-        summary.Value("Increased Violation Endpoints", drift.IncreasedViolationEndpointCount.ToString());
-        summary.Value("Decreased Violation Endpoints", drift.DecreasedViolationEndpointCount.ToString());
-        summary.Value("Unchanged Violation Endpoints", drift.UnchangedViolationEndpointCount.ToString());
-        summary.Value("Endpoints with Any Policy Change", drift.EndpointsWithAnyPolicyChange.ToString());
-        summary.Value("Endpoints Matching Filters", drift.EndpointsMatchingFilters.ToString());
-        summary.Value("Excluded by ChangedOnly", drift.EndpointsExcludedByChangedOnly.ToString());
-        summary.Value("Returned Endpoints", drift.Endpoints.Count.ToString());
-        summary.Value("Truncated Endpoints", drift.EndpointsTruncatedByMaxEndpoints.ToString());
-        CliOutput.WriteSummary("Certificate policy drift", summary);
-
-        if (drift.Warnings.Count > 0) {
-            foreach (var warning in drift.Warnings) {
-                if (string.IsNullOrWhiteSpace(warning)) {
-                    continue;
-                }
-
-                CliOutput.Warning($"Warning: {warning}");
-            }
-        }
-
-        if (drift.NewViolationCodeCounts.Count > 0) {
-            var addedCodes = new Table();
-            addedCodes.Title = "New Violation Codes";
-            addedCodes.Column("Code");
-            addedCodes.Column("Count");
-            foreach (var code in drift.NewViolationCodeCounts
-                         .OrderByDescending(x => x.Value)
-                         .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
-                         .Take(20)) {
-                addedCodes.PlainRow(code.Key, code.Value.ToString());
-            }
-            Terminal.Write(addedCodes);
-        }
-
-        if (drift.ResolvedViolationCodeCounts.Count > 0) {
-            var resolvedCodes = new Table();
-            resolvedCodes.Title = "Resolved Violation Codes";
-            resolvedCodes.Column("Code");
-            resolvedCodes.Column("Count");
-            foreach (var code in drift.ResolvedViolationCodeCounts
-                         .OrderByDescending(x => x.Value)
-                         .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
-                         .Take(20)) {
-                resolvedCodes.PlainRow(code.Key, code.Value.ToString());
-            }
-            Terminal.Write(resolvedCodes);
-        }
-
-        if (drift.Endpoints.Count == 0) {
-            CliOutput.Warning("No endpoint policy drift rows to display.");
-            return Task.FromResult(0);
-        }
-
-        if (drift.Truncated) {
-            CliOutput.Warning($"Endpoint rows truncated by --max-endpoints: {drift.EndpointsTruncatedByMaxEndpoints}");
-        }
-
-        var rows = new Table();
-        rows.Title = "Certificate Policy Drift";
-        rows.Column("Host");
-        rows.Column("Port");
-        rows.Column("Status");
-        rows.Column("Prev Viol");
-        rows.Column("Cur Viol");
-        rows.Column("Prev Sev");
-        rows.Column("Cur Sev");
-        rows.Column("New Codes");
-        rows.Column("Resolved Codes");
-        rows.Column("Changes");
-        foreach (var endpoint in drift.Endpoints) {
-            rows.PlainRow(
-                endpoint.Host,
-                endpoint.Port.ToString(),
-                endpoint.Status,
-                endpoint.PreviousViolationCount.ToString(),
-                endpoint.CurrentViolationCount.ToString(),
-                endpoint.PreviousMaxViolationSeverity,
-                endpoint.CurrentMaxViolationSeverity,
-                (endpoint.NewViolationCodes.Count == 0 ? "-" : string.Join(",", endpoint.NewViolationCodes)),
-                (endpoint.ResolvedViolationCodes.Count == 0 ? "-" : string.Join(",", endpoint.ResolvedViolationCodes)),
-                (endpoint.ChangeKinds.Count == 0 ? "-" : string.Join(",", endpoint.ChangeKinds)));
-        }
-        Terminal.Write(rows);
+        Terminal.Write(CertificateInventoryConsoleView.Build(drift, drift.Endpoints.Count));
 
         return Task.FromResult(0);
     }

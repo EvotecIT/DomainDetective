@@ -12,7 +12,7 @@ without questions. Redirected or scripted runs without arguments show the help i
 
 - `check` and `wizard` show a report: the score, what to fix first and every check by area. `Show-DDSecurityReport` in
   the PowerShell module draws the same one.
-- `check --summary` prints one line per check, `--details` everything each check collected and `--json` one JSON
+- `check --summary` prints one line per check, `--details` everything each check collected, `--browse` opens the report to look around in and `--json` one JSON
   document per domain.
 - Results go to standard output. Errors, warnings and progress go to standard error, so redirected output holds only results.
 

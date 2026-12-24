@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using System.Text.Json;
 using System.Threading;
 
@@ -33,7 +34,7 @@ internal sealed class WhoisCommand {
         if (settings.SnapshotPath != null) {
             analysis.SaveSnapshot();
         }
-        CliHelpers.ShowPropertiesTable($"WHOIS for {domain}", analysis, false);
+        Terminal.Write(LookupConsoleView.Build(DomainDetective.Views.Converters.Convert(analysis)));
         if (changes != null && changes.Any()) {
             CliOutput.Line("Changes since last snapshot:");
             foreach (var line in changes) {

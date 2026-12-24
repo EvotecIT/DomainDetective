@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -17,13 +18,13 @@ internal sealed class TestRdapSettings {
 internal sealed class TestRdapCommand {
     /// <inheritdoc/>
     public async Task<int> ExecuteAsync(TestRdapSettings settings, CancellationToken cancellationToken) {
-        var client = new RdapClient();
-        var result = await client.QueryDomainAsync(settings.Domain, cancellationToken);
-        if (result == null) {
+        var analysis = new RdapAnalysis();
+        await analysis.Analyze(settings.Domain, cancellationToken: cancellationToken);
+        if (analysis.DomainData == null) {
             CliOutput.Error($"No RDAP data for {settings.Domain}.");
             return ExitCode.Failure;
         }
-        CliHelpers.ShowPropertiesTable($"RDAP for {settings.Domain}", result, false);
+        Terminal.Write(LookupConsoleView.Build(DomainDetective.Views.Converters.Convert(analysis)));
         return ExitCode.Success;
     }
 }
