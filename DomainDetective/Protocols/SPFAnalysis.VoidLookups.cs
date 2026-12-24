@@ -49,49 +49,58 @@ public partial class SpfAnalysis {
                 VoidLookups.Count, MaxVoidLookups, string.Join(", ", VoidLookups.Distinct(StringComparer.OrdinalIgnoreCase)));
         }
 
-        // Follows a policy in order, until a mechanism that matches every sender. Returns the qualifier of that mechanism,
-        // or null when the policy can end without a match.
-        char? Follow(string[] terms, string? domain, HashSet<string> path) {
+        // Follows a policy in order, until a mechanism that matches every sender. Returns whether every sender passes: an
+        // earlier mechanism such as -ip4 can end the policy differently for some of them.
+        bool Follow(string[] terms, string? domain, HashSet<string> path) {
             string? redirect = null;
+            bool onlyPasses = true;
             foreach (string part in ReachableSpfTerms(terms)) {
                 string token = part.Trim('"').Trim();
                 char qualifier = token.Length > 0 && "+-~?".IndexOf(token[0]) >= 0 ? token[0] : '+';
                 if (IsAllMechanism(token)) {
-                    return qualifier;
+                    return onlyPasses && qualifier == '+';
                 }
                 token = token.TrimStart('+', '-', '~', '?');
                 if (token.StartsWith("redirect=", StringComparison.OrdinalIgnoreCase)) {
                     redirect = token.Substring("redirect=".Length);
-                } else if (token.StartsWith("include:", StringComparison.OrdinalIgnoreCase)) {
+                    continue;
+                }
+                if (TryGetSpfModifier(token, out _, out _) || token.Equals("v=spf1", StringComparison.OrdinalIgnoreCase)) {
+                    continue;
+                }
+                if (token.StartsWith("include:", StringComparison.OrdinalIgnoreCase)) {
                     // An include matches only when the included policy ends in a pass.
-                    if (FollowRecord(token.Substring("include:".Length), path) == '+') {
-                        return qualifier;
+                    if (FollowRecord(token.Substring("include:".Length), path)) {
+                        return onlyPasses && qualifier == '+';
                     }
                 } else if (AddressTerm(token, domain) is { } term && queries.TryGetValue(term, out var query)) {
                     if (query.Result.IsVoid) {
                         VoidLookups.Add(term.Name);
-                    } else if (term.Term == "exists" && query.Result.Matches) {
-                        return qualifier;
+                        continue; // Matches nobody.
+                    }
+                    if (term.Term == "exists" && query.Result.Matches) {
+                        return onlyPasses && qualifier == '+';
                     }
                 }
+                onlyPasses &= qualifier == '+';
             }
-            return redirect == null ? null : FollowRecord(redirect, path);
+            return redirect != null && FollowRecord(redirect, path) && onlyPasses;
         }
 
-        char? FollowRecord(string name, HashSet<string> path) {
+        bool FollowRecord(string name, HashSet<string> path) {
             // A macro makes the name depend on the sender, so its literal text says nothing.
             if (name.IndexOf('%') >= 0 || !_policyRecords.TryGetValue(name, out var found)) {
-                return null;
+                return false;
             }
             if (found.IsVoid) {
                 VoidLookups.Add(name);
             }
             if (string.IsNullOrWhiteSpace(found.Record) || !path.Add(name)) {
-                return null;
+                return false;
             }
-            char? end = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path);
+            bool passes = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path);
             path.Remove(name);
-            return end;
+            return passes;
         }
 
         async Task<(bool IsVoid, bool Matches)> QueryAsync((string Term, string Name) term) {
