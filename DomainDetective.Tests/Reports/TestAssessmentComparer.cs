@@ -128,9 +128,9 @@ public class TestAssessmentComparer {
 
     [Fact]
     public void AReplacedDkimKeyIsReportedAndANewColumnIsNot() {
-        static CheckAssessment Dkim(string key, bool fingerprint = true) {
+        static CheckAssessment Dkim(string key, bool fingerprint = true, string settings = "s=email") {
             var analysis = new DkimAnalysis { Subject = "example.com" };
-            analysis.AnalyzeDkimRecords("s1", new[] { new DnsClientX.DnsAnswer { DataRaw = "v=DKIM1; k=ed25519; p=" + key, Type = DnsClientX.DnsRecordType.TXT } }, new InternalLogger()).GetAwaiter().GetResult();
+            analysis.AnalyzeDkimRecords("s1", new[] { new DnsClientX.DnsAnswer { DataRaw = $"v=DKIM1; k=ed25519; {settings}; p={key}", Type = DnsClientX.DnsRecordType.TXT } }, new InternalLogger()).GetAwaiter().GetResult();
             CheckAssessment check = Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(DomainDetective.Views.Converters.Convert(analysis).ToArray()).Domains).Checks);
             if (!fingerprint) {
                 CheckEvidence table = check.Evidence.Single(static evidence => evidence.Title == "Selectors");
@@ -143,6 +143,7 @@ public class TestAssessmentComparer {
         string second = Convert.ToBase64String(Enumerable.Repeat((byte)2, 32).ToArray());
         Assert.Contains("Selectors: s1", AssessmentComparer.CompareCheck(Dkim(first), Dkim(second))!.Summary);
         Assert.Null(AssessmentComparer.CompareCheck(Dkim(first, fingerprint: false), Dkim(first)));
+        Assert.Contains("s=*", AssessmentComparer.CompareCheck(Dkim(first), Dkim(first, settings: "s=*"))!.Summary);
     }
 
     [Fact]
@@ -180,6 +181,52 @@ public class TestAssessmentComparer {
         CheckAssessment after = Check(HealthCheckType.SUBDOMAINS);
         after.Findings.Add(Finding("SUB.Dangling", "Dangling", AssessmentSeverity.Error));
         Assert.Equal(ChangeDirection.Unknown, AssessmentComparer.CompareCheck(before, after)!.Direction);
+    }
+
+    [Fact]
+    public void APolicyThatWasNotFetchedWasNotWithdrawn() {
+        static CheckAssessment MtaSts(bool fetched) {
+            var view = new DomainDetective.Views.MtastsInfo { Check = HealthCheckType.MTASTS, Subject = "example.com", DnsRecordPresent = true, PolicyFetchSkipped = !fetched };
+            if (fetched) {
+                view.PolicyValid = true;
+                view.Mode = "testing";
+                view.PolicyText = "mode: testing";
+                view.Assessments = new[] { new Assessment { Severity = AssessmentSeverity.Warning, Code = "MTASTS.NotEnforcing", Message = "Not enforcing" } };
+            }
+            return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
+        }
+        CheckChange change = AssessmentComparer.CompareCheck(MtaSts(fetched: true), MtaSts(fetched: false))!;
+        Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
+        Assert.Equal(ChangeDirection.Unknown, AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: true))!.Direction);
+        Assert.Null(AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: false)));
+    }
+
+    [Fact]
+    public void ANewKeySigningKeyIsReportedUnlessALookupFailed() {
+        static CheckAssessment Dnssec(string? ds) {
+            var view = new DomainDetective.Views.DnssecStatusInfo {
+                Check = HealthCheckType.DNSSEC, Subject = "example.com", ValidationStatus = DnsClientX.DnssecValidationStatus.Secure,
+                DsRecords = ds == null ? Array.Empty<string>() : new[] { ds }, MetadataQueryFailures = ds == null ? new[] { "DS: timed out" } : Array.Empty<string>()
+            };
+            return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
+        }
+        Assert.Contains("2371 13 2 AA → 4242 13 2 BB", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("4242 13 2 BB"))!.Summary);
+        Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("2371 13 2 aa")));
+        Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null)));
+    }
+
+    [Theory]
+    [InlineData("Potential typosquat detected: examp1e.com (Homoglyph)", "Potential typosquat detected: exampl3.com (Homoglyph)", 2)]
+    [InlineData("Answered in 120 ms", "Answered in 98 ms", 0)]
+    [InlineData("Expires in 12 days.", "Expires in 11 days.", 0)]
+    [InlineData("Listed: 192.0.2.1", "Listed: 192.0.2.2", 2)]
+    public void OnlyMovingNumbersAreIgnoredInAFinding(string before, string after, int details) {
+        static CheckAssessment With(string message) {
+            CheckAssessment check = Check(HealthCheckType.TYPOSQUATTING);
+            check.Findings.Add(Finding("TYPO", message));
+            return check;
+        }
+        Assert.Equal(details, AssessmentComparer.CompareCheck(With(before), With(after))?.Details.Count ?? 0);
     }
 
     [Fact]

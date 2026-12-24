@@ -23,8 +23,14 @@ public static class AssessmentComparer {
 
     // Lists that describe how a check was made, or that hold the time of the answer.
     private static readonly HashSet<string> LookupEvidence = new(StringComparer.OrdinalIgnoreCase) {
-        "Event summaries", "Queried names", "Queried ports", "Queried service types", "Failed DNS queries"
+        "Event summaries", "Queried names", "Queried ports", "Queried service types", "Failed DNS queries", FailedMetadata
     };
+
+    // While this list has entries, a DNSSEC record that is missing may only not have been read.
+    private const string FailedMetadata = "Metadata query failures";
+
+    // A number that stands on its own, with its unit. Numbers in host names and addresses tell problems apart.
+    private static readonly Regex MovingNumber = new(@"(?<![\w.:-])\d+([.,]\d+)?\s?(ms|s|min|h|d|%)?(?![\w:-]|\.\w)", RegexOptions.CultureInvariant);
 
     private static readonly Regex DayCount = new(@"^-?\d+ days?$", RegexOptions.CultureInvariant);
 
@@ -81,8 +87,8 @@ public static class AssessmentComparer {
         if (!string.Equals(previous.Key, current.Key, StringComparison.OrdinalIgnoreCase)) {
             throw new ArgumentException($"Results of different checks cannot be compared: {previous.Key} and {current.Key}.", nameof(current));
         }
-        bool before = IsComplete(previous);
-        bool after = IsComplete(current);
+        bool before = IsComplete(previous) && !PolicyNotRead(previous, current);
+        bool after = IsComplete(current) && !PolicyNotRead(current, previous);
         if (!before && !after) {
             return null;
         }
@@ -119,7 +125,9 @@ public static class AssessmentComparer {
         // Other checks list what they saw at that moment, such as remaining TTLs or the server that happened to answer.
         if (control) {
             AddFacts(change.Details, previous, current);
-            AddEvidence(change.Details, previous, current);
+            if (!previous.Evidence.Concat(current.Evidence).Any(static evidence => evidence.Title == FailedMetadata)) {
+                AddEvidence(change.Details, previous, current);
+            }
         }
         AddOutcome(change.Details, previous, current);
         if (change.Details.Count == 0) {
@@ -194,7 +202,8 @@ public static class AssessmentComparer {
         bool sampled = IsSampled(current);
         // The same message first, so that a finding whose text holds a moving number only pairs with what is left.
         Pair(resolved, added, static (old, now) => string.Equals(old.Finding.Message, now.Finding.Message, StringComparison.Ordinal), sampled, details);
-        Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code), sampled, details);
+        Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code)
+            && MovingNumber.Replace(old.Finding.Message, "#") == MovingNumber.Replace(now.Finding.Message, "#"), sampled, details);
 
         HashSet<FindingTarget> movedTargets = Moved(resolved, added);
         foreach (IGrouping<CheckFinding, FindingTarget> group in added.GroupBy(static item => item.Finding)) {
@@ -265,8 +274,8 @@ public static class AssessmentComparer {
     }
 
     private static void AddEvidence(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
-        // Registries write host names in different cases; keys and policies are compared as they are.
-        StringComparer comparer = current.Check is HealthCheckType.NS or HealthCheckType.DELEGATION or HealthCheckType.MX or HealthCheckType.RDAP
+        // Registries write host names and DS digests in different cases; keys and policies are compared as they are.
+        StringComparer comparer = current.Check is HealthCheckType.NS or HealthCheckType.DELEGATION or HealthCheckType.MX or HealthCheckType.RDAP or HealthCheckType.DNSSEC
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         Dictionary<string, List<string>?> before = EvidenceItems(previous, current);
         Dictionary<string, List<string>?> after = EvidenceItems(current, previous);
@@ -359,6 +368,12 @@ public static class AssessmentComparer {
     }
 
     private static bool IsComplete(CheckAssessment check) => check.EvidenceComplete && check.Outcome != CheckOutcome.Incomplete;
+
+    /// <summary>Whether only the other result read the MTA-STS policy file, so that a policy missing here was not withdrawn.</summary>
+    private static bool PolicyNotRead(CheckAssessment check, CheckAssessment other) => check.Check == HealthCheckType.MTASTS
+        && NotFetched(check) && !NotFetched(other) && other.Metrics.Any(static metric => metric.Label == "Mode");
+
+    private static bool NotFetched(CheckAssessment check) => check.Facts.Any(static fact => fact.Label == "Policy file" && fact.Value == "Not fetched");
 
     private static IEnumerable<CheckFinding> Problems(CheckAssessment check) =>
         check.Findings.Where(static finding => finding.Severity != AssessmentSeverity.Info && !finding.IsEvidenceGap);

@@ -239,6 +239,7 @@ internal sealed class DomainAssessmentViewReader {
         ["HttpInfo.MixedContentDetected"] = ("HTTP text hint", null),
         // The bytes captured, which can be fewer than the body; whether it was cut short only means something once captured.
         ["HttpInfo.BodyLength"] = ("Captured body (bytes)", null),
+        ["DnssecStatusInfo.DsRecords"] = ("DS records", null),
         ["HttpInfo.BodyTruncated"] = ("Body truncated", "BodyLength"),
         // The one-line answer leads the post-quantum facts; the rest keep their humanized names.
         ["PostQuantumKeyExchange.Summary"] = ("Post-quantum key exchange", null),
