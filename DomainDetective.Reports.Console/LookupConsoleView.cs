@@ -131,14 +131,17 @@ public static class LookupConsoleView {
         bool reached = email.Smtp.Checked && (email.Smtp.CanConnectSmtp || email.Smtp.UsedProviderWebCheck);
         steps.Add(ViewParts.Finding(!email.Smtp.Checked ? StatusKind.Skip : reached ? StatusKind.Pass : StatusKind.Warn,
             "Mail server answers", email.Smtp.Checked ? string.Empty : "not checked", email.Smtp.Error ?? email.Smtp.Host ?? string.Empty));
-        steps.Add(ViewParts.Finding(!reached ? StatusKind.Skip : email.Smtp.IsDeliverable ? StatusKind.Pass : email.Smtp.IsTemporaryFailure ? StatusKind.Warn : StatusKind.Fail,
-            "Mailbox exists", reached ? string.Empty : "not checked", email.Smtp.RcptToResponse ?? string.Empty));
+        // Reaching the server is not an answer about the mailbox: the connection can still end early.
+        bool rejected = email.Smtp.IsPermanentFailure || email.Smtp.IsDisabled;
+        bool answered = reached && (rejected || email.Smtp.IsDeliverable || email.Smtp.IsTemporaryFailure || email.Smtp.IsCatchAll || email.Smtp.HasFullInbox);
+        steps.Add(ViewParts.Finding(!answered ? StatusKind.Skip : email.Smtp.IsDeliverable ? StatusKind.Pass : rejected ? StatusKind.Fail : StatusKind.Warn,
+            "Mailbox exists", answered ? string.Empty : reached ? "no answer" : "not checked", email.Smtp.RcptToResponse ?? string.Empty));
 
         var flags = new StatusList()
             .Add("Disposable address", email.Misc.IsDisposable ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Misc.IsDisposable))
             .Add("Shared role address", email.Misc.IsRoleAccount ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Misc.IsRoleAccount))
             .Add("Free provider", StatusKind.Info, YesNo(email.Misc.IsFreeProvider));
-        if (reached) {
+        if (answered) {
             flags.Add("Accepts any name", email.Smtp.IsCatchAll ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Smtp.IsCatchAll))
                 .Add("Mailbox full", email.Smtp.HasFullInbox ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Smtp.HasFullInbox))
                 .Add("Mailbox disabled", email.Smtp.IsDisabled ? StatusKind.Fail : StatusKind.Pass, YesNo(email.Smtp.IsDisabled));

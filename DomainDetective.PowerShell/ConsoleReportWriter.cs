@@ -13,8 +13,13 @@ internal static class ConsoleReportWriter {
         WriteView(cmdlet, AssessmentConsoleReport.Build(report, options));
 
     /// <summary>Writes one view the same way.</summary>
-    internal static void WriteView(this PSCmdlet cmdlet, IWidget view) {
-        string text = Terminal.RenderEncoded(view, Terminal.GetCurrentProfile());
-        cmdlet.WriteInformation(new HostInformationMessage { Message = text.TrimEnd('\r', '\n') }, new[] { "PSHOST" });
-    }
+    internal static void WriteView(this PSCmdlet cmdlet, IWidget view) => cmdlet.WriteInformation(Render(view), HostTags);
+
+    /// <summary>Writes one view from any thread. Only the method of <see cref="AsyncPSCmdlet"/> hands the text to the pipeline thread.</summary>
+    internal static void WriteView(this AsyncPSCmdlet cmdlet, IWidget view) => cmdlet.WriteInformation(Render(view), HostTags);
+
+    private static string[] HostTags => new[] { "PSHOST" };
+
+    private static HostInformationMessage Render(IWidget view) =>
+        new() { Message = Terminal.RenderEncoded(view, Terminal.GetCurrentProfile()).TrimEnd('\r', '\n') };
 }

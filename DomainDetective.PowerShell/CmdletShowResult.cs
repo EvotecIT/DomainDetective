@@ -37,8 +37,8 @@ public sealed class CmdletShowResult : PSCmdlet {
 
     /// <summary>Draws the results that arrive one by one but make one view.</summary>
     protected override void EndProcessing() {
-        foreach (IGrouping<DnsClientX.DnsRecordType, DnsPropagationResult> type in _propagation.GroupBy(static result => result.RecordType)) {
-            this.WriteView(DnsPropagationConsoleView.Build(null, type.Key, type.ToList()));
+        foreach (var lookup in _propagation.GroupBy(static result => (result.DomainName, result.RecordType))) {
+            this.WriteView(DnsPropagationConsoleView.Build(lookup.Key.DomainName, lookup.Key.RecordType, lookup.ToList()));
         }
         if (_snapshots.Count > 0) {
             this.WriteView(CertificateInventoryConsoleView.Build(_snapshots));

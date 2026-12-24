@@ -38,6 +38,17 @@ public class TestConsoleViews {
         Assert.Matches(@"Brazil, 1 server.*no answer", text);
     }
 
+    [Fact]
+    public void Propagation_KeepsTheCaseOfTextAnswers() {
+        DnsPropagationResult Text(int server, string value) => new() {
+            Server = new PublicDnsEntry { IPAddress = IPAddress.Parse($"192.0.2.{server}") }, RecordType = DnsRecordType.TXT, Records = new[] { value }, Success = true
+        };
+        string text = Render(DnsPropagationConsoleView.Build("example.com", DnsRecordType.TXT, new[] { Text(1, "token=AbC"), Text(2, "token=AbC"), Text(3, "token=abc") }));
+
+        Assert.Matches("(?s)token=AbC.*token=abc", text);
+        Assert.Matches(@"Another answer\s+1", text);
+    }
+
     [Theory]
     [InlineData("Desired state requires DMARC policy in [reject], but found 'none'.", "DMARC policy in [reject]", "'none'")]
     [InlineData("Desired state requires a DMARC record, but none was found.", "a DMARC record", "nothing")]
@@ -53,11 +64,26 @@ public class TestConsoleViews {
         Assert.Contains("mail.example.com:25", expiring);
         Assert.Contains("and 2 more", expiring);
 
-        var risk = new CertificateInventoryRiskSummary { EndpointCount = 5, MatchedEndpointCount = 5, HighCount = 4, NoRiskCount = 1 };
+        var risk = new CertificateInventoryRiskSummary { EndpointCount = 94, MatchedEndpointCount = 4, HighCount = 4, NoRiskCount = 90, EndpointsTruncatedByMaxEndpoints = 3 };
         risk.Endpoints.Add(new CertificateInventoryEndpointRisk { Host = "old.example.com", Port = 443, Severity = "High", Score = 70, DaysToExpire = -12, Reasons = { "CertificateExpired" } });
         string risky = Render(CertificateInventoryConsoleView.Build(risk));
         Assert.Contains("expired 12 days ago", risky);
         Assert.Contains("and 3 more", risky);
+    }
+
+    [Fact]
+    public void History_ShowsAnOldChangeWithoutInventingANewOne() {
+        var drift = new CertificateInventoryDriftSummary { EndpointCount = 1, EndpointsWithAnyChange = 1 };
+        drift.Endpoints.Add(new CertificateInventoryEndpointDrift { Host = "www.example.com", Port = 443, IssuerChanged = true, PreviousIssuer = "Second CA", CurrentIssuer = "Second CA" });
+        string text = Render(CertificateInventoryConsoleView.Build(drift));
+        Assert.Contains("issuer: Second CA, was different before", text);
+    }
+
+    [Fact]
+    public void Changes_ListUnchangedEndpointsWhenTheyWereAskedFor() {
+        var diff = new CertificateInventoryDiffSummary { UnchangedCount = 1 };
+        diff.Endpoints.Add(new CertificateInventoryEndpointDiff { Host = "same.example.com", Port = 443, Status = "Unchanged" });
+        Assert.Contains("same.example.com:443", Render(CertificateInventoryConsoleView.Build(diff)));
     }
 
     [Fact]

@@ -42,6 +42,7 @@
 - `Whois`, `TestRDAP`, `SpfTestHost` and `ValidateEmail` lead with the verdict: days until expiry, whether the server may send, and each step of the address check
 - Added `check --browse` and `Show-DDSecurityReport -Browse` to look through the checks and their evidence in the terminal
 - Added `Show-DDResult`, which draws the same views from the matching cmdlets
+- `DnsPropagationResult` now carries the domain that was looked up
 
 ### Fixes
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)

@@ -80,15 +80,15 @@ public static partial class CertificateInventoryConsoleView {
         page.Add(ViewParts.Pair(new Panel(overall, "Overall"), new Panel(Codes(policy.ViolationCodeCounts), "Broken rules, by number of endpoints"), 40));
 
         var list = new Rows { Gap = 1 };
-        List<CertificateInventoryEndpointPolicy> broken = policy.Endpoints.Where(static endpoint => endpoint.Violations.Count > 0).ToList();
-        foreach (CertificateInventoryEndpointPolicy endpoint in broken.Take(maxRows)) {
-            list.Add(ViewParts.Finding(Severity(endpoint.MaxViolationSeverity), $"{endpoint.Host}:{endpoint.Port}", $"{endpoint.MaxViolationSeverity}, {endpoint.Issuer}",
+        List<CertificateInventoryEndpointPolicy> listed = policy.Endpoints.OrderBy(static endpoint => endpoint.Violations.Count == 0).ToList(); // Compliant ones are only there when asked for.
+        foreach (CertificateInventoryEndpointPolicy endpoint in listed.Take(maxRows)) {
+            list.Add(ViewParts.Finding(Severity(endpoint.MaxViolationSeverity), $"{endpoint.Host}:{endpoint.Port}", $"{(endpoint.Violations.Count == 0 ? "Follows the policy" : endpoint.MaxViolationSeverity)}, {endpoint.Issuer}",
                 string.Join("\n", endpoint.Violations.Select(static violation => violation.Message))));
         }
-        if (policy.ViolationEndpointCount == 0) {
-            list.Add(TextBlock.Plain("Every endpoint follows the policy.", ThemeToken.Muted));
+        if (listed.Count == 0) {
+            list.Add(TextBlock.Plain(policy.ViolationEndpointCount == 0 ? "Every endpoint follows the policy." : "No endpoint matches.", ThemeToken.Muted));
         }
-        ViewParts.AddMore(list, policy.ViolationEndpointCount - Math.Min(maxRows, broken.Count));
+        ViewParts.AddMore(list, policy.EndpointsTruncatedByMaxEndpoints + Math.Max(0, listed.Count - maxRows));
         page.Add(new Panel(list, "Look at first"));
         return page;
     }
@@ -114,8 +114,7 @@ public static partial class CertificateInventoryConsoleView {
             new Panel(Codes(drift.ResolvedViolationCodeCounts, ThemeToken.Pass), "Fixed")), 40));
 
         var list = new Rows { Gap = 1 };
-        List<CertificateInventoryEndpointPolicyDrift> changed = drift.Endpoints
-            .Where(static endpoint => endpoint.Status != "Unchanged" || endpoint.NewViolationCodes.Count + endpoint.ResolvedViolationCodes.Count > 0).ToList();
+        List<CertificateInventoryEndpointPolicyDrift> changed = drift.Endpoints.OrderBy(static endpoint => endpoint.Status == "Unchanged").ToList();
         foreach (CertificateInventoryEndpointPolicyDrift endpoint in changed.Take(maxRows)) {
             var lines = new List<string>();
             if (endpoint.NewViolationCodes.Count > 0) {
@@ -253,7 +252,7 @@ public static partial class CertificateInventoryConsoleView {
         page.Add(ViewParts.Pair(new Panel(ViewParts.Top(effort, effort.Count), "Work done"), new Panel(ViewParts.Top(skipped, skipped.Count, ThemeToken.Warn), "Left out")));
 
         List<TargetDecisionSummaryEntry> notable = (capture.TargetDecisionSummary ?? new List<TargetDecisionSummaryEntry>())
-            .Where(static decision => !string.Equals(decision.Severity, "Info", StringComparison.OrdinalIgnoreCase))
+            .Where(static decision => !string.Equals(decision.Severity, "informational", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(static decision => decision.Count).ToList();
         if (notable.Count > 0) {
             var list = new Rows { Gap = 1 };
@@ -279,12 +278,14 @@ public static partial class CertificateInventoryConsoleView {
     private static StatusKind Severity(string severity) => severity switch {
         "Critical" or "High" => StatusKind.Fail,
         "Medium" => StatusKind.Warn,
+        "None" => StatusKind.Pass,
         _ => StatusKind.Info
     };
 
     private static void Changed(List<string> changes, string name, bool changed, string? before, string? after) {
         if (changed) {
-            changes.Add($"{name}: {before ?? "-"} → {after ?? "-"}");
+            // The flag covers the whole history, the values only the last two snapshots.
+            changes.Add(string.Equals(before, after, StringComparison.OrdinalIgnoreCase) ? $"{name}: {after ?? "-"}, was different before" : $"{name}: {before ?? "-"} → {after ?? "-"}");
         }
     }
 

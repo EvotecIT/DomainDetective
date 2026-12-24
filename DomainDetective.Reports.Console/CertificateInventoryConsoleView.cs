@@ -79,7 +79,7 @@ public static partial class CertificateInventoryConsoleView {
         page.Add(ViewParts.Pair(new Panel(severity, "Severity"), new Panel(Codes(summary.ReasonCounts), "Why, by number of endpoints"), 40));
 
         var worstFirst = new Rows { Gap = 1 };
-        List<CertificateInventoryEndpointRisk> endpoints = summary.Endpoints.Where(static e => e.Score > 0).OrderByDescending(static e => e.Score).ToList();
+        List<CertificateInventoryEndpointRisk> endpoints = summary.Endpoints.OrderByDescending(static e => e.Score).ToList();
         foreach (CertificateInventoryEndpointRisk endpoint in endpoints.Take(maxRows)) {
             StatusKind status = Severity(endpoint.Severity);
             string expiry = endpoint.DaysToExpire is int days ? days < 0 ? $", expired {-days} days ago" : $", {days} days left" : string.Empty;
@@ -89,7 +89,7 @@ public static partial class CertificateInventoryConsoleView {
         if (endpoints.Count == 0) {
             worstFirst.Add(TextBlock.Plain("No endpoint carries a risk.", ThemeToken.Muted));
         }
-        ViewParts.AddMore(worstFirst, summary.MatchedEndpointCount - summary.NoRiskCount - Math.Min(maxRows, endpoints.Count));
+        ViewParts.AddMore(worstFirst, summary.EndpointsTruncatedByMaxEndpoints + Math.Max(0, endpoints.Count - maxRows));
         page.Add(new Panel(worstFirst, "Look at first"));
         if (summary.ReusedCertificateIdentityCount > 0) {
             page.Add(TextBlock.Plain($"{ViewParts.Plural(summary.ReusedCertificateIdentityCount, "certificate")} shared by {ViewParts.Plural(summary.EndpointsWithReusedCertificateCount, "endpoint")}; the most shared one is on {summary.MaxCertificateReuseEndpointCount}.", ThemeToken.Muted));
@@ -118,15 +118,15 @@ public static partial class CertificateInventoryConsoleView {
             ("Same", diff.UnchangedCount, ThemeToken.Muted)));
 
         var list = new Rows { Gap = 1 };
-        List<CertificateInventoryEndpointDiff> shown = diff.Endpoints.Where(static e => e.Status != "Unchanged").ToList();
+        List<CertificateInventoryEndpointDiff> shown = diff.Endpoints.OrderBy(static e => e.Status == "Unchanged").ToList(); // Unchanged ones are only there when asked for.
         foreach (CertificateInventoryEndpointDiff endpoint in shown.Take(maxRows)) {
-            StatusKind status = endpoint.Status switch { "Added" => StatusKind.Pass, "Removed" => StatusKind.Fail, _ => StatusKind.Warn };
+            StatusKind status = endpoint.Status switch { "Added" => StatusKind.Pass, "Removed" => StatusKind.Fail, "Unchanged" => StatusKind.Skip, _ => StatusKind.Warn };
             list.Add(ViewParts.Finding(status, $"{endpoint.Host}:{endpoint.Port}", $"{endpoint.Status}, {Place(endpoint.CurrentService ?? endpoint.PreviousService, endpoint.ProbeVantage)}", Describe(endpoint)));
         }
         if (shown.Count == 0) {
             list.Add(TextBlock.Plain("Both snapshots hold the same certificates.", ThemeToken.Muted));
         }
-        ViewParts.AddMore(list, changes - Math.Min(maxRows, shown.Count));
+        ViewParts.AddMore(list, changes + (shown.Exists(static e => e.Status == "Unchanged") ? diff.UnchangedCount : 0) - Math.Min(maxRows, shown.Count));
         page.Add(ViewParts.Pair(new Panel(counts, "Overall"), new Panel(list, "What changed"), 40));
         Warnings(page, diff.Warnings);
         return page;

@@ -21,7 +21,13 @@ public static class DnsPropagationConsoleView {
     /// <param name="results">One result for each server asked.</param>
     public static IWidget Build(string? domain, DnsRecordType recordType, IReadOnlyCollection<DnsPropagationResult> results) {
         if (results == null) throw new ArgumentNullException(nameof(results));
+        List<string> Sent(DnsComparisonEntry server) =>
+            results.First(result => result.Success && result.Server.IPAddress.ToString() == server.IPAddress).Records.OrderBy(static record => record, StringComparer.Ordinal).ToList();
+        // The comparison ignores case, which is right for names and addresses. A text record that differs in case is another answer.
         List<KeyValuePair<string, List<DnsComparisonEntry>>> answers = DnsPropagationAnalysis.CompareResults(results)
+            .SelectMany(answer => recordType == DnsRecordType.TXT
+                ? answer.Value.GroupBy(server => string.Join("\n", Sent(server)), StringComparer.Ordinal).Select(static group => new KeyValuePair<string, List<DnsComparisonEntry>>(group.Key, group.ToList()))
+                : new[] { answer })
             .OrderByDescending(static answer => answer.Value.Count).ThenBy(static answer => answer.Key, StringComparer.Ordinal).ToList();
         int answered = answers.Sum(static answer => answer.Value.Count);
         int silent = results.Count - answered;
@@ -44,15 +50,22 @@ public static class DnsPropagationConsoleView {
             .GroupBy(static place => place.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(static group => group.Key, static group => group.First().Value, StringComparer.OrdinalIgnoreCase);
         string Record(string record) => places.TryGetValue(record, out GeoLocationInfo? place) ? $"{record} ({place.Country}/{place.Region})" : record;
 
+        string Original(DnsComparisonEntry server) {
+            List<string> records = Sent(server);
+            bool text = records.Exists(static record => record.IndexOfAny(new[] { ' ', ',' }) >= 0);
+            return string.Join(text ? "\n" : ", ", records.Select(Record));
+        }
+
         var list = new Rows { Gap = 1 };
         for (int index = 0; index < Math.Min(MaxAnswers, answers.Count); index++) {
-            (string records, List<DnsComparisonEntry> servers) = (answers[index].Key, answers[index].Value);
+            List<DnsComparisonEntry> servers = answers[index].Value;
+            string records = Original(servers[0]);
             var names = servers.Take(MaxServers).Select(static server => server.Country is { } country ? $"{server.IPAddress} ({country.ToName()})" : server.IPAddress);
             string from = string.Join(", ", names) + (servers.Count > MaxServers ? $" and {ViewParts.Number(servers.Count - MaxServers)} more" : string.Empty);
             list.Add(new Columns { Gap = 1, CollapseBelow = 0 }
                 .Add(new StatusSymbol(index == 0 ? StatusKind.Pass : StatusKind.Warn), LayoutSize.Fixed(1))
                 .Add(new Rows(
-                    TextBlock.FromMarkup($"[bold]{Markup.Escape(records.Length == 0 ? "(no records)" : string.Join(", ", records.Split(',').Select(Record)))}[/]"),
+                    TextBlock.FromMarkup($"[bold]{Markup.Escape(records.Length == 0 ? "(no records)" : records)}[/]"),
                     TextBlock.Plain($"{ViewParts.Plural(servers.Count, "server")}: {from}", ThemeToken.Muted)), LayoutSize.Fraction()));
         }
         ViewParts.AddMore(list, answers.Count - MaxAnswers);
