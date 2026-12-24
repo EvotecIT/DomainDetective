@@ -84,6 +84,16 @@ public static class AssessmentConsoleBrowser {
             }
             body.Add(new Panel(advice, Markup.Escape(action.Title)) { BorderRole = ThemeToken.Accent });
         }
+        if (check.Highlights.Count > 0) {
+            body.Add(TextBlock.Plain(string.Join("\n", check.Highlights)));
+        }
+        if (check.Facts.Count > 0) {
+            var facts = new KeyValueList();
+            foreach (CheckFact fact in check.Facts) {
+                facts.Value(fact.Label, fact.Value);
+            }
+            body.Add(facts);
+        }
         foreach (CheckEvidence evidence in check.Evidence) {
             var shown = new Rows(TextBlock.Plain(evidence.Title, ThemeToken.Muted));
             if (evidence.Kind == CheckEvidenceKind.Table) {

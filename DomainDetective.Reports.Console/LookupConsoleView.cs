@@ -24,7 +24,7 @@ public static class LookupConsoleView {
         if (!string.IsNullOrWhiteSpace(whois.Raw?.DnsSec)) {
             protection.Add("DNSSEC", StatusKind.Info, whois.Raw!.DnsSec!);
         }
-        return Registration(whois.Subject, "WHOIS", whois.WhoisServer, whois.IsExpired ? Math.Min(-1, whois.DaysUntilExpiration ?? -1) : whois.DaysUntilExpiration,
+        return Registration(whois.Subject, "WHOIS", whois.WhoisServer, whois.DaysUntilExpiration, whois.IsExpired,
             whois.Raw?.CreationDate, whois.ExpiryDate, whois.Registrar, whois.Raw?.RegisteredTo, protection, whois.NameServers);
     }
 
@@ -38,17 +38,16 @@ public static class LookupConsoleView {
         foreach (string status in rdap.StatusValues) {
             protection.Add(RichText.Plain(status), StatusKind.Info);
         }
-        // The count is rounded up, so 0 is a registration that ran out within the last day.
-        int? days = rdap.DaysUntilExpiration is <= 0 ? Math.Min(-1, rdap.DaysUntilExpiration.Value) : rdap.DaysUntilExpiration;
-        return Registration(rdap.UnicodeName ?? rdap.Subject, "RDAP", null, days, rdap.CreationDate, rdap.ExpiryDate, rdap.Registrar, null, protection, rdap.NameServers);
+        return Registration(rdap.UnicodeName ?? rdap.Subject, "RDAP", null, rdap.DaysUntilExpiration, rdap.DaysUntilExpiration <= 0, rdap.CreationDate, rdap.ExpiryDate, rdap.Registrar, null, protection, rdap.NameServers);
     }
 
-    private static Rows Registration(string domain, string source, string? server, int? days, string? created, string? expires, string? registrar, string? owner,
+    private static Rows Registration(string domain, string source, string? server, int? days, bool expired, string? created, string? expires, string? registrar, string? owner,
         StatusList protection, IReadOnlyList<string> nameServers) {
-        StatusKind status = days switch { null => StatusKind.Info, < 0 => StatusKind.Fail, <= RenewDays => StatusKind.Warn, _ => StatusKind.Pass };
+        // Days are whole ones, so a registration that ran out within the last day has 0 of them.
+        StatusKind status = expired ? StatusKind.Fail : days switch { null => StatusKind.Info, < 0 => StatusKind.Fail, <= RenewDays => StatusKind.Warn, _ => StatusKind.Pass };
         var renewal = new Rows { Gap = 1 };
         renewal.Add(ViewParts.Figure(days is int left ? ViewParts.Number(Math.Abs(left)) : "?", status));
-        renewal.Add(TextBlock.Plain(days switch { null => "The expiry date is not published.", < 0 => "days since it expired", _ => "days until it expires" }));
+        renewal.Add(TextBlock.Plain((days, expired) switch { (null, true) => "It has expired.", (0, true) => "It expired less than a day ago.", (null, _) => "The expiry date is not published.", (< 0, _) => "days since it expired", _ => "days until it expires" }));
 
         var details = new KeyValueList();
         details.Value("Registrar", registrar ?? "-");

@@ -106,6 +106,14 @@ public class TestConsoleViews {
         Assert.Contains("same.example.com:443", Render(CertificateInventoryConsoleView.Build(diff)));
     }
 
+    [Theory]
+    [InlineData(-3, "days since it expired")]
+    [InlineData(0, "It expired less than a day ago.")]
+    [InlineData(1, "days until it expires")]
+    public void Rdap_TellsExpiredFromExpiring(int days, string expected) {
+        Assert.Contains(expected, Render(LookupConsoleView.Build(new RdapInfo { Subject = "example.com", DaysUntilExpiration = days, NameServers = new[] { "ns1.example.com" } })));
+    }
+
     [Fact]
     public void Browser_ShowsTheEvidenceOfTheSelectedCheck() {
         var report = new DomainAssessmentReport { Title = "Example" };
@@ -113,12 +121,13 @@ public class TestConsoleViews {
             Domain = "example.com",
             Checks = {
                 new CheckAssessment { Key = "spf", Title = "SPF", Area = AnalysisArea.Mail, Outcome = CheckOutcome.Pass, Evidence = { new CheckEvidence { Title = "Record", Text = "v=spf1 -all" } } },
-                new CheckAssessment { Key = "dmarc", Title = "DMARC", Area = AnalysisArea.Mail, Outcome = CheckOutcome.Error, Evidence = { new CheckEvidence { Title = "Record", Text = "v=DMARC1; p=none" } } }
+                new CheckAssessment { Key = "dmarc", Title = "DMARC", Area = AnalysisArea.Mail, Outcome = CheckOutcome.Error, Facts = { new CheckFact { Label = "Policy", Value = "none" } }, Evidence = { new CheckEvidence { Title = "Record", Text = "v=DMARC1; p=none" } } }
             }
         });
 
         string opened = Screen(report, "wait:50");
         Assert.Contains("v=DMARC1; p=none", opened); // The problem comes first.
+        Assert.Matches(@"Policy\s+none", opened);
         Assert.DoesNotContain("v=spf1 -all", opened);
         Assert.Contains("v=spf1 -all", Screen(report, "Down wait:50"));
     }
