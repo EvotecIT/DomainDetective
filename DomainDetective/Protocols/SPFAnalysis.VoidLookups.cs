@@ -70,10 +70,11 @@ public partial class SpfAnalysis {
         var queries = _addressTerms.ToDictionary(static term => term, QueryAsync);
         await Task.WhenAll(queries.Values);
         // An IPv4 sender asks for A records and an IPv6 sender for AAAA records, so the two can meet different void lookups.
-        var ipv4 = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase), ipv6: false);
-        var ipv6 = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase), ipv6: true);
-        VoidPath worst4 = VoidPath.Worse(ipv4.Passing, ipv4.Others) ?? VoidPath.Empty;
-        VoidPath worst6 = VoidPath.Worse(ipv6.Passing, ipv6.Others) ?? VoidPath.Empty;
+        VoidPath? stopped = null;
+        var ipv4 = FollowPolicy(ipv6: false);
+        var ipv6 = FollowPolicy(ipv6: true);
+        VoidPath worst4 = ipv4.Worst;
+        VoidPath worst6 = ipv6.Worst;
         var (fewer, more) = worst4.Names.Length <= worst6.Names.Length ? (worst4.Names, worst6.Names) : (worst6.Names, worst4.Names);
         string senders = string.Empty;
         if (fewer.Length > MaxVoidLookups) {
@@ -93,6 +94,12 @@ public partial class SpfAnalysis {
         if (ExceedsVoidLookups) {
             logger?.WriteWarningCode(SpfCodes.VoidLookupsExceeded, "SPF policy needs {0} lookups that find nothing{1}, more than the {2} that receivers allow: {3}",
                 VoidLookups.Count, senders, MaxVoidLookups, string.Join(", ", VoidLookups.Distinct(StringComparer.OrdinalIgnoreCase)));
+        }
+
+        (VoidPath? Passing, VoidPath Worst) FollowPolicy(bool ipv6) {
+            stopped = null;
+            var (passing, others) = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase), ipv6);
+            return (passing, VoidPath.Worse(VoidPath.Worse(passing, others), stopped) ?? VoidPath.Empty);
         }
 
         // Follows a policy in order. A sender takes one path through it, so the lookups of senders that pass are kept apart
@@ -151,6 +158,9 @@ public partial class SpfAnalysis {
                             return (passing, others);
                         }
                         continue;
+                    } else if (answer == TermAnswer.Address && term.Term == "a" && CoversEveryAddress(token, ipv6)) {
+                        End(path, qualifier);
+                        return (passing, others);
                     }
                 } else if (token.IndexOf('%') >= 0 || token.StartsWith("ptr", StringComparison.OrdinalIgnoreCase)) {
                     path = path.WithUnknown(1);
@@ -184,7 +194,9 @@ public partial class SpfAnalysis {
                 return (null, path.With(name));
             }
             if (string.IsNullOrWhiteSpace(found.Record) || !parents.Add(name)) {
-                return (null, path);
+                // A target without a policy, or a loop, ends the whole evaluation with a permanent error.
+                stopped = VoidPath.Worse(stopped, path);
+                return (null, null);
             }
             var result = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path, parents, ipv6);
             parents.Remove(name);
@@ -212,6 +224,13 @@ public partial class SpfAnalysis {
                 return TermAnswer.Failed;
             }
         }
+    }
+
+    /// <summary>Whether the prefix length of an <c>a</c> mechanism, as in <c>a:host/0//0</c>, matches every sender of the family.</summary>
+    private static bool CoversEveryAddress(string token, bool ipv6) {
+        int separator = token.IndexOf("//", StringComparison.Ordinal);
+        return ipv6 ? token.EndsWith("//0", StringComparison.Ordinal)
+            : (separator < 0 ? token : token.Substring(0, separator)).EndsWith("/0", StringComparison.Ordinal);
     }
 
     // Address stands for any record of the requested type, and Other for an answer with other records only.

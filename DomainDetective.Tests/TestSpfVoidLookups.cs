@@ -18,6 +18,9 @@ public class TestSpfVoidLookups {
     [InlineData("v=spf1 include:everyone.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
     [InlineData("v=spf1 include:almost-everyone.test a:gone1.test a:gone2.test a:gone3.test -all", 3, true)]
     [InlineData("v=spf1 include:mixed.test a:gone5.test -all", 2, false)]
+    [InlineData("v=spf1 -a:both.test/0//0 a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
+    [InlineData("v=spf1 a:gone1.test include:no-policy.test a:gone2.test a:gone3.test -all", 1, false)]
+    [InlineData("v=spf1 a:gone1.test a:gone2.test a:gone3.test redirect=no-policy.test", 3, true)]
     [InlineData("v=spf1 include:harmless.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
     [InlineData("v=spf1 a:alias.test mx:alias.test exists:alias.test -all", 0, false)]
     [InlineData("v=spf1 a:live.test -all a:gone1.test a:gone2.test a:gone3.test", 0, false)]
@@ -119,6 +122,9 @@ public class TestSpfVoidLookups {
         health.DnsConfiguration.QueryDnsOverride = (name, type) => (name, type) switch {
             ("live.test", DnsRecordType.A) => Answer(type, "192.0.2.80"),
             ("ipv6.test", DnsRecordType.AAAA) => Answer(type, "2001:db8::80"),
+            ("both.test", DnsRecordType.A) => Answer(type, "192.0.2.80"),
+            ("both.test", DnsRecordType.AAAA) => Answer(type, "2001:db8::80"),
+            ("no-policy.test", DnsRecordType.TXT) => Answer(type, "some text"),
             ("partner.test", DnsRecordType.TXT) => Answer(type, "v=spf1 a:gone4.test -all"),
             ("everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 +all"),
             ("almost-everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 -ip6:2001:db8::1 +all"),

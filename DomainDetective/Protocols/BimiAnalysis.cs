@@ -359,7 +359,7 @@ public partial class BimiAnalysis : IHasAssessments {
             if (!SvgAttributesPresent) {
                 logger.WriteWarningCode(BimiCodes.SvgMissingAttributes, "BIMI SVG has neither a viewBox nor a width and height");
             }
-            DimensionsValid = IsLength(root.Attribute("width")?.Value) && IsLength(root.Attribute("height")?.Value) && (width == null || height == null || Math.Abs(width.Value - height.Value) < 0.01);
+            DimensionsValid = IsLength(root.Attribute("width")?.Value) && IsLength(root.Attribute("height")?.Value) && (width == null || height == null || Math.Abs(width.Value - height.Value) <= width.Value * 0.001);
             if (!DimensionsValid) {
                 logger.WriteWarningCode(BimiCodes.SvgWrongDimensions, "BIMI SVG width and height should be equal, so the logo is square");
             }
