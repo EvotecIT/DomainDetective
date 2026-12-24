@@ -32,6 +32,45 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-changes.yml
 
+  api-compatibility:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    name: Public API compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The merge commit and its first parent, which is the base branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.x
+            10.x
+      - name: Compare with the base branch
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          ./Build/Test-ApiCompatibility.ps1 -BaseRevision 'HEAD^1'
+          if ($LASTEXITCODE -eq 0) {
+              exit 0
+          }
+          # An intended break is marked in the title, as in "feat(core)!: ...". The title is read now, so a rerun sees an edit.
+          $Title = gh api "repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER" --jq .title
+          if ($Title -match '^[a-z]+(\([^)]*\))?!:') {
+              Write-Host '::warning::This pull request changes the public API on purpose.'
+              exit 0
+          }
+          Write-Host '::error::Keep the old members, or mark an intended break with "!" in the title, for example "feat(core)!: ...".'
+          exit 1
+
   test:
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.changes.result == 'success' && needs.changes.outputs.build == 'true')) }}

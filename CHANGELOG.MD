@@ -20,6 +20,10 @@
 - Repeating a check on the same object reports only the findings of the latest run. Earlier warnings and errors used to stay in `Assessments` for about 30 checks, such as CAA, SOA, MX, TLS-RPT and open relay. Views and `FilterAnalyses` snapshots taken earlier keep theirs
 - A failed WHOIS query is recorded in `Assessments`, and security.txt fields no longer carry over from an earlier file
 
+### Stability
+- `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library
+- A test keeps assessments stored as JSON readable, with every value
+
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade
 - Added `AssessmentHtmlReport`, a single offline HTML report on the HtmlForgeX report shell with a summary, "fix first" list ordered by security exposure, coverage matrix across domains and a section per domain; it is the only HTML layout of the CLI `report` command and `Export-DDSecurityReport` (the Document and Dashboard layouts are removed; `-HtmlProfile` values stay accepted and are obsolete)
@@ -45,6 +49,11 @@
 - `BuildDmarcRecord` and the `New-DDDmarcRecord -StepByStep` prompts no longer ask for `pct` and `ri`, which RFC 9989 retired. `-Percent` and `-ReportingInterval` still work and warn
 - `Invoke-DDDomainWizard` uses the same prompts and report; its Email choice no longer fails on a check that needs a message
 - The CLI and module now use ConsoleMonster instead of Spectre.Console
+
+### Unexpected certificates
+- The CT timeline compares valid certificates with the CAA policy of their names and lists those from an authority the policy does not allow (`UnexpectedCertificates`). New ones are a warning and appear under what to fix first; older ones can predate the policy and are information
+- Added `Find-DDUnexpectedCertificate`, which can also compare with a list of expected issuers
+- Issuers with "acme" in their name are no longer taken for Let's Encrypt
 
 ### Terminal views
 - Certificate inventory commands show their result as a view instead of tables: what to renew first, risk by severity and reason, what changed with the old and new value, policy compliance, shared certificates, snapshot history and what a capture found and left out. The view leads with what needs attention; `--json`, `--csv` and `--ndjson` still hold every field

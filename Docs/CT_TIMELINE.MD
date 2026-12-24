@@ -32,12 +32,28 @@ Use this to spot unusual issuance patterns, potential mis-issuance, or rapid cer
 - Recent certificate sample:
   - bounded list of most recent certificates with issuer, CN, validity status, and wildcard flag
 
+## Certificates from unexpected issuers
+
+Every valid certificate is compared with the CAA policy that applies to its names, found the way an authority finds it: at the name itself, then at each parent. `UnexpectedCertificates` lists those whose issuer the policy does not allow, newest first.
+
+- Authorities apply CAA when they issue a certificate. One issued in the last 30 days is a warning; an older one can predate the policy, so it is only information.
+- Nothing is reported when there is no policy or when the CAA names of the issuer are not known.
+- Up to 200 names are looked up, for the newest certificates first. The search for policies also stops after three failed lookups.
+- When a lookup fails, a record of the policy cannot be read or the limit is reached, `CaaComparisonFailureReason` says so and the affected certificates are not listed.
+
+Fill `ExpectedIssuers` with the authorities you use (`DigiCert`, `digicert.com`) to list every other valid certificate. The CAA policy is not compared then:
+
+```powershell
+Find-DDUnexpectedCertificate -DomainName example.com -ExpectedIssuer 'DigiCert', "Let's Encrypt"
+```
+
 ## Controls / tuning
 
 The primary implementation lives in `DomainDetective.CertificateTransparencyTimelineAnalysis`.
 
 - `CrtShWildcardUrlTemplate`: CT query URL template for wildcard query (subdomains), default uses crt.sh.
 - `CrtShExactUrlTemplate`: CT query URL template for exact-name query (apex-only certificates).
+- `ExpectedIssuers`: authorities the domain is supposed to use.
 - `QueryOverride`: test/offline hook to supply CT JSON directly.
 
 Performance / hygiene caps:

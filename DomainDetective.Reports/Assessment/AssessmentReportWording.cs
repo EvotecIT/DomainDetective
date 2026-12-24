@@ -268,18 +268,24 @@ public static partial class AssessmentReportWording {
     };
 
     /// <summary>The top action message, including the shared fallback for incomplete checks.</summary>
-    public static string DoFirstMessage(CheckAssessment check) => ManualRenewalFinding(check)?.Message ?? TopFinding(check) ?? check.Summary ?? (!check.EvidenceComplete
+    public static string DoFirstMessage(CheckAssessment check) => CertificateFinding(check)?.Message ?? TopFinding(check) ?? check.Summary ?? (!check.EvidenceComplete
         ? "The check has incomplete evidence. Retry it to complete the assessment." : check.Description ?? string.Empty);
 
     /// <summary>
     /// The title of an action: what to fix rather than which check found it. A CT timeline asks for action only for
-    /// certificates renewed by hand, so its action is named after them.
+    /// unexpected certificates and those renewed by hand, so its action is named after them.
     /// </summary>
-    public static string DoFirstTitle(CheckAssessment check) => ManualRenewalFinding(check) != null ? "Certificates renewed by hand" : check.Title;
+    public static string DoFirstTitle(CheckAssessment check) => CertificateFinding(check)?.Code switch {
+        DomainAssessmentBuilder.UnexpectedIssuerCode => "Unexpected certificates",
+        DomainAssessmentBuilder.ManualRenewalCode => "Certificates renewed by hand",
+        _ => check.Title
+    };
 
-    // The CT timeline's other warnings describe the history; only series renewed by hand are something to fix.
-    private static CheckFinding? ManualRenewalFinding(CheckAssessment check) => check.Check == HealthCheckType.CTTIMELINE
-        ? check.Findings.FirstOrDefault(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning && f.Code == "CTTL.ManualRenewal")
+    // The CT timeline's other warnings describe the history. An unexpected certificate is more urgent than a renewal.
+    private static CheckFinding? CertificateFinding(CheckAssessment check) => check.Check == HealthCheckType.CTTIMELINE
+        ? check.Findings.Where(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning
+                && f.Code is DomainAssessmentBuilder.UnexpectedIssuerCode or DomainAssessmentBuilder.ManualRenewalCode)
+            .OrderBy(static f => f.Code == DomainAssessmentBuilder.UnexpectedIssuerCode ? 0 : 1).FirstOrDefault()
         : null;
 
     /// <summary>The action's area and count of additional warning/error findings.</summary>

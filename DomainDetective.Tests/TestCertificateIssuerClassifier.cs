@@ -34,6 +34,7 @@ namespace DomainDetective.Tests {
 
         [Fact]
         public void ClassifyDoesNotUseShortLetsEncryptTokensAsSubstrings() {
+            Assert.False(CertificateIssuerClassifier.Classify("CN=Acme Issuing CA, O=Acme Corp, C=US").IsKnownAuthority);
             var issuer = "CN=CorpR3 Issuing CA, O=Example Security, C=US";
             var classified = CertificateIssuerClassifier.Classify(issuer);
 
