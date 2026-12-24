@@ -458,7 +458,7 @@ public sealed partial class CertificateInventoryCapture {
             : (result.CertificateNotAfter.HasValue ? new DateTimeOffset(result.CertificateNotAfter.Value.ToUniversalTime()) : (DateTimeOffset?)null);
         var isReachable = result.StartTlsAdvertised || certificate != null;
         var valid = certificate != null && result.CertificateValid && !result.IsExpired;
-        var chainComplete = certificate != null && result.ChainErrors.All(CertificateTrust.IsRevocationUnknown) && chain.Count > 1;
+        var chainComplete = certificate != null && !result.ChainErrors.Any(CertificateTrust.HasOtherProblem) && chain.Count > 1;
         var failureKind = result.FailureKind != CertificateFailureKind.None
             ? result.FailureKind
             : CertificateFailureClassifier.ClassifyFailureReason(result.FailureReason);

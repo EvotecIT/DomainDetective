@@ -280,9 +280,12 @@ public partial class DomainHealthCheck {
             foreach (var check in healthCheckTypes) {
                 if (!actions.ContainsKey(check)) { throw new NotSupportedException($"Health check type not implemented: {(int)check}"); }
             }
-            ResetExecutionState();
+            lock (_executionLock) {
+                // Together, so a direct call that is still running cannot store its failure in between.
+                ResetExecutionState();
+                VerificationDomain = domainName;
+            }
             LastVerifiedChecks = Array.Empty<HealthCheckType>();
-            VerificationDomain = domainName;
             Task? prestartedDaneTask = null;
             if (healthCheckTypes.Contains(HealthCheckType.DANE)) {
                 actions[HealthCheckType.DANE] = async () => {

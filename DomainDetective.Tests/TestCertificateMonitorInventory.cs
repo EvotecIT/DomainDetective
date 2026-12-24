@@ -260,20 +260,21 @@ namespace DomainDetective.Tests {
         }
 
         [Theory]
-        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.OfflineRevocation, true)]
-        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.PartialChain, false)]
+        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.OfflineRevocation, true, true)]
+        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.PartialChain, false, false)]
+        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.OfflineRevocation | System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.PartialChain, true, false)]
         public void FtpsInventoryTellsUnknownRevocationFromAnIncompleteChain(
-            System.Security.Cryptography.X509Certificates.X509ChainStatusFlags status, bool revocationOnly) {
+            System.Security.Cryptography.X509Certificates.X509ChainStatusFlags status, bool revocationUnknown, bool complete) {
             using var cert = CreateSelfSignedWithEku(CertificateExtendedKeyUsageAnalyzer.ServerAuthenticationOid);
-            var result = new FtpTlsResult { Certificate = cert, TlsNegotiated = true, CertificateValid = revocationOnly, HostnameMatch = true };
+            var result = new FtpTlsResult { Certificate = cert, TlsNegotiated = true, CertificateValid = complete, HostnameMatch = true };
             result.Chain.Add(cert);
             result.Chain.Add(cert);
             result.ChainErrors.Add(status);
 
             var entry = CertificateInventoryCapture.ToInventoryEntry(new CertificateInventoryCapture.FtpTlsEndpointTarget { Host = "ftp.example.test", Port = 21 }, result);
 
-            Assert.Equal(revocationOnly, entry.RevocationStatusUnknown);
-            Assert.Equal(revocationOnly, entry.ChainComplete);
+            Assert.Equal(revocationUnknown, entry.RevocationStatusUnknown);
+            Assert.Equal(complete, entry.ChainComplete);
         }
 
         [Fact]

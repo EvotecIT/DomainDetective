@@ -15,10 +15,10 @@ public partial class DomainHealthCheck {
         CancellationToken cancellationToken = default, string? ownerDomain = null, IEnumerable<string>? ownerDomains = null) {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
-            var freshVersion = PrepareDirectRetry(check);
+            PrepareDirectRetry(check);
             // Other checks return their shared in-flight task, which must stay the same instance for every caller.
             return Views.OverviewQueryFailures.Covers(check)
-                ? RetainQueryFailureAsync(check, operation, ownerDomain, freshVersion) : operation();
+                ? RetainQueryFailureAsync(check, operation, ownerDomain) : operation();
         }
         var owners = ownerDomains?.ToArray();
         return CompleteAsync();
@@ -70,12 +70,12 @@ public partial class DomainHealthCheck {
     // Without a Verify run there is no stored result to repair, but a caller that handles the
     // exception and converts this instance must still be able to tell a failed lookup from absence.
     // Only an answer replaces the earlier failure; a cancelled retry leaves it in place.
-    private async Task RetainQueryFailureAsync(HealthCheckType check, Func<Task> operation, string? domain, long version) {
+    private async Task RetainQueryFailureAsync(HealthCheckType check, Func<Task> operation, string? domain) {
         try {
             await operation().ConfigureAwait(false);
-            ReplaceRetainedFailure(check, version, null);
+            ReplaceRetainedFailure(check, null);
         } catch (DnsQueryFailureException exception) {
-            ReplaceRetainedFailure(check, version, new Assessment {
+            ReplaceRetainedFailure(check, new Assessment {
                 Severity = AssessmentSeverity.Error,
                 Code = "Verification.Check.Failed",
                 Category = check.ToString(),
@@ -87,10 +87,10 @@ public partial class DomainHealthCheck {
         }
     }
 
-    private void ReplaceRetainedFailure(HealthCheckType check, long version, Assessment? failure) {
+    private void ReplaceRetainedFailure(HealthCheckType check, Assessment? failure) {
         lock (_executionLock) {
             // A Verify run that started in the meantime owns the stored results.
-            if (_executionStateVersion != version) { return; }
+            if (VerificationDomain != null) { return; }
             // Overloads that forward to each other pass here once per call.
             Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
             if (failure != null) { Assessments.Add(failure); }

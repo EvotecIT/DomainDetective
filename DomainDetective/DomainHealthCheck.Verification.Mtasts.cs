@@ -103,8 +103,7 @@ namespace DomainDetective {
         public Task VerifyMTASTSBootstrap(string domainName, CancellationToken cancellationToken = default) {
             Task Operation() => VerifyMTASTSBootstrapCore(domainName, cancellationToken);
             // The DNS record alone cannot replace the MTA-STS result of a full run.
-            return VerificationDomain == null
-                ? RetainQueryFailureAsync(HealthCheckType.MTASTS, Operation, domainName, _executionStateVersion) : Operation();
+            return VerificationDomain == null ? RetainQueryFailureAsync(HealthCheckType.MTASTS, Operation, domainName) : Operation();
         }
 
         private async Task VerifyMTASTSBootstrapCore(string domainName, CancellationToken cancellationToken) {
