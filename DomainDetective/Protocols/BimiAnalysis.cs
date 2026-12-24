@@ -26,6 +26,7 @@ namespace DomainDetective {
 public partial class BimiAnalysis : IHasAssessments {
         // Logos may use 32 KB; the larger bound still lets the analysis report the size of an oversized one.
         private const int MaxDownloadBytes = 1024 * 1024;
+        private static readonly string[] LengthUnits = { "px", "pt", "pc", "em", "ex", "mm", "cm", "in", "%" };
         /// <summary>Gets or sets the subject value.</summary>
         public string? Subject { get; set; }
         /// <summary>Gets the concatenated BIMI record text.</summary>
@@ -355,7 +356,7 @@ public partial class BimiAnalysis : IHasAssessments {
             if (!SvgAttributesPresent) {
                 logger.WriteWarningCode(BimiCodes.SvgMissingAttributes, "BIMI SVG has neither a viewBox nor a width and height");
             }
-            DimensionsValid = !IsEmptyLength(root.Attribute("width")?.Value) && !IsEmptyLength(root.Attribute("height")?.Value) && (width == null || height == null || width == height);
+            DimensionsValid = IsLength(root.Attribute("width")?.Value) && IsLength(root.Attribute("height")?.Value) && (width == null || height == null || width == height);
             if (!DimensionsValid) {
                 logger.WriteWarningCode(BimiCodes.SvgWrongDimensions, "BIMI SVG width and height should be equal, so the logo is square");
             }
@@ -370,7 +371,15 @@ public partial class BimiAnalysis : IHasAssessments {
         /// <summary>Reads a length such as 400 or 400px. Relative lengths say nothing about the shape and give null.</summary>
         private static double? ParseLength(string? value) => ParseNumber(WithoutUnit(value)) is { } length && length > 0 ? length : null;
 
-        private static bool IsEmptyLength(string? value) => ParseNumber(WithoutUnit(value)) <= 0;
+        /// <summary>Accepts a length that is left out, or a number above zero with an optional SVG unit.</summary>
+        private static bool IsLength(string? value) {
+            if (value == null) {
+                return true;
+            }
+            string number = value.Trim();
+            string? unit = LengthUnits.FirstOrDefault(item => number.EndsWith(item, StringComparison.OrdinalIgnoreCase));
+            return ParseNumber(number.Substring(0, number.Length - (unit?.Length ?? 0))) > 0;
+        }
 
         private static string WithoutUnit(string? value) {
             string number = (value ?? string.Empty).Trim();

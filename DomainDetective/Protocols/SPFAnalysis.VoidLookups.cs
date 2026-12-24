@@ -13,16 +13,41 @@ public partial class SpfAnalysis {
 
     // What the count of DNS lookups met on its way: names to resolve, and the policies behind includes and redirects.
     private readonly HashSet<(string Term, string Name)> _addressTerms = new();
-    private readonly Dictionary<string, (string? Record, bool IsVoid)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string? Record, bool IsVoid, bool Failed)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Names that resolve to nothing, one for each lookup, for a sender that no address in the policy matches. Names that
-    /// contain macros or depend on the sender, as with <c>ptr</c>, are not looked up.
+    /// Names that resolve to nothing, one for each lookup, for the senders that need the most of them. Names that contain
+    /// macros or depend on the sender, as with <c>ptr</c>, are not looked up.
     /// </summary>
     public List<string> VoidLookups { get; private set; } = new();
 
     /// <summary>Whether evaluating the policy can take more than the two void lookups that receivers allow.</summary>
     public bool ExceedsVoidLookups => VoidLookups.Count > MaxVoidLookups;
+
+    /// <summary>
+    /// Whether the limit may still be exceeded, because some names depend on the sender or could not be looked up.
+    /// </summary>
+    public bool VoidLookupsInconclusive { get; private set; }
+
+    /// <summary>The void lookups on the way through a policy: those found, and how many there can be at most.</summary>
+    private sealed class VoidPath {
+        internal static readonly VoidPath Empty = new(Array.Empty<string>(), 0);
+
+        private VoidPath(string[] names, int possible) {
+            Names = names;
+            Possible = possible;
+        }
+
+        internal string[] Names { get; }
+        internal int Possible { get; }
+
+        internal VoidPath With(string name) => new(Names.Concat(new[] { name }).ToArray(), Possible + 1);
+        internal VoidPath WithUnknown(int count) => new(Names, Possible + count);
+
+        internal static VoidPath? Worse(VoidPath? first, VoidPath? second) => first == null ? second
+            : second == null ? first
+            : new(second.Names.Length > first.Names.Length ? second.Names : first.Names, Math.Max(first.Possible, second.Possible));
+    }
 
     /// <summary>Remembers a mechanism whose name has to resolve.</summary>
     private void AddAddressTerm(string token, string? currentDomain) {
@@ -43,22 +68,27 @@ public partial class SpfAnalysis {
     private async Task FindVoidLookupsAsync(string[] policy, InternalLogger? logger, CancellationToken cancellationToken) {
         var queries = _addressTerms.ToDictionary(static term => term, QueryAsync);
         await Task.WhenAll(queries.Values);
-        Follow(policy, Subject, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var (passing, others) = Follow(policy, Subject, VoidPath.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        VoidPath worst = VoidPath.Worse(passing, others) ?? VoidPath.Empty;
+        VoidLookups = worst.Names.ToList();
+        VoidLookupsInconclusive = !ExceedsVoidLookups && worst.Possible > MaxVoidLookups;
         if (ExceedsVoidLookups) {
             logger?.WriteWarningCode(SpfCodes.VoidLookupsExceeded, "SPF policy needs {0} lookups that find nothing, more than the {1} that receivers allow: {2}",
                 VoidLookups.Count, MaxVoidLookups, string.Join(", ", VoidLookups.Distinct(StringComparer.OrdinalIgnoreCase)));
         }
 
-        // Follows a policy in order, until a mechanism that matches every sender. Returns whether every sender passes: an
-        // earlier mechanism such as -ip4 can end the policy differently for some of them.
-        bool Follow(string[] terms, string? domain, HashSet<string> path) {
+        // Follows a policy in order. A sender takes one path through it, so the lookups of senders that pass are kept apart
+        // from those of all others: in an include, only the others go on to the next mechanism. A path nobody takes is null.
+        (VoidPath? Passing, VoidPath? Others) Follow(string[] terms, string? domain, VoidPath path, HashSet<string> parents) {
             string? redirect = null;
-            bool onlyPasses = true;
+            VoidPath? passing = null;
+            VoidPath? others = null;
             foreach (string part in ReachableSpfTerms(terms)) {
                 string token = part.Trim('"').Trim();
                 char qualifier = token.Length > 0 && "+-~?".IndexOf(token[0]) >= 0 ? token[0] : '+';
                 if (IsAllMechanism(token)) {
-                    return onlyPasses && qualifier == '+';
+                    End(path, qualifier);
+                    return (passing, others);
                 }
                 token = token.TrimStart('+', '-', '~', '?');
                 if (token.StartsWith("redirect=", StringComparison.OrdinalIgnoreCase)) {
@@ -70,40 +100,68 @@ public partial class SpfAnalysis {
                 }
                 if (token.StartsWith("include:", StringComparison.OrdinalIgnoreCase)) {
                     // An include matches only when the included policy ends in a pass.
-                    if (FollowRecord(token.Substring("include:".Length), path)) {
-                        return onlyPasses && qualifier == '+';
+                    var included = FollowRecord(token.Substring("include:".Length), path, parents);
+                    End(included.Passing, qualifier);
+                    if (included.Others == null) {
+                        return (passing, others);
                     }
-                } else if (AddressTerm(token, domain) is { } term && queries.TryGetValue(term, out var query)) {
-                    if (query.Result.IsVoid) {
-                        VoidLookups.Add(term.Name);
-                        continue; // Matches nobody.
-                    }
-                    if (term.Term == "exists" && query.Result.Matches) {
-                        return onlyPasses && qualifier == '+';
-                    }
+                    path = included.Others;
+                    continue;
                 }
-                onlyPasses &= qualifier == '+';
+                if (AddressTerm(token, domain) is { } term && queries.TryGetValue(term, out var query)) {
+                    if (query.Result.IsVoid) {
+                        path = path.With(term.Name); // Matches nobody.
+                        continue;
+                    }
+                    if (query.Result.Failed) {
+                        path = path.WithUnknown(1);
+                    } else if (term.Term == "exists") {
+                        if (query.Result.Matches) {
+                            End(path, qualifier);
+                            return (passing, others);
+                        }
+                        continue;
+                    }
+                } else if (token.IndexOf('%') >= 0 || token.StartsWith("ptr", StringComparison.OrdinalIgnoreCase)) {
+                    path = path.WithUnknown(1);
+                }
+                End(path, qualifier); // Matches some senders; the rest go on.
             }
-            return redirect != null && FollowRecord(redirect, path) && onlyPasses;
+            if (redirect != null) {
+                var redirected = FollowRecord(redirect, path, parents);
+                return (VoidPath.Worse(passing, redirected.Passing), VoidPath.Worse(others, redirected.Others));
+            }
+            return (passing, VoidPath.Worse(others, path));
+
+            void End(VoidPath? end, char result) {
+                if (result == '+') {
+                    passing = VoidPath.Worse(passing, end);
+                } else {
+                    others = VoidPath.Worse(others, end);
+                }
+            }
         }
 
-        bool FollowRecord(string name, HashSet<string> path) {
-            // A macro makes the name depend on the sender, so its literal text says nothing.
-            if (name.IndexOf('%') >= 0 || !_policyRecords.TryGetValue(name, out var found)) {
-                return false;
+        (VoidPath? Passing, VoidPath? Others) FollowRecord(string name, VoidPath path, HashSet<string> parents) {
+            _policyRecords.TryGetValue(name, out var found);
+            // A macro makes the name depend on the sender, so its literal text says nothing. The policy behind it, like one
+            // that could not be read, may need any number of lookups.
+            if (name.IndexOf('%') >= 0 || found.Failed) {
+                VoidPath unknown = path.WithUnknown(MaxVoidLookups + 1);
+                return (unknown, unknown);
             }
             if (found.IsVoid) {
-                VoidLookups.Add(name);
+                return (null, path.With(name));
             }
-            if (string.IsNullOrWhiteSpace(found.Record) || !path.Add(name)) {
-                return false;
+            if (string.IsNullOrWhiteSpace(found.Record) || !parents.Add(name)) {
+                return (null, path);
             }
-            bool passes = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path);
-            path.Remove(name);
-            return passes;
+            var result = Follow(TokenizeSpfRecord(found.Record!).ToArray(), name, path, parents);
+            parents.Remove(name);
+            return result;
         }
 
-        async Task<(bool IsVoid, bool Matches)> QueryAsync((string Term, string Name) term) {
+        async Task<(bool IsVoid, bool Matches, bool Failed)> QueryAsync((string Term, string Name) term) {
             DnsRecordType[] types = term.Term switch {
                 "mx" => new[] { DnsRecordType.MX },
                 "exists" => new[] { DnsRecordType.A },
@@ -114,21 +172,21 @@ public partial class SpfAnalysis {
                 foreach (DnsRecordType type in types) {
                     var (answers, isVoid) = await QueryTermAsync(term.Name, type, cancellationToken);
                     if (!isVoid) {
-                        return (false, answers.Any(answer => answer.Type == type));
+                        return (false, answers.Any(answer => answer.Type == type), false);
                     }
                 }
-                return (true, false);
+                return (true, false, false);
             } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 // A lookup that fails says nothing about the name.
                 logger?.WriteVerbose("SPF {0} lookup of {1} failed: {2}", term.Term, term.Name, ex.Message);
-                return (false, false);
+                return (false, false, true);
             }
         }
     }
 
     private async Task<(DnsAnswer[] Answers, bool IsVoid)> QueryTermAsync(string name, DnsRecordType type, CancellationToken cancellationToken) {
         if (QueryDnsOverride != null) {
-            DnsAnswer[] answers = await QueryDnsOverride(name, type);
+            DnsAnswer[] answers = await QueryDnsOverride(name, type).WaitWithCancellation(cancellationToken);
             return (answers, answers.Length == 0);
         }
         return await DnsConfiguration.QueryPolicyTermAsync(name, type, includeAliasesInFilter: true, cancellationToken: cancellationToken);

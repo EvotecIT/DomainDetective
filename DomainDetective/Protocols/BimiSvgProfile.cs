@@ -17,8 +17,9 @@ internal static class BimiSvgProfile {
         "a", "animate", "animateColor", "animateMotion", "animateTransform", "animation", "audio", "discard", "handler", "image", "listener", "script", "set", "switch", "video"
     };
 
-    // url(...) in a paint or style value that points anywhere but into the file itself.
-    private static readonly Regex ExternalReference = new(@"url\(\s*[""']?\s*(?![""'\s#])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // url(...) in a paint or style value that points anywhere but into the file itself. The atomic groups keep long
+    // runs of spaces cheap: a logo comes from the checked domain.
+    private static readonly Regex ExternalReference = new(@"url\((?>\s*)(?>[""']?)(?>\s*)(?![""'\s#])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     internal static IReadOnlyList<string> FindProblems(XDocument document) {
         var problems = new List<string>();

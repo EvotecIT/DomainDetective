@@ -199,6 +199,7 @@ namespace DomainDetective {
             DnsLookupsCount = 0;
             ExceedsDnsLookups = false;
             VoidLookups = new List<string>();
+            VoidLookupsInconclusive = false;
             _addressTerms.Clear();
             _policyRecords.Clear();
             MultipleAllMechanisms = false;

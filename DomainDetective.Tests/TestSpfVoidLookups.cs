@@ -17,6 +17,8 @@ public class TestSpfVoidLookups {
     [InlineData("v=spf1 -exists:live.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
     [InlineData("v=spf1 include:everyone.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
     [InlineData("v=spf1 include:almost-everyone.test a:gone1.test a:gone2.test a:gone3.test -all", 3, true)]
+    [InlineData("v=spf1 include:mixed.test a:gone5.test -all", 2, false)]
+    [InlineData("v=spf1 include:harmless.test a:gone1.test a:gone2.test a:gone3.test -all", 0, false)]
     [InlineData("v=spf1 a:alias.test mx:alias.test exists:alias.test -all", 0, false)]
     [InlineData("v=spf1 a:live.test -all a:gone1.test a:gone2.test a:gone3.test", 0, false)]
     public async Task NamesWithoutAnswersCountTowardTheLimit(string record, int count, bool exceeded) {
@@ -28,6 +30,32 @@ public class TestSpfVoidLookups {
         Assert.Equal(exceeded, health.SpfAnalysis.ExceedsVoidLookups);
         Assert.Equal(exceeded, health.SpfAnalysis.Advisory.Contains("find nothing"));
         Assert.Equal(exceeded, health.SpfAnalysis.Assessments.Exists(item => item.Code == SpfCodes.VoidLookupsExceeded && item.Message.Contains("gone1.test")));
+    }
+
+    [Theory]
+    [InlineData("v=spf1 exists:%{i}.one.test -all", false)]
+    [InlineData("v=spf1 exists:%{i}.one.test a:gone1.test a:gone2.test -all", true)]
+    [InlineData("v=spf1 include:%{d2}.one.test -all", true)]
+    [InlineData("v=spf1 a:broken.test ptr a:gone1.test -all", true)]
+    public async Task NamesThatCannotBeCheckedLeaveTheLimitOpen(string record, bool inconclusive) {
+        using var health = CreateHealthCheck();
+
+        await health.CheckSPF(record);
+
+        Assert.False(health.SpfAnalysis.ExceedsVoidLookups);
+        Assert.Equal(inconclusive, health.SpfAnalysis.VoidLookupsInconclusive);
+    }
+
+    [Fact]
+    public async Task EveryMentionOfAPolicyUsesTheSameAnswer() {
+        using var health = new DomainHealthCheck();
+        int answers = 0;
+        health.DnsConfiguration.QueryDnsOverride = (name, type) => name == "changing.test" && type == DnsRecordType.TXT && ++answers == 1
+            ? Answer(type, "v=spf1 a:gone1.test a:gone2.test -all") : Task.FromResult(Array.Empty<DnsAnswer>());
+
+        await health.CheckSPF("v=spf1 include:changing.test include:changing.test -all");
+
+        Assert.Equal(4, health.SpfAnalysis.VoidLookups.Count);
     }
 
     [Theory]
@@ -55,6 +83,23 @@ public class TestSpfVoidLookups {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => health.CheckSPF("v=spf1 a:slow.test -all", cancellation.Token));
     }
 
+    [Fact]
+    public async Task CancellingDoesNotWaitForAPendingLookup() {
+        using var cancellation = new CancellationTokenSource();
+        var analysis = new SpfAnalysis {
+            QueryDnsOverride = (_, _) => {
+                cancellation.Cancel();
+                return new TaskCompletionSource<DnsAnswer[]>().Task;
+            }
+        };
+        var record = new[] { new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=spf1 a:slow.test -all" } };
+
+        var check = analysis.AnalyzeSpfRecords(record, new InternalLogger(), cancellation.Token);
+
+        Assert.Same(check, await Task.WhenAny(check, Task.Delay(TimeSpan.FromSeconds(30))));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check);
+    }
+
     private static DomainHealthCheck CreateHealthCheck() {
         var health = new DomainHealthCheck();
         health.DnsConfiguration.QueryDnsOverride = (name, type) => (name, type) switch {
@@ -63,6 +108,9 @@ public class TestSpfVoidLookups {
             ("partner.test", DnsRecordType.TXT) => Answer(type, "v=spf1 a:gone4.test -all"),
             ("everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 +all"),
             ("almost-everyone.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 +all"),
+            ("mixed.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -ip4:192.0.2.1 a:gone1.test a:gone2.test +all"),
+            ("harmless.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -include:nobody.test +all"),
+            ("nobody.test", DnsRecordType.TXT) => Answer(type, "v=spf1 -all"),
             ("alias.test", _) => Task.FromResult(new[] { new DnsAnswer { Type = DnsRecordType.CNAME, DataRaw = "other.test." } }),
             ("broken.test", _) => throw new TimeoutException(),
             _ => Task.FromResult(Array.Empty<DnsAnswer>())

@@ -63,6 +63,7 @@ public class RdapAnalysis : IHasAssessments
             throw new ArgumentNullException(nameof(domain));
         }
 
+        logger ??= new InternalLogger(); // Findings are collected through it.
         // An earlier answer of the same instance must not leave its findings behind.
         Assessments.Clear();
         DomainName = domain;
@@ -94,7 +95,7 @@ public class RdapAnalysis : IHasAssessments
                     var codeText = ex.StatusCode.HasValue
                         ? $"{(int)ex.StatusCode.Value} ({ex.StatusCode})"
                         : ex.Message;
-                    logger?.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed with status {1}", url, codeText);
+                    logger.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed with status {1}", url, codeText);
                     if (ex.StatusCode == HttpStatusCode.NotFound)
                     {
                         rdapResult = null;
@@ -104,7 +105,7 @@ public class RdapAnalysis : IHasAssessments
                         throw;
                     }
 #else
-                    logger?.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed: {1}", url, ex.Message);
+                    logger.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed: {1}", url, ex.Message);
                     if (ex.Message.Contains("404"))
                     {
                         rdapResult = null;
@@ -129,7 +130,7 @@ public class RdapAnalysis : IHasAssessments
                     var codeText = ex.StatusCode.HasValue
                         ? $"{(int)ex.StatusCode.Value} ({ex.StatusCode})"
                         : ex.Message;
-                    logger?.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed with status {1}", url, codeText);
+                    logger.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed with status {1}", url, codeText);
                     if (ex.StatusCode == HttpStatusCode.NotFound)
                     {
                         rdapResult = null;
@@ -139,7 +140,7 @@ public class RdapAnalysis : IHasAssessments
                         throw;
                     }
 #else
-                    logger?.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed: {1}", url, ex.Message);
+                    logger.WriteErrorCode(RdapCodes.RequestFailed, "RDAP request to {0} failed: {1}", url, ex.Message);
                     if (ex.Message.Contains("404"))
                     {
                         rdapResult = null;
@@ -157,8 +158,8 @@ public class RdapAnalysis : IHasAssessments
         }
         if (DomainData == null)
         {
-            using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: domain) : null;
-            logger?.WriteWarningCode(RdapCodes.NotFound, "RDAP data not found for domain");
+            using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: domain);
+            logger.WriteWarningCode(RdapCodes.NotFound, "RDAP data not found for domain");
             return;
         }
 
@@ -172,8 +173,8 @@ public class RdapAnalysis : IHasAssessments
             // Emit status-based assessments for hold states
             if (Status.Contains(RdapDomainStatus.ClientHold) || Status.Contains(RdapDomainStatus.ServerHold))
             {
-                using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
-                logger?.WriteWarningCode(RdapCodes.StatusHold, "Domain is on hold (client/server)");
+                using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName);
+                logger.WriteWarningCode(RdapCodes.StatusHold, "Domain is on hold (client/server)");
             }
         }
 
@@ -224,8 +225,8 @@ public class RdapAnalysis : IHasAssessments
             }
             if (hasContact)
             {
-                using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
-                logger?.WriteInformationCode(RdapCodes.ContactValid, "RDAP contact data present");
+                using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName);
+                logger.WriteInformationCode(RdapCodes.ContactValid, "RDAP contact data present");
             }
         }
 
@@ -248,24 +249,24 @@ public class RdapAnalysis : IHasAssessments
                 var delta = exp - DateTimeOffset.UtcNow;
                 if (delta <= TimeSpan.Zero)
                 {
-                    using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
-                    logger?.WriteErrorCode(RdapCodes.Expired, "The domain registration expired on {0:u}", exp);
+                    using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName);
+                    logger.WriteErrorCode(RdapCodes.Expired, "The domain registration expired on {0:u}", exp);
                 }
                 else if (delta <= TimeSpan.FromDays(30))
                 {
-                    using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
-                    logger?.WriteWarningCode(RdapCodes.ExpirySoon, "Domain expires in {0} days (on {1:u})", Math.Ceiling(delta.TotalDays), exp);
+                    using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName);
+                    logger.WriteWarningCode(RdapCodes.ExpirySoon, "Domain expires in {0} days (on {1:u})", Math.Ceiling(delta.TotalDays), exp);
                 }
                 else if (delta > TimeSpan.FromDays(30))
                 {
-                    using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
-                    logger?.WriteInformationCode(RdapCodes.ExpiryFuture, "Domain expires in {0} days (on {1:u})", Math.Ceiling(delta.TotalDays), exp);
+                    using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName);
+                    logger.WriteInformationCode(RdapCodes.ExpiryFuture, "Domain expires in {0} days (on {1:u})", Math.Ceiling(delta.TotalDays), exp);
                 }
             }
             else
             {
-                using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
-                logger?.WriteInformationCode(RdapCodes.ParseAnomaly, "RDAP parse anomaly: missing expiration event");
+                using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName);
+                logger.WriteInformationCode(RdapCodes.ParseAnomaly, "RDAP parse anomaly: missing expiration event");
             }
         }
     }

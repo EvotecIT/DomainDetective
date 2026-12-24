@@ -85,8 +85,7 @@ namespace DomainDetective {
 
                         DnsLookups.Add(domain);
                         path.Add(domain);
-                        var (record, isVoid) = await ResolveSpfRecordAsync(domain, logger, "include");
-                        _policyRecords[domain] = (record, isVoid);
+                        string? record = await ReadPolicyAsync(domain, logger, "include");
                         if (!string.IsNullOrWhiteSpace(record)) {
                             var resultParts = TokenizeSpfRecord(record!).ToArray();
                             foreach (var rp in resultParts) {
@@ -111,8 +110,7 @@ namespace DomainDetective {
 
                         DnsLookups.Add(domain);
                         path.Add(domain);
-                        var (record, isVoid) = await ResolveSpfRecordAsync(domain, logger, "redirect");
-                        _policyRecords[domain] = (record, isVoid);
+                        string? record = await ReadPolicyAsync(domain, logger, "redirect");
                         if (!string.IsNullOrWhiteSpace(record)) {
                             var resultParts = TokenizeSpfRecord(record!).ToArray();
                             foreach (var rp in resultParts) {
@@ -142,12 +140,21 @@ namespace DomainDetective {
             return dnsLookups;
         }
 
+        // Every mention of a policy uses the same answer, also when the void lookups are counted.
+        private async Task<string?> ReadPolicyAsync(string domain, InternalLogger? logger, string mechanism) {
+            if (!_policyRecords.TryGetValue(domain, out var policy)) {
+                policy = await ResolveSpfRecordAsync(domain, logger, mechanism);
+                _policyRecords[domain] = policy;
+            }
+            return policy.Record;
+        }
+
         private async Task<string?> ResolveSpfRecordForCounting(string domain, InternalLogger? logger, string mechanism) =>
             (await ResolveSpfRecordAsync(domain, logger, mechanism)).Record;
 
-        private async Task<(string? Record, bool IsVoid)> ResolveSpfRecordAsync(string domain, InternalLogger? logger, string mechanism) {
+        private async Task<(string? Record, bool IsVoid, bool Failed)> ResolveSpfRecordAsync(string domain, InternalLogger? logger, string mechanism) {
             if (TestSpfRecords.TryGetValue(domain, out var testRecord)) {
-                return (testRecord, false);
+                return (testRecord, false, false);
             }
 
             try {
@@ -163,12 +170,12 @@ namespace DomainDetective {
                 if (records.Length > 1) {
                     PermError = true;
                     logger?.WriteWarningCode(SpfCodes.MultipleRecords, "Multiple SPF records found while resolving {0} target {1}.", mechanism, domain);
-                    return (null, false);
+                    return (null, false, false);
                 }
-                return (records.FirstOrDefault(), isVoid);
+                return (records.FirstOrDefault(), isVoid, false);
             } catch (Exception ex) when (ex is DnsQueryFailureException || ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException) {
                 logger?.WriteWarningCode(SpfCodes.QueryFailed, "SPF {0} lookup failed for {1}: {2}", mechanism, domain, ex.Message);
-                return (null, false);
+                return (null, false, true);
             }
         }
 

@@ -341,9 +341,18 @@ namespace DomainDetective.Tests {
             }
         }
 
+        [Fact]
+        public void LongRunsOfSpacesInALogoAreCheckedQuickly() {
+            string svg = $"<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps'><title>Example</title><path fill='url({new string(' ', 500_000)}#brand)'/></svg>";
+
+            Assert.Empty(BimiSvgProfile.FindProblems(System.Xml.Linq.XDocument.Parse(svg)));
+        }
+
         [Theory]
         [InlineData("width='100%' height='100%' viewBox='0 0 64 64'", true, true)]
         [InlineData("width='0' height='64' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='wide' height='wide' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='2em' height='2em' viewBox='0 0 64 64'", true, true)]
         [InlineData("viewBox='a b 100 100'", true, false)]
         [InlineData("viewBox='0 0 100px 100px'", true, false)]
         public async Task LogoShapeHasToBeReadable(string attributes, bool dimensions, bool viewBox) {
