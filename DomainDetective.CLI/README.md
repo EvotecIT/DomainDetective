@@ -1,42 +1,27 @@
 # DomainDetective CLI
 
-An interactive command-line tool for comprehensive domain analysis and health checking, similar to MXToolbox but for the terminal.
+An interactive command-line tool for comprehensive domain analysis and health checking.
 
-## Features
+## Guided scan
 
-### Interactive Wizard Mode
-When you run the executable without any arguments, you'll enter an interactive wizard that provides:
+Run the CLI without arguments, or `wizard --interactive`, to be asked what to scan: the domain, how much to check
+(quick, standard, full or checks you pick) and where the results go. `wizard --domain example.com` runs the same scan
+without questions. Redirected or scripted runs without arguments show the help instead.
 
-- **🔍 Quick Domain Check** - Run essential health checks (MX, SPF, DMARC, DKIM, NS, CAA, DNSSEC)
-- **🔬 Advanced Domain Analysis** - Complete analysis with all available checks
-- **📊 Custom Test Selection** - Choose specific test categories:
-  - Email Security (SPF, DKIM, DMARC, MX)
-  - Security (CAA, DNSSEC, DANE)
-  - DNS Health (NS, Delegation, Zone Transfer)
-  - Reputation (DNSBL, Reverse DNS)
-  - Connectivity (Port Scan, SMTP Banner, IMAP/POP3)
-  - Advanced (Wildcard DNS, DNS Tunneling, IP Neighbors)
-- **📧 Email Header Analysis** - Analyze email headers for authentication
-- **🌐 WHOIS Lookup** - Query domain registration information
-- **🔒 Certificate Analysis** - Check HTTPS certificates
-- **🚀 DNS Propagation Check** - Monitor DNS changes across global resolvers
-- **📝 Build DMARC Record** - Interactive DMARC policy builder
+## Results and messages
 
-### Output Formats
+- `check` and `wizard` show a report: the score, what to fix first and every check by area. `Show-DDSecurityReport` in
+  the PowerShell module draws the same one.
+- `check --summary` prints one line per check, `--details` everything each check collected and `--json` one JSON
+  document per domain.
+- Results go to standard output. Errors, warnings and progress go to standard error, so redirected output holds only results.
 
-The CLI supports multiple output formats:
-
-1. **Console (Default)** - Rich formatted tables with color-coded results
-2. **Table View** - Comprehensive tabular display with status indicators
-3. **JSON** - Machine-readable JSON output for integration
-4. **HTML Report** - Full HTML report with styling (can be opened in browser)
-
-### Export Options
-
-After analysis, you can:
-- Export results to JSON file
-- Generate HTML reports
-- Open HTML reports directly in your browser
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The command finished |
+| 1 | The command, or part of it, failed |
+| 2 | The command line has a mistake, such as an unknown option or check |
+| 130 | Canceled |
 
 ## Usage
 
@@ -45,8 +30,7 @@ This project is currently a standard .NET console application. It is not package
 - `dotnet run --project DomainDetective.CLI -- ...` from source
 - the app produced by `dotnet publish`
 
-### Interactive Mode (Wizard)
-From source:
+### Guided scan
 ```bash
 dotnet run --project DomainDetective.CLI --
 ```
@@ -83,30 +67,6 @@ dotnet run --project DomainDetective.CLI -- DnsPropagation --domain example.com 
 dotnet run --project DomainDetective.CLI -- Whois example.com
 ```
 
-## Key Features
-
-### Domain Health Checks
-- **Email Configuration**: SPF, DKIM, DMARC, MX records
-- **Security**: DNSSEC, CAA, DANE, Certificate validation
-- **DNS Health**: NS records, delegation, zone transfers
-- **Reputation**: DNSBL listings, reverse DNS
-- **Connectivity**: Port scanning, SMTP/IMAP/POP3 TLS
-- **Advanced**: DNS tunneling detection, wildcard DNS, IP neighbors
-
-### Visual Indicators
-- ✅ **Green** - Check passed successfully
-- ⚠️ **Yellow** - Warning or minor issues
-- ❌ **Red** - Failed check or critical issues
-- 📊 Progress bars for long-running operations
-- Color-coded output for easy scanning
-
-### Rich Output Features
-- Summary cards showing key metrics
-- Detailed issue reporting with recommendations
-- DNS propagation status across multiple resolvers
-- Certificate chain validation details
-- WHOIS data parsing and display
-
 ## Building from Source
 
 ```bash
@@ -139,42 +99,14 @@ That script publishes runtime-specific CLI outputs under `Artifacts/ProjectBuild
 
 ## Examples
 
-### Interactive Wizard Flow
-1. Launch without arguments
-2. Select "Quick Domain Check" or "Advanced Analysis"
-3. Enter domain(s) to analyze
-4. Choose output format
-5. View results with option to export
-
 ### Batch Processing
 ```bash
 # Check multiple domains
-dotnet run --project DomainDetective.CLI -- check domain1.com domain2.com domain3.com
+dotnet run --project DomainDetective.CLI -- check example.com example.net example.org
 
 # Export results to JSON
 dotnet run --project DomainDetective.CLI -- check example.com --json > results.json
 ```
-
-### Custom Test Selection
-In the wizard, you can select specific test categories:
-- Email Security tests only
-- DNS health checks only
-- Security-focused analysis
-- Full comprehensive scan
-
-## Output Examples
-
-### Console Output
-- Color-coded status indicators
-- Hierarchical property display
-- Issue highlighting with details
-- Progress tracking for long operations
-
-### JSON Output
-Structured JSON with all analysis results, suitable for:
-- Integration with other tools
-- Automated monitoring systems
-- Custom reporting solutions
 
 ### Word and PDF reports
 
@@ -197,12 +129,6 @@ leaving `<base>.html` and `<base>.md` for HTML and Markdown. Single-format filen
 The default output is HTML. `--theme system|light|dark` applies to HTML, including HTML in a combined export;
 other combinations require the default `system`. Only `--template default` is supported. Assessment reports
 always include technical details and recommendations. There is no separate PDF switch.
-
-### HTML Reports
-- Professional styled reports
-- Color-coded status sections
-- Expandable detail sections
-- Print-friendly formatting
 
 ## Contributing
 

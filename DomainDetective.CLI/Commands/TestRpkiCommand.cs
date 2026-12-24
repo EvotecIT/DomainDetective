@@ -1,4 +1,3 @@
-using Spectre.Console.Cli;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -7,18 +6,17 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Settings for <see cref="TestRpkiCommand"/>.
 /// </summary>
-internal sealed class TestRpkiSettings : CommandSettings {
+internal sealed class TestRpkiSettings {
     /// <summary>Domain to query.</summary>
-    [CommandArgument(0, "<domain>")]
     public string Domain { get; set; } = string.Empty;
 }
 
 /// <summary>
 /// Validates RPKI origins for domain IPs.
 /// </summary>
-internal sealed class TestRpkiCommand : AsyncCommand<TestRpkiSettings> {
+internal sealed class TestRpkiCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, TestRpkiSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(TestRpkiSettings settings, CancellationToken cancellationToken) {
         var hc = new DomainHealthCheck();
         await hc.VerifyRPKI(settings.Domain, cancellationToken);
         CliHelpers.ShowPropertiesTable($"RPKI for {settings.Domain}", hc.RpkiAnalysis.Results, false);

@@ -27,6 +27,12 @@ Test-DDEmailSmtpTls -HostName mail.example.com -Port 587
 
 ### EXAMPLE 2
 ```powershell
+(Test-DDEmailSmtpTls -HostName mail.example.com -Port 25).Servers | Select-Object HostName, Protocol, PostQuantumKeyExchange
+```
+
+
+### EXAMPLE 3
+```powershell
 Test-DDEmailSmtpTls -HostName mail.example.com -Port 587 -ConnectAddress 192.0.2.10 -AddressFamily IPv4
 ```
 

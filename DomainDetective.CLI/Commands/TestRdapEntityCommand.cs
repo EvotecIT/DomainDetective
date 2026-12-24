@@ -1,30 +1,30 @@
 namespace DomainDetective.CLI;
 
 using DomainDetective;
-using Spectre.Console.Cli;
 using System.Threading;
 using System.Threading.Tasks;
 
 /// <summary>
 /// Settings for <see cref="TestRdapEntityCommand"/>.
 /// </summary>
-internal sealed class TestRdapEntitySettings : CommandSettings {
+internal sealed class TestRdapEntitySettings {
     /// <summary>Entity handle.</summary>
-    [CommandArgument(0, "<handle>")]
     public string Handle { get; set; } = string.Empty;
 }
 
 /// <summary>
 /// Queries RDAP information for an entity.
 /// </summary>
-internal sealed class TestRdapEntityCommand : AsyncCommand<TestRdapEntitySettings> {
+internal sealed class TestRdapEntityCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, TestRdapEntitySettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(TestRdapEntitySettings settings, CancellationToken cancellationToken) {
         var client = new RdapClient();
         var result = await client.QueryEntityAsync(settings.Handle, cancellationToken);
-        if (result != null) {
-            CliHelpers.ShowPropertiesTable($"RDAP entity {settings.Handle}", result, false);
+        if (result == null) {
+            CliOutput.Error($"No RDAP data for {settings.Handle}.");
+            return ExitCode.Failure;
         }
-        return 0;
+        CliHelpers.ShowPropertiesTable($"RDAP entity {settings.Handle}", result, false);
+        return ExitCode.Success;
     }
 }

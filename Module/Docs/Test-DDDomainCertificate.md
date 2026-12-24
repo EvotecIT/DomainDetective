@@ -27,6 +27,12 @@ Test-DDDomainCertificate -Url https://example.com
 
 ### EXAMPLE 2
 ```powershell
+'https://example.com', 'https://example.org' | ForEach-Object { Test-DDDomainCertificate -Url $_ } | Select-Object Url, PostQuantumKeyExchange, @{ Name = 'Tls12OrOlder'; Expression = { $_.PostQuantumKeyExchange.Tls12OrOlderOffered } }
+```
+
+
+### EXAMPLE 3
+```powershell
 'https://example.com', 'https://example.org' | ForEach-Object { Test-DDDomainCertificate -Url $_ } | Where-Object ChromeP256Verdict -eq 'Affected' | Select-Object Url, ChromeP256Ca
 ```
 

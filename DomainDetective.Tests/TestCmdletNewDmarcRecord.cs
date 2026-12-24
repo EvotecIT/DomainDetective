@@ -108,17 +108,15 @@ public class TestCmdletNewDmarcRecord {
     [Fact]
     public void StepByStepLeavesOptionalValuesBlank() {
         var cmdlet = new CmdletNewDmarcRecord();
-        var console = new ScriptedConsole("", "", "", "", "", "", "", "", "", "", "", "");
+        var console = new ScriptedConsole("", "", "", "", "", "", "", "", "", "");
 
         cmdlet.PromptForParameters(console.Options);
 
         Assert.Equal("none", cmdlet.Policy);
         Assert.Null(cmdlet.SubPolicy);
         Assert.True(string.IsNullOrEmpty(cmdlet.AggregateUri));
-        Assert.Null(cmdlet.Percent);
         Assert.Null(cmdlet.DkimAlignment);
         Assert.Null(cmdlet.SpfAlignment);
-        Assert.Null(cmdlet.ReportingInterval);
         Assert.Null(cmdlet.DnsApiUrl);
         Assert.False(cmdlet.Publish.IsPresent);
         Assert.Equal(0, console.Remaining);
@@ -130,20 +128,16 @@ public class TestCmdletNewDmarcRecord {
             Policy = "reject",
             SubPolicy = "quarantine",
             AggregateUri = "mailto:reports@example.com",
-            Percent = 50,
             DkimAlignment = "s",
-            ReportingInterval = 3600,
             DnsApiUrl = new Uri("https://dns.example.com/")
         };
 
-        cmdlet.PromptForParameters(new ScriptedConsole("", "", "", "", "", "", "", "", "", "", "", "").Options);
+        cmdlet.PromptForParameters(new ScriptedConsole("", "", "", "", "", "", "", "", "", "").Options);
 
         Assert.Equal("reject", cmdlet.Policy);
         Assert.Equal("quarantine", cmdlet.SubPolicy);
         Assert.Equal("mailto:reports@example.com", cmdlet.AggregateUri);
-        Assert.Equal(50, cmdlet.Percent);
         Assert.Equal("s", cmdlet.DkimAlignment);
-        Assert.Equal(3600, cmdlet.ReportingInterval);
         Assert.Equal(new Uri("https://dns.example.com/"), cmdlet.DnsApiUrl);
     }
 
@@ -151,17 +145,15 @@ public class TestCmdletNewDmarcRecord {
     public void StepByStepAsksAgainAfterInvalidAnswers() {
         var cmdlet = new CmdletNewDmarcRecord();
         var console = new ScriptedConsole(
-            "3", "2", "mailto:a@example.com", "", "101", "25", "3", "2", "1", "daily", "86400",
+            "9", "3", "2", "mailto:a@example.com", "", "3", "2", "1",
             "example.com", "not a url", "mailto:dns@example.com", "https://dns.example.com/", "y");
 
         cmdlet.PromptForParameters(console.Options);
 
         Assert.Equal("reject", cmdlet.Policy);
         Assert.Equal("none", cmdlet.SubPolicy);
-        Assert.Equal(25, cmdlet.Percent);
         Assert.Equal("s", cmdlet.DkimAlignment);
         Assert.Equal("r", cmdlet.SpfAlignment);
-        Assert.Equal(86400, cmdlet.ReportingInterval);
         Assert.Equal(new Uri("https://dns.example.com/"), cmdlet.DnsApiUrl);
 #if !NET8_0
         Assert.True(cmdlet.Publish.IsPresent);

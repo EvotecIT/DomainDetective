@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Management.Automation;
 using System.Net.Http;
 using System.Threading.Tasks;
-using ConsoleMonster;
 using ConsoleMonster.Interactive;
-using ConsoleMonster.Text;
 using DomainDetective;
 
 namespace DomainDetective.PowerShell {
@@ -39,6 +36,7 @@ namespace DomainDetective.PowerShell {
         public string? ForensicUri { get; set; }
 
         /// <summary>Percentage of mail subjected to the policy.</summary>
+        /// <para>RFC 9989 retired the pct tag, so receivers may ignore it. Kept for existing scripts.</para>
         [Parameter]
         [ValidateRange(0, 100)]
         public int? Percent { get; set; }
@@ -58,6 +56,7 @@ namespace DomainDetective.PowerShell {
         public string? FailureOptions { get; set; }
 
         /// <summary>Reporting interval in seconds.</summary>
+        /// <para>RFC 9989 retired the ri tag; receivers send reports daily. Kept for existing scripts.</para>
         [Parameter]
         [ValidateRange(0, int.MaxValue)]
         public int? ReportingInterval { get; set; }
@@ -103,6 +102,7 @@ namespace DomainDetective.PowerShell {
                 parts.Add($"ruf={ForensicUri}");
             }
             if (Percent.HasValue) {
+                WriteWarning("RFC 9989 retired the pct tag, so receivers may apply the policy to all mail. Leave out -Percent.");
                 parts.Add($"pct={Percent.Value}");
             }
             if (!string.IsNullOrWhiteSpace(DkimAlignment)) {
@@ -115,11 +115,11 @@ namespace DomainDetective.PowerShell {
                 parts.Add($"fo={FailureOptions}");
             }
             if (ReportingInterval.HasValue) {
+                WriteWarning("RFC 9989 retired the ri tag, so receivers may ignore it. Leave out -ReportingInterval.");
                 parts.Add($"ri={ReportingInterval.Value}");
             }
             var record = string.Join("; ", parts) + ";";
             WriteObject(record);
-            Terminal.WriteMarkupLine($"[green]{Markup.Escape(record)}[/]");
             if (Publish) {
                 await PublishRecordAsync(record).ConfigureAwait(false);
             }
@@ -150,15 +150,18 @@ namespace DomainDetective.PowerShell {
         /// </summary>
         /// <param name="options">Prompt options; <c>null</c> uses the console.</param>
         internal void PromptForParameters(InteractiveOptions? options = null) {
-            Policy = AskChoice("Policy (p)", Policy, options, "none", "quarantine", "reject")!;
-            SubPolicy = AskChoice("Subdomain policy (sp)", SubPolicy, options, "inherit", "none", "quarantine", "reject");
-            AggregateUri = AskText("Aggregate report URI (rua) [optional]", AggregateUri, options);
-            ForensicUri = AskText("Forensic report URI (ruf) [optional]", ForensicUri, options);
-            Percent = AskNumber("Percent (pct) [0-100, optional]", Percent, 100, options);
-            DkimAlignment = AskChoice("DKIM alignment (adkim) [optional]", DkimAlignment, options, "default", "r", "s");
-            SpfAlignment = AskChoice("SPF alignment (aspf) [optional]", SpfAlignment, options, "default", "r", "s");
+            Policy = AskChoice("What should happen to mail that fails DMARC?", Policy, options,
+                new Choice("none", "Monitor only") { Description = "Deliver it and send reports" },
+                new Choice("quarantine", "Quarantine") { Description = "Treat it as suspicious, usually the spam folder" },
+                new Choice("reject", "Reject") { Description = "Refuse it" })!;
+            SubPolicy = AskChoice("And for subdomains?", SubPolicy, options,
+                new Choice(string.Empty, "Same as the domain"), new Choice("none", "Monitor only"),
+                new Choice("quarantine", "Quarantine"), new Choice("reject", "Reject"));
+            AggregateUri = AskText("Send daily summary reports to, such as mailto:dmarc@example.com [optional]", AggregateUri, options);
+            ForensicUri = AskText("Send a report for each failure to [optional]", ForensicUri, options);
+            DkimAlignment = AskAlignment("DKIM domain must match", DkimAlignment, options);
+            SpfAlignment = AskAlignment("SPF domain must match", SpfAlignment, options);
             FailureOptions = AskText("Failure options (fo) [optional]", FailureOptions, options);
-            ReportingInterval = AskNumber("Reporting interval (ri) [seconds, optional]", ReportingInterval, int.MaxValue, options);
             DomainName = AskText("Domain name [optional]", DomainName, options);
             var apiUrl = AskText("DNS provider API endpoint [optional]", DnsApiUrl?.ToString(), options,
                 text => IsHttpUrl(text) ? null : "Enter an http or https URL or leave it blank.");
@@ -168,11 +171,17 @@ namespace DomainDetective.PowerShell {
             Publish = new ConfirmPrompt("Publish record via DNS provider?", Publish.IsPresent).Show(options, CancelToken);
         }
 
-        /// <summary>Asks for one of the choices. "inherit" and "default" leave the tag out of the record.</summary>
-        private string? AskChoice(string title, string? current, InteractiveOptions? options, params string[] choices) {
-            var selected = Array.Find(choices, choice => string.Equals(choice, current, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
-            var answer = new SelectPrompt<string>(title, choices) { Default = selected }.Show(options, CancelToken);
-            return answer is "inherit" or "default" ? null : answer;
+        private string? AskAlignment(string title, string? current, InteractiveOptions? options) {
+            return AskChoice(title, current, options, new Choice(string.Empty, "Relaxed, the default"),
+                new Choice("r", "Relaxed, written out") { Description = "Subdomains match" },
+                new Choice("s", "Strict") { Description = "Exact match only" });
+        }
+
+        /// <summary>Asks for one of the choices. An empty value leaves the tag out of the record.</summary>
+        private string? AskChoice(string title, string? current, InteractiveOptions? options, params Choice[] choices) {
+            var selected = Array.Find(choices, choice => string.Equals(choice.Value as string, current ?? string.Empty, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
+            var answer = new SelectPrompt<string>(title, choices) { Default = (string)selected.Value! }.Show(options, CancelToken);
+            return answer.Length == 0 ? null : answer;
         }
 
         /// <summary>Asks for text; an empty answer keeps the current value or leaves it blank.</summary>
@@ -180,21 +189,8 @@ namespace DomainDetective.PowerShell {
             return new TextPrompt(title) { Default = current ?? string.Empty, Validator = validator }.Show(options, CancelToken);
         }
 
-        /// <summary>
-        /// Asks for an optional whole number. This is a text prompt because <see cref="NumberPrompt"/> does not accept an empty answer.
-        /// </summary>
-        private int? AskNumber(string title, int? current, int maximum, InteractiveOptions? options) {
-            var answer = AskText(title, current?.ToString(CultureInfo.InvariantCulture), options,
-                text => TryParseNumber(text, maximum, out _) ? null : $"Enter a whole number from 0 to {maximum} or leave it blank.");
-            return TryParseNumber(answer, maximum, out var number) ? number : null;
-        }
-
         private static bool IsHttpUrl(string text) {
             return Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-        }
-
-        private static bool TryParseNumber(string text, int maximum, out int number) {
-            return int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out number) && number <= maximum;
         }
     }
 }

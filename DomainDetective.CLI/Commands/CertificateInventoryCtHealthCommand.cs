@@ -1,8 +1,5 @@
 using DomainDetective.Helpers;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -15,94 +12,67 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// Settings for <see cref="CertificateInventoryCtHealthCommand"/>.
 /// </summary>
-internal sealed class CertificateInventoryCtHealthSettings : CommandSettings {
-    [Description("Certificate monitor cache directory (defaults to system temp path).")]
-    [CommandOption("--cache-dir <PATH>")]
+internal sealed class CertificateInventoryCtHealthSettings {
     public string? CacheDirectory { get; set; }
 
-    [Description("Only include snapshots captured since this UTC timestamp.")]
-    [CommandOption("--since-utc <UTC>")]
     public DateTime? SinceUtc { get; set; }
 
-    [Description("Only include snapshots captured up to this UTC timestamp.")]
-    [CommandOption("--until-utc <UTC>")]
     public DateTime? UntilUtc { get; set; }
 
-    [Description("Only evaluate the latest snapshot after date filtering.")]
-    [CommandOption("--latest-only")]
     public bool LatestOnly { get; set; }
 
-    [Description("Maximum snapshot rows returned.")]
-    [CommandOption("--max-snapshots <N>")]
-    [DefaultValue(60)]
     public int MaxSnapshots { get; set; } = 60;
 
-    [Description("Alert threshold: maximum allowed diagnostics in Failed state.")]
-    [CommandOption("--max-failed <N>")]
     public int? MaxFailed { get; set; }
 
-    [Description("Alert threshold: maximum allowed diagnostics in CircuitOpen state.")]
-    [CommandOption("--max-circuit-open <N>")]
     public int? MaxCircuitOpen { get; set; }
 
-    [Description("Alert threshold: maximum allowed LagAfter value across diagnostics.")]
-    [CommandOption("--max-lag-after <N>")]
     public long? MaxLagAfter { get; set; }
 
-    [Description("Evaluate all returned snapshots for exit code. By default only the latest row gates exit code.")]
-    [CommandOption("--fail-on-any-breach")]
     public bool FailOnAnyBreach { get; set; }
 
-    [Description("Do not return non-zero exit code when thresholds are breached.")]
-    [CommandOption("--no-fail-on-threshold-breach")]
     public bool NoFailOnThresholdBreach { get; set; }
 
-    [Description("Output JSON instead of tables.")]
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
-    [Description("Optional CSV output path.")]
-    [CommandOption("--csv-path <PATH>")]
     public string? CsvPath { get; set; }
 
-    [Description("Optional NDJSON output path.")]
-    [CommandOption("--ndjson-path <PATH>")]
     public string? NdjsonPath { get; set; }
 }
 
 /// <summary>
 /// Shows CT ingestion health timeline and latest breach status from persisted inventory snapshots.
 /// </summary>
-internal sealed class CertificateInventoryCtHealthCommand : AsyncCommand<CertificateInventoryCtHealthSettings> {
+internal sealed class CertificateInventoryCtHealthCommand {
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    public override Task<int> ExecuteAsync(CommandContext context, CertificateInventoryCtHealthSettings settings, CancellationToken cancellationToken) {
+    public Task<int> ExecuteAsync(CertificateInventoryCtHealthSettings settings, CancellationToken cancellationToken) {
         if (settings == null) {
             throw new ArgumentNullException(nameof(settings));
         }
 
         if (settings.MaxSnapshots < 0) {
-            AnsiConsole.MarkupLine("[red]--max-snapshots must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-snapshots must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.MaxFailed.HasValue && settings.MaxFailed.Value < 0) {
-            AnsiConsole.MarkupLine("[red]--max-failed must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-failed must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.MaxCircuitOpen.HasValue && settings.MaxCircuitOpen.Value < 0) {
-            AnsiConsole.MarkupLine("[red]--max-circuit-open must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-circuit-open must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.MaxLagAfter.HasValue && settings.MaxLagAfter.Value < 0) {
-            AnsiConsole.MarkupLine("[red]--max-lag-after must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-lag-after must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var sinceUtc = CertificateInventoryCommandHelpers.ToUtc(settings.SinceUtc);
         var untilUtc = CertificateInventoryCommandHelpers.ToUtc(settings.UntilUtc);
         if (sinceUtc.HasValue && untilUtc.HasValue && sinceUtc.Value > untilUtc.Value) {
-            AnsiConsole.MarkupLine("[red]--since-utc must be less than or equal to --until-utc.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--since-utc must be less than or equal to --until-utc.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var monitor = new CertificateMonitor {
@@ -125,9 +95,9 @@ internal sealed class CertificateInventoryCtHealthCommand : AsyncCommand<Certifi
         if (!string.IsNullOrWhiteSpace(settings.CsvPath)) {
             try {
                 WriteCsv(health, settings.CsvPath!);
-                AnsiConsole.MarkupLine($"[grey]CSV written:[/] {settings.CsvPath}");
+                CliOutput.Note($"CSV written: {settings.CsvPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write CSV:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write CSV: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -135,9 +105,9 @@ internal sealed class CertificateInventoryCtHealthCommand : AsyncCommand<Certifi
         if (!string.IsNullOrWhiteSpace(settings.NdjsonPath)) {
             try {
                 WriteNdjson(health, settings.NdjsonPath!);
-                AnsiConsole.MarkupLine($"[grey]NDJSON written:[/] {settings.NdjsonPath}");
+                CliOutput.Note($"NDJSON written: {settings.NdjsonPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write NDJSON:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write NDJSON: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -147,33 +117,31 @@ internal sealed class CertificateInventoryCtHealthCommand : AsyncCommand<Certifi
             return Task.FromResult(ResolveExitCode(health, settings, false));
         }
 
-        var summary = new Table().Border(TableBorder.Rounded).Title("Native CT Health");
-        summary.AddColumn("Metric");
-        summary.AddColumn("Value");
-        summary.AddRow("Loaded Snapshots", health.LoadedSnapshotCount.ToString());
-        summary.AddRow("Returned Snapshots", health.ReturnedSnapshotCount.ToString());
-        summary.AddRow("Breached Snapshots", health.BreachedSnapshotCount.ToString());
-        summary.AddRow("Latest Snapshot", health.LatestSnapshotCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("Latest Status", health.LatestStatus);
-        summary.AddRow("Last Breach", health.LastBreachCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.AddRow("Threshold MaxFailed", health.AlertThresholds.MaxFailedDiagnostics?.ToString() ?? "-");
-        summary.AddRow("Threshold MaxCircuitOpen", health.AlertThresholds.MaxCircuitOpenDiagnostics?.ToString() ?? "-");
-        summary.AddRow("Threshold MaxLagAfter", health.AlertThresholds.MaxLagAfter?.ToString() ?? "-");
-        AnsiConsole.Write(summary);
+        var summary = new KeyValueList();
+        summary.Value("Loaded Snapshots", health.LoadedSnapshotCount.ToString());
+        summary.Value("Returned Snapshots", health.ReturnedSnapshotCount.ToString());
+        summary.Value("Breached Snapshots", health.BreachedSnapshotCount.ToString());
+        summary.Value("Latest Snapshot", health.LatestSnapshotCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("Latest Status", health.LatestStatus);
+        summary.Value("Last Breach", health.LastBreachCapturedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
+        summary.Value("Threshold MaxFailed", health.AlertThresholds.MaxFailedDiagnostics?.ToString() ?? "-");
+        summary.Value("Threshold MaxCircuitOpen", health.AlertThresholds.MaxCircuitOpenDiagnostics?.ToString() ?? "-");
+        summary.Value("Threshold MaxLagAfter", health.AlertThresholds.MaxLagAfter?.ToString() ?? "-");
+        CliOutput.WriteSummary("Native CT health", summary);
 
         if (health.Snapshots.Count > 0) {
-            var rows = new Table().Border(TableBorder.Rounded).Title("Native CT Health Timeline");
-            rows.AddColumn("Captured (UTC)");
-            rows.AddColumn("Status");
-            rows.AddColumn("Diagnostics");
-            rows.AddColumn("Failed");
-            rows.AddColumn("CircuitOpen");
-            rows.AddColumn("Max LagAfter");
-            rows.AddColumn("Breaches");
+            var rows = new Table { Title = "Native CT Health Timeline" };
+            rows.Column("Captured (UTC)");
+            rows.Column("Status");
+            rows.Column("Diagnostics");
+            rows.Column("Failed");
+            rows.Column("CircuitOpen");
+            rows.Column("Max LagAfter");
+            rows.Column("Breaches");
 
             foreach (var row in health.Snapshots) {
                 var breachSummary = row.Breaches.Count == 0 ? "-" : string.Join(" | ", row.Breaches);
-                rows.AddRow(
+                rows.PlainRow(
                     row.CapturedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"),
                     row.Status,
                     row.DiagnosticCount.ToString(),
@@ -183,9 +151,9 @@ internal sealed class CertificateInventoryCtHealthCommand : AsyncCommand<Certifi
                     breachSummary);
             }
 
-            AnsiConsole.Write(rows);
+            Terminal.Write(rows);
         } else {
-            AnsiConsole.MarkupLine("[yellow]No snapshots matched the requested CT health window.[/]");
+            CliOutput.Warning("No snapshots matched the requested CT health window.");
         }
 
         return Task.FromResult(ResolveExitCode(health, settings, true));
@@ -208,13 +176,13 @@ internal sealed class CertificateInventoryCtHealthCommand : AsyncCommand<Certifi
 
         if (renderMessages) {
             if (settings.FailOnAnyBreach) {
-                AnsiConsole.MarkupLine("[red]Threshold breached in one or more returned snapshots.[/]");
+                CliOutput.Error("Threshold breached in one or more returned snapshots.");
             } else {
-                AnsiConsole.MarkupLine("[red]Threshold breached in latest returned snapshot.[/]");
+                CliOutput.Error("Threshold breached in latest returned snapshot.");
             }
 
             foreach (var message in health.LatestBreachMessages) {
-                AnsiConsole.MarkupLine($"[red]Breach detail:[/] {Markup.Escape(message)}");
+                CliOutput.Error($"Breach detail: {message}");
             }
         }
 

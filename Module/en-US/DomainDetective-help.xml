@@ -15421,11 +15421,11 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:verb>Invoke</command:verb>
       <command:noun>DDDomainWizard</command:noun>
       <maml:description>
-        <maml:para>Starts an interactive wizard to run domain checks.</maml:para>
+        <maml:para>Asks what to check and shows the result.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Part of the DomainDetective project.</maml:para>
+      <maml:para>Asks for the domains, the checks and what to return. The report is the same one Show-DDSecurityReport draws.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -15444,6 +15444,11 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:returnValue>
         <dev:type>
           <maml:name>DomainDetective.DomainSummary</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DomainDetective.DomainHealthCheck</maml:name>
         </dev:type>
       </command:returnValue>
       <command:returnValue>
@@ -26667,7 +26672,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Percent</maml:name>
           <maml:description>
-            <maml:para>Percentage of mail subjected to the policy.</maml:para>
+            <maml:para>RFC 9989 retired the pct tag, so receivers may ignore it. Kept for existing scripts.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26708,7 +26713,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ReportingInterval</maml:name>
           <maml:description>
-            <maml:para>Reporting interval in seconds.</maml:para>
+            <maml:para>RFC 9989 retired the ri tag; receivers send reports daily. Kept for existing scripts.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
           <dev:type>
@@ -26844,7 +26849,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Percent</maml:name>
         <maml:description>
-          <maml:para>Percentage of mail subjected to the policy.</maml:para>
+          <maml:para>RFC 9989 retired the pct tag, so receivers may ignore it. Kept for existing scripts.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>
@@ -26885,7 +26890,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ReportingInterval</maml:name>
         <maml:description>
-          <maml:para>Reporting interval in seconds.</maml:para>
+          <maml:para>RFC 9989 retired the ri tag; receivers send reports daily. Kept for existing scripts.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
         <dev:type>

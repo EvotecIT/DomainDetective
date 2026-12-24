@@ -4,8 +4,8 @@ namespace DomainDetective.CLI.Tests;
 
 public class TestWizardExecutionPlan {
     [Fact]
-    public void LegacyAdvancedPlanContainsEveryRunnableDomainCheckOnce() {
-        var checks = WizardMode.BuildAdvancedChecks();
+    public void CustomScanOffersEveryRunnableDomainCheckOnce() {
+        var checks = WizardScanCommand.GetSelectableChecks().Keys;
         Assert.Equal(Enum.GetValues<HealthCheckType>().Where(DomainHealthCheck.SupportsDomainVerification).Distinct().OrderBy(value => value),
             checks.OrderBy(value => value));
         Assert.DoesNotContain(HealthCheckType.ARC, checks);

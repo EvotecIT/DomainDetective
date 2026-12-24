@@ -1,8 +1,5 @@
 using DomainDetective.Helpers;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -15,78 +12,57 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// Settings for <see cref="CertificateInventoryReuseCommand"/>.
 /// </summary>
-internal sealed class CertificateInventoryReuseSettings : CommandSettings {
+internal sealed class CertificateInventoryReuseSettings {
     /// <summary>Certificate monitor cache directory (defaults to system temp path).</summary>
-    [Description("Certificate monitor cache directory (defaults to system temp path).")]
-    [CommandOption("--cache-dir <PATH>")]
     public string? CacheDirectory { get; set; }
 
     /// <summary>Only include snapshots captured since this UTC timestamp.</summary>
-    [Description("Only include snapshots captured since this UTC timestamp.")]
-    [CommandOption("--since-utc <UTC>")]
     public DateTime? SinceUtc { get; set; }
 
     /// <summary>Include certificates assigned to only one endpoint.</summary>
-    [Description("Include certificates assigned to only one endpoint.")]
-    [CommandOption("--include-singletons")]
     public bool IncludeSingletons { get; set; }
 
     /// <summary>Minimum endpoint count required per certificate row.</summary>
-    [Description("Minimum endpoint count required per certificate row.")]
-    [CommandOption("--min-endpoints <N>")]
-    [DefaultValue(2)]
     public int MinEndpoints { get; set; } = 2;
 
     /// <summary>Maximum certificate rows returned.</summary>
-    [Description("Maximum certificate rows returned.")]
-    [CommandOption("--max-certificates <N>")]
-    [DefaultValue(300)]
     public int MaxCertificates { get; set; } = 300;
 
     /// <summary>Maximum endpoint references returned per certificate row.</summary>
-    [Description("Maximum endpoint references returned per certificate row.")]
-    [CommandOption("--max-endpoints-per-certificate <N>")]
-    [DefaultValue(30)]
     public int MaxEndpointsPerCertificate { get; set; } = 30;
 
     /// <summary>Output JSON instead of tables.</summary>
-    [Description("Output JSON instead of tables.")]
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
     /// <summary>Optional CSV output path for certificate reuse rows.</summary>
-    [Description("Optional CSV output path for certificate reuse rows.")]
-    [CommandOption("--csv-path <PATH>")]
     public string? CsvPath { get; set; }
 
     /// <summary>Optional NDJSON output path for certificate reuse rows (one JSON object per line).</summary>
-    [Description("Optional NDJSON output path for certificate reuse rows (one JSON object per line).")]
-    [CommandOption("--ndjson-path <PATH>")]
     public string? NdjsonPath { get; set; }
 }
 
 /// <summary>
 /// Displays certificate-to-endpoint assignment and reuse mapping from persisted snapshots.
 /// </summary>
-internal sealed class CertificateInventoryReuseCommand : AsyncCommand<CertificateInventoryReuseSettings> {
+internal sealed class CertificateInventoryReuseCommand {
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    public override Task<int> ExecuteAsync(CommandContext context, CertificateInventoryReuseSettings settings, CancellationToken cancellationToken) {
+    public Task<int> ExecuteAsync(CertificateInventoryReuseSettings settings, CancellationToken cancellationToken) {
         if (settings == null) {
             throw new ArgumentNullException(nameof(settings));
         }
 
         if (settings.MinEndpoints < 1) {
-            AnsiConsole.MarkupLine("[red]--min-endpoints must be 1 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--min-endpoints must be 1 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.MaxCertificates < 0) {
-            AnsiConsole.MarkupLine("[red]--max-certificates must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-certificates must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
         if (settings.MaxEndpointsPerCertificate < 0) {
-            AnsiConsole.MarkupLine("[red]--max-endpoints-per-certificate must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-endpoints-per-certificate must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var cacheDirectory = CertificateInventoryCommandHelpers.ResolveCacheDirectory(settings.CacheDirectory);
@@ -105,9 +81,9 @@ internal sealed class CertificateInventoryReuseCommand : AsyncCommand<Certificat
         if (!string.IsNullOrWhiteSpace(settings.CsvPath)) {
             try {
                 WriteCsv(reuse, settings.CsvPath!);
-                AnsiConsole.MarkupLine($"[grey]CSV written:[/] {settings.CsvPath}");
+                CliOutput.Note($"CSV written: {settings.CsvPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write CSV:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write CSV: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -115,9 +91,9 @@ internal sealed class CertificateInventoryReuseCommand : AsyncCommand<Certificat
         if (!string.IsNullOrWhiteSpace(settings.NdjsonPath)) {
             try {
                 WriteNdjson(reuse, settings.NdjsonPath!);
-                AnsiConsole.MarkupLine($"[grey]NDJSON written:[/] {settings.NdjsonPath}");
+                CliOutput.Note($"NDJSON written: {settings.NdjsonPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write NDJSON:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write NDJSON: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -128,37 +104,35 @@ internal sealed class CertificateInventoryReuseCommand : AsyncCommand<Certificat
         }
 
         if (reuse.SnapshotCount == 0) {
-            AnsiConsole.MarkupLine($"[yellow]No inventory snapshots found in:[/] {cacheDirectory}");
+            CliOutput.Warning($"No inventory snapshots found in: {cacheDirectory}");
             return Task.FromResult(0);
         }
 
-        var summary = new Table().Border(TableBorder.Rounded);
-        summary.AddColumn("Metric");
-        summary.AddColumn("Value");
-        summary.AddRow("Snapshots", reuse.SnapshotCount.ToString());
-        summary.AddRow("Endpoints (Latest)", reuse.EndpointCount.ToString());
-        summary.AddRow("Certificates (Latest)", reuse.CertificateCount.ToString());
-        summary.AddRow("Multi-Endpoint Certs", reuse.MultiEndpointCertificateCount.ToString());
-        summary.AddRow("Cross-Service Certs", reuse.CrossServiceCertificateCount.ToString());
-        summary.AddRow("Wildcard Certs", reuse.WildcardCertificateCount.ToString());
-        summary.AddRow("Returned Rows", reuse.Certificates.Count.ToString());
-        AnsiConsole.Write(summary);
+        var summary = new KeyValueList();
+        summary.Value("Snapshots", reuse.SnapshotCount.ToString());
+        summary.Value("Endpoints (Latest)", reuse.EndpointCount.ToString());
+        summary.Value("Certificates (Latest)", reuse.CertificateCount.ToString());
+        summary.Value("Multi-Endpoint Certs", reuse.MultiEndpointCertificateCount.ToString());
+        summary.Value("Cross-Service Certs", reuse.CrossServiceCertificateCount.ToString());
+        summary.Value("Wildcard Certs", reuse.WildcardCertificateCount.ToString());
+        summary.Value("Returned Rows", reuse.Certificates.Count.ToString());
+        CliOutput.WriteSummary("Certificate reuse", summary);
 
         if (reuse.Certificates.Count == 0) {
-            AnsiConsole.MarkupLine("[yellow]No certificate reuse rows to display.[/]");
+            CliOutput.Warning("No certificate reuse rows to display.");
             return Task.FromResult(0);
         }
 
-        var rows = new Table().Border(TableBorder.Rounded);
-        rows.Title = new TableTitle("Certificate Reuse");
-        rows.AddColumn("Subject");
-        rows.AddColumn("Issuer");
-        rows.AddColumn("Endpoints");
-        rows.AddColumn("Services");
-        rows.AddColumn("Ports");
-        rows.AddColumn("Expiry");
-        rows.AddColumn("Flags");
-        rows.AddColumn("Sample Endpoints");
+        var rows = new Table();
+        rows.Title = "Certificate Reuse";
+        rows.Column("Subject");
+        rows.Column("Issuer");
+        rows.Column("Endpoints");
+        rows.Column("Services");
+        rows.Column("Ports");
+        rows.Column("Expiry");
+        rows.Column("Flags");
+        rows.Column("Sample Endpoints");
         foreach (var certificate in reuse.Certificates
                      .OrderByDescending(x => x.EndpointCount)
                      .ThenBy(x => x.Subject, StringComparer.OrdinalIgnoreCase)) {
@@ -167,7 +141,7 @@ internal sealed class CertificateInventoryReuseCommand : AsyncCommand<Certificat
             var sampleEndpoints = certificate.Endpoints.Count == 0
                 ? "-"
                 : string.Join(", ", certificate.Endpoints.Select(x => $"{x.Host}:{x.Port}"));
-            rows.AddRow(
+            rows.PlainRow(
                 string.IsNullOrWhiteSpace(certificate.Subject) ? "-" : certificate.Subject,
                 certificate.Issuer,
                 certificate.EndpointCount.ToString(),
@@ -177,7 +151,7 @@ internal sealed class CertificateInventoryReuseCommand : AsyncCommand<Certificat
                 flags,
                 sampleEndpoints);
         }
-        AnsiConsole.Write(rows);
+        Terminal.Write(rows);
 
         return Task.FromResult(0);
     }

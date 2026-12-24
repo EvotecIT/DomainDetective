@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Spectre.Console;
 
 namespace DomainDetective.CLI;
 
@@ -17,27 +16,24 @@ internal static partial class CommandUtilities {
     }
 
     internal static void WritePostQuantumSummary(PostQuantumReadinessSummary summary) {
-        var rows = new List<Spectre.Console.Rendering.IRenderable> {
-            new Markup($"[bold]{Markup.Escape(summary.Headline)}[/]"),
-            new Markup("[grey]Readiness information: a classical key exchange is not a failure today.[/]")
+        var rows = new List<IWidget> {
+            TextBlock.FromMarkup($"[strong]{Markup.Escape(summary.Headline)}[/]"),
+            TextBlock.FromMarkup("[muted]Readiness information: a classical key exchange is not a failure today.[/]")
         };
-        void Block(string label, string color, IReadOnlyCollection<string> domains) {
+        void Block(string label, string token, IReadOnlyCollection<string> domains) {
             if (domains.Count == 0) return;
-            rows.Add(new Text(string.Empty));
-            rows.Add(new Markup($"[{color} bold]{Markup.Escape(label)}[/] [grey]· {N(domains.Count)}[/]"));
-            rows.Add(new Padder(new Markup(Markup.Escape(string.Join(", ", domains))), new Padding(2, 0, 0, 0)));
+            rows.Add(TextBlock.Plain(string.Empty));
+            rows.Add(TextBlock.FromMarkup($"[{token}]{Markup.Escape(label)}[/] [muted]· {N(domains.Count)}[/]"));
+            rows.Add(new Padding(TextBlock.FromMarkup(Markup.Escape(string.Join(", ", domains))), left: 2, right: 0));
         }
-        Block("Supported", "green", summary.Supported);
-        Block("Not supported", "grey", summary.NotSupported.Select(static item => $"{item.Domain} ({item.Reason})").ToList());
-        Block("Fails a ClientHello offering X25519MLKEM768", "yellow", summary.HybridHelloRejected);
+        Block("Supported", "pass", summary.Supported);
+        Block("Not supported", "muted", summary.NotSupported.Select(static item => $"{item.Domain} ({item.Reason})").ToList());
+        Block("Fails a ClientHello offering X25519MLKEM768", "warn", summary.HybridHelloRejected);
         var counts = new List<string> { $"{N(summary.Tls12OrOlderOffered)} still accept TLS 1.2 or older" };
         if (summary.Unknown > 0) counts.Add($"{N(summary.Unknown)} did not answer");
-        rows.Add(new Text(string.Empty));
-        rows.Add(new Markup(Markup.Escape(string.Join(" · ", counts))));
-        AnsiConsole.Write(new Panel(new Rows(rows)) {
-            Header = new PanelHeader("POST-QUANTUM KEY EXCHANGE"),
-            Expand = true
-        });
+        rows.Add(TextBlock.Plain(string.Empty));
+        rows.Add(TextBlock.Plain(string.Join(" · ", counts)));
+        Terminal.Write(new Panel(new Rows(rows.ToArray()), "POST-QUANTUM KEY EXCHANGE"));
     }
 
     private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);

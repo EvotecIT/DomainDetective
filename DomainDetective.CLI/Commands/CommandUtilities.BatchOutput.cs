@@ -4,14 +4,13 @@ using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Spectre.Console;
 
 namespace DomainDetective.CLI;
 
 internal static partial class CommandUtilities {
     /// <summary>Renders every collected domain run before returning the first batch failure to the command.</summary>
     internal static int WriteBatchResults(IReadOnlyList<DomainHealthCheckRun> runs, HealthCheckType[] checks,
-        bool checkHttp, bool checkWeb, bool checkTakeover, bool autodiscoverEndpoints, bool outputJson, bool summaryOnly, bool unicodeOutput) {
+        bool checkHttp, bool checkWeb, bool checkTakeover, bool autodiscoverEndpoints, bool outputJson, bool summaryOnly, bool unicodeOutput, bool details = false) {
         ExceptionDispatchInfo? failure = null;
         foreach (var run in runs) {
             if (run.Error != null) { failure ??= ExceptionDispatchInfo.Capture(run.Error); }
@@ -30,18 +29,26 @@ internal static partial class CommandUtilities {
                 continue;
             }
             if (run.Error != null) {
-                AnsiConsole.MarkupLine($"[yellow]Scan incomplete for {run.DomainName.EscapeMarkup()}: {run.Error.Message.EscapeMarkup()}[/]");
+                CliOutput.Warning($"Scan incomplete for {run.DomainName}: {run.Error.Message}");
             }
             if (hc == null) { continue; }
             if (summaryOnly) {
-                AnsiConsole.MarkupLine($"[bold]Summary for {run.DomainName.EscapeMarkup()}[/]");
+                CliOutput.Line($"Summary for {run.DomainName}");
                 OutputFormatters.FormatAsSelectedSummary(hc, hc.VerificationRequestedChecks.ToArray(), hc.VerificationCompletedChecks.ToHashSet());
-            } else {
+            } else if (details) {
                 WriteDetailedRun(run.DomainName, hc, checks, checkHttp, checkWeb, checkTakeover, autodiscoverEndpoints, unicodeOutput);
             }
         }
-        // Returning a JSON command status avoids Spectre appending a human error to stdout.
+        // Each JSON document already names its failure, so the exit code is enough.
         if (outputJson) { return failure == null ? 0 : 1; }
+        if (!summaryOnly && !details) {
+            SecurityReportView.Write(runs.Where(static run => run.HealthCheck != null).Select(static run => run.HealthCheck!));
+            foreach (var run in runs) {
+                if (run.HealthCheck != null) {
+                    WriteRequestedExtras(run.DomainName, run.HealthCheck, checkHttp, checkTakeover, autodiscoverEndpoints, unicodeOutput);
+                }
+            }
+        }
         WriteChromeP256Summary(runs);
         WriteRenewalCadenceSummary(runs);
         WritePostQuantumSummary(runs);
@@ -54,7 +61,7 @@ internal static partial class CommandUtilities {
         var analysisMap = hc.GetAnalysisMap();
         foreach (var check in checks) {
             if (!OutputFormatters.HasCompletedCheck(hc, check)) {
-                AnsiConsole.MarkupLine($"[yellow]{check} for {domain.EscapeMarkup()}: Incomplete; collected evidence may be partial.[/]");
+                CliOutput.Warning($"{check} for {domain}: Incomplete; collected evidence may be partial.");
                 continue;
             }
             if (!analysisMap.TryGetValue(check, out var data) || data == null) { continue; }
@@ -64,20 +71,25 @@ internal static partial class CommandUtilities {
             if (data is CertificateAnalysis certificate) {
                 CliHelpers.ShowCertificateChainTable($"{check} CHAIN for {domain}", certificate);
             }
-            if (check == HealthCheckType.AUTODISCOVER && autodiscoverEndpoints) {
-                CliHelpers.ShowPropertiesTable($"AUTODISCOVER ENDPOINTS for {domain}", hc.AutodiscoverHttpAnalysis.Endpoints, unicodeOutput);
-            }
         }
-        void WriteSupplemental(string title, object data, bool? completed) {
-            if (completed == true || !hc.VerificationCompleted.HasValue) { CliHelpers.ShowPropertiesTable(title, data, unicodeOutput); }
-            else if (completed == false) { AnsiConsole.MarkupLine($"[yellow]{title.EscapeMarkup()}: Incomplete; collected evidence may be partial.[/]"); }
-        }
-        if (checkHttp) { WriteSupplemental($"PLAIN HTTP for {domain}", hc.PlainHttpAnalysis, hc.VerificationPlainHttpCompleted); }
         if (checkWeb && OutputFormatters.HasCompletedCheck(hc, HealthCheckType.WEBSITE)) {
             CliHelpers.ShowPropertiesTable($"WEB CERT for {domain}", hc.CertificateAnalysis, unicodeOutput);
             CliHelpers.ShowCertificateChainTable($"WEB CERT CHAIN for {domain}", hc.CertificateAnalysis);
             CliHelpers.ShowPropertiesTable($"HTTPS SECURITY for {domain}", hc.HttpAnalysis, unicodeOutput);
         }
+        WriteRequestedExtras(domain, hc, checkHttp, checkTakeover, autodiscoverEndpoints, unicodeOutput);
+    }
+
+    /// <summary>Shows evidence that has its own option and is not one of the checks in the report.</summary>
+    private static void WriteRequestedExtras(string domain, DomainHealthCheck hc, bool checkHttp, bool checkTakeover, bool autodiscoverEndpoints, bool unicodeOutput) {
+        if (autodiscoverEndpoints && hc.VerificationCompletedChecks.Contains(HealthCheckType.AUTODISCOVER)) {
+            CliHelpers.ShowPropertiesTable($"AUTODISCOVER ENDPOINTS for {domain}", hc.AutodiscoverHttpAnalysis.Endpoints, unicodeOutput);
+        }
+        void WriteSupplemental(string title, object data, bool? completed) {
+            if (completed == true || !hc.VerificationCompleted.HasValue) { CliHelpers.ShowPropertiesTable(title, data, unicodeOutput); }
+            else if (completed == false) { CliOutput.Warning($"{title}: Incomplete; collected evidence may be partial."); }
+        }
+        if (checkHttp) { WriteSupplemental($"PLAIN HTTP for {domain}", hc.PlainHttpAnalysis, hc.VerificationPlainHttpCompleted); }
         if (checkTakeover) { WriteSupplemental($"TAKEOVER for {domain}", hc.TakeoverCnameAnalysis, hc.VerificationTakeoverCompleted); }
     }
 }
