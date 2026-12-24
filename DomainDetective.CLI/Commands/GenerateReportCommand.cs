@@ -165,15 +165,18 @@ internal sealed class GenerateReportCommand {
             throw new InvalidOperationException("--theme light and --theme dark apply only to HTML reports. Use --theme system for other formats.");
         }
         if (!string.IsNullOrWhiteSpace(settings.OutputPath)) {
-            EnsureSeparateResult(settings, formats.Select(format => ReportPathHelper.ResolveOutputPathForFormat(settings.OutputPath, null, settings.Domain, format, formats)));
+            EnsureSeparateResult(settings, formats.Select(format => (format, (string?)ReportPathHelper.ResolveOutputPathForFormat(settings.OutputPath, null, settings.Domain, format, formats))));
         }
         return formats;
     }
 
-    private static void EnsureSeparateResult(Settings settings, IEnumerable<string?> reportPaths) {
+    private static void EnsureSeparateResult(Settings settings, IEnumerable<(ReportFormat Format, string? Path)> reports) {
         if (string.IsNullOrWhiteSpace(settings.ResultPath)) { return; }
         string result = Path.GetFullPath(settings.ResultPath);
-        if (reportPaths.Any(path => !string.IsNullOrWhiteSpace(path) && string.Equals(Path.GetFullPath(path), result, StringComparison.OrdinalIgnoreCase))) {
+        // A Markdown page also writes its source next to it.
+        IEnumerable<string?> paths = reports.SelectMany(static report => report.Format == ReportFormat.MarkdownHtml
+            ? new[] { report.Path, Path.ChangeExtension(report.Path, ".md") } : new[] { report.Path });
+        if (paths.Any(path => !string.IsNullOrWhiteSpace(path) && string.Equals(Path.GetFullPath(path), result, StringComparison.OrdinalIgnoreCase))) {
             throw new InvalidOperationException($"--save-result would overwrite the report {result}. Use another file name.");
         }
     }
@@ -210,7 +213,7 @@ internal sealed class GenerateReportCommand {
         if (result.Reports.Count == 0) { throw new InvalidOperationException("No completed report inputs are available to export."); }
         foreach (var report in result.Reports) { EnsureReportSucceeded(report); }
         if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
-            EnsureSeparateResult(settings, result.Reports.Select(static report => report.FilePath));
+            EnsureSeparateResult(settings, result.Reports.Select(static report => (report.Format, (string?)report.FilePath)));
             string path = Path.GetFullPath(settings.ResultPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);

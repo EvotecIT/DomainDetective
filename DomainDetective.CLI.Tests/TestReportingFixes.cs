@@ -100,11 +100,12 @@ public sealed class TestReportingFixes
         Assert.Contains("--theme", error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void SavedResultCannotReplaceAReport() {
-        string path = Path.Combine(Path.GetTempPath(), "result.json");
+    [Theory]
+    [InlineData("json", "report.json", "report.json")]
+    [InlineData("markdownhtml", "report.html", "report.md")]
+    public void SavedResultCannotReplaceAReport(string format, string output, string saved) {
         var error = Assert.Throws<InvalidOperationException>(() => GenerateReportCommand.ValidatePresentation(
-            new GenerateReportCommand.Settings { Domain = "example.com", Formats = new[] { "json" }, OutputPath = path, ResultPath = path }));
+            new GenerateReportCommand.Settings { Domain = "example.com", Formats = new[] { format }, OutputPath = Path.Combine(Path.GetTempPath(), output), ResultPath = Path.Combine(Path.GetTempPath(), saved) }));
         Assert.Contains("--save-result", error.Message, StringComparison.Ordinal);
     }
 
