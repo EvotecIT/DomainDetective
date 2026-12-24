@@ -119,17 +119,21 @@ namespace DomainDetective.Tests.Reports {
         public void Certificates_ShowTheEarliestExpiryPerHostSoonestFirst() {
             DomainAssessmentReport report = DomainAssessmentBuilder.Build(new object[] {
                 new CertificateInfo { Check = HealthCheckType.CERT, Area = AnalysisArea.Web, Subject = "example.org", Url = "https://www.example.org/", IsReachable = true, DaysToExpire = 60 },
+                new WebsiteInfo {
+                    Check = HealthCheckType.WEBSITE, Area = AnalysisArea.Web, Subject = "example.org", Assessments = Array.Empty<Assessment>(),
+                    Certificate = new CertificateInfo { Url = "https://shop.example.org/", IsReachable = true, DaysToExpire = 20 }
+                },
                 new MailTlsInfo {
                     Check = HealthCheckType.SMTPTLS, Area = AnalysisArea.Mail, Subject = "example.org", Assessments = Array.Empty<Assessment>(),
                     Servers = new[] {
-                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, Protocol = "Tls13", DaysToExpire = 40 },
-                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, Protocol = "Tls13", DaysToExpire = 9 },
-                        new MailTlsServerInfo { HostName = "down.example.org", Port = 25 }
+                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, CertificateNotAfter = DateTime.UtcNow, DaysToExpire = 40 },
+                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, CertificateNotAfter = DateTime.UtcNow, DaysToExpire = 9 },
+                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, Protocol = "None" }
                     }
                 }
             });
 
-            Assert.Equal(new[] { ("mail.example.org:25", 9), ("www.example.org", 60) }, CertificateExpiryView.Certificates(report.Domains[0]));
+            Assert.Equal(new[] { ("mail.example.org:25", 9), ("shop.example.org", 20), ("www.example.org", 60) }, CertificateExpiryView.Certificates(report.Domains[0]));
         }
     }
 }
