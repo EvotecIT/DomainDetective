@@ -81,19 +81,20 @@ public class SecurityTXTAnalysis : IHasAssessments {
         /// </summary>
         public async Task AnalyzeSecurityTxtRecord(string domainName, InternalLogger logger, string? pgpPublicKey = null, CancellationToken cancellationToken = default) {
             Logger = logger;
-            AssessmentCollector.StartRun(this);
-            using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "SECURITYTXT", target: domainName);
-
             if (!Uri.TryCreate($"http://{domainName}", UriKind.Absolute, out _)) {
                 throw new ArgumentException("Invalid host name.", nameof(domainName));
             }
+            AssessmentCollector.StartRun(this, cancellationToken);
+            using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "SECURITYTXT", target: domainName);
 
+            ResetRecord();
             Domain = domainName;
 
             if (_cache.TryGetValue(domainName, out var entry) && entry.Expires > DateTimeOffset.UtcNow) {
                 RecordPresent = true;
                 Url = entry.Url;
                 FallbackUsed = entry.FallbackUsed;
+                Logger?.WriteInformationCode(SecurityTxtCodes.RecordPresent, "security.txt present");
                 ParseSecurityTxt(entry.Content, pgpPublicKey, entry.Url);
                 return;
             }
@@ -124,6 +125,26 @@ public class SecurityTXTAnalysis : IHasAssessments {
 
                 _cache[domainName] = entry;
             }
+        }
+
+        // The fields collect values while parsing, so an earlier file must not vouch for this one.
+        private void ResetRecord() {
+            RecordPresent = false;
+            RecordValid = false;
+            PGPSigned = false;
+            FallbackUsed = false;
+            Url = string.Empty;
+            DuplicateTags.Clear();
+            ContactEmail = new List<string>();
+            ContactWebsite = new List<string>();
+            Acknowledgments = new List<string>();
+            PreferredLanguages = new List<string>();
+            Encryption = new List<string>();
+            Policy = new List<string>();
+            Hiring = new List<string>();
+            Canonical = new List<string>();
+            Expires = string.Empty;
+            SignatureEncryption = string.Empty;
         }
 
         /// <summary>

@@ -48,11 +48,11 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
-            AssessmentCollector.StartRun(OpenRelayAnalysis);
+            if (!IsPublicSuffix) { ValidatePort(port); }
+            AssessmentCollector.StartRun(OpenRelayAnalysis, cancellationToken);
             if (IsPublicSuffix) {
                 return;
             }
-            ValidatePort(port);
             var mxRecords = await GetMxRecordsAsync(domainName, cancellationToken);
             IEnumerable<string> hosts = CertificateAnalysis.ExtractMxHosts(mxRecords);
             foreach (string host in hosts) {
@@ -73,7 +73,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
-            AssessmentCollector.StartRun(OpenResolverAnalysis);
+            AssessmentCollector.StartRun(OpenResolverAnalysis, cancellationToken);
             if (IsPublicSuffix) {
                 return;
             }

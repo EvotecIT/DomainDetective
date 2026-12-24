@@ -20,7 +20,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
-            AssessmentCollector.StartRun(SOAAnalysis);
+            AssessmentCollector.StartRun(SOAAnalysis, cancellationToken);
             if (IsPublicSuffix) {
                 return;
             }

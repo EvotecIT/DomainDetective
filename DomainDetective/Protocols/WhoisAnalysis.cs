@@ -557,11 +557,11 @@ public partial class WhoisAnalysis : IHasAssessments {
     /// Queries a single WHOIS server for the specified domain.
     /// </summary>
     public async Task QueryWhoisServer(string domain, CancellationToken cancellationToken = default) {
-        AssessmentCollector.StartRun(this);
-        DomainName = domain;
         if (string.IsNullOrWhiteSpace(domain) || !domain.Contains('.')) {
             throw new UnsupportedTldException(domain, domain);
         }
+        AssessmentCollector.StartRun(this, cancellationToken);
+        DomainName = domain;
         var whoisServer = await GetWhoisServer(domain).ConfigureAwait(false);
         if (whoisServer == null) {
             throw new UnsupportedTldException(domain, TLD);
@@ -638,6 +638,7 @@ public partial class WhoisAnalysis : IHasAssessments {
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
+            using var collector = AssessmentCollector.ForAnalysis(_logger, this, category: "WHOIS", target: domain);
             _logger.WriteErrorCode(
                 WhoisCodes.QueryFailed,
                 "Error querying WHOIS server {0} for domain {1}: {2}",

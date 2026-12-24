@@ -62,7 +62,7 @@ public class SmtpRecipientAcceptanceAnalysis : IHasAssessments
         InternalLogger logger,
         CancellationToken cancellationToken = default)
     {
-        AssessmentCollector.StartRun(this);
+        AssessmentCollector.StartRun(this, cancellationToken);
         ServerResults.Clear();
         foreach (var host in hosts)
         {

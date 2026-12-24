@@ -73,7 +73,7 @@ public static partial class Converters
 	            MissingDeprecatedHeaders = analysis.MissingDeprecatedHeaders,
 	            MissingSecurityHeaders = analysis.MissingSecurityHeaders,
 	            Grade = grade,
-	            Assessments = analysis.Assessments,
+	            Assessments = analysis.Assessments.ToArray(),
 	            Status = status,
 	            WarningCount = warnCount,
 	            ErrorCount = errCount,

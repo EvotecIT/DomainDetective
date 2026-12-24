@@ -59,12 +59,12 @@ public class DirectoryExposureAnalysis : IHasAssessments
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task Analyze(string baseUrl, InternalLogger logger, CancellationToken cancellationToken = default)
     {
-        AssessmentCollector.StartRun(this);
-        using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "DIR", target: baseUrl);
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
             throw new ArgumentNullException(nameof(baseUrl));
         }
+        AssessmentCollector.StartRun(this, cancellationToken);
+        using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "DIR", target: baseUrl);
 
         if (!baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
             !baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))

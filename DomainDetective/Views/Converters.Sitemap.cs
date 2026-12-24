@@ -79,7 +79,7 @@ public static partial class Converters {
                     Error = probe.Error
                 })
                 .ToArray(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Recommendations = recs,
             Positives = positives,
             References = BuildReferences(Array.Empty<StandardReference>(), recs),

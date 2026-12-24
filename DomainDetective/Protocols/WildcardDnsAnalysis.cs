@@ -71,7 +71,7 @@ public class WildcardDnsAnalysis : IHasAssessments
     public async Task Analyze(string domainName, InternalLogger logger, int sampleCount, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        AssessmentCollector.StartRun(this);
+        AssessmentCollector.StartRun(this, cancellationToken);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "WILDCARD", target: domainName);
         DomainName = domainName;
         TestedNames.Clear();

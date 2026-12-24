@@ -43,7 +43,7 @@ public static partial class Converters
             WarningCount = warnCount,
             ErrorCount = errCount,
             Summary = $"registrar {(analysis.Registrar ?? "?")}; expires {analysis.ExpiryDate ?? "?"}",
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Recommendations = recs,
             Positives = positives,
             References = new [] { "https://www.rfc-editor.org/rfc/rfc7483" },

@@ -22,7 +22,7 @@ public static partial class Converters
             ValidCount = valid,
             AllValid = analysis.AllValid,
             Results = analysis.Results ?? new List<ReverseDnsAnalysis.ReverseDnsResult>(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

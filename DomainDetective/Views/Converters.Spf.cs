@@ -128,7 +128,7 @@ public static partial class Converters
             UnknownMechanisms = analysis.UnknownMechanisms,
             Mechanisms = analysis.SpfPartAnalyses ?? new List<SpfPartAnalysis>(),
             ProviderCounts = providerCounts,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

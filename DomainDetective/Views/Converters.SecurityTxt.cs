@@ -47,7 +47,7 @@ public static partial class Converters
             ExpiresAt = expiresAt,
             DaysUntilExpiry = daysUntilExpiry,
             SignatureEncryption = analysis.SignatureEncryption,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

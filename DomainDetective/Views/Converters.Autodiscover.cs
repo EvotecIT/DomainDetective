@@ -43,7 +43,7 @@ public static partial class Converters
             HttpAttempts = httpAttempts,
             SuccessfulResponses = successCount,
             RedirectsForBest = redirectsForBest,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

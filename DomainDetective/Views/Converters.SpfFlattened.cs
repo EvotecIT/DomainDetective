@@ -28,7 +28,7 @@ public static partial class Converters
             DuplicateIps = result.DuplicateIps ?? new List<string>(),
             Complete = result.Complete,
             Limitations = result.Limitations,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = result.Complete ? "OK" : "Warning",
             WarningCount = assessments.Count,
             ErrorCount = 0,

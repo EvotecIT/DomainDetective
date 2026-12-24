@@ -182,7 +182,7 @@ namespace DomainDetective {
 
         /// <summary>Queries independent TTL prerequisites with bounded concurrency and caller cancellation.</summary>
         public async Task Analyze(string domainName, InternalLogger logger, System.Threading.CancellationToken ct) {
-            AssessmentCollector.StartRun(this);
+            AssessmentCollector.StartRun(this, ct);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "DNS", target: domainName);
             Subject = domainName;
             UniformityIncomplete = false;

@@ -18,7 +18,7 @@ public static partial class Converters
             Subject = analysis.Subject,
             Alerts = analysis.Alerts,
             AlertCount = analysis.Alerts?.Count ?? 0,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

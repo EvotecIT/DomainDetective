@@ -65,8 +65,10 @@ public sealed class AssessmentCollector : IDisposable {
     /// Removes findings that an earlier run left in <paramref name="analysis"/>. Every analyzer entry point calls
     /// this before it collects. Later calls in the same <see cref="BeginRun"/> scope, and calls made while a
     /// collector for the analysis is already open, keep what was found so far. Without a scope each call is a run.
+    /// A call that was cancelled before it started leaves the earlier result as it is.
     /// </summary>
-    internal static void StartRun(IHasAssessments analysis) {
+    internal static void StartRun(IHasAssessments analysis, CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
         var findings = analysis.Assessments;
         for (var collector = ActiveCollector.Value; collector != null; collector = collector._parentCollector) {
             if (ReferenceEquals(collector._sink, findings)) { return; }

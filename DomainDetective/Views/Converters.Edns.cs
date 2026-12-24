@@ -40,7 +40,7 @@ public static partial class Converters
             NotSupportedCount = notSupported,
             FailedCount = failed,
             Servers = entries,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

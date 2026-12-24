@@ -45,7 +45,7 @@ public static partial class Converters
             ExpectedHostname = analysis.ExpectedHostname,
             ExpectedSoftware = analysis.ExpectedSoftware,
             Servers = servers,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

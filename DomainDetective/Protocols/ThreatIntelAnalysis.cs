@@ -289,7 +289,7 @@ public class ThreatIntelAnalysis : IHasAssessments
     /// </summary>
     public async Task Analyze(string domainName, string? googleApiKey, string? phishTankApiKey, string? virusTotalApiKey, InternalLogger logger, CancellationToken ct = default)
     {
-        AssessmentCollector.StartRun(this);
+        AssessmentCollector.StartRun(this, ct);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "THREATINTEL", target: domainName);
         Listings.Clear();
         RiskScore = null;

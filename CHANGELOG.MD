@@ -15,7 +15,8 @@
 - Permissions-Policy values such as `camera=()` are no longer reported as weak
 - WHOIS dates such as `05.07.2035` are read with the day first
 - Downloads of BIMI logos and certificates, MTA-STS policies, security.txt and robots.txt files are limited in size
-- Repeating a check on the same object reports only the findings of the latest run. Earlier warnings and errors used to stay in `Assessments` for about 30 checks, such as CAA, SOA, MX, TLS-RPT and open relay
+- Repeating a check on the same object reports only the findings of the latest run. Earlier warnings and errors used to stay in `Assessments` for about 30 checks, such as CAA, SOA, MX, TLS-RPT and open relay. Views and `FilterAnalyses` snapshots taken earlier keep theirs
+- A failed WHOIS query is recorded in `Assessments`, and security.txt fields no longer carry over from an earlier file
 
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade

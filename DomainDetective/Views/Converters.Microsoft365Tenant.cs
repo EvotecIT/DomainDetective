@@ -73,7 +73,7 @@ public static partial class Converters
             KnownSubdomains = analysis.KnownSubdomains ?? Array.Empty<KnownMicrosoft365Subdomain>(),
             DetectedDnsApplications = analysis.DetectedDnsApplications ?? Array.Empty<DetectedDnsApplication>(),
             EvidenceLedger = analysis.EvidenceLedger ?? Array.Empty<Microsoft365EvidenceItem>(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

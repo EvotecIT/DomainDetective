@@ -51,7 +51,7 @@ public static partial class Converters
             AsnDistinctCount = analysis.AsnDistinctCount,
             RpkiValidCount = analysis.RpkiValidCount,
             AllRpkiValid = analysis.AllRpkiValid,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

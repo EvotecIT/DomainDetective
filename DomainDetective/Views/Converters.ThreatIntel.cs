@@ -24,7 +24,7 @@ public static partial class Converters
             Confidence = analysis.Confidence,
             Listings = findings,
             FailureReason = analysis.FailureReason,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

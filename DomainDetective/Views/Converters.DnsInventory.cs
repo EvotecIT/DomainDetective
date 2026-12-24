@@ -59,7 +59,7 @@ public static partial class Converters
             MaxRecordsPerSection = analysis.MaxRecordsPerSection,
             QueryConcurrency = analysis.QueryConcurrency,
             Queries = analysis.Queries ?? Array.Empty<DnsInventoryQuery>(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

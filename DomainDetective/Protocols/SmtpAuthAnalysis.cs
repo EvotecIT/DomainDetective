@@ -25,7 +25,7 @@ public class SmtpAuthAnalysis : IHasAssessments {
 
         /// <summary>Checks a single server for AUTH capabilities.</summary>
         public async Task AnalyzeServer(string host, int port, InternalLogger logger, CancellationToken cancellationToken = default) {
-            AssessmentCollector.StartRun(this);
+            AssessmentCollector.StartRun(this, cancellationToken);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "SMTPAUTH", target: $"{host}:{port}");
             ServerMechanisms.Clear();
             if (InspectCapabilities) {
@@ -41,7 +41,7 @@ public class SmtpAuthAnalysis : IHasAssessments {
 
         /// <summary>Checks multiple servers for AUTH capabilities.</summary>
         public async Task AnalyzeServers(IEnumerable<string> hosts, int port, InternalLogger logger, CancellationToken cancellationToken = default) {
-            AssessmentCollector.StartRun(this);
+            AssessmentCollector.StartRun(this, cancellationToken);
             ServerMechanisms.Clear();
             if (InspectCapabilities) {
                 ServerCapabilities.Clear();

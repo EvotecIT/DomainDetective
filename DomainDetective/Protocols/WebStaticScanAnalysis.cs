@@ -138,7 +138,7 @@ public partial class WebStaticScanAnalysis : IHasAssessments
         if (RdapQueryTimeout <= TimeSpan.Zero) { throw new ArgumentOutOfRangeException(nameof(RdapQueryTimeout)); }
         cancellationToken.ThrowIfCancellationRequested();
         AnalysisComplete = false;
-        AssessmentCollector.StartRun(this);
+        AssessmentCollector.StartRun(this, cancellationToken);
         using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "WEBSTATIC", target: url);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(AnalysisTimeout);

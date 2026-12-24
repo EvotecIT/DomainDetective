@@ -64,7 +64,7 @@ public class FlatteningServiceAnalysis : IHasAssessments
         IsFlatteningService = false;
         Addresses.Clear();
         ct.ThrowIfCancellationRequested();
-        AssessmentCollector.StartRun(this);
+        AssessmentCollector.StartRun(this, ct);
         using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "CNAME", target: domainName) : null;
 
         var cname = await QueryDns(domainName, DnsRecordType.CNAME, ct);

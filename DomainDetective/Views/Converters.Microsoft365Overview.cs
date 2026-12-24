@@ -97,7 +97,7 @@ public static partial class Converters {
             Ns = ns,
             MailDnsChecks = checks,
             Highlights = highlights.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Recommendations = OverviewRecommendationFilter.ForProblems(assessments),
             Positives = OverviewRecommendationFilter.ForPositives(assessments)
         };

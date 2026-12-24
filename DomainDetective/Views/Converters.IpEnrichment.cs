@@ -26,7 +26,7 @@ public static partial class Converters
             AsnCounts = analysis.AsnCounts,
             CountryCounts = analysis.CountryCounts,
             Rows = analysis.Rows,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

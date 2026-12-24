@@ -26,7 +26,7 @@ public static partial class Converters
             ProbeResults = analysis.ProbeResults,
             DiscoveryResults = analysis.DiscoveryResults,
             DiscoveryComplete = analysis.DiscoveryComplete,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warn,
             ErrorCount = err,

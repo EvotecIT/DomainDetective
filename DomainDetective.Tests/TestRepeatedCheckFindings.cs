@@ -149,6 +149,101 @@ public class TestRepeatedCheckFindings {
         Assert.DoesNotContain(analysis.Assessments, item => item.Code == IpNeighborCodes.MailOnSharedIp);
     }
 
+    [Fact]
+    public void FilteredSnapshotOwnsItsFindings() {
+        var health = new DomainHealthCheck();
+        var snapshot = health.FilterAnalyses((HealthCheckType[])Enum.GetValues(typeof(HealthCheckType)));
+        var shared = typeof(DomainHealthCheck).GetProperties()
+            .Where(property => property.GetIndexParameters().Length == 0 && typeof(IHasAssessments).IsAssignableFrom(property.PropertyType))
+            .Select(property => (property.Name, Source: (IHasAssessments?)property.GetValue(health), Copy: (IHasAssessments?)property.GetValue(snapshot)))
+            .Where(item => item.Source?.Assessments != null && ReferenceEquals(item.Source.Assessments, item.Copy?.Assessments))
+            .Select(item => item.Name);
+        Assert.Empty(shared);
+    }
+
+    [Fact]
+    public async Task FilteredSnapshotKeepsFindingsWhenTheSourceRunsAgain() {
+        var health = new DomainHealthCheck();
+        await health.CheckCAA("1 issue \"ca.example\"");
+        var snapshot = health.FilterAnalyses(new[] { HealthCheckType.CAA });
+
+        await health.CheckCAA("0 issue \"ca.example\"");
+        Assert.Contains(snapshot.CAAAnalysis.Assessments, item => item.Code == CaaCodes.ReservedFlagBits);
+    }
+
+    [Fact]
+    public void ConvertedViewsOwnTheirFindings() {
+        var shared = new List<string>();
+        int converted = 0;
+        foreach (var convert in typeof(DomainDetective.Views.Converters).GetMethods().Where(method => method.Name == "Convert")) {
+            var parameters = convert.GetParameters();
+            var findings = convert.ReturnType.GetProperty("Assessments");
+            if (parameters.Length != 1 || findings == null || !typeof(IHasAssessments).IsAssignableFrom(parameters[0].ParameterType)
+                || parameters[0].ParameterType.GetConstructor(Type.EmptyTypes) == null) { continue; }
+            var analysis = (IHasAssessments)Activator.CreateInstance(parameters[0].ParameterType)!;
+            var view = convert.Invoke(null, new object[] { analysis });
+            if (ReferenceEquals(analysis.Assessments, findings.GetValue(view))) { shared.Add(convert.ReturnType.Name); }
+            (analysis as IDisposable)?.Dispose();
+            converted++;
+        }
+        Assert.True(converted > 40, $"Only {converted} views were checked.");
+        Assert.Empty(shared);
+    }
+
+    [Fact]
+    public async Task RejectedPortKeepsTheEarlierFindings() {
+        var health = Health((_, _) => Array.Empty<string>());
+        var checks = new (IHasAssessments Analysis, Func<Task> Run)[] {
+            (health.OpenRelayAnalysis, () => health.VerifyOpenRelay("example.com", 0)),
+            (health.SmtpBannerAnalysis, () => health.VerifySMTPBanner("example.com", 0)),
+            (health.SmtpAuthAnalysis, () => health.VerifySmtpAuth("example.com", 0)),
+            (health.MailLatencyAnalysis, () => health.VerifyMailLatency("example.com", 0))
+        };
+        foreach (var (analysis, run) in checks) {
+            analysis.Assessments.Add(new Assessment { Code = Stale, Category = "SMTP" });
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(run);
+            Assert.Single(analysis.Assessments, item => item.Code == Stale);
+        }
+    }
+
+    [Fact]
+    public async Task RunCancelledBeforeItStartsKeepsTheEarlierFindings() {
+        var analysis = new TLSRPTAnalysis();
+        analysis.Assessments.Add(new Assessment { Code = Stale, Category = "TLSRPT" });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            analysis.AnalyzeTlsRptRecords(Array.Empty<DnsAnswer>(), new InternalLogger(), new CancellationToken(true)));
+        Assert.Single(analysis.Assessments, item => item.Code == Stale);
+    }
+
+    [Fact]
+    public async Task FailedMxLookupKeepsTheApexResult() {
+        bool fail = false;
+        var analysis = new IPNeighborAnalysis {
+            QueryDnsOverride = (_, type) => fail && type == DnsRecordType.MX
+                ? throw new InvalidOperationException("lookup failed") : Task.FromResult(Array.Empty<DnsAnswer>())
+        };
+        await analysis.Analyze("example.com", new InternalLogger());
+        Assert.Single(analysis.Assessments, item => item.Code == IpNeighborCodes.NoMaliciousNeighbors);
+
+        fail = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => analysis.AnalyzeMx("example.com", new InternalLogger()));
+        Assert.Single(analysis.Assessments, item => item.Code == IpNeighborCodes.NoMaliciousNeighbors);
+    }
+
+    [Fact]
+    public async Task FailedWhoisQueryIsRecordedAndReplacesEarlierFindings() {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var analysis = new WhoisAnalysis { IanaQueryOverride = _ => Task.FromResult($"whois: localhost:{port}\n") };
+        analysis.Assessments.Add(new Assessment { Code = Stale, Category = "WHOIS" });
+
+        await analysis.QueryWhoisServer("example.refused");
+        Assert.Contains(analysis.Assessments, item => item.Code == WhoisCodes.QueryFailed);
+        Assert.DoesNotContain(analysis.Assessments, item => item.Code == Stale);
+    }
+
     public static IEnumerable<object[]> DirectAnalyses() {
         var logger = new InternalLogger();
         var answers = Array.Empty<DnsAnswer>();

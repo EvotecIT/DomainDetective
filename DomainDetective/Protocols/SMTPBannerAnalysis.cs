@@ -97,7 +97,7 @@ namespace DomainDetective {
 
         /// <summary>Checks a single SMTP server banner.</summary>
         public async Task AnalyzeServer(string host, int port, InternalLogger logger, CancellationToken cancellationToken = default) {
-            AssessmentCollector.StartRun(this);
+            AssessmentCollector.StartRun(this, cancellationToken);
             ServerResults.Clear();
             var result = await GetBanner(host, port, logger, cancellationToken);
             ServerResults[$"{host}:{port}"] = result;
@@ -105,7 +105,7 @@ namespace DomainDetective {
 
         /// <summary>Checks multiple hosts on the same port.</summary>
         public async Task AnalyzeServers(IEnumerable<string> hosts, int port, InternalLogger logger, CancellationToken cancellationToken = default) {
-            AssessmentCollector.StartRun(this);
+            AssessmentCollector.StartRun(this, cancellationToken);
             ServerResults.Clear();
             foreach (var host in hosts) {
                 cancellationToken.ThrowIfCancellationRequested();

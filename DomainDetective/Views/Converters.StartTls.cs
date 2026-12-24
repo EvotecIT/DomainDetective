@@ -36,7 +36,7 @@ public static partial class Converters
             Area = AreaForKind(HealthCheckType.STARTTLS),
             Subject = analysis.Subject,
             Servers = entries,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

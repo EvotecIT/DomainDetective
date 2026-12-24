@@ -33,7 +33,7 @@ public class CnameAnalysis : IHasAssessments {
     /// Analyzes CNAME records for the given domain.
     /// </summary>
     public async Task Analyze(string domainName, InternalLogger logger, CancellationToken ct = default) {
-        AssessmentCollector.StartRun(this);
+        AssessmentCollector.StartRun(this, ct);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "CNAME", target: domainName);
         Subject = domainName;
         CnameRecordExists = false;

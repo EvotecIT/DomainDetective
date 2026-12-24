@@ -69,7 +69,7 @@ namespace DomainDetective {
 
             DaneAnalysis = new DANEAnalysis();
             // Lookup findings below are recorded before the analyzer runs and belong to the same run.
-            AssessmentCollector.StartRun(DaneAnalysis);
+            AssessmentCollector.StartRun(DaneAnalysis, cancellationToken);
             DaneAnalysis.Subject = domainName;
             DaneAnalysis.QueryDnsOverride = DaneDnsOverride;
             var allDaneRecords = new List<DnsAnswer>();
@@ -123,7 +123,7 @@ namespace DomainDetective {
 
             DaneAnalysis = new DANEAnalysis();
             // Lookup findings below are recorded before the analyzer runs and belong to the same run.
-            AssessmentCollector.StartRun(DaneAnalysis);
+            AssessmentCollector.StartRun(DaneAnalysis, cancellationToken);
             DaneAnalysis.QueryDnsOverride = DaneDnsOverride;
             // If a single host is provided, treat it as the subject/target for clearer assessments
             string? target = null;
@@ -184,7 +184,7 @@ namespace DomainDetective {
             UpdateIsPublicSuffix(domainName);
             DaneAnalysis = new DANEAnalysis();
             // Lookup findings below are recorded before the analyzer runs and belong to the same run.
-            AssessmentCollector.StartRun(DaneAnalysis);
+            AssessmentCollector.StartRun(DaneAnalysis, cancellationToken);
             DaneAnalysis.Subject = domainName;
             DaneAnalysis.QueryDnsOverride = DaneDnsOverride;
             if (serviceTypes == null || serviceTypes.Length == 0) {

@@ -25,7 +25,7 @@ public static partial class Converters
             OpenCount = open,
             ServerResults = serverResults,
             UnverifiedServers = unverified,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

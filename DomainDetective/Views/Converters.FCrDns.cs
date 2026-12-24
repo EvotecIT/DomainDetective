@@ -25,7 +25,7 @@ public static partial class Converters
             TotalChecked = total,
             ForwardConfirmed = valid,
             Results = analysis.Results ?? new List<FCrDnsAnalysis.FCrDnsResult>(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warn,
             ErrorCount = err,
