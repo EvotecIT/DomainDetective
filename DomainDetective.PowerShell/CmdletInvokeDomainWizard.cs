@@ -5,7 +5,6 @@ using System.Management.Automation;
 using System.Threading.Tasks;
 using ConsoleMonster.Interactive;
 using DomainDetective.Reports;
-using DomainDetective.Views;
 
 namespace DomainDetective.PowerShell {
     /// <summary>Asks what to check and shows the result.</summary>
@@ -81,7 +80,8 @@ namespace DomainDetective.PowerShell {
                         break;
                     default:
                         var errors = new List<string>();
-                        views.AddRange(Converters.ConvertChecks(health, errors: errors));
+                        // Includes what the plain HTTP and takeover probes found, which are not among the selected checks.
+                        views.AddRange(HealthCheckReportItems.BuildItems(health, domain, null, true, errors));
                         errors.ForEach(error => WriteWarning($"Report evidence is incomplete: {error}"));
                         break;
                 }
