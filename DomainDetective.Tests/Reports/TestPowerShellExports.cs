@@ -65,6 +65,18 @@ public sealed class TestPowerShellExports : IDisposable {
     }
 
     [Fact]
+    public async Task ADomainWithoutDkimSelectorsStaysInTheReport() {
+        string path = Path.Combine(_directory, "dkim.html");
+        using var cmdlet = new CmdletTestDkimRecord { ExportFormat = new[] { ReportFormat.Html, ReportFormat.Json }, ExportPath = path };
+        cmdlet.AddExport("none.example", "DKIM Report", CmdletTestDkimRecord.NoSelectorsFound("none.example"), Array.Empty<object>());
+
+        await FinishAsync(cmdlet);
+
+        Assert.Contains("None of the common DKIM selectors exist", File.ReadAllText(path));
+        Assert.Equal("[]", File.ReadAllText(Path.ChangeExtension(path, ".json")));
+    }
+
+    [Fact]
     public async Task JsonKeyCanDifferFromTheFileName() {
         string path = Path.Combine(_directory, "propagation.json");
         using var cmdlet = new CmdletTestMxRecord { ExportFormat = new[] { ReportFormat.Json }, ExportPath = path };

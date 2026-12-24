@@ -77,11 +77,23 @@ namespace DomainDetective.PowerShell {
                     WriteObject(output, true);
                 }
 
-                AddExport(domain, "DKIM Report", output);
+                if (output.Count > 0) {
+                    AddExport(domain, "DKIM Report", output);
+                } else {
+                    AddExport(domain, "DKIM Report", NoSelectorsFound(domain), output);
+                }
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);
         }
+
+        /// <summary>Keeps a domain in the report when none of the tried selectors exist. It isn't scored, because other selectors may.</summary>
+        internal static DomainDetective.Reports.AssessmentEvidenceInfo NoSelectorsFound(string domain) => new(domain, new[] {
+            new Assessment {
+                Severity = AssessmentSeverity.Warning, Category = "DKIM", Target = domain,
+                Message = "None of the common DKIM selectors exist. Check the selectors your mail services use."
+            }
+        });
 
         /// <summary>Several subjects share one report.</summary>
         protected override bool CombineReports => true;
