@@ -72,8 +72,8 @@ namespace DomainDetective.PowerShell {
         /// <param name="title">Title used instead of the report name and label.</param>
         /// <param name="subject">Key of the result when one JSON file holds several. By default the label.</param>
         protected internal void AddExport(string label, string reportName, IReadOnlyList<object> views, object? json = null, string? title = null, string? subject = null) {
-            // An empty result with its own data, such as no DMARC failures, is still a result.
-            if (!IsExportRequested() || (views.Count == 0 && json == null)) {
+            // No views, such as no DKIM selectors or DMARC failures, is still a result to write.
+            if (!IsExportRequested()) {
                 return;
             }
             object? data = null;

@@ -57,7 +57,7 @@ public sealed class TestPowerShellExports : IDisposable {
     public async Task AnEmptyResultIsStillWritten() {
         string path = Path.Combine(_directory, "failures.json");
         using var cmdlet = new CmdletTestDmarcAggregate { ExportFormat = new[] { ReportFormat.Json }, ExportPath = path };
-        cmdlet.AddExport("dmarc-aggregate-ip", "DMARC Aggregate Report", Array.Empty<object>(), Array.Empty<object>());
+        cmdlet.AddExport("dmarc-aggregate-ip", "DMARC Aggregate Report", Array.Empty<object>());
 
         await FinishAsync(cmdlet);
 
