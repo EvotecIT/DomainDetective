@@ -46,7 +46,7 @@ public static class CheckConsoleView {
     internal static IEnumerable<CheckAssessment> Ordered(DomainAssessment domain) => domain.Checks.OrderBy(static check => check.Area)
         .ThenBy(static check => check.Outcome switch { CheckOutcome.Error => 0, CheckOutcome.Warning => 1, CheckOutcome.Incomplete => 2, _ => 3 });
 
-    internal static string? Score(CheckAssessment check) => check.Score is int score ? $"[muted]{score}/100[/]" : null;
+    internal static string? Score(CheckAssessment check) => check.Scored && check.Score is int score ? $"[muted]{score}/100[/]" : null;
 
     /// <summary>The description, verdict, figures, advice and evidence of a check.</summary>
     internal static Rows Body(CheckAssessment check) {

@@ -52,9 +52,11 @@ public static class RdapConsoleView {
         }
         var details = ViewParts.Details(("Handle", server.Handle), ("Status", string.Join(", ", server.Status)),
             ("Registered", Date(RdapEvent.FindDate(server.Events, RdapEventAction.Registration))), ("Last changed", Date(RdapEvent.FindDate(server.Events, RdapEventAction.LastChanged))));
+        var shown = new Panel(addresses, "Addresses");
+        bool hasDetails = !string.IsNullOrWhiteSpace(server.Handle) || server.Status.Count > 0 || server.Events.Count > 0;
         return new Rows { Gap = 1 }
             .Add(new HeaderBar((server.LdhName ?? "Name server").ToLowerInvariant()) { Subtitle = "name server", Detail = "RDAP" })
-            .Add(ViewParts.Pair(new Panel(addresses, "Addresses"), new Panel(details, "Details")));
+            .Add(hasDetails ? ViewParts.Pair(shown, new Panel(details, "Details")) : shown);
     }
 
     private static Rows Resource(string title, string kind, RdapEntity? holder, RdapContact? abuse, KeyValueList details, IEnumerable<RdapEntity>? entities) {
