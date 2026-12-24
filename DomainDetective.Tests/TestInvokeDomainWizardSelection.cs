@@ -3,36 +3,29 @@ using Xunit;
 
 namespace DomainDetective.Tests;
 
-public class TestInvokeDomainWizardSelection
-{
-    [Fact]
-    public void FullPreset_IncludesOptionalChecksWithoutPrompt()
-    {
-        var result = CmdletInvokeDomainWizard.GetOptionalChecksBehavior(1);
+public class TestInvokeDomainWizardSelection {
+    [Theory]
+    [InlineData("quick")]
+    [InlineData("email")]
+    [InlineData("dns")]
+    public void FocusedPresetsOnlyHoldChecksThatRunAgainstADomain(string name) {
+        var preset = CmdletInvokeDomainWizard.GetPreset(name)!.Value;
 
-        Assert.True(result.RunHttp);
-        Assert.True(result.CheckTakeover);
-        Assert.False(result.PromptForOptionalChecks);
+        Assert.NotEmpty(preset.Checks!);
+        Assert.All(preset.Checks!, check => Assert.True(DomainHealthCheck.SupportsDomainVerification(check), check.ToString()));
+        Assert.False(preset.PlainHttp);
+        Assert.False(preset.Takeover);
     }
 
     [Fact]
-    public void CustomPreset_PromptsForOptionalChecks()
-    {
-        var result = CmdletInvokeDomainWizard.GetOptionalChecksBehavior(4);
+    public void StandardPresetRunsTheDefaultChecksAndBothAddOns() {
+        var preset = CmdletInvokeDomainWizard.GetPreset("standard")!.Value;
 
-        Assert.False(result.RunHttp);
-        Assert.False(result.CheckTakeover);
-        Assert.True(result.PromptForOptionalChecks);
+        Assert.Null(preset.Checks);
+        Assert.True(preset.PlainHttp);
+        Assert.True(preset.Takeover);
     }
 
     [Fact]
-    public void OtherPresets_DoNotIncludeOptionalChecks()
-    {
-        var result = CmdletInvokeDomainWizard.GetOptionalChecksBehavior(0);
-
-        Assert.False(result.RunHttp);
-        Assert.False(result.CheckTakeover);
-        Assert.False(result.PromptForOptionalChecks);
-    }
+    public void CustomSelectionHasNoPreset() => Assert.Null(CmdletInvokeDomainWizard.GetPreset("custom"));
 }
-

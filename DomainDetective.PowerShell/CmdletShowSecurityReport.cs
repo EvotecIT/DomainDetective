@@ -3,8 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Management.Automation;
 using System.Threading.Tasks;
-using ConsoleMonster;
-using ConsoleMonster.Capabilities;
 using DomainDetective.Reports;
 using DomainDetective.Reports.Console;
 using DomainDetective.Views;
@@ -69,10 +67,7 @@ namespace DomainDetective.PowerShell {
             if (report.Domains.Count == 0) {
                 return Task.CompletedTask;
             }
-            TerminalProfile profile = Terminal.GetCurrentProfile();
-            string text = Terminal.RenderEncoded(AssessmentConsoleReport.Build(report, new AssessmentConsoleOptions { FixFirstCount = FixFirstCount }), profile);
-            // The information stream reaches transcripts, remote sessions and editor hosts, as Write-Host does.
-            WriteInformation(new HostInformationMessage { Message = text.TrimEnd('\r', '\n') }, new[] { "PSHOST" });
+            this.WriteReport(report, new AssessmentConsoleOptions { FixFirstCount = FixFirstCount });
             return Task.CompletedTask;
         }
 
