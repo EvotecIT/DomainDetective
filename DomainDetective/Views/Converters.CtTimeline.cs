@@ -55,6 +55,14 @@ public static partial class Converters
                 Pattern = series.Reason,
                 NextExpiry = series.NextExpiryUtc?.UtcDateTime
             }).ToList(),
+            UnexpectedCertificates = analysis.UnexpectedCertificates.Select(static certificate => new UnexpectedCertificateInfo
+            {
+                Name = certificate.Name,
+                Issuer = certificate.Issuer,
+                Reason = certificate.Reason == UnexpectedCertificateReason.NotAllowedByCaa ? $"Not in the CAA policy of {certificate.PolicyName}" : "Not an expected issuer",
+                Issued = certificate.IssuedUtc?.UtcDateTime,
+                Expires = certificate.NotAfterUtc?.UtcDateTime
+            }).ToList(),
             Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
@@ -128,6 +136,8 @@ public sealed class CtTimelineInfo
     public IReadOnlyList<CtCertificateSample> RecentCertificates { get; set; } = null!;
     /// <summary>Certificate series in use under the domain and how each one is renewed; <see cref="Raw"/> holds the full results.</summary>
     public IReadOnlyList<CertificateRenewalEntryInfo> RenewalSeries { get; set; } = Array.Empty<CertificateRenewalEntryInfo>();
+    /// <summary>Valid certificates whose issuer does not fit the CAA policy or the expected issuers.</summary>
+    public IReadOnlyList<UnexpectedCertificateInfo> UnexpectedCertificates { get; set; } = Array.Empty<UnexpectedCertificateInfo>();
     /// <summary>Gets or sets the assessments value.</summary>
     public IReadOnlyList<Assessment> Assessments { get; set; } = null!;
     /// <summary>Gets or sets the status value.</summary>

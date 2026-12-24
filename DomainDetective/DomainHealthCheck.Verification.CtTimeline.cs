@@ -42,6 +42,7 @@ public partial class DomainHealthCheck
             CtTimelineAnalysis.Provider = provider;
         }
 
+        CtTimelineAnalysis.CaaLookup = (name, token) => DnsConfiguration.QueryPolicyDNS(name, DnsClientX.DnsRecordType.CAA, cancellationToken: token);
         await CtTimelineAnalysis.AnalyzeAsync(domainName, _logger, cancellationToken).ConfigureAwait(false);
     }
 

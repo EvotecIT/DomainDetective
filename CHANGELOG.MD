@@ -44,6 +44,11 @@
 - `Invoke-DDDomainWizard` uses the same prompts and report; its Email choice no longer fails on a check that needs a message
 - The CLI and module now use ConsoleMonster instead of Spectre.Console
 
+### Unexpected certificates
+- The CT timeline compares valid certificates with the CAA policy of their names and lists those from an authority the policy does not allow (`UnexpectedCertificates`). New ones are a warning and appear under what to fix first; older ones can predate the policy and are information
+- Added `Find-DDUnexpectedCertificate`, which can also compare with a list of expected issuers
+- Issuers with "acme" in their name are no longer taken for Let's Encrypt
+
 ### Terminal views
 - Certificate inventory commands show their result as a view instead of tables: what to renew first, risk by severity and reason, what changed with the old and new value, policy compliance, shared certificates, snapshot history and what a capture found and left out. The view leads with what needs attention; `--json`, `--csv` and `--ndjson` still hold every field
 - `DnsPropagation` shows how many servers agree, what the others answer and which countries differ. `--compare` lists every server
