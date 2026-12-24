@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using DnsClientX;
+using DomainDetective.Reports;
+using DomainDetective.Views;
+using Xunit;
+
+namespace DomainDetective.Tests;
+
+public class TestHttpsRecords {
+    // Published by a public ECH test site, with the public name cloudflare-ech.com.
+    private const string Ech = "AEX+DQBBpQAgACB/RU5hAC5mXe3uOZtNY58Bc8UU1cd4QBxQzqirMlWZeQAEAAEAAQASY2xvdWRmbGFyZS1lY2guY29tAAA=";
+
+    [Fact]
+    public async Task ACorrectRecordPassesAndShowsEch() {
+        DomainHealthCheck health = Create(new() {
+            ["example.com HTTPS"] = new[] { $"1 . alpn=\"h3,h2\" ipv4hint=104.16.1.1 ech={Ech}" },
+            ["example.com A"] = new[] { "104.16.1.1", "104.16.2.2" }
+        });
+        await health.VerifyHttpsRecordsAsync("example.com");
+
+        HttpsServiceRecord record = Assert.Single(health.HttpsRecordsAnalysis.Records);
+        Assert.Equal(("example.com", "104.16.1.1", true, true), (record.Target, record.CheckedAddress, record.Http2Negotiated, record.EchPublicNameTrusted));
+        EchConfig ech = Assert.Single(record.EchConfigs);
+        Assert.Equal(("cloudflare-ech.com", "X25519", true), (ech.PublicName, ech.KeyMechanism, ech.Usable));
+        Assert.DoesNotContain(health.HttpsRecordsAnalysis.Assessments, static item => item.Severity != AssessmentSeverity.Info);
+
+        CheckAssessment check = Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(Converters.ConvertChecks(health, new[] { HealthCheckType.HTTPSRECORDS })).Domains).Checks);
+        Assert.Equal(CheckOutcome.Pass, check.Outcome);
+        Assert.Equal(new[] { "example.com", "1", "example.com", "h3, h2", "", "Yes", "cloudflare-ech.com", "Yes" },
+            Assert.Single(check.Evidence, static evidence => evidence.Title == "HTTPS records").Rows.Single());
+    }
+
+    [Theory]
+    [InlineData("1 . no-default-alpn", "HTTPSRECORDS.Malformed", AssessmentSeverity.Error)]
+    [InlineData("1 . alpn=h3 ipv4hint=104.16.9.9", "HTTPSRECORDS.Hint.Mismatch", AssessmentSeverity.Warning)]
+    [InlineData("1 . alpn=h3 ipv4hint=10.0.0.1,104.16.1.1", "HTTPSRECORDS.Hint.NotPublic", AssessmentSeverity.Warning)]
+    [InlineData("1 gone.example.net. alpn=h2", "HTTPSRECORDS.Target.Unresolved", AssessmentSeverity.Error)]
+    [InlineData("0 gone.example.net.", "HTTPSRECORDS.Target.Unresolved", AssessmentSeverity.Error)]
+    [InlineData("1 . ech=AAAA", "HTTPSRECORDS.Ech.Malformed", AssessmentSeverity.Error)]
+    [InlineData("1 . ech=AAj+CAAEAAAAAA==", "HTTPSRECORDS.Ech.Unusable", AssessmentSeverity.Warning)]
+    [InlineData("1 . alpn=h3 port=8443", "HTTPSRECORDS.Endpoint.Refused", AssessmentSeverity.Error)]
+    public async Task AWrongRecordIsReported(string value, string code, AssessmentSeverity severity) {
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { value }, ["example.com A"] = new[] { "104.16.1.1" } });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assessment finding = Assert.Single(health.HttpsRecordsAnalysis.Assessments, static item => item.Severity != AssessmentSeverity.Info);
+        Assert.Equal((code, severity), (finding.Code, finding.Severity));
+    }
+
+    [Fact]
+    public async Task AServerThatDoesNotKeepThePromiseIsReported() {
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { $"1 . alpn=h2 ech={Ech}" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        health.HttpsRecordsAnalysis.Http2Override = static (_, _, _) => Task.FromResult(HttpsRecordProbeResult.Denied);
+        health.HttpsRecordsAnalysis.CertificateOverride = static (_, _, name) => Task.FromResult(name == "cloudflare-ech.com" ? HttpsRecordProbeResult.Denied : HttpsRecordProbeResult.Confirmed);
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal(new[] { "HTTPSRECORDS.Http2.NotNegotiated", "HTTPSRECORDS.Ech.PublicNameUntrusted" }, health.HttpsRecordsAnalysis.Assessments.Select(static item => item.Code));
+    }
+
+    [Fact]
+    public async Task AFailedLookupIsNotReadAsNoRecords() {
+        var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = static (_, _, _) => Task.FromResult(new DnsResponse { Status = DnsResponseCode.ServerFailure });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.False(health.HttpsRecordsAnalysis.LookupComplete);
+        Assert.All(health.HttpsRecordsAnalysis.Assessments, static item => Assert.Equal("HTTPSRECORDS.QueryFailed", item.Code));
+        CheckAssessment check = Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(Converters.ConvertChecks(health, new[] { HealthCheckType.HTTPSRECORDS })).Domains).Checks);
+        Assert.Equal(CheckOutcome.Incomplete, check.Outcome);
+    }
+
+    private static DomainHealthCheck Create(Dictionary<string, string[]> records) {
+        var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse {
+            Status = DnsResponseCode.NoError,
+            Answers = records.TryGetValue($"{name} {type}", out string[]? values)
+                ? values.Select(value => new DnsAnswer { Name = name, Type = type, DataRaw = value }).ToArray() : Array.Empty<DnsAnswer>()
+        });
+        health.HttpsRecordsAnalysis.Http2Override = static (_, port, _) => Task.FromResult(port == 443 ? HttpsRecordProbeResult.Confirmed : HttpsRecordProbeResult.Refused);
+        health.HttpsRecordsAnalysis.CertificateOverride = static (_, port, _) => Task.FromResult(port == 443 ? HttpsRecordProbeResult.Confirmed : HttpsRecordProbeResult.Refused);
+        return health;
+    }
+}

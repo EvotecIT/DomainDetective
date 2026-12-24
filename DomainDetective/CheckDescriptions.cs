@@ -298,6 +298,10 @@ public static class CheckDescriptions {
                 "Ask public resolvers about the domain: does it resolve, is it blocked, does DNSSEC validate.",
                 "https://www.rfc-editor.org/rfc/rfc8914",
                 "Fix names that resolvers report as missing or failing, and contact resolver operators that block the domain by mistake."),
+            [HealthCheckType.HTTPSRECORDS] = new(
+                "Check that the HTTPS records and Encrypted Client Hello settings of a website match its servers.",
+                "https://www.rfc-editor.org/rfc/rfc9460",
+                "Correct HTTPS records that are malformed or that point browsers to an address, port or protocol the server does not offer."),
             [HealthCheckType.DNSAMPLIFICATION] = new(
                 "Assess DNS amplification posture (recursion + EDNS + response size probes).",
                 "https://www.rfc-editor.org/rfc/rfc8900",

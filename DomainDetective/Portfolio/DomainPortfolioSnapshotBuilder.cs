@@ -175,6 +175,7 @@ public static partial class DomainPortfolioSnapshotBuilder {
             HealthCheckType.RDAP or
             HealthCheckType.WHOIS => "Registration",
             HealthCheckType.HTTP or
+            HealthCheckType.HTTPSRECORDS or
             HealthCheckType.CERT or
             HealthCheckType.DANE or
             HealthCheckType.SECURITYTXT or
