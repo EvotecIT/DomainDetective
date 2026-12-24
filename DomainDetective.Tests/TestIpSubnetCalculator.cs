@@ -46,6 +46,7 @@ public class TestIpSubnetCalculator {
     [InlineData("10/8")]
     [InlineData("10.1/16")]
     [InlineData("010.0.0.0/8")]
+    [InlineData("::ffff:10.1.2.010")]
     [InlineData("192.0.2.0/33")]
     [InlineData("192.0.2.1/")]
     [InlineData("192.0.2.1//24")]
