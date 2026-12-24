@@ -181,9 +181,7 @@ public class TestCertificateInventoryExports {
 
             string rendered = output.Results;
             Assert.Equal(0, tableResult);
-            Assert.Contains("Service", rendered, StringComparison.Ordinal);
             Assert.Contains("HTTPS", rendered, StringComparison.Ordinal);
-            Assert.Contains("Vantage", rendered, StringComparison.Ordinal);
             Assert.Contains("[branch]", rendered, StringComparison.Ordinal);
         } finally {
             DeleteDirectory(tempDirectory);
@@ -191,7 +189,7 @@ public class TestCertificateInventoryExports {
     }
 
     [Fact]
-    public async Task DriftCommand_PreservesServiceAndVantageInTableAndCsv() {
+    public async Task DriftCommand_PreservesServiceAndVantageInViewAndCsv() {
         var tempDirectory = CreateTempDirectory();
         try {
             var cacheDirectory = Path.Combine(tempDirectory, "cache");
@@ -229,9 +227,7 @@ public class TestCertificateInventoryExports {
 
             Assert.Equal(0, result);
             string rendered = output.Results;
-            Assert.Contains("Service", rendered, StringComparison.Ordinal);
             Assert.Contains("HTTPS", rendered, StringComparison.Ordinal);
-            Assert.Contains("Vantage", rendered, StringComparison.Ordinal);
             Assert.Contains("[branch]", rendered, StringComparison.Ordinal);
 
             string csv = File.ReadAllText(csvPath, Encoding.UTF8);

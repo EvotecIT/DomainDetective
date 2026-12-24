@@ -35,6 +35,14 @@
 - `Invoke-DDDomainWizard` uses the same prompts and report; its Email choice no longer fails on a check that needs a message
 - The CLI and module now use ConsoleMonster instead of Spectre.Console
 
+### Terminal views
+- Certificate inventory commands show their result as a view instead of tables: what to renew first, risk by severity and reason, what changed with the old and new value, policy compliance, shared certificates, snapshot history and what a capture found and left out. The view leads with what needs attention; `--json`, `--csv` and `--ndjson` still hold every field
+- `DnsPropagation` shows how many servers agree, what the others answer and which countries differ. `--compare` lists every server
+- `DesiredState` shows each difference as required and found
+- `Whois`, `TestRDAP`, `SpfTestHost` and `ValidateEmail` lead with the verdict: days until expiry, whether the server may send, and each step of the address check
+- Added `check --browse` and `Show-DDSecurityReport -Browse` to look through the checks and their evidence in the terminal
+- Added `Show-DDResult`, which draws the same views from the matching cmdlets
+
 ### Fixes
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)
 - Wildcard DNS results now name the analyzed domain, so they appear in reports

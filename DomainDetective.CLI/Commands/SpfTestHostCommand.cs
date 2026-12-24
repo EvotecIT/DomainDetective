@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 
@@ -47,22 +48,7 @@ internal sealed class SpfTestHostCommand
             return 0;
         }
 
-        var result = new KeyValueList();
-        result.Value("Domain", settings.Domain);
-        result.Value("IP", eval.IpAddress);
-        result.Value("Sender", eval.Sender);
-        result.Value("HELO", eval.Helo);
-        result.Value("Verdict", eval.Verdict);
-        result.Value("Matched type", eval.MatchedType ?? string.Empty);
-        result.Value("Matched token", eval.MatchedToken ?? string.Empty);
-        result.Value("Matched domain", eval.MatchedDomain ?? string.Empty);
-        result.Value("DNS lookups", eval.DnsLookups.ToString());
-        result.Value("Lookup limit exceeded", eval.LookupsExceeded);
-        if (eval.Chain != null && eval.Chain.Count > 0)
-        {
-            result.Value("Chain", string.Join(" -> ", eval.Chain));
-        }
-        CliOutput.WriteSummary("SPF result", result);
+        Terminal.Write(LookupConsoleView.Build(eval));
         return 0;
     }
 }

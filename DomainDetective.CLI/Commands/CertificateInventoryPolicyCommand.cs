@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -167,78 +168,7 @@ internal sealed class CertificateInventoryPolicyCommand {
             return Task.FromResult(0);
         }
 
-        var summary = new KeyValueList();
-        summary.Value("Baseline Profile", policy.BaselineProfile);
-        summary.Value("Snapshots", policy.SnapshotCount.ToString());
-        summary.Value("Endpoints (Total)", policy.EndpointCount.ToString());
-        summary.Value("Violation Endpoints", policy.ViolationEndpointCount.ToString());
-        summary.Value("Compliant Endpoints", policy.CompliantEndpointCount.ToString());
-        summary.Value("Matched Endpoints", policy.MatchedEndpointCount.ToString());
-        summary.Value("Returned Endpoints", policy.Endpoints.Count.ToString());
-        summary.Value("Truncated Endpoints", policy.EndpointsTruncatedByMaxEndpoints.ToString());
-        summary.Value("Total Violations", policy.TotalViolationCount.ToString());
-        summary.Value("Critical Violations", policy.CriticalViolationCount.ToString());
-        summary.Value("High Violations", policy.HighViolationCount.ToString());
-        summary.Value("Medium Violations", policy.MediumViolationCount.ToString());
-        summary.Value("Low Violations", policy.LowViolationCount.ToString());
-        CliOutput.WriteSummary("Certificate policy", summary);
-
-        if (policy.ViolationCodeCounts.Count > 0) {
-            var codes = new Table();
-            codes.Title = "Top Violation Codes";
-            codes.Column("Code");
-            codes.Column("Count");
-            foreach (var code in policy.ViolationCodeCounts
-                         .OrderByDescending(x => x.Value)
-                         .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
-                         .Take(20)) {
-                codes.PlainRow(code.Key, code.Value.ToString());
-            }
-            Terminal.Write(codes);
-        }
-
-        if (policy.Endpoints.Count == 0) {
-            CliOutput.Warning("No endpoint policy rows to display.");
-            return Task.FromResult(0);
-        }
-
-        if (policy.Truncated) {
-            CliOutput.Warning($"Endpoint rows truncated by --max-endpoints: {policy.EndpointsTruncatedByMaxEndpoints}");
-        }
-
-        var rows = new Table();
-        rows.Title = "Certificate Policy Posture";
-        rows.Column("Host");
-        rows.Column("Port");
-        rows.Column("Service");
-        rows.Column("Status");
-        rows.Column("Policy Severity");
-        rows.Column("Violations");
-        rows.Column("Risk");
-        rows.Column("Issuer");
-        rows.Column("Codes");
-
-        foreach (var endpoint in policy.Endpoints) {
-            var status = endpoint.Compliant ? "Compliant" : "NonCompliant";
-            var severity = endpoint.MaxViolationSeverity;
-            var codes = endpoint.Violations.Count == 0
-                ? "-"
-                : string.Join(",", endpoint.Violations.Select(violation => violation.Code));
-            var risk = $"{endpoint.RiskSeverity}/{endpoint.RiskScore}";
-
-            rows.PlainRow(
-                endpoint.Host,
-                endpoint.Port.ToString(),
-                endpoint.Service,
-                status,
-                severity,
-                endpoint.ViolationCount.ToString(),
-                risk,
-                endpoint.Issuer,
-                codes);
-        }
-
-        Terminal.Write(rows);
+        Terminal.Write(CertificateInventoryConsoleView.Build(policy, policy.Endpoints.Count));
         return Task.FromResult(0);
     }
 

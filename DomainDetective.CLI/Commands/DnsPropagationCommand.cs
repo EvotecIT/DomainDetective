@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DnsClientX;
 using DomainDetective;
 using System.Diagnostics.CodeAnalysis;
@@ -90,26 +91,16 @@ internal sealed class DnsPropagationCommand {
             if (settings.Json) {
                 Console.WriteLine(JsonSerializer.Serialize(details, JsonOptions.Default));
             } else {
-                foreach (var d in details) {
-                    var country = d.Country?.ToName() ?? string.Empty;
-                    var location = d.Location?.ToName() ?? string.Empty;
-                    Console.WriteLine($"{d.Records}: {d.IPAddress} ({country}/{location})");
+                var table = new Table().Column("Server").Column("Country").Column("Location").Column("Answer");
+                foreach (DnsComparisonDetail detail in details) {
+                    table.PlainRow(detail.IPAddress, detail.Country?.ToName() ?? "-", detail.Location?.ToName() ?? "-", detail.Records);
                 }
+                Terminal.Write(table);
             }
+        } else if (settings.Json) {
+            Console.WriteLine(JsonSerializer.Serialize(results, JsonOptions.Default));
         } else {
-            if (settings.Json) {
-                Console.WriteLine(JsonSerializer.Serialize(results, JsonOptions.Default));
-            } else {
-                foreach (var r in results) {
-                    var records = r.Records.Select(rec => {
-                        if (settings.Geo && r.Geo != null && r.Geo.TryGetValue(rec, out var info)) {
-                            return $"{rec} ({info.Country}/{info.Region})";
-                        }
-                        return rec;
-                    });
-                    Console.WriteLine($"{r.Server.IPAddress} {r.Success} {string.Join(',', records)}");
-                }
-            }
+            Terminal.Write(DnsPropagationConsoleView.Build(domain, settings.RecordType, results));
         }
         string[] changed = changes?.ToArray() ?? Array.Empty<string>();
         if (changed.Length > 0) {

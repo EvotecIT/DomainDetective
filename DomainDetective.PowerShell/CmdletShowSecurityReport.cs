@@ -45,6 +45,11 @@ namespace DomainDetective.PowerShell {
         [ValidateRange(1, 100)]
         public int FixFirstCount { get; set; } = 5;
 
+        /// <summary>Opens the report to look through the checks and their evidence.</summary>
+        /// <para>Needs a terminal. The report is written as usual when input or output is redirected.</para>
+        [Parameter(Mandatory = false)]
+        public SwitchParameter Browse { get; set; }
+
         private readonly List<object> _items = new();
 
         /// <summary>Collects pipeline input.</summary>
@@ -65,6 +70,10 @@ namespace DomainDetective.PowerShell {
                 WriteWarning($"Not shown, because they are not check results for a domain: {string.Join(", ", report.UnassignedInputs)}.");
             }
             if (report.Domains.Count == 0) {
+                return Task.CompletedTask;
+            }
+            if (Browse && AssessmentConsoleBrowser.IsAvailable) {
+                AssessmentConsoleBrowser.Run(report, cancellationToken: CancelToken);
                 return Task.CompletedTask;
             }
             this.WriteReport(report, new AssessmentConsoleOptions { FixFirstCount = FixFirstCount });

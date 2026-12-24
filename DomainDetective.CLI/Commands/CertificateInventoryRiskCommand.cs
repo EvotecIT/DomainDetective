@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -318,106 +319,7 @@ internal sealed class CertificateInventoryRiskCommand {
             return Task.FromResult(0);
         }
 
-        var summary = new KeyValueList();
-        summary.Value("Snapshots", risk.SnapshotCount.ToString());
-        summary.Value("Endpoints (Total)", risk.EndpointCount.ToString());
-        summary.Value("Matched Endpoints", risk.MatchedEndpointCount.ToString());
-        summary.Value("Returned Endpoints", risk.Endpoints.Count.ToString());
-        summary.Value("Truncated Endpoints", risk.EndpointsTruncatedByMaxEndpoints.ToString());
-        summary.Value("Critical", risk.CriticalCount.ToString());
-        summary.Value("High", risk.HighCount.ToString());
-        summary.Value("Medium", risk.MediumCount.ToString());
-        summary.Value("Low", risk.LowCount.ToString());
-        summary.Value("No Risk", risk.NoRiskCount.ToString());
-        summary.Value("Average Score", risk.AverageScore.ToString("0.00"));
-        summary.Value("Unique Cert Identities", risk.UniqueCertificateIdentityCount.ToString());
-        summary.Value("Reused Cert Identities", risk.ReusedCertificateIdentityCount.ToString());
-        summary.Value("Reused Cert Identities %", risk.ReusedCertificateIdentityPercentage.ToString("0.00"));
-        summary.Value("Endpoints with Reuse", risk.EndpointsWithReusedCertificateCount.ToString());
-        summary.Value("Endpoints with Reuse %", risk.EndpointsWithReusedCertificatePercentage.ToString("0.00"));
-        summary.Value("Cross-Service Reused Certs", risk.CrossServiceReusedCertificateIdentityCount.ToString());
-        summary.Value("Cross-Service Reused Certs %", risk.CrossServiceReusedCertificateIdentityPercentage.ToString("0.00"));
-        summary.Value("Cross-Port Reused Certs", risk.CrossPortReusedCertificateIdentityCount.ToString());
-        summary.Value("Cross-Port Reused Certs %", risk.CrossPortReusedCertificateIdentityPercentage.ToString("0.00"));
-        summary.Value("Endpoints with Cross-Service Reuse", risk.EndpointsWithCrossServiceReuseCount.ToString());
-        summary.Value("Endpoints with Cross-Service Reuse %", risk.EndpointsWithCrossServiceReusePercentage.ToString("0.00"));
-        summary.Value("Endpoints with Cross-Port Reuse", risk.EndpointsWithCrossPortReuseCount.ToString());
-        summary.Value("Endpoints with Cross-Port Reuse %", risk.EndpointsWithCrossPortReusePercentage.ToString("0.00"));
-        summary.Value("Max Reuse Endpoint Count", risk.MaxCertificateReuseEndpointCount.ToString());
-        summary.Value("Max Reuse Service Spread", risk.MaxCertificateReuseDistinctServiceCount.ToString());
-        summary.Value("Max Reuse Port Spread", risk.MaxCertificateReuseDistinctPortCount.ToString());
-        CliOutput.WriteSummary("Certificate risk", summary);
-
-        if (risk.ReasonCounts.Count > 0) {
-            var reasons = new Table();
-            reasons.Title = "Top Risk Reasons";
-            reasons.Column("Reason");
-            reasons.Column("Count");
-            foreach (var reason in risk.ReasonCounts
-                         .OrderByDescending(x => x.Value)
-                         .ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
-                         .Take(20)) {
-                reasons.PlainRow(reason.Key, reason.Value.ToString());
-            }
-            Terminal.Write(reasons);
-        }
-
-        if (risk.Endpoints.Count == 0) {
-            CliOutput.Warning("No endpoint risk rows to display.");
-            return Task.FromResult(0);
-        }
-
-        if (risk.Truncated) {
-            CliOutput.Warning($"Endpoint rows truncated by --max-endpoints: {risk.EndpointsTruncatedByMaxEndpoints}");
-        }
-
-        var rows = new Table();
-        rows.Title = "Certificate Risk Posture";
-        rows.Column("Host");
-        rows.Column("Port");
-        rows.Column("Service");
-        rows.Column("Reuse");
-        rows.Column("Chain");
-        rows.Column("Score");
-        rows.Column("Severity");
-        rows.Column("Valid From");
-        rows.Column("Expiry");
-        rows.Column("Auth");
-        rows.Column("Issuer");
-        rows.Column("Reasons");
-        foreach (var endpoint in risk.Endpoints) {
-            var validFrom = endpoint.NotBeforeUtc?.UtcDateTime.ToString("yyyy-MM-dd") ?? "-";
-            if (endpoint.DaysUntilValid.HasValue && endpoint.DaysUntilValid.Value > 0) {
-                validFrom = $"{validFrom} (in {endpoint.DaysUntilValid.Value}d)";
-            }
-
-            var expiry = endpoint.NotAfterUtc?.UtcDateTime.ToString("yyyy-MM-dd") ?? "-";
-            if (endpoint.DaysToExpire.HasValue) {
-                expiry = $"{expiry} ({endpoint.DaysToExpire.Value}d)";
-            }
-
-            var chain = endpoint.ChainLength > 0
-                ? $"{endpoint.ChainLength}/{endpoint.IntermediateCount}"
-                : "-";
-            var reuse = $"{endpoint.CertificateReuseEndpointCount}ep/{endpoint.CertificateReuseDistinctServiceCount}svc/{endpoint.CertificateReuseDistinctPortCount}prt";
-            var auth = BuildAuthSummary(endpoint);
-            var reasons = endpoint.Reasons.Count > 0 ? string.Join(",", endpoint.Reasons) : "-";
-            rows.PlainRow(
-                endpoint.Host,
-                endpoint.Port.ToString(),
-                endpoint.Service,
-                reuse,
-                chain,
-                endpoint.Score.ToString(),
-                endpoint.Severity,
-                validFrom,
-                expiry,
-                auth,
-                endpoint.Issuer,
-                reasons);
-        }
-        Terminal.Write(rows);
-        CliOutput.Line("Auth flags: S=ServerAuth, C=ClientAuth, E=SecureEmail.");
+        Terminal.Write(CertificateInventoryConsoleView.Build(risk, risk.Endpoints.Count));
 
         return Task.FromResult(0);
     }
@@ -536,27 +438,5 @@ internal sealed class CertificateInventoryRiskCommand {
         CertificateInventoryCommandHelpers.WriteUtf8Text(fullPath, sb.ToString());
     }
 
-    private static string BuildAuthSummary(CertificateInventoryEndpointRisk endpoint) {
-        var flags = string.Empty;
-        if (endpoint.AllowsServerAuthentication) {
-            flags += "S";
-        }
-        if (endpoint.AllowsClientAuthentication) {
-            flags += "C";
-        }
-        if (endpoint.AllowsSecureEmail) {
-            flags += "E";
-        }
-
-        if (flags.Length == 0) {
-            flags = "-";
-        }
-
-        if (string.IsNullOrWhiteSpace(endpoint.AuthenticationProfile)) {
-            return flags;
-        }
-
-        return $"{flags} ({endpoint.AuthenticationProfile})";
-    }
 }
 

@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -134,7 +135,10 @@ internal sealed class DesiredStateCommand {
                 successfulDomains++;
 
                 if (!exportRequested && !settings.Json) {
-                    CliHelpers.ShowPropertiesTable($"Desired State for {domain}", view, settings.Unicode);
+                    if (settings.Unicode && view.Subject != null) {
+                        view.Subject = CliHelpers.ToUnicode(view.Subject);
+                    }
+                    Terminal.Write(DesiredStateConsoleView.Build(view));
                 }
             } catch (OperationCanceledException) {
                 throw;

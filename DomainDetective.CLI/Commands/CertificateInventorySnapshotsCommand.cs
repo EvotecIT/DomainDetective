@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Collections.Generic;
@@ -95,11 +96,11 @@ internal sealed class CertificateInventorySnapshotsCommand {
             .Where(snapshot => !untilUtc.HasValue || snapshot.CapturedAtUtc <= untilUtc.Value)
             .ToList();
 
-        var rows = filteredByUntil
+        var shown = filteredByUntil
             .OrderByDescending(snapshot => snapshot.CapturedAtUtc)
             .Take(settings.MaxSnapshots)
-            .Select(BuildRow)
             .ToList();
+        var rows = shown.Select(BuildRow).ToList();
 
         var result = new SnapshotCatalogResult {
             SinceUtc = sinceUtc,
@@ -140,50 +141,7 @@ internal sealed class CertificateInventorySnapshotsCommand {
             return Task.FromResult(0);
         }
 
-        var summary = new KeyValueList();
-        summary.Value("Loaded Snapshots", result.LoadedSnapshotCount.ToString());
-        summary.Value("Returned Snapshots", result.ReturnedSnapshotCount.ToString());
-        if (result.ExcludedByUntilCount > 0) {
-            summary.Value("Excluded by UntilUtc", result.ExcludedByUntilCount.ToString());
-        }
-        summary.Value("SinceUtc", sinceUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        summary.Value("UntilUtc", untilUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-");
-        CliOutput.WriteSummary("Certificate snapshots", summary);
-
-        var rowsTable = new Table();
-        rowsTable.Title = "Certificate Inventory Snapshots";
-        rowsTable.Column("Captured (UTC)");
-        rowsTable.Column("Port");
-        rowsTable.Column("Entries");
-        rowsTable.Column("Unique Endpoints");
-        rowsTable.Column("Valid");
-        rowsTable.Column("Expired");
-        rowsTable.Column("No ServerAuth");
-        rowsTable.Column("ClientAuth");
-        rowsTable.Column("Incomplete Chains");
-        rowsTable.Column("CT Template Errors");
-        rowsTable.Column("CT Diag");
-        rowsTable.Column("CT Failed");
-        rowsTable.Column("CT CircuitOpen");
-
-        foreach (var row in rows) {
-            rowsTable.PlainRow(
-                row.CapturedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                row.Port.ToString(),
-                row.EntryCount.ToString(),
-                row.UniqueEndpointCount.ToString(),
-                row.ValidEntryCount.ToString(),
-                row.ExpiredEntryCount.ToString(),
-                row.MissingServerAuthEntryCount.ToString(),
-                row.ClientAuthEntryCount.ToString(),
-                row.IncompleteChainEntryCount.ToString(),
-                row.CtTemplateErrorEntryCount.ToString(),
-                row.NativeCtDiagnosticCount.ToString(),
-                row.NativeCtFailedCount.ToString(),
-                row.NativeCtCircuitOpenCount.ToString());
-        }
-
-        Terminal.Write(rowsTable);
+        Terminal.Write(CertificateInventoryConsoleView.Build(shown));
         return Task.FromResult(0);
     }
 

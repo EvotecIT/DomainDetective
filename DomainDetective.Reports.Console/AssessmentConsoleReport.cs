@@ -170,7 +170,7 @@ public static class AssessmentConsoleReport {
 
     private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "-";
 
-    private static StatusKind Status(CheckOutcome outcome) => outcome switch {
+    internal static StatusKind Status(CheckOutcome outcome) => outcome switch {
         CheckOutcome.Pass => StatusKind.Pass,
         CheckOutcome.Info => StatusKind.Info,
         CheckOutcome.Warning => StatusKind.Warn,

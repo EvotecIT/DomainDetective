@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DnsClientX;
 using DomainDetective.Helpers;
 using System;
@@ -211,7 +212,7 @@ internal sealed class ValidateEmailCommand {
             var json = JsonSerializer.Serialize(result, JsonOptions.Default);
             Console.WriteLine(json);
         } else {
-            CliHelpers.ShowPropertiesTable($"Email validation for {settings.Email}", result, false);
+            Terminal.Write(LookupConsoleView.Build(result));
         }
         return 0;
     }
