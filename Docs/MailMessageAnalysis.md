@@ -79,6 +79,8 @@ DomainDetective.CLI AnalyzeMessageHeader --file message.eml --verify-signatures 
 DomainDetective.CLI AnalyzeMessageHeader --file message.eml --verify-signatures --allow-dns --json
 ```
 
+Without `--json` or `--report`, the terminal shows the verdict, what it rests on, advice and the evidence. `--report` saves the same evidence as plain text.
+
 The public-key JSON file contains a dictionary such as `{"s1._domainkey.example.com":"v=DKIM1; k=rsa; p=..."}`. Supply exactly one of `--file` and `--header`. Signature verification requires an original `--file`; key and DNS options require `--verify-signatures`.
 
 ## Browser and reports

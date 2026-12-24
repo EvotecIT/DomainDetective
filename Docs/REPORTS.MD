@@ -17,9 +17,12 @@ To read an assessment in the terminal instead of a file, use `Show-DDSecurityRep
 ```powershell
 Test-DDDomainOverallHealth -DomainName example.test | Show-DDSecurityReport
 Get-DDCertificateInventoryRisk | Show-DDResult
+Test-DDRpki -DomainName example.test | Show-DDResult
 ```
 
-In C#, `AssessmentConsoleReport.Build` in `DomainDetective.Reports.Console` returns the same view for `Terminal.Write`.
+`Show-DDResult` draws one result, such as a single check, registration data or a message header. In the CLI, `check --details` prints the evidence of every check below the report.
+
+In C#, `AssessmentConsoleReport.Build` in `DomainDetective.Reports.Console` returns the same view for `Terminal.Write`, and `ResultConsoleView.Build` the view of a single result.
 
 The CLI accepts repeated or comma-separated format values:
 

@@ -28,7 +28,7 @@ internal sealed class CheckDomainSettings {
     /// <summary>Show condensed summary instead of full results.</summary>
     public bool Summary { get; set; }
 
-    /// <summary>Show everything each check collected instead of the report.</summary>
+    /// <summary>Show the evidence of every check below the report.</summary>
     public bool Details { get; set; }
 
     /// <summary>Open the report to look through the checks and their evidence.</summary>

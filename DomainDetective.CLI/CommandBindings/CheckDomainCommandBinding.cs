@@ -16,7 +16,7 @@ internal static partial class CommandBindings {
         binding.Option(new[] { "--check-takeover" }, "Check for takeover vulnerable CNAMEs.", null, s => s.CheckTakeover, (s, v) => s.CheckTakeover = v);
         binding.Option(new[] { "--autodiscover-endpoints" }, "Output Autodiscover HTTP endpoints.", null, s => s.AutodiscoverEndpoints, (s, v) => s.AutodiscoverEndpoints = v);
         binding.Option(new[] { "--summary" }, "Show one line per check instead of the report.", null, s => s.Summary, (s, v) => s.Summary = v);
-        binding.Option(new[] { "--details" }, "Show everything each check collected instead of the report.", null, s => s.Details, (s, v) => s.Details = v);
+        binding.Option(new[] { "--details" }, "Show the evidence of every check below the report.", null, s => s.Details, (s, v) => s.Details = v);
         binding.Option(new[] { "--browse" }, "Open the report to look through the checks and their evidence. Prints the report when there is no terminal.", null, s => s.Browse, (s, v) => s.Browse = v);
         binding.Option(new[] { "--json" }, "Output JSON to the console.", null, s => s.Json, (s, v) => s.Json = v);
         binding.Option(new[] { "--unicode" }, "Show output using Unicode characters.", null, s => s.Unicode, (s, v) => s.Unicode = v);
