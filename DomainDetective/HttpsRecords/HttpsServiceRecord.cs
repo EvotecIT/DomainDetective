@@ -29,6 +29,9 @@ public sealed class HttpsServiceRecord {
     /// <summary>Port, when the record names one.</summary>
     public int? Port { get; internal set; }
 
+    /// <summary>Whether the endpoint also answers over TCP; false when the record offers only HTTP/3.</summary>
+    public bool UsesTcp { get; internal set; } = true;
+
     /// <summary>IPv4 and IPv6 addresses the record suggests.</summary>
     public IReadOnlyList<string> AddressHints { get; internal set; } = Array.Empty<string>();
 

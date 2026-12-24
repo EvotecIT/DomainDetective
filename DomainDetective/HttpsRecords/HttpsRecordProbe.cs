@@ -23,6 +23,13 @@ internal enum HttpsRecordProbeResult {
 }
 
 internal static class HttpsRecordProbe {
+    /// <summary>Whether this runtime can ask a server for HTTP/2; .NET Framework cannot.</summary>
+#if NET8_0_OR_GREATER
+    internal static readonly bool CanTestHttp2 = true;
+#else
+    internal static readonly bool CanTestHttp2 = false;
+#endif
+
     /// <summary>Whether the server presents a valid certificate for a name.</summary>
     internal static async Task<HttpsRecordProbeResult> CertificateAsync(IPAddress address, int port, string name, TimeSpan timeout, CancellationToken token) {
         try {

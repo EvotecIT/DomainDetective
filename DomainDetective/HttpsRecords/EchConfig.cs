@@ -21,7 +21,7 @@ public sealed class EchConfig {
     /// <summary>Name that clients send in clear text instead of the real host name.</summary>
     public string? PublicName { get; private set; }
 
-    /// <summary>Whether clients can use this configuration: a current version, a known key mechanism and no unknown mandatory extension.</summary>
+    /// <summary>Whether clients can use this configuration: a current version, a known key mechanism and cipher suite, and no unknown mandatory extension.</summary>
     public bool Usable { get; private set; }
 
     /// <summary>Reads the value of an <c>ech</c> parameter.</summary>
@@ -72,9 +72,16 @@ public sealed class EchConfig {
         if (contents.Block(2).AtEnd) {
             throw new FormatException("the public key is empty");
         }
+        bool knownSuite = false;
         Reader suites = contents.Block(2);
         if (suites.AtEnd || suites.Remaining % 4 != 0) {
             throw new FormatException("the cipher suites are not valid");
+        }
+        while (!suites.AtEnd) {
+            // HKDF with SHA-256, 384 or 512, and AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305 (RFC 9180).
+            bool hash = suites.Number(2) is >= 1 and <= 3;
+            bool cipher = suites.Number(2) is >= 1 and <= 3;
+            knownSuite |= hash && cipher;
         }
         contents.Number(1);
         PublicName = contents.Block(1).Text();
@@ -91,7 +98,7 @@ public sealed class EchConfig {
         if (!contents.AtEnd) {
             throw new FormatException("there is data after a configuration");
         }
-        Usable = known && !mandatoryExtension;
+        Usable = known && knownSuite && !mandatoryExtension;
     }
 
     private sealed class Reader {

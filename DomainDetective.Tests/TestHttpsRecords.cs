@@ -41,6 +41,8 @@ public class TestHttpsRecords {
     [InlineData("0 gone.example.net.", "HTTPSRECORDS.Target.Unresolved", AssessmentSeverity.Error)]
     [InlineData("1 . ech=AAAA", "HTTPSRECORDS.Ech.Malformed", AssessmentSeverity.Error)]
     [InlineData("1 . ech=AAj+CAAEAAAAAA==", "HTTPSRECORDS.Ech.Unusable", AssessmentSeverity.Warning)]
+    [InlineData("1 . ech=AEX+DQBBpQAgACB/RU5hAC5mXe3uOZtNY58Bc8UU1cd4QBxQzqirMlWZeQAEAGMAYwASY2xvdWRmbGFyZS1lY2guY29tAAA=", "HTTPSRECORDS.Ech.Unusable", AssessmentSeverity.Warning)]
+    [InlineData("0 example.com.", "HTTPSRECORDS.Alias.Conflict", AssessmentSeverity.Error)]
     [InlineData("1 . alpn=h3 port=8443", "HTTPSRECORDS.Endpoint.Refused", AssessmentSeverity.Error)]
     public async Task AWrongRecordIsReported(string value, string code, AssessmentSeverity severity) {
         DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { value }, ["example.com A"] = new[] { "104.16.1.1" } });
@@ -56,6 +58,41 @@ public class TestHttpsRecords {
         health.HttpsRecordsAnalysis.CertificateOverride = static (_, _, name) => Task.FromResult(name == "cloudflare-ech.com" ? HttpsRecordProbeResult.Denied : HttpsRecordProbeResult.Confirmed);
         await health.VerifyHttpsRecordsAsync("example.com");
         Assert.Equal(new[] { "HTTPSRECORDS.Http2.NotNegotiated", "HTTPSRECORDS.Ech.PublicNameUntrusted" }, health.HttpsRecordsAnalysis.Assessments.Select(static item => item.Code));
+    }
+
+    [Fact]
+    public async Task AliasesAreFollowedToTheServiceRecord() {
+        DomainHealthCheck health = Create(new() {
+            ["example.com HTTPS"] = new[] { "0 a.example.net." }, ["a.example.net HTTPS"] = new[] { "0 b.example.net." },
+            ["b.example.net HTTPS"] = new[] { "1 . alpn=h2 port=8443" }, ["b.example.net A"] = new[] { "104.16.1.1" }
+        });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal(new[] { "a.example.net", "b.example.net", "b.example.net" }, health.HttpsRecordsAnalysis.Records.Select(static record => record.Target));
+        Assert.Equal("HTTPSRECORDS.Endpoint.Refused", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Fact]
+    public async Task AnEndpointThatOnlyOffersHttp3IsNotContacted() {
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h3 no-default-alpn port=8443" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Null(Assert.Single(health.HttpsRecordsAnalysis.Records).CheckedAddress);
+        Assert.Equal("HTTPSRECORDS.Published", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Fact]
+    public async Task AServerThatCannotBeCheckedIsNotReportedAsCorrect() {
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h2" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        health.HttpsRecordsAnalysis.Http2Override = static (_, _, _) => Task.FromResult(HttpsRecordProbeResult.Unknown);
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal("HTTPSRECORDS.ProbeFailed", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Fact]
+    public async Task ThePreferredRecordIsCheckedWhereverItIsInTheAnswer() {
+        string[] values = Enumerable.Repeat("2 . alpn=h2", 8).Append("1 gone.example.net. alpn=h2").ToArray();
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = values, ["example.com A"] = new[] { "104.16.1.1" } });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal(new[] { "HTTPSRECORDS.Target.Unresolved", "HTTPSRECORDS.ProbeFailed" }, health.HttpsRecordsAnalysis.Assessments.Select(static item => item.Code));
     }
 
     [Fact]

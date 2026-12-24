@@ -18,7 +18,9 @@ namespace DomainDetective;
 /// </summary>
 public class HttpsRecordsAnalysis : IHasAssessments {
     private const int MaxRecordsPerName = 8;
+    private const int MaxAliases = 8;
     private const int LastKnownParameter = 9;
+    private const string NoTarget = ".";
 
     /// <summary>Domain that was checked.</summary>
     public string? Subject { get; private set; }
@@ -60,9 +62,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
                 Add(AssessmentSeverity.Warning, HttpsRecordCodes.QueryFailed, "The HTTPS records could not be looked up", name);
                 continue;
             }
-            List<HttpsServiceRecord> found = answers.Take(MaxRecordsPerName).Select(answer => Read(name, answer)).OrderBy(static record => record.Priority).ToList();
-            records.AddRange(found);
-            await CheckAsync(name, found, dns, cancellationToken).ConfigureAwait(false);
+            records.AddRange(await CheckAsync(name, answers, dns, cancellationToken).ConfigureAwait(false));
         }
         Records = records;
         if (records.Count == 0 && LookupComplete) {
@@ -78,8 +78,8 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         Assessments = new List<Assessment>();
     }
 
-    private HttpsServiceRecord Read(string name, DnsAnswer answer) {
-        var record = new HttpsServiceRecord { Name = name, Value = answer.Data, Target = name };
+    private HttpsServiceRecord Read(string name, string queried, DnsAnswer answer) {
+        var record = new HttpsServiceRecord { Name = name, Value = answer.Data, Target = queried };
         if (DnsRecordFactory.Create(answer, false) is not SvcbRecord data) {
             Add(AssessmentSeverity.Error, HttpsRecordCodes.Malformed, "An HTTPS record is malformed, so browsers ignore it", name);
             return record;
@@ -88,13 +88,14 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         record.Priority = data.Priority;
         record.IsAlias = data.IsAliasMode;
         // "." is the owner of the record, which is another name when a CNAME led to it.
-        string owner = string.IsNullOrWhiteSpace(answer.Name) ? name : answer.Name.TrimEnd('.');
-        record.Target = data.Target.Trim('.').Length == 0 ? owner : data.Target.TrimEnd('.');
+        string owner = string.IsNullOrWhiteSpace(answer.Name) ? queried : answer.Name.TrimEnd('.');
+        record.Target = data.Target.Trim('.').Length > 0 ? data.Target.TrimEnd('.') : data.IsAliasMode ? NoTarget : owner;
         if (data.IsAliasMode) {
             return record;
         }
         record.Alpn = data.Alpn.ToArray();
         record.Port = data.Port;
+        record.UsesTcp = !data.Parameters.ContainsKey(2) || record.Alpn.Any(static protocol => protocol != "h3");
         record.AddressHints = data.Ipv4Hints.Concat(data.Ipv6Hints).Select(static address => address.ToString()).ToArray();
         if (data.MandatoryKeys.Any(static key => key > LastKnownParameter)) {
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.Malformed, "An HTTPS record requires a parameter that browsers do not know, so they ignore the record", name);
@@ -112,27 +113,64 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         return record;
     }
 
-    private async Task CheckAsync(string name, List<HttpsServiceRecord> records, DnsConfiguration dns, CancellationToken token) {
-        List<HttpsServiceRecord> valid = records.Where(static record => record.Valid).ToList();
-        int aliases = valid.Count(static record => record.IsAlias);
-        if (aliases > 1 || aliases == 1 && valid.Count > 1) {
-            Add(AssessmentSeverity.Warning, HttpsRecordCodes.AliasConflict, aliases > 1
-                ? "Several alias records are published, and browsers pick one at random"
-                : "An alias record is published next to other HTTPS records, which browsers then ignore", name);
-        }
+    private async Task<List<HttpsServiceRecord>> CheckAsync(string name, DnsAnswer[] answers, DnsConfiguration dns, CancellationToken token) {
         int before = Assessments.Count;
-        foreach (HttpsServiceRecord record in valid) {
-            if (record.IsAlias && string.Equals(record.Target, name, StringComparison.OrdinalIgnoreCase)) {
-                Add(AssessmentSeverity.Warning, HttpsRecordCodes.TargetUnresolved, "An alias record without a target says that the site does not exist", name);
-                continue;
-            }
+        List<HttpsServiceRecord> records = await FollowAsync(name, answers, dns, token).ConfigureAwait(false);
+        List<HttpsServiceRecord> services = records.Where(static record => record.Valid && !record.IsAlias).ToList();
+        foreach (HttpsServiceRecord record in services.Take(MaxRecordsPerName)) {
             await CheckAsync(record, dns, token).ConfigureAwait(false);
         }
-        if (valid.Count > 0 && Assessments.Count == before) {
+        if (services.Count > MaxRecordsPerName) {
+            Add(AssessmentSeverity.Warning, HttpsRecordCodes.ProbeFailed, $"Only the {MaxRecordsPerName} preferred of {services.Count} HTTPS records were checked", name);
+        }
+        if (records.Any(static record => record.Valid) && Assessments.Count == before) {
             Add(AssessmentSeverity.Info, HttpsRecordCodes.Published, "No problems were found in the HTTPS records", name);
         }
-        if (valid.Any(static record => record.EchConfigs.Any(static config => config.Usable) && record.EchPublicNameTrusted != false)) {
+        if (services.Any(static record => record.EchConfigs.Any(static config => config.Usable) && record.EchPublicNameTrusted != false)) {
             Add(AssessmentSeverity.Info, HttpsRecordCodes.EchPublished, "ECH is published, so browsers can hide the host name from the network", name);
+        }
+        return records;
+    }
+
+    /// <summary>Reads the records of a name and, while they are aliases, those of the names they lead to.</summary>
+    private async Task<List<HttpsServiceRecord>> FollowAsync(string name, DnsAnswer[] answers, DnsConfiguration dns, CancellationToken token) {
+        var records = new List<HttpsServiceRecord>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { name };
+        string queried = name;
+        while (true) {
+            // The order of the answers means nothing; browsers go by the priority.
+            List<HttpsServiceRecord> found = answers.Select(answer => Read(name, queried, answer)).OrderBy(static record => record.Priority).ToList();
+            records.AddRange(found);
+            List<HttpsServiceRecord> aliases = found.Where(static record => record.IsAlias).ToList();
+            if (aliases.Count == 0) {
+                return records;
+            }
+            if (aliases.Count > 1 || found.Any(static record => record.Valid && !record.IsAlias)) {
+                Add(AssessmentSeverity.Warning, HttpsRecordCodes.AliasConflict, aliases.Count > 1
+                    ? "Several alias records are published, and browsers pick one at random"
+                    : "An alias record is published next to other HTTPS records, which browsers then ignore", name);
+            }
+            HttpsServiceRecord alias = aliases[0];
+            if (alias.Target == NoTarget) {
+                Add(AssessmentSeverity.Warning, HttpsRecordCodes.TargetUnresolved, "An alias record without a target says that the site does not exist", name);
+                return records;
+            }
+            if (!visited.Add(alias.Target) || visited.Count > MaxAliases) {
+                Add(AssessmentSeverity.Error, HttpsRecordCodes.AliasConflict, "The alias records form a loop or a chain that is too long to follow", name);
+                return records;
+            }
+            DnsAnswer[]? next = await LookupAsync(dns, alias.Target, DnsRecordType.HTTPS, token).ConfigureAwait(false);
+            if (next == null) {
+                LookupComplete = false;
+                Add(AssessmentSeverity.Warning, HttpsRecordCodes.QueryFailed, $"The HTTPS records of {alias.Target} could not be looked up", name);
+                return records;
+            }
+            if (next.Length == 0) {
+                await CheckAsync(alias, dns, token).ConfigureAwait(false);
+                return records;
+            }
+            queried = alias.Target;
+            answers = next;
         }
     }
 
@@ -143,7 +181,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.QueryFailed, $"The addresses of {record.Target} could not be looked up", record.Name);
         }
         List<IPAddress> addresses = Addresses(ipv4).Concat(Addresses(ipv6)).ToList();
-        if (addresses.Count == 0 && ipv4 != null && ipv6 != null && !await IsAliasChainAsync(record, dns, token).ConfigureAwait(false)) {
+        if (addresses.Count == 0 && ipv4 != null && ipv6 != null) {
             Add(AssessmentSeverity.Error, HttpsRecordCodes.TargetUnresolved, $"An HTTPS record points to {record.Target}, which has no address", record.Name);
             return;
         }
@@ -157,7 +195,8 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         // Browsers may connect to a hint before the address lookup returns, so hints come first. IPv4 works from most networks.
         IPAddress? address = hints.Concat(addresses).Where(PublicNetworkTargetValidator.IsPublicAddress)
             .OrderBy(static candidate => candidate.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault();
-        if (address != null) {
+        // HTTP/3 runs over UDP, which is not tested.
+        if (address != null && record.UsesTcp) {
             await ConnectAsync(record, address, token).ConfigureAwait(false);
         }
     }
@@ -182,7 +221,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         string endpoint = address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{address}]:{port}" : $"{address}:{port}";
         string[] publicNames = record.EchConfigs.Where(static config => config.Usable).Select(static config => config.PublicName!)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
-        bool offersHttp2 = record.Alpn.Contains("h2", StringComparer.Ordinal);
+        bool offersHttp2 = record.Alpn.Contains("h2", StringComparer.Ordinal) && (Http2Override != null || HttpsRecordProbe.CanTestHttp2);
         // The certificate for the site itself belongs to the certificate check. It is read here only to see whether the port answers.
         bool portOnly = !offersHttp2 && publicNames.Length == 0 && record.Port != null;
         if (!offersHttp2 && publicNames.Length == 0 && !portOnly) {
@@ -214,22 +253,13 @@ public class HttpsRecordsAnalysis : IHasAssessments {
                     $"The server has no valid certificate for the ECH public name {string.Join(", ", untrusted)}, so browsers with an old key cannot recover", record.Name);
             }
         }
-        if (results.Contains(HttpsRecordProbeResult.Unknown)) {
+        if (http2?.Result == HttpsRecordProbeResult.Unknown || results.Contains(HttpsRecordProbeResult.Unknown)) {
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.ProbeFailed, $"The server at {endpoint} could not be checked", record.Name);
         }
     }
 
     private static bool? Known(HttpsRecordProbeResult result) =>
         result == HttpsRecordProbeResult.Confirmed ? true : result == HttpsRecordProbeResult.Denied ? false : null;
-
-    /// <summary>An alias target may have HTTPS records of its own that lead further.</summary>
-    private static async Task<bool> IsAliasChainAsync(HttpsServiceRecord record, DnsConfiguration dns, CancellationToken token) {
-        if (!record.IsAlias) {
-            return false;
-        }
-        DnsAnswer[]? next = await LookupAsync(dns, record.Target, DnsRecordType.HTTPS, token).ConfigureAwait(false);
-        return next == null || next.Length > 0;
-    }
 
     private static IEnumerable<IPAddress> Addresses(DnsAnswer[]? answers) =>
         (answers ?? Array.Empty<DnsAnswer>()).Select(static answer => IPAddress.TryParse(answer.Data, out IPAddress? address) ? address : null).OfType<IPAddress>();
