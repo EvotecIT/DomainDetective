@@ -75,7 +75,7 @@ public class TestIpSubnetCalculator {
             .Select(IpSubnetCalculator.Describe).ToArray();
 
         Assert.All(parts, part => Assert.Equal(("IPv6", 96, BigInteger.Pow(2, 32)), (part.AddressFamily, part.PrefixLength, part.AddressCount)));
-        Assert.Equal(new[] { "::fffe:0:0", "::ffff:0.0.0.0" }, parts.Select(part => part.NetworkAddress));
+        Assert.Equal(new[] { "::fffe:0:0", "::ffff:0:0" }.Select(System.Net.IPAddress.Parse), parts.Select(part => System.Net.IPAddress.Parse(part.NetworkAddress)));
     }
 
     [Fact]
