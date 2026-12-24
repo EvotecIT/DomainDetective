@@ -17,7 +17,7 @@ public static partial class Program
 
         await foreach (var result in search.SearchAsync(new[] { "example" }))
         {
-            var state = result.Available ? "available" : "taken";
+            var state = !result.IsConclusive ? "unknown" : result.Available ? "available" : "taken";
             Console.WriteLine($"{result.Domain} - {state}");
         }
     }

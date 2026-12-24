@@ -41,11 +41,14 @@ public static partial class Converters {
         NsInfo ns,
         IEnumerable<Assessment> assessmentsSource,
         bool browserLimited = false) {
-        var assessments = OverviewAssessmentFilter.ForOverview(assessmentsSource, browserLimited).ToArray();
+        // Read the failures first: the filter hides timeouts, which would turn a failed lookup back into a missing record.
+        var allAssessments = assessmentsSource?.ToArray() ?? Array.Empty<Assessment>();
+        var failures = new OverviewQueryFailures(allAssessments);
+        var assessments = OverviewAssessmentFilter.ForOverview(allAssessments, browserLimited).ToArray();
         var warnings = assessments.Count(static assessment => assessment.Severity == AssessmentSeverity.Warning);
         var errors = assessments.Count(static assessment => assessment.Severity == AssessmentSeverity.Error);
 
-        var checks = new[] {
+        var checks = failures.Apply(new[] {
             BuildSpfStatus(spf),
             BuildDkimStatus(dkim),
             BuildDmarcStatus(dmarc),
@@ -57,7 +60,7 @@ public static partial class Converters {
             BuildDaneStatus(dane),
             BuildDnssecStatus(dnssec),
             BuildNsStatus(ns)
-        };
+        });
 
         var highlights = new List<string>();
         if (tenant.Highlights != null) {
@@ -84,11 +87,11 @@ public static partial class Converters {
             Spf = spf,
             Dkim = dkim,
             Dmarc = dmarc,
-            Mx = mx,
-            Mtasts = mtasts,
-            TlsRpt = tlsRpt,
-            Bimi = bimi,
-            Caa = caa,
+            Mx = failures.Evidence(HealthCheckType.MX, mx),
+            Mtasts = failures.Evidence(HealthCheckType.MTASTS, mtasts),
+            TlsRpt = failures.Evidence(HealthCheckType.TLSRPT, tlsRpt),
+            Bimi = failures.Evidence(HealthCheckType.BIMI, bimi),
+            Caa = failures.Evidence(HealthCheckType.CAA, caa),
             Dane = dane,
             Dnssec = dnssec,
             Ns = ns,

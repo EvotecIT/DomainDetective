@@ -23,7 +23,7 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifySPF(subject, token),
             static healthCheck => Converters.Convert(healthCheck.SpfAnalysis),
             cancellationToken);
-        var dkimTask = RunAnalysisAsync(
+        var dkimTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyDKIM(subject, Array.Empty<string>(), token),
             static healthCheck => (IReadOnlyList<DkimRecordInfo>)Converters.Convert(healthCheck.DKIMAnalysis).ToArray(),
@@ -33,27 +33,27 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifyDMARC(subject, token),
             static healthCheck => Converters.Convert(healthCheck.DmarcAnalysis),
             cancellationToken);
-        var mxTask = RunAnalysisAsync(
+        var mxTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
             cancellationToken);
-        var mtastsTask = RunAnalysisAsync(
+        var mtastsTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyMTASTSBootstrap(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MTASTSAnalysis),
             cancellationToken);
-        var tlsRptTask = RunAnalysisAsync(
+        var tlsRptTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyTLSRPT(subject, token),
             static healthCheck => Converters.Convert(healthCheck.TLSRPTAnalysis),
             cancellationToken);
-        var bimiTask = RunAnalysisAsync(
+        var bimiTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyBIMI(subject, skipIndicatorDownload: true, cancellationToken: token),
             static healthCheck => Converters.Convert(healthCheck.BimiAnalysis),
             cancellationToken);
-        var caaTask = RunAnalysisAsync(
+        var caaTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyCAA(subject, token),
             static healthCheck => Converters.Convert(healthCheck.CAAAnalysis),
@@ -142,7 +142,7 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifySPF(subject, token),
             static healthCheck => Converters.Convert(healthCheck.SpfAnalysis),
             cancellationToken);
-        var dkimTask = RunAnalysisAsync(
+        var dkimTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyDKIM(subject, Array.Empty<string>(), token),
             static healthCheck => (IReadOnlyList<DkimRecordInfo>)Converters.Convert(healthCheck.DKIMAnalysis).ToArray(),
@@ -152,27 +152,27 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifyDMARC(subject, token),
             static healthCheck => Converters.Convert(healthCheck.DmarcAnalysis),
             cancellationToken);
-        var mxTask = RunAnalysisAsync(
+        var mxTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
             cancellationToken);
-        var mtastsTask = RunAnalysisAsync(
+        var mtastsTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyMTASTSBootstrap(subject, token),
             static healthCheck => Converters.Convert(healthCheck.MTASTSAnalysis),
             cancellationToken);
-        var tlsRptTask = RunAnalysisAsync(
+        var tlsRptTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyTLSRPT(subject, token),
             static healthCheck => Converters.Convert(healthCheck.TLSRPTAnalysis),
             cancellationToken);
-        var bimiTask = RunAnalysisAsync(
+        var bimiTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyBIMI(subject, skipIndicatorDownload: true, cancellationToken: token),
             static healthCheck => Converters.Convert(healthCheck.BimiAnalysis),
             cancellationToken);
-        var caaTask = RunAnalysisAsync(
+        var caaTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyCAA(subject, token),
             static healthCheck => Converters.Convert(healthCheck.CAAAnalysis),
@@ -192,12 +192,12 @@ public sealed class BrowserOverviewService {
             static (healthCheck, subject, token) => healthCheck.VerifyNS(subject, token),
             static healthCheck => Converters.Convert(healthCheck.NSAnalysis),
             cancellationToken);
-        var soaTask = RunAnalysisAsync(
+        var soaTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifySOA(subject, token),
             static healthCheck => Converters.Convert(healthCheck.SOAAnalysis),
             cancellationToken);
-        var dnsblTask = RunAnalysisAsync(
+        var dnsblTask = RunRecordAnalysisAsync(
             domainName,
             static (healthCheck, subject, token) => healthCheck.VerifyDNSBLWithMode(subject, DomainIpScanMode.MxAOnly, cancellationToken: token),
             static healthCheck => Converters.Convert(healthCheck.DNSBLAnalysis),
@@ -525,6 +525,22 @@ public sealed class BrowserOverviewService {
             DominantCategoryCount = dominantCategory?.Count ?? 0,
             Categories = categories
         };
+    }
+
+    // Runs one record check of an overview without discarding the other sections when its DNS lookup fails.
+    private async Task<(T Result, Assessment[] Assessments)> RunRecordAnalysisAsync<T>(
+        string domainName,
+        Func<DomainHealthCheck, string, CancellationToken, Task> verifyAsync,
+        Func<DomainHealthCheck, T> convert,
+        CancellationToken cancellationToken,
+        Action<DomainHealthCheck>? configure = null) {
+        return await RunAnalysisAsync(domainName, async (healthCheck, subject, token) => {
+            try {
+                await verifyAsync(healthCheck, subject, token).ConfigureAwait(false);
+            } catch (DnsQueryFailureException) when (!token.IsCancellationRequested) {
+                // The health check retained the failure; the overview reports it as "Query failed".
+            }
+        }, convert, cancellationToken, configure).ConfigureAwait(false);
     }
 
     private async Task<(T Result, Assessment[] Assessments)> RunAnalysisAsync<T>(

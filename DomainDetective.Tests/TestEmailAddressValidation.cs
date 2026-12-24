@@ -53,6 +53,31 @@ public sealed class TestEmailAddressValidation {
         Assert.False(analysis.Smtp.Checked);
     }
 
+    [Theory]
+    [InlineData(DnsRecordType.MX, DnsRecordType.SOA, EmailReachabilityStatus.Unknown, false)]
+    [InlineData(DnsRecordType.A, DnsRecordType.SOA, EmailReachabilityStatus.Unknown, false)]
+    [InlineData(DnsRecordType.A, DnsRecordType.AAAA, EmailReachabilityStatus.Unknown, true)]
+    [InlineData(DnsRecordType.AAAA, DnsRecordType.A, EmailReachabilityStatus.Unknown, true)]
+    [InlineData(DnsRecordType.SOA, DnsRecordType.SOA, EmailReachabilityStatus.Invalid, false)]
+    public async Task FailedMxFallbackLookupIsNotAnInvalidAddress(DnsRecordType failing, DnsRecordType answered,
+        EmailReachabilityStatus expected, bool acceptsMail) {
+        var options = CreateOptions();
+        options.CheckMx = true;
+        var analysis = new EmailAddressValidationAnalysis {
+            DnsConfiguration = new DnsConfiguration {
+                QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse {
+                    Status = type == failing ? DnsResponseCode.ServerFailure : DnsResponseCode.NoError,
+                    Answers = type == answered
+                        ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = type == DnsRecordType.A ? "192.0.2.1" : "2001:db8::1" } }
+                        : System.Array.Empty<DnsAnswer>()
+                })
+            }
+        };
+        await analysis.AnalyzeAsync("user@example.com", options, new InternalLogger(false));
+        Assert.Equal(expected, analysis.IsReachable);
+        Assert.Equal(acceptsMail, analysis.Mx.AcceptsMail);
+    }
+
     private static EmailAddressValidationOptions CreateOptions() => new EmailAddressValidationOptions {
         CheckMx = false,
         CheckSmtp = false,

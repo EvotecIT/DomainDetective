@@ -163,7 +163,7 @@ namespace DomainDetective.Tests {
             });
 
             try {
-                var analysis = new ZoneTransferAnalysis();
+                var analysis = new ZoneTransferAnalysis { Timeout = System.TimeSpan.FromMinutes(1) };
                 await analysis.AnalyzeServers("example.com", new[] { "localhost:" + port }, new InternalLogger());
                 Assert.True(analysis.ServerResults["localhost:" + port]);
             } finally {

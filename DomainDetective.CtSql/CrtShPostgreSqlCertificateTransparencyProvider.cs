@@ -491,19 +491,13 @@ public sealed class CrtShPostgreSqlCertificateTransparencyProvider : ICtCertific
             : Profile.RateLimit.Normalize().RequestTimeout;
 
     private CtProviderQueryException CreateProviderQueryException(DbaQueryExecutionException exception) {
-        string? providerErrorCode = TryGetProviderErrorCode(exception);
-        string? transportFailureCode = TryGetTransportFailureCode(exception);
-        string? effectiveErrorCode = providerErrorCode ?? transportFailureCode;
+        string? effectiveErrorCode = exception.ProviderSqlState ?? GetTransportFailureCode(exception);
         CtProviderOutcomeKind outcomeKind = effectiveErrorCode switch {
             "40001" => CtProviderOutcomeKind.TransientFailure,
             "57014" => CtProviderOutcomeKind.Timeout,
             "57P03" => CtProviderOutcomeKind.TransientFailure,
             "53300" => CtProviderOutcomeKind.TransientFailure,
             "connect-timeout" => CtProviderOutcomeKind.TransientFailure,
-            "network-unreachable" => CtProviderOutcomeKind.TransientFailure,
-            "host-unreachable" => CtProviderOutcomeKind.TransientFailure,
-            "connection-refused" => CtProviderOutcomeKind.TransientFailure,
-            "host-not-found" => CtProviderOutcomeKind.TransientFailure,
             "connect-failure" => CtProviderOutcomeKind.TransientFailure,
             _ => CtProviderOutcomeKind.PermanentFailure
         };
@@ -524,51 +518,24 @@ public sealed class CrtShPostgreSqlCertificateTransparencyProvider : ICtCertific
             retryAfter);
     }
 
-    private static string? TryGetProviderErrorCode(Exception exception) {
-        for (Exception? current = exception; current != null; current = current.InnerException) {
-            object? sqlState = current.GetType().GetProperty("SqlState")?.GetValue(current);
-            if (sqlState is string value && !string.IsNullOrWhiteSpace(value)) {
-                return value;
-            }
+    /// <summary>
+    /// Describes a failure that has no SQLSTATE because the server never answered. DbaClientX replaces the driver's
+    /// exception with a sanitized one, so only its category and original type name are available.
+    /// </summary>
+    private static string? GetTransportFailureCode(DbaQueryExecutionException exception) {
+        if (exception.ProviderErrorKind == DbaProviderErrorKind.Timeout || exception.InnerException is TimeoutException) {
+            return "connect-timeout";
+        }
+        if (exception.ProviderErrorKind != DbaProviderErrorKind.Unknown) {
+            return null;
         }
 
-        return null;
-    }
-
-    private static string? TryGetTransportFailureCode(Exception exception) {
-        for (Exception? current = exception; current != null; current = current.InnerException) {
-            if (current is TimeoutException) {
-                return "connect-timeout";
-            }
-
-            if (current is SocketException socketException) {
-                string? code = socketException.SocketErrorCode switch {
-                    SocketError.NetworkUnreachable => "network-unreachable",
-                    SocketError.HostUnreachable => "host-unreachable",
-                    SocketError.ConnectionRefused => "connection-refused",
-                    SocketError.HostNotFound => "host-not-found",
-                    SocketError.TimedOut => "connect-timeout",
-                    _ => null
-                };
-                if (code != null) {
-                    return code;
-                }
-            }
-        }
-
-        for (Exception? current = exception; current != null; current = current.InnerException) {
-            // Keep this duck-typed so we can recognize transient connect failures from provider-specific
-            // exceptions (for example Npgsql) without taking an additional package dependency here.
-            object? isTransient = current.GetType().GetProperty("IsTransient")?.GetValue(current);
-            if (isTransient is true) {
-                string message = current.Message;
-                if (message.IndexOf("Failed to connect", StringComparison.OrdinalIgnoreCase) >= 0) {
-                    return "connect-failure";
-                }
-            }
-        }
-
-        return null;
+        return exception.ProviderExceptionType switch {
+            "Npgsql.NpgsqlException" => "connect-failure",
+            "System.Net.Sockets.SocketException" => "connect-failure",
+            "System.IO.IOException" => "connect-failure",
+            _ => null
+        };
     }
 
     private static int ResolvePageSize(CtCertificateQuery query, int defaultPageSize) {

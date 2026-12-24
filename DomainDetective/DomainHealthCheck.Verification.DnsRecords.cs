@@ -75,7 +75,7 @@ namespace DomainDetective {
             if (IsPublicSuffix) {
                 return;
             }
-            var nsRecords = await DnsConfiguration.QueryDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
+            var nsRecords = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
             OpenResolverAnalysis.Subject = domainName;
             var hosts = nsRecords
                 .Select(r => (r.Data ?? string.Empty).Trim('.'))

@@ -58,6 +58,7 @@ public static partial class Converters {
             CrlUrls = analysis.CrlUrls.ToArray(),
             OcspRevoked = analysis.OcspRevoked,
             CrlRevoked = analysis.CrlRevoked,
+            RevocationStatusUnknown = analysis.RevocationStatusUnknown,
             SubjectAlternativeNames = analysis.SubjectAlternativeNames.ToArray(),
             IsWildcardCertificate = analysis.IsWildcardCertificate,
             SecuresUnrelatedHosts = analysis.SecuresUnrelatedHosts,
@@ -205,6 +206,8 @@ public class CertificateInfo {
     public bool? OcspRevoked { get; set; }
     /// <summary>Gets or sets the crl revoked value.</summary>
     public bool? CrlRevoked { get; set; }
+    /// <summary>Gets or sets whether the certificate's revocation status could not be checked.</summary>
+    public bool RevocationStatusUnknown { get; set; }
     /// <summary>Gets or sets the subject alternative names value.</summary>
     public IReadOnlyList<string> SubjectAlternativeNames { get; set; } = null!;
     /// <summary>Gets or sets the is wildcard certificate value.</summary>

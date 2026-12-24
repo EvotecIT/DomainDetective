@@ -238,6 +238,45 @@ namespace DomainDetective.Tests {
             Assert.Equal("IPv4", snapshotEntry.RemoteAddressFamily);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task UnknownRevocationReachesTheInventoryRisk(bool unknown) {
+            using var cert = CreateSelfSignedWithEku(CertificateExtendedKeyUsageAnalyzer.ServerAuthenticationOid);
+            var analysis = new CertificateAnalysis { SkipRevocation = true, CtLogQueryOverride = _ => Task.FromResult("[]") };
+            await analysis.AnalyzeCertificate(cert);
+            typeof(CertificateAnalysis).GetProperty(nameof(CertificateAnalysis.RevocationStatusUnknown))!.SetValue(analysis, unknown);
+
+            var entry = CertificateMonitor.ToInventoryEntry(new CertificateMonitor.Entry {
+                Host = "edge.example.test", Port = 443, Service = "HTTPS", Valid = true, ChainComplete = true, Analysis = analysis
+            });
+            var endpoint = Assert.Single(CertificateInventoryRiskAnalyzer.BuildRisk(new[] {
+                new CertificateInventorySnapshot { Entries = new List<CertificateInventoryEntry> { entry } }
+            }).Endpoints);
+
+            Assert.Equal(unknown, endpoint.Reasons.Contains("RevocationStatusUnknown"));
+            Assert.DoesNotContain("CertificateValidationFailed", endpoint.Reasons);
+            Assert.DoesNotContain("ChainIncomplete", endpoint.Reasons);
+        }
+
+        [Theory]
+        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.OfflineRevocation, true, true)]
+        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.PartialChain, false, false)]
+        [InlineData(System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.OfflineRevocation | System.Security.Cryptography.X509Certificates.X509ChainStatusFlags.PartialChain, true, false)]
+        public void FtpsInventoryTellsUnknownRevocationFromAnIncompleteChain(
+            System.Security.Cryptography.X509Certificates.X509ChainStatusFlags status, bool revocationUnknown, bool complete) {
+            using var cert = CreateSelfSignedWithEku(CertificateExtendedKeyUsageAnalyzer.ServerAuthenticationOid);
+            var result = new FtpTlsResult { Certificate = cert, TlsNegotiated = true, CertificateValid = complete, HostnameMatch = true };
+            result.Chain.Add(cert);
+            result.Chain.Add(cert);
+            result.ChainErrors.Add(status);
+
+            var entry = CertificateInventoryCapture.ToInventoryEntry(new CertificateInventoryCapture.FtpTlsEndpointTarget { Host = "ftp.example.test", Port = 21 }, result);
+
+            Assert.Equal(revocationUnknown, entry.RevocationStatusUnknown);
+            Assert.Equal(complete, entry.ChainComplete);
+        }
+
         [Fact]
         public void ToInventoryEntry_PersistsStructuredFailureKind() {
             var analysis = new CertificateAnalysis {

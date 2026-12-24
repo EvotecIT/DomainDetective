@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Helpers;
@@ -87,7 +88,19 @@ public static class DomainAvailabilityPresets
 /// <summary>
 /// Result of a single domain availability check.
 /// </summary>
-public sealed record DomainAvailabilityResult(string Domain, bool Available);
+/// <param name="Domain">Domain that was checked.</param>
+/// <param name="Available">Whether the registry reports the domain as unregistered. False when the check was inconclusive.</param>
+public sealed record DomainAvailabilityResult(string Domain, bool Available)
+{
+    /// <summary>
+    /// Whether the check reached a conclusion. When false, the domain may be registered or free and
+    /// <see cref="Available"/> must not be read as "taken".
+    /// </summary>
+    public bool IsConclusive { get; init; } = true;
+
+    /// <summary>Why the check was inconclusive, or null when it reached a conclusion.</summary>
+    public string? InconclusiveReason { get; init; }
+}
 
 /// <summary>
 /// Generates domain permutations and checks availability using RDAP.
@@ -205,36 +218,49 @@ public class DomainAvailabilitySearch
         }
     }
 
-    private static readonly RdapClient _rdapClient = new();
+    /// <summary>RDAP client used for lookups.</summary>
+    internal RdapClient Rdap { private get; set; } = _sharedRdapClient;
 
-    private async Task<bool> IsAvailableAsync(string domain, CancellationToken ct)
+    private static readonly RdapClient _sharedRdapClient = new();
+
+    private async Task<DomainAvailabilityResult> CheckNormalizedAsync(string domain, CancellationToken ct)
     {
         if (AvailabilityOverride != null)
         {
-            return await AvailabilityOverride(domain, ct).ConfigureAwait(false);
+            return new DomainAvailabilityResult(domain, await AvailabilityOverride(domain, ct).ConfigureAwait(false));
         }
 
         try
         {
-            var result = await _rdapClient.QueryDomainAsync(domain, ct).ConfigureAwait(false);
-            return result == null;
+            var result = await Rdap.QueryDomainAsync(domain, ct).ConfigureAwait(false);
+            return result == null
+                ? Inconclusive(domain, "The RDAP server returned an empty response.")
+                : new DomainAvailabilityResult(domain, false);
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException ex) when (IsNotFound(ex))
         {
-#if NET8_0_OR_GREATER
-            if (ex.StatusCode == HttpStatusCode.NotFound)
-            {
-                return true;
-            }
-            throw;
-#else
-            if (ex.Message.Contains("404"))
-            {
-                return true;
-            }
-            throw;
-#endif
+            // The fallback service also answers 404 for every name under a TLD without a published RDAP server.
+            return await Rdap.HasResponsibleServerAsync(domain, ct).ConfigureAwait(false)
+                ? new DomainAvailabilityResult(domain, true)
+                : Inconclusive(domain, "No responsible RDAP server could be determined for this top-level domain.");
         }
+        catch (Exception ex) when (ex is HttpRequestException || ex is IOException || ex is JsonException ||
+            ex is TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return Inconclusive(domain, ex.Message);
+        }
+    }
+
+    private static DomainAvailabilityResult Inconclusive(string domain, string reason) =>
+        new(domain, false) { IsConclusive = false, InconclusiveReason = reason };
+
+    private static bool IsNotFound(HttpRequestException exception)
+    {
+#if NET8_0_OR_GREATER
+        return exception.StatusCode == HttpStatusCode.NotFound;
+#else
+        return exception.Message.Contains("404");
+#endif
     }
 
     /// <summary>
@@ -251,8 +277,7 @@ public class DomainAvailabilitySearch
         }
 
         var normalized = DomainHelper.ValidateIdn(domain.Trim());
-        var available = await IsAvailableAsync(normalized, ct).ConfigureAwait(false);
-        return new DomainAvailabilityResult(normalized, available);
+        return await CheckNormalizedAsync(normalized, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -290,9 +315,7 @@ public class DomainAvailabilitySearch
 
         async Task<DomainAvailabilityResult> Check(string dom)
         {
-            var normalizedDomain = DomainHelper.ValidateIdn(dom);
-            var available = await IsAvailableAsync(normalizedDomain, ct).ConfigureAwait(false);
-            return new DomainAvailabilityResult(normalizedDomain, available);
+            return await CheckNormalizedAsync(DomainHelper.ValidateIdn(dom), ct).ConfigureAwait(false);
         }
 
         for (var i = 0; i < Concurrency && domains.Count > 0; i++)
@@ -369,9 +392,7 @@ public class DomainAvailabilitySearch
 
         async Task<DomainAvailabilityResult> Check(string dom)
         {
-            var normalizedDomain = DomainHelper.ValidateIdn(dom);
-            var available = await IsAvailableAsync(normalizedDomain, ct).ConfigureAwait(false);
-            return new DomainAvailabilityResult(normalizedDomain, available);
+            return await CheckNormalizedAsync(DomainHelper.ValidateIdn(dom), ct).ConfigureAwait(false);
         }
 
         for (var i = 0; i < Concurrency && domains.Count > 0; i++)
