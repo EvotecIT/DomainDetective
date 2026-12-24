@@ -50,15 +50,13 @@ namespace DomainDetective {
             UpdateIsPublicSuffix(domainName);
             if (!IsPublicSuffix) { ValidatePort(port); }
             AssessmentCollector.StartRun(OpenRelayAnalysis, cancellationToken);
+            OpenRelayAnalysis.ServerResults.Clear();
             if (IsPublicSuffix) {
                 return;
             }
             var mxRecords = await GetMxRecordsAsync(domainName, cancellationToken);
             IEnumerable<string> hosts = CertificateAnalysis.ExtractMxHosts(mxRecords);
-            foreach (string host in hosts) {
-                cancellationToken.ThrowIfCancellationRequested();
-                await OpenRelayAnalysis.AnalyzeServer(host, port, _logger, cancellationToken);
-            }
+            await OpenRelayAnalysis.AnalyzeServers(hosts, new[] { port }, _logger, cancellationToken);
         }
 
         /// <summary>
@@ -74,11 +72,13 @@ namespace DomainDetective {
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
             AssessmentCollector.StartRun(OpenResolverAnalysis, cancellationToken);
+            OpenResolverAnalysis.ServerResults.Clear();
+            OpenResolverAnalysis.ServerDetails.Clear();
+            OpenResolverAnalysis.Subject = domainName;
             if (IsPublicSuffix) {
                 return;
             }
             var nsRecords = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
-            OpenResolverAnalysis.Subject = domainName;
             var hosts = nsRecords
                 .Select(r => (r.Data ?? string.Empty).Trim('.'))
                 .Where(h => !string.IsNullOrWhiteSpace(h))

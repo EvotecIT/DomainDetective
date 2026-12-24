@@ -10,7 +10,8 @@ public static partial class Converters
     {
         // No explicit assessments emitted; treat failures as warnings based on results
         var assessments = new List<Assessment>();
-        var serverResults = analysis.ServerResults;
+        // A copy, because the next check clears the results of the analysis.
+        var serverResults = new Dictionary<string, MailLatencyAnalysis.LatencyResult>(analysis.ServerResults);
         int warn = 0;
         foreach (var kv in serverResults) {
             if (!kv.Value.ConnectSuccess) warn++;
