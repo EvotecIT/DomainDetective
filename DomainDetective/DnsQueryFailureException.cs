@@ -3,8 +3,11 @@ using System;
 
 namespace DomainDetective;
 
-/// <summary>Retains DNS operational failure instead of treating it as absence of policy.</summary>
-internal sealed class DnsQueryFailureException : Exception {
+/// <summary>
+/// Thrown when a DNS lookup fails (for example SERVFAIL, REFUSED or a timeout), so the presence of a record
+/// could not be established. A conclusive "no such record" answer does not throw.
+/// </summary>
+public sealed class DnsQueryFailureException : Exception {
     internal DnsQueryFailureException(string name, DnsRecordType type, DnsResponse response)
         : base($"DNS query for {name} ({type}) failed: {response.Status}. {response.Error}") {
         Response = response;

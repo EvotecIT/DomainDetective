@@ -1,5 +1,14 @@
 ## Unreleased
 
+### Correct verdicts
+- Domain availability reports "unknown" with a reason when no RDAP server is responsible for the top-level domain or the lookup fails (`IsConclusive`, `InconclusiveReason`), instead of "available"
+- Failed DNS lookups are reported as failed checks instead of missing records. Direct calls such as `VerifyMX` now throw the public `DnsQueryFailureException`; overviews, reports and desired state keep the completed checks
+- Email address validation reports "unknown" instead of "invalid" when the MX or fallback address lookup fails
+- SPF records that use `redirect=` are no longer told to add `-all`, and records that end in PermError get the `SPF.Record.PermError` finding
+- Trusted certificates stay valid when revocation cannot be checked (`RevocationStatusUnknown`); revoked certificates are invalid. The certificate inventory records the unknown status and lists it as a low risk reason
+- Sitemap and agent readiness checks parse pages in linear time
+- crt.sh timeouts and refused connections are transient again
+
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade
 - Added `AssessmentHtmlReport`, a single offline HTML report on the HtmlForgeX report shell with a summary, "fix first" list ordered by security exposure, coverage matrix across domains and a section per domain; it is the only HTML layout of the CLI `report` command and `Export-DDSecurityReport` (the Document and Dashboard layouts are removed; `-HtmlProfile` values stay accepted and are obsolete)

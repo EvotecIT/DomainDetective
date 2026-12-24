@@ -116,6 +116,14 @@ public sealed class RdapClient
         return JsonSerializer.Deserialize<T>(networkJson, RdapJson.Options);
     }
 
+    /// <summary>
+    /// Returns whether domain lookups reach a server that is responsible for <paramref name="domain"/>, so that
+    /// "not found" means the name is not registered. False when only the general fallback service would answer.
+    /// </summary>
+    internal async Task<bool> HasResponsibleServerAsync(string domain, CancellationToken ct) =>
+        !IsRemote || !_useBootstrap ||
+        await _bootstrap.FindServiceUrlAsync(RdapBootstrapRegistry.Dns, domain, ct).ConfigureAwait(false) != null;
+
     private async Task<(T? Value, string? Json)> QueryWithJsonAsync<T>(string path, RdapBootstrapRegistry registry, string key, CancellationToken ct)
     {
         string serviceUrl = BaseUrl + "/";

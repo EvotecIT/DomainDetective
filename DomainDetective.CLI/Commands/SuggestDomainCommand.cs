@@ -26,6 +26,10 @@ internal sealed class SuggestDomainCommand
             {
                 CliOutput.Line(result.Domain);
             }
+            else if (!result.IsConclusive)
+            {
+                CliOutput.Warning($"{result.Domain} could not be checked: {result.InconclusiveReason}");
+            }
         }
 
         return 0;

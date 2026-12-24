@@ -115,6 +115,8 @@ namespace DomainDetective {
         public bool NotYetValid { get; set; }
         /// <summary>Gets or sets the chain complete value.</summary>
         public bool ChainComplete { get; set; }
+        /// <summary>True when the revocation status of a certificate in the chain could not be established.</summary>
+        public bool RevocationStatusUnknown { get; set; }
         /// <summary>Gets or sets the chain length value.</summary>
         public int ChainLength { get; set; }
         /// <summary>Gets or sets the intermediate count value.</summary>

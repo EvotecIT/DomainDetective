@@ -76,8 +76,11 @@ public static partial class Converters {
         SubdomainsInfo subdomains,
         IEnumerable<Assessment> assessmentsSource,
         bool browserLimited = false) {
-        var assessments = OverviewAssessmentFilter.ForOverview(assessmentsSource, browserLimited).ToArray();
-        var summary = BuildDomainSummary(spf, dkim, dmarc, mx, dnssec, rdap);
+        // Read the failures first: the filter hides timeouts, which would turn a failed lookup back into a missing record.
+        var allAssessments = assessmentsSource?.ToArray() ?? Array.Empty<Assessment>();
+        var failures = new OverviewQueryFailures(allAssessments);
+        var assessments = OverviewAssessmentFilter.ForOverview(allAssessments, browserLimited).ToArray();
+        var summary = BuildDomainSummary(spf, dkim, dmarc, mx, dnssec, rdap, failures);
 
         int infoCount = 0;
         int warningCount = 0;
@@ -153,25 +156,25 @@ public static partial class Converters {
             Spf = spf,
             Dkim = dkim,
             Dmarc = dmarc,
-            Mx = mx,
-            Mtasts = mtasts,
-            TlsRpt = tlsRpt,
-            Bimi = bimi,
-            Caa = caa,
+            Mx = failures.Evidence(HealthCheckType.MX, mx),
+            Mtasts = failures.Evidence(HealthCheckType.MTASTS, mtasts),
+            TlsRpt = failures.Evidence(HealthCheckType.TLSRPT, tlsRpt),
+            Bimi = failures.Evidence(HealthCheckType.BIMI, bimi),
+            Caa = failures.Evidence(HealthCheckType.CAA, caa),
             Dane = dane,
             Dnssec = dnssec,
             Ns = ns,
-            Soa = soa,
+            Soa = failures.Evidence(HealthCheckType.SOA, soa),
             Http = http,
             Certificate = certificate,
             SecurityTxt = securityTxt,
             Rdap = rdap,
-            Dnsbl = dnsbl,
+            Dnsbl = failures.Evidence(HealthCheckType.DNSBL, dnsbl),
             Subdomains = subdomains,
             DetectedApplications = dnsInventory.DetectedDnsApplications ?? Array.Empty<DetectedDnsApplication>(),
             SubdomainSample = (subdomains.Subdomains ?? Array.Empty<SubdomainDiscoveryEntry>()).Select(static item => item.Name).Where(static item => !string.IsNullOrWhiteSpace(item)).Take(12).ToArray(),
-            MailDnsChecks = mailDnsChecks,
-            WebRegistrationChecks = webRegistrationChecks,
+            MailDnsChecks = failures.Apply(mailDnsChecks),
+            WebRegistrationChecks = failures.Apply(webRegistrationChecks),
             Highlights = highlights.Where(static value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             Assessments = assessments,
             Recommendations = OverviewRecommendationFilter.ForProblems(assessments),
@@ -185,7 +188,8 @@ public static partial class Converters {
         DmarcRecordInfo dmarc,
         MxInfo mx,
         DnsSecInfo dnssec,
-        RdapInfo rdap) {
+        RdapInfo rdap,
+        OverviewQueryFailures failures) {
         var spfValid = spf.SpfRecordExists &&
                        spf.StartsCorrectly &&
                        !spf.ExceedsDnsLookups &&
@@ -209,8 +213,8 @@ public static partial class Converters {
         var hints = new List<string>();
         AddHintIfNeeded(hints, !spfValid && !spf.DnsQueryFailed, HealthCheckType.SPF);
         AddHintIfNeeded(hints, !dmarcValid && (!dmarc.DnsQueryFailed || dmarc.DmarcRecordExists), HealthCheckType.DMARC);
-        AddHintIfNeeded(hints, !dkimValid, HealthCheckType.DKIM);
-        AddHintIfNeeded(hints, !mx.MxRecordExists, HealthCheckType.MX);
+        AddHintIfNeeded(hints, !dkimValid && !failures.Contains(HealthCheckType.DKIM), HealthCheckType.DKIM);
+        AddHintIfNeeded(hints, !mx.MxRecordExists && !failures.Contains(HealthCheckType.MX), HealthCheckType.MX);
         AddHintIfNeeded(hints, !dnssec.ChainValid, HealthCheckType.DNSSEC);
 
         var daysUntilExpiration = rdap.DaysUntilExpiration ?? 0;

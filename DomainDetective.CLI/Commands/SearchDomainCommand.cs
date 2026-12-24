@@ -110,7 +110,14 @@ internal sealed class SearchDomainCommand
             {
                 await foreach (var r in results)
                 {
-                    Terminal.WriteMarkupLine($"[{(r.Available ? "pass" : "muted")}]{Markup.Escape(r.Domain)}[/] - {(r.Available ? "available" : "taken")}");
+                    var (token, state) = r switch
+                    {
+                        { IsConclusive: false } => ("warn", "unknown"),
+                        { Available: true } => ("pass", "available"),
+                        _ => ("muted", "taken")
+                    };
+                    var reason = r.InconclusiveReason == null ? string.Empty : $" ({r.InconclusiveReason})";
+                    Terminal.WriteMarkupLine($"[{token}]{Markup.Escape($"{r.Domain} - {state}{reason}")}[/]");
                 }
                 break;
             }

@@ -38,7 +38,7 @@ namespace DomainDetective {
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
             ContactInfoAnalysis = new ContactInfoAnalysis { Subject = domainName };
-            var contact = await DnsConfiguration.QueryDNS(
+            var contact = await DnsConfiguration.QueryPolicyDNS(
                 "contact." + domainName,
                 DnsRecordType.TXT,
                 filter: string.Empty,

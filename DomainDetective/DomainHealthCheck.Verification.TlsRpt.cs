@@ -38,7 +38,7 @@ namespace DomainDetective {
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
             TLSRPTAnalysis = new TLSRPTAnalysis { Subject = domainName };
-            var tlsrpt = await DnsConfiguration.QueryDNS(
+            var tlsrpt = await DnsConfiguration.QueryPolicyDNS(
                 "_smtp._tls." + domainName,
                 DnsRecordType.TXT,
                 filter: string.Empty,

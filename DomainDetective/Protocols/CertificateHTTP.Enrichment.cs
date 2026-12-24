@@ -40,6 +40,9 @@ namespace DomainDetective {
             // Observe every owned phase before returning, including error/cancellation paths.
             await Task.WhenAll(phases).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+            if (RevocationStatusUnknown) {
+                logger.WriteInformation("Revocation status of the certificate for {0} could not be checked.", url);
+            }
             if (CaptureExtendedMetadata) {
                 CompletePostQuantumKeyExchange(new Uri(url), port, logger);
                 ComputeGrade(logger);

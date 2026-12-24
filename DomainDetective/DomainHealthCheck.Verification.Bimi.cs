@@ -42,7 +42,7 @@ namespace DomainDetective {
             UpdateIsPublicSuffix(domainName);
             BimiAnalysis = new BimiAnalysis { SkipIndicatorDownload = skipIndicatorDownload };
             BimiAnalysis.Subject = domainName;
-            var bimi = await DnsConfiguration.QueryDNS(
+            var bimi = await DnsConfiguration.QueryPolicyDNS(
                 $"default._bimi.{domainName}",
                 DnsRecordType.TXT,
                 filter: string.Empty,

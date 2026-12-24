@@ -427,9 +427,9 @@ public class MTASTSAnalysis : IHasAssessments {
             }
 
             if (type == DnsRecordType.TXT) {
-                return await DnsConfiguration.QueryDNS(name, type, filter: string.Empty, includeAliasesInFilter: true, cancellationToken: cancellationToken);
+                return await DnsConfiguration.QueryPolicyDNS(name, type, filter: string.Empty, includeAliasesInFilter: true, cancellationToken: cancellationToken);
             }
-            return await DnsConfiguration.QueryDNS(name, type, cancellationToken: cancellationToken);
+            return await DnsConfiguration.QueryPolicyDNS(name, type, cancellationToken: cancellationToken);
         }
 
         private void ParseDnsRecord(string record) {
@@ -550,7 +550,7 @@ public class MTASTSAnalysis : IHasAssessments {
             try {
                 MissingMxFromPolicy = new List<string>();
                 MxAligned = false;
-                var mx = await DnsConfiguration.QueryDNS(domainName, DnsRecordType.MX, cancellationToken: cancellationToken);
+                var mx = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.MX, cancellationToken: cancellationToken);
                 var hosts = CertificateAnalysis.ExtractMxHosts(mx).ToArray();
                 if (hosts.Length == 0 || Mx.Count == 0) { MxAligned = false; return; }
                 foreach (var h in hosts) {

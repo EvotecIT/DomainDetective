@@ -125,6 +125,18 @@ internal sealed class SpfRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Low,
             Verify = "Record starts with v=spf1."
         };
+        map[SpfCodes.PermError] = new RecommendationAdvice {
+            Code = SpfCodes.PermError,
+            Title = "Fix the SPF record so it can be evaluated",
+            Why = "A syntax error, an include or redirect loop, or an ambiguous included policy makes receivers return PermError instead of a result.",
+            How = "Correct unknown mechanisms, invalid addresses and prefixes, and included or redirected policies that loop or publish several records.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7208#section-2.6.7" },
+            Domain = RecommendationDomain.Spf,
+            Tags = new [] { "spf" },
+            Impact = "Mail from authorized senders cannot pass SPF.",
+            Effort = RecommendationEffort.Low,
+            Verify = "SPF evaluation returns pass or fail for test senders instead of permerror."
+        };
         map[SpfCodes.RecordLengthExceeds] = new RecommendationAdvice {
             Code = SpfCodes.RecordLengthExceeds,
             Title = "Reduce SPF record size",

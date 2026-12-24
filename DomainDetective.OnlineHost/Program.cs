@@ -47,6 +47,14 @@ var siteRoot = ResolveSiteRoot(app.Configuration, app.Environment);
 
 app.UseCors();
 app.UseRateLimiter();
+app.Use(async (context, next) => {
+    try {
+        await next(context).ConfigureAwait(false);
+    } catch (DnsQueryFailureException exception) when (!context.Response.HasStarted) {
+        await TypedResults.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway)
+            .ExecuteAsync(context).ConfigureAwait(false);
+    }
+});
 
 if (usingFallbackOrigins) {
     app.Logger.LogWarning(
@@ -272,7 +280,7 @@ static async Task<Results<Ok<Microsoft365OverviewInfo>, ValidationProblem>> Anal
                 static (healthCheck, subject, token) => healthCheck.VerifySPF(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.SpfAnalysis),
                 ct);
-            var dkimTask = RunAnalysisAsync(
+            var dkimTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyDKIM(subject, Array.Empty<string>(), token),
                 static healthCheck => (IReadOnlyList<DkimRecordInfo>)Converters.Convert(healthCheck.DKIMAnalysis).ToArray(),
@@ -282,29 +290,29 @@ static async Task<Results<Ok<Microsoft365OverviewInfo>, ValidationProblem>> Anal
                 static (healthCheck, subject, token) => healthCheck.VerifyDMARC(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.DmarcAnalysis),
                 ct);
-            var mxTask = RunAnalysisAsync(
+            var mxTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
                 ct);
-            var mtastsTask = RunAnalysisAsync(
+            var mtastsTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyMTASTS(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.MTASTSAnalysis),
                 ct,
                 healthCheck => ConfigureSafeHttp(healthCheck, safeHttp));
-            var tlsRptTask = RunAnalysisAsync(
+            var tlsRptTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyTLSRPT(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.TLSRPTAnalysis),
                 ct);
-            var bimiTask = RunAnalysisAsync(
+            var bimiTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyBIMI(subject, skipIndicatorDownload: false, cancellationToken: token),
                 static healthCheck => Converters.Convert(healthCheck.BimiAnalysis),
                 ct,
                 healthCheck => ConfigureSafeHttp(healthCheck, safeHttp));
-            var caaTask = RunAnalysisAsync(
+            var caaTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyCAA(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.CAAAnalysis),
@@ -407,7 +415,7 @@ static async Task<Results<Ok<Microsoft365OverviewInfo>, ValidationProblem>> Anal
                 static (healthCheck, subject, token) => healthCheck.VerifySPF(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.SpfAnalysis),
                 ct);
-            var dkimTask = RunAnalysisAsync(
+            var dkimTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyDKIM(subject, Array.Empty<string>(), token),
                 static healthCheck => (IReadOnlyList<DkimRecordInfo>)Converters.Convert(healthCheck.DKIMAnalysis).ToArray(),
@@ -417,7 +425,7 @@ static async Task<Results<Ok<Microsoft365OverviewInfo>, ValidationProblem>> Anal
                 static (healthCheck, subject, token) => healthCheck.VerifyDMARC(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.DmarcAnalysis),
                 ct);
-            var mxTask = RunAnalysisAsync(
+            var mxTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
@@ -517,7 +525,7 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.VerifySPF(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.SpfAnalysis),
                 ct);
-            var dkimTask = RunAnalysisAsync(
+            var dkimTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyDKIM(subject, Array.Empty<string>(), token),
                 static healthCheck => (IReadOnlyList<DkimRecordInfo>)Converters.Convert(healthCheck.DKIMAnalysis).ToArray(),
@@ -527,29 +535,29 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.VerifyDMARC(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.DmarcAnalysis),
                 ct);
-            var mxTask = RunAnalysisAsync(
+            var mxTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
                 ct);
-            var mtastsTask = RunAnalysisAsync(
+            var mtastsTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyMTASTS(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.MTASTSAnalysis),
                 ct,
                 healthCheck => ConfigureSafeHttp(healthCheck, safeHttp));
-            var tlsRptTask = RunAnalysisAsync(
+            var tlsRptTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyTLSRPT(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.TLSRPTAnalysis),
                 ct);
-            var bimiTask = RunAnalysisAsync(
+            var bimiTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyBIMI(subject, skipIndicatorDownload: false, cancellationToken: token),
                 static healthCheck => Converters.Convert(healthCheck.BimiAnalysis),
                 ct,
                 healthCheck => ConfigureSafeHttp(healthCheck, safeHttp));
-            var caaTask = RunAnalysisAsync(
+            var caaTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyCAA(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.CAAAnalysis),
@@ -570,7 +578,7 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.VerifyNS(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.NSAnalysis),
                 ct);
-            var soaTask = RunAnalysisAsync(
+            var soaTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifySOA(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.SOAAnalysis),
@@ -598,7 +606,7 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.QueryRDAP(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.RdapAnalysis),
                 ct);
-            var dnsblTask = RunAnalysisAsync(
+            var dnsblTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyDNSBLWithMode(subject, DomainIpScanMode.MxAOnly, cancellationToken: token),
                 static healthCheck => Converters.Convert(healthCheck.DNSBLAnalysis),
@@ -706,7 +714,7 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.VerifySPF(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.SpfAnalysis),
                 ct);
-            var dkimTask = RunAnalysisAsync(
+            var dkimTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyDKIM(subject, Array.Empty<string>(), token),
                 static healthCheck => (IReadOnlyList<DkimRecordInfo>)Converters.Convert(healthCheck.DKIMAnalysis).ToArray(),
@@ -716,7 +724,7 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.VerifyDMARC(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.DmarcAnalysis),
                 ct);
-            var mxTask = RunAnalysisAsync(
+            var mxTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifyMX(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.MXAnalysis),
@@ -726,7 +734,7 @@ static async Task<Results<Ok<DomainOverviewInfo>, ValidationProblem>> AnalyzeDom
                 static (healthCheck, subject, token) => healthCheck.VerifyNS(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.NSAnalysis),
                 ct);
-            var soaTask = RunAnalysisAsync(
+            var soaTask = RunRecordAnalysisAsync(
                 domainName,
                 static (healthCheck, subject, token) => healthCheck.VerifySOA(subject, token),
                 static healthCheck => Converters.Convert(healthCheck.SOAAnalysis),
@@ -1021,6 +1029,22 @@ static bool TryNormalizeDomainName(string value, out string domainName, out stri
 
     domainName = candidate.ToLowerInvariant();
     return true;
+}
+
+// Runs one record check of an overview without discarding the other sections when its DNS lookup fails.
+static async Task<(T Result, Assessment[] Assessments)> RunRecordAnalysisAsync<T>(
+    string domainName,
+    Func<DomainHealthCheck, string, CancellationToken, Task> verifyAsync,
+    Func<DomainHealthCheck, T> convert,
+    CancellationToken cancellationToken,
+    Action<DomainHealthCheck>? configure = null) {
+    return await RunAnalysisAsync(domainName, async (healthCheck, subject, token) => {
+        try {
+            await verifyAsync(healthCheck, subject, token).ConfigureAwait(false);
+        } catch (DnsQueryFailureException) when (!token.IsCancellationRequested) {
+            // The health check retained the failure; the overview reports it as "Query failed".
+        }
+    }, convert, cancellationToken, configure).ConfigureAwait(false);
 }
 
 static async Task<(T Result, Assessment[] Assessments)> RunAnalysisAsync<T>(

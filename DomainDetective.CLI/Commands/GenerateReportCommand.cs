@@ -107,7 +107,12 @@ internal sealed class GenerateReportCommand {
             if (settings.IncludeDnsPropagation) {
                 reportChecks.Add(HealthCheckType.DNSPROPAGATION);
             }
-            await healthCheck.Verify(settings.Domain, reportChecks.ToArray(), cancellationToken: cancellationToken);
+            try {
+                await healthCheck.Verify(settings.Domain, reportChecks.ToArray(), cancellationToken: cancellationToken);
+            } catch (DnsQueryFailureException ex) {
+                // The report keeps the completed checks and lists the failed ones.
+                CliOutput.Warning($"Scan incomplete: {ex.Message}");
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             status.Update("Writing the report");

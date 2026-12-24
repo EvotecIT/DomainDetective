@@ -235,34 +235,11 @@ public sealed class TestCrtShPostgreSqlCertificateTransparencyProvider {
     }
 
     [Fact]
-    public async Task QueryAsync_MapsNetworkUnreachableToTransientFailure() {
+    public async Task QueryAsync_MapsDriverTimeoutToTransientFailure() {
         using var provider = new CrtShPostgreSqlCertificateTransparencyProvider(
             new CertificateInventoryCaptureOptions(),
             new FakeCrtShPostgreSqlQueryClient(new DbaQueryExecutionException(
-                "failed",
-                "SELECT 1",
-                new FakeTransientConnectException(
-                    "Failed to connect to [2a0e:ac00:c7:d449::5bc7:d449]:5432",
-                    new SocketException((int)SocketError.NetworkUnreachable)))));
-
-        CtProviderQueryException exception = await Assert.ThrowsAsync<CtProviderQueryException>(
-            () => provider.QueryAsync(CtCertificateQuery.ForExactHostLatest("api.example.test")));
-
-        Assert.Equal(CtProviderOutcomeKind.TransientFailure, exception.OutcomeKind);
-        Assert.Equal("network-unreachable", exception.ProviderErrorCode);
-        Assert.True(exception.RetryAfter.HasValue);
-    }
-
-    [Fact]
-    public async Task QueryAsync_MapsConnectTimeoutToTransientFailure() {
-        using var provider = new CrtShPostgreSqlCertificateTransparencyProvider(
-            new CertificateInventoryCaptureOptions(),
-            new FakeCrtShPostgreSqlQueryClient(new DbaQueryExecutionException(
-                "failed",
-                "SELECT 1",
-                new FakeTransientConnectException(
-                    "Failed to connect to 91.199.212.73:5432",
-                    new TimeoutException("Timeout during connection attempt")))));
+                "failed", "SELECT 1", null, null, null, DbaProviderErrorKind.Timeout)));
 
         CtProviderQueryException exception = await Assert.ThrowsAsync<CtProviderQueryException>(
             () => provider.QueryAsync(CtCertificateQuery.ForExactHostLatest("api.example.test")));
@@ -273,15 +250,9 @@ public sealed class TestCrtShPostgreSqlCertificateTransparencyProvider {
     }
 
     [Fact]
-    public async Task QueryAsync_MapsTransientConnectFailureWithoutSocketCode() {
+    public async Task QueryAsync_MapsRefusedConnectionFromTheRealClientToTransientFailure() {
         using var provider = new CrtShPostgreSqlCertificateTransparencyProvider(
-            new CertificateInventoryCaptureOptions(),
-            new FakeCrtShPostgreSqlQueryClient(new DbaQueryExecutionException(
-                "failed",
-                "SELECT 1",
-                new FakeTransientConnectException(
-                    "Failed to connect to crt.sh PostgreSQL endpoint",
-                    new InvalidOperationException("transport failed before socket classification")))));
+            new CertificateInventoryCaptureOptions(), new RefusedConnectionQueryClient());
 
         CtProviderQueryException exception = await Assert.ThrowsAsync<CtProviderQueryException>(
             () => provider.QueryAsync(CtCertificateQuery.ForExactHostLatest("api.example.test")));
@@ -356,23 +327,29 @@ public sealed class TestCrtShPostgreSqlCertificateTransparencyProvider {
     }
 
     private static DbaQueryExecutionException CreateQueryException(string sqlState)
-        => new("failed", "SELECT 1", new FakeSqlStateException(sqlState));
+        => new("failed", "SELECT 1", null, null, sqlState, DbaProviderErrorKind.Unknown);
 
-    private sealed class FakeSqlStateException : Exception {
-        public FakeSqlStateException(string sqlState)
-            : base("Fake PostgreSQL provider exception.") {
-            SqlState = sqlState;
+    /// <summary>Sends queries through the production client to a loopback port that is bound but not listening.</summary>
+    private sealed class RefusedConnectionQueryClient : ICrtShPostgreSqlQueryClient {
+        private readonly DbaClientXCrtShPostgreSqlQueryClient _client = new();
+        private readonly Socket _reserved = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+
+        public RefusedConnectionQueryClient() => _reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+
+        public Task<IReadOnlyList<T>> QueryAsync<T>(
+            string connectionString,
+            string query,
+            Func<IDataRecord, T> map,
+            IReadOnlyDictionary<string, object?> parameters,
+            CancellationToken cancellationToken)
+            => _client.QueryAsync(
+                $"Host=127.0.0.1;Port={((IPEndPoint)_reserved.LocalEndPoint!).Port};Database=certwatch;Username=guest;SSL Mode=Require;Timeout=10",
+                query, map, parameters, cancellationToken);
+
+        public void Dispose() {
+            _client.Dispose();
+            _reserved.Dispose();
         }
-
-        public string SqlState { get; }
-    }
-
-    private sealed class FakeTransientConnectException : Exception {
-        public FakeTransientConnectException(string message, Exception innerException)
-            : base(message, innerException) {
-        }
-
-        public bool IsTransient => true;
     }
 
     private sealed class FakeCrtShPostgreSqlQueryClient : ICrtShPostgreSqlQueryClient {

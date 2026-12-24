@@ -111,13 +111,18 @@ internal sealed class DesiredStateCommand {
                     healthCheck.ExecutionOptions.SkipBimiIndicatorDownload = true;
                 }
 
-                await healthCheck.Verify(
-                    domain,
-                    healthCheckTypes: toRun,
-                    dkimSelectors: dkimSelectors,
-                    daneServiceType: daneServiceTypes,
-                    cancellationToken: cancellationToken,
-                    useDefaultChecksWhenEmpty: false);
+                try {
+                    await healthCheck.Verify(
+                        domain,
+                        healthCheckTypes: toRun,
+                        dkimSelectors: dkimSelectors,
+                        daneServiceType: daneServiceTypes,
+                        cancellationToken: cancellationToken,
+                        useDefaultChecksWhenEmpty: false);
+                } catch (DnsQueryFailureException ex) {
+                    // The evaluation reports each check that could not be verified.
+                    CliOutput.Warning($"Scan incomplete for {domain}: {ex.Message}");
+                }
 
                 var desired = DesiredStateEvaluator.Evaluate(domain, healthCheck, profile, classification, new DesiredStateEvaluationOptions {
                     ThrowOnError = settings.FailFast,
