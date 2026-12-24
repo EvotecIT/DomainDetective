@@ -130,7 +130,7 @@ public class TestAssessmentComparer {
         static CheckAssessment Dkim(string key, bool fingerprint = true) {
             var analysis = new DkimAnalysis();
             analysis.AnalyzeDkimRecords("s1", new[] { new DnsClientX.DnsAnswer { DataRaw = "v=DKIM1; k=ed25519; p=" + key, Type = DnsClientX.DnsRecordType.TXT } }, new InternalLogger()).GetAwaiter().GetResult();
-            CheckAssessment check = DomainAssessmentBuilder.Build(DomainDetective.Views.Converters.Convert(analysis)).Domains.SelectMany(static domain => domain.Checks).Single();
+            CheckAssessment check = DomainAssessmentBuilder.Build(DomainDetective.Views.Converters.Convert(analysis).ToArray()).Domains.SelectMany(static domain => domain.Checks).Single();
             if (!fingerprint) {
                 CheckEvidence table = check.Evidence.Single(static evidence => evidence.Title == "Selectors");
                 table.Columns.Remove("Fingerprint");
