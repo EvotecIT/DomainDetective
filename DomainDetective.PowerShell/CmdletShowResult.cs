@@ -38,7 +38,13 @@ public sealed class CmdletShowResult : PSCmdlet {
     /// <summary>Draws the results that arrive one by one but make one view.</summary>
     protected override void EndProcessing() {
         foreach (var lookup in _propagation.GroupBy(static result => (result.DomainName, result.RecordType))) {
-            this.WriteView(DnsPropagationConsoleView.Build(lookup.Key.DomainName, lookup.Key.RecordType, lookup.ToList()));
+            // A server that shows up again belongs to another run of the same lookup, which gets its own view.
+            var runs = lookup.GroupBy(static result => result.Server.IPAddress.ToString())
+                .SelectMany(static server => server.Select(static (result, run) => (result, run)))
+                .GroupBy(static item => item.run, static item => item.result).OrderBy(static run => run.Key);
+            foreach (IGrouping<int, DnsPropagationResult> run in runs) {
+                this.WriteView(DnsPropagationConsoleView.Build(lookup.Key.DomainName, lookup.Key.RecordType, run.ToList()));
+            }
         }
         if (_snapshots.Count > 0) {
             this.WriteView(CertificateInventoryConsoleView.Build(_snapshots));

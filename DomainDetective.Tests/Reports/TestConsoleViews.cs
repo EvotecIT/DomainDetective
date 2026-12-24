@@ -34,6 +34,7 @@ public class TestConsoleViews {
         Assert.Matches(@"Another answer\s+1", text);
         Assert.Matches(@"No answer\s+1", text);
         Assert.Matches("(?s)198\\.51\\.100\\.10.*203\\.0\\.113\\.7", text);
+        Assert.Matches("(?s)No answer from.*192\\.0\\.2\\.4", text);
         Assert.Matches(@"Japan, 1 server.*0%", text);
         Assert.Matches(@"Brazil, 1 server.*no answer", text);
     }
@@ -77,6 +78,25 @@ public class TestConsoleViews {
         drift.Endpoints.Add(new CertificateInventoryEndpointDrift { Host = "www.example.com", Port = 443, IssuerChanged = true, PreviousIssuer = "Second CA", CurrentIssuer = "Second CA" });
         string text = Render(CertificateInventoryConsoleView.Build(drift));
         Assert.Contains("issuer: Second CA, was different before", text);
+    }
+
+    [Fact]
+    public void EmptyLists_DoNotClaimThereIsNothingWhenALimitHidTheRows() {
+        string[] views = {
+            Render(CertificateInventoryConsoleView.Build(new CertificateInventoryRiskSummary { HighCount = 4, EndpointsTruncatedByMaxEndpoints = 4 })),
+            Render(CertificateInventoryConsoleView.Build(new CertificateInventoryDiffSummary { ChangedCount = 4, EndpointsTruncatedByMaxEndpoints = 4 })),
+            Render(CertificateInventoryConsoleView.Build(new CertificateInventorySummary { ExpiringSoonEndpointCount = 4 })),
+            Render(CertificateInventoryConsoleView.Build(new CertificateInventoryPolicyDriftSummary { EndpointsWithAnyPolicyChange = 4, EndpointsTruncatedByMaxEndpoints = 4 })),
+            Render(CertificateInventoryConsoleView.Build(new CertificateInventoryReuseSummary { MultiEndpointCertificateCount = 4, CertificatesTruncatedByMaxCertificates = 4 }))
+        };
+        Assert.All(views, static view => Assert.Contains("4 not listed because of the row limit.", view));
+    }
+
+    [Fact]
+    public void Snapshots_WithoutTheirEntriesAreNotCountedAsEmpty() {
+        string text = Render(CertificateInventoryConsoleView.Build(new[] { new CertificateInventorySnapshot { EntriesOmitted = true } }, leftOut: 2));
+        Assert.Contains("snapshots were loaded without", text);
+        Assert.Contains("2 more snapshots matched", text);
     }
 
     [Fact]

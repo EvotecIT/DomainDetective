@@ -68,6 +68,15 @@ internal static class ViewParts {
         }
     }
 
+    /// <summary>Ends a list: how many rows are missing, or why there are none.</summary>
+    internal static void End(Rows rows, int listed, int hidden, string none) {
+        if (listed > 0) {
+            AddMore(rows, hidden);
+        } else {
+            rows.Add(TextBlock.Plain(hidden > 0 ? $"{Number(hidden)} not listed because of the row limit." : none, ThemeToken.Muted));
+        }
+    }
+
     /// <summary>Two panels beside each other, stacked when the terminal is narrow.</summary>
     internal static Columns Pair(IWidget first, IWidget second, int? firstWidth = null) =>
         new Columns { Gap = 1, CollapseBelow = SideBySide }

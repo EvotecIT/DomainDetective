@@ -136,12 +136,12 @@ internal sealed class CertificateInventorySnapshotsCommand {
             return Task.FromResult(0);
         }
 
-        if (rows.Count == 0) {
+        if (filteredByUntil.Count == 0) {
             CliOutput.Warning($"No inventory snapshots found in: {cacheDirectory}");
             return Task.FromResult(0);
         }
 
-        Terminal.Write(CertificateInventoryConsoleView.Build(shown));
+        Terminal.Write(CertificateInventoryConsoleView.Build(shown, filteredByUntil.Count - shown.Count));
         return Task.FromResult(0);
     }
 

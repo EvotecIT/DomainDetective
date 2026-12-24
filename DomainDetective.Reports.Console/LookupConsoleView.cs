@@ -38,7 +38,9 @@ public static class LookupConsoleView {
         foreach (string status in rdap.StatusValues) {
             protection.Add(RichText.Plain(status), StatusKind.Info);
         }
-        return Registration(rdap.UnicodeName ?? rdap.Subject, "RDAP", null, rdap.DaysUntilExpiration, rdap.CreationDate, rdap.ExpiryDate, rdap.Registrar, null, protection, rdap.NameServers);
+        // The count is rounded up, so 0 is a registration that ran out within the last day.
+        int? days = rdap.DaysUntilExpiration is <= 0 ? Math.Min(-1, rdap.DaysUntilExpiration.Value) : rdap.DaysUntilExpiration;
+        return Registration(rdap.UnicodeName ?? rdap.Subject, "RDAP", null, days, rdap.CreationDate, rdap.ExpiryDate, rdap.Registrar, null, protection, rdap.NameServers);
     }
 
     private static Rows Registration(string domain, string source, string? server, int? days, string? created, string? expires, string? registrar, string? owner,
@@ -145,6 +147,9 @@ public static class LookupConsoleView {
             flags.Add("Accepts any name", email.Smtp.IsCatchAll ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Smtp.IsCatchAll))
                 .Add("Mailbox full", email.Smtp.HasFullInbox ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Smtp.HasFullInbox))
                 .Add("Mailbox disabled", email.Smtp.IsDisabled ? StatusKind.Fail : StatusKind.Pass, YesNo(email.Smtp.IsDisabled));
+        }
+        if (!string.IsNullOrWhiteSpace(email.Misc.GravatarUrl)) {
+            flags.Add("Gravatar image", StatusKind.Info, email.Misc.GravatarUrl!);
         }
         if (email.Misc.HaveIBeenPwned is bool leaked) {
             flags.Add("Seen in a data breach", leaked ? StatusKind.Warn : StatusKind.Pass, YesNo(leaked));

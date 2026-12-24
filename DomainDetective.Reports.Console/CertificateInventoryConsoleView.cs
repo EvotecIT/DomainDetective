@@ -14,6 +14,7 @@ public static partial class CertificateInventoryConsoleView {
     // The same limit at which the expiry view of the assessment starts to warn.
     private const int UrgentDays = 14;
     private const int MaxNames = 8;
+    private const string NoMatch = "No endpoint matches the filter.";
 
     /// <summary>What the inventory holds, what expires next and who issued it.</summary>
     /// <param name="summary">Inventory summary to draw.</param>
@@ -86,10 +87,8 @@ public static partial class CertificateInventoryConsoleView {
             worstFirst.Add(ViewParts.Finding(status, $"{endpoint.Host}:{endpoint.Port}", $"{endpoint.Severity} {endpoint.Score}{expiry}",
                 string.Join(", ", endpoint.Reasons.Select(Reason))));
         }
-        if (endpoints.Count == 0) {
-            worstFirst.Add(TextBlock.Plain("No endpoint carries a risk.", ThemeToken.Muted));
-        }
-        ViewParts.AddMore(worstFirst, summary.EndpointsTruncatedByMaxEndpoints + Math.Max(0, endpoints.Count - maxRows));
+        ViewParts.End(worstFirst, Math.Min(maxRows, endpoints.Count), summary.EndpointsTruncatedByMaxEndpoints + Math.Max(0, endpoints.Count - maxRows),
+            serious + summary.MediumCount + summary.LowCount == 0 ? "No endpoint carries a risk." : NoMatch);
         page.Add(new Panel(worstFirst, "Look at first"));
         if (summary.ReusedCertificateIdentityCount > 0) {
             page.Add(TextBlock.Plain($"{ViewParts.Plural(summary.ReusedCertificateIdentityCount, "certificate")} shared by {ViewParts.Plural(summary.EndpointsWithReusedCertificateCount, "endpoint")}; the most shared one is on {summary.MaxCertificateReuseEndpointCount}.", ThemeToken.Muted));
@@ -123,10 +122,8 @@ public static partial class CertificateInventoryConsoleView {
             StatusKind status = endpoint.Status switch { "Added" => StatusKind.Pass, "Removed" => StatusKind.Fail, "Unchanged" => StatusKind.Skip, _ => StatusKind.Warn };
             list.Add(ViewParts.Finding(status, $"{endpoint.Host}:{endpoint.Port}", $"{endpoint.Status}, {Place(endpoint.CurrentService ?? endpoint.PreviousService, endpoint.ProbeVantage)}", Describe(endpoint)));
         }
-        if (shown.Count == 0) {
-            list.Add(TextBlock.Plain("Both snapshots hold the same certificates.", ThemeToken.Muted));
-        }
-        ViewParts.AddMore(list, changes + (shown.Exists(static e => e.Status == "Unchanged") ? diff.UnchangedCount : 0) - Math.Min(maxRows, shown.Count));
+        ViewParts.End(list, Math.Min(maxRows, shown.Count), diff.EndpointsTruncatedByMaxEndpoints + Math.Max(0, shown.Count - maxRows),
+            changes == 0 ? "Both snapshots hold the same certificates." : NoMatch);
         page.Add(ViewParts.Pair(new Panel(counts, "Overall"), new Panel(list, "What changed"), 40));
         Warnings(page, diff.Warnings);
         return page;
@@ -159,6 +156,11 @@ public static partial class CertificateInventoryConsoleView {
     private static IWidget Expiring(CertificateInventorySummary summary, int maxRows) {
         // Expired endpoints are only counted, so the list holds what can still be renewed in time.
         List<CertificateExpiringEndpoint> endpoints = summary.ExpiringSoon;
+        if (endpoints.Count == 0 && summary.ExpiringSoonEndpointCount > 0) {
+            var hidden = new Rows();
+            ViewParts.End(hidden, 0, summary.ExpiringSoonEndpointCount, NoMatch);
+            return hidden;
+        }
         if (endpoints.Count == 0) {
             return TextBlock.Plain(summary.ExpiredEndpointCount > 0 ? "Nothing else is close to expiry." : "No certificate is close to expiry.", ThemeToken.Muted);
         }

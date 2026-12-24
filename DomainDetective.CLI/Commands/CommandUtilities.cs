@@ -185,7 +185,7 @@ internal static partial class CommandUtilities {
                     return RunAsync();
                 });
             try {
-                return WriteBatchResults(runs, activePlan, checkHttp, checkWeb, checkTakeover, autodiscoverEndpoints, outputJson, summaryOnly, unicodeOutput, details, browse);
+                return WriteBatchResults(runs, activePlan, checkHttp, checkWeb, checkTakeover, autodiscoverEndpoints, outputJson, summaryOnly, unicodeOutput, details, browse, cancellationToken);
             } finally {
                 foreach (var run in runs) { run.HealthCheck?.Dispose(); }
             }

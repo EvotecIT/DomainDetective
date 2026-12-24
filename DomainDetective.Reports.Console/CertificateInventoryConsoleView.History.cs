@@ -50,10 +50,8 @@ public static partial class CertificateInventoryConsoleView {
             list.Add(ViewParts.Finding(endpoint.ChangeKinds.Count == 0 ? StatusKind.Pass : Severity(endpoint.DriftSeverity), $"{endpoint.Host}:{endpoint.Port}",
                 $"{Place(endpoint.CurrentService ?? endpoint.Service, endpoint.ProbeVantage)}, {note}{ViewParts.Plural(endpoint.DistinctCertificateCount, "certificate")} in {ViewParts.Plural(endpoint.ObservationCount, "snapshot")}", string.Join("\n", changes)));
         }
-        if (drift.Endpoints.Count == 0) {
-            list.Add(TextBlock.Plain("No endpoint matches.", ThemeToken.Muted));
-        }
-        ViewParts.AddMore(list, drift.EndpointsTruncatedByMaxEndpoints + Math.Max(0, drift.Endpoints.Count - maxRows));
+        ViewParts.End(list, Math.Min(maxRows, drift.Endpoints.Count), drift.EndpointsTruncatedByMaxEndpoints + Math.Max(0, drift.Endpoints.Count - maxRows),
+            changed == 0 ? "Nothing changed." : NoMatch);
         page.Add(new Panel(list, "Endpoints"));
         return page;
     }
@@ -85,10 +83,8 @@ public static partial class CertificateInventoryConsoleView {
             list.Add(ViewParts.Finding(Severity(endpoint.MaxViolationSeverity), $"{endpoint.Host}:{endpoint.Port}", $"{(endpoint.Violations.Count == 0 ? "Follows the policy" : endpoint.MaxViolationSeverity)}, {endpoint.Issuer}",
                 string.Join("\n", endpoint.Violations.Select(static violation => violation.Message))));
         }
-        if (listed.Count == 0) {
-            list.Add(TextBlock.Plain(policy.ViolationEndpointCount == 0 ? "Every endpoint follows the policy." : "No endpoint matches.", ThemeToken.Muted));
-        }
-        ViewParts.AddMore(list, policy.EndpointsTruncatedByMaxEndpoints + Math.Max(0, listed.Count - maxRows));
+        ViewParts.End(list, Math.Min(maxRows, listed.Count), policy.EndpointsTruncatedByMaxEndpoints + Math.Max(0, listed.Count - maxRows),
+            policy.ViolationEndpointCount == 0 ? "Every endpoint follows the policy." : NoMatch);
         page.Add(new Panel(list, "Look at first"));
         return page;
     }
@@ -123,15 +119,23 @@ public static partial class CertificateInventoryConsoleView {
             if (endpoint.ResolvedViolationCodes.Count > 0) {
                 lines.Add($"fixed: {string.Join(", ", endpoint.ResolvedViolationCodes.Select(Reason))}");
             }
+            foreach ((string kind, string line) in new[] {
+                ("severity", $"worst broken rule: {endpoint.PreviousMaxViolationSeverity} → {endpoint.CurrentMaxViolationSeverity}"),
+                ("risk", $"risk: {endpoint.PreviousRiskSeverity} {endpoint.PreviousRiskScore} → {endpoint.CurrentRiskSeverity} {endpoint.CurrentRiskScore}"),
+                ("issuer", $"issuer: {endpoint.PreviousIssuer ?? "-"} → {endpoint.CurrentIssuer ?? "-"}"),
+                ("expiry", $"expires: {ViewParts.Date(endpoint.PreviousNotAfterUtc)} → {ViewParts.Date(endpoint.CurrentNotAfterUtc)}")
+            }) {
+                if (endpoint.ChangeKinds.Contains(kind)) {
+                    lines.Add(line);
+                }
+            }
             StatusKind status = endpoint.CurrentViolationCount > endpoint.PreviousViolationCount ? StatusKind.Fail
                 : endpoint.CurrentViolationCount < endpoint.PreviousViolationCount ? StatusKind.Pass : StatusKind.Info;
             list.Add(ViewParts.Finding(status, $"{endpoint.Host}:{endpoint.Port}",
                 $"{endpoint.Status}, {endpoint.PreviousViolationCount} broken before, {endpoint.CurrentViolationCount} now", string.Join("\n", lines)));
         }
-        if (changed.Count == 0) {
-            list.Add(TextBlock.Plain("Nothing changed.", ThemeToken.Muted));
-        }
-        ViewParts.AddMore(list, drift.EndpointsTruncatedByMaxEndpoints + Math.Max(0, changed.Count - maxRows));
+        ViewParts.End(list, Math.Min(maxRows, changed.Count), drift.EndpointsTruncatedByMaxEndpoints + Math.Max(0, changed.Count - maxRows),
+            drift.EndpointsWithAnyPolicyChange == 0 ? "Nothing changed." : NoMatch);
         page.Add(new Panel(list, "Endpoints"));
         Warnings(page, drift.Warnings);
         return page;
@@ -158,7 +162,7 @@ public static partial class CertificateInventoryConsoleView {
             bars.Add(RichText.Plain(certificate.Subject), certificate.EndpointCount);
         }
         page.Add(ViewParts.Pair(new Panel(overall, "Overall"),
-            new Panel(reuse.Certificates.Count == 0 ? TextBlock.Plain("None", ThemeToken.Muted) : bars, "Endpoints per certificate"), 40));
+            new Panel(reuse.Certificates.Count > 0 ? bars : TextBlock.Plain(reuse.CertificatesTruncatedByMaxCertificates > 0 ? "Not listed" : "None", ThemeToken.Muted), "Endpoints per certificate"), 40));
 
         var list = new Rows { Gap = 1 };
         foreach (CertificateInventoryCertificateReuse certificate in reuse.Certificates.Take(maxRows)) {
@@ -168,8 +172,8 @@ public static partial class CertificateInventoryConsoleView {
                 $"{certificate.Issuer}, expires {ViewParts.Date(certificate.NotAfterUtc)}{(certificate.HasWildcardSan ? ", wildcard" : string.Empty)}",
                 more > 0 ? $"{places} and {more} more" : places));
         }
-        ViewParts.AddMore(list, reuse.Certificates.Count - maxRows);
-        if (reuse.Certificates.Count > 0) {
+        ViewParts.End(list, Math.Min(maxRows, reuse.Certificates.Count), reuse.CertificatesTruncatedByMaxCertificates + Math.Max(0, reuse.Certificates.Count - maxRows), string.Empty);
+        if (reuse.Certificates.Count + reuse.CertificatesTruncatedByMaxCertificates > 0) {
             page.Add(new Panel(list, "Where each one is used"));
         }
         return page;
@@ -177,13 +181,14 @@ public static partial class CertificateInventoryConsoleView {
 
     /// <summary>How the inventory grew and how its certificates fared from snapshot to snapshot.</summary>
     /// <param name="snapshots">Snapshots to draw, in any order.</param>
-    public static IWidget Build(IReadOnlyCollection<CertificateInventorySnapshot> snapshots) {
+    /// <param name="leftOut">Snapshots that matched but were not loaded because of a limit.</param>
+    public static IWidget Build(IReadOnlyCollection<CertificateInventorySnapshot> snapshots, int leftOut = 0) {
         if (snapshots == null) throw new ArgumentNullException(nameof(snapshots));
         var history = snapshots.OrderByDescending(static snapshot => snapshot.CapturedAtUtc).Select(static snapshot => {
-            List<CertificateInventoryEntry> entries = snapshot.Entries ?? new List<CertificateInventoryEntry>();
+            List<CertificateInventoryEntry> entries = (snapshot.Entries ?? new List<CertificateInventoryEntry>()).Where(static entry => entry != null).ToList();
             int expired = entries.Count(entry => entry.NotAfterUtc <= snapshot.CapturedAtUtc);
             int valid = entries.Count(entry => entry.Valid && !(entry.NotAfterUtc <= snapshot.CapturedAtUtc));
-            return (snapshot.CapturedAtUtc, Total: entries.Count, Valid: valid, Expired: expired, Other: entries.Count - valid - expired);
+            return (snapshot.CapturedAtUtc, Total: entries.Count, Valid: valid, Expired: expired, Other: entries.Count - valid - expired, Counted: !snapshot.EntriesOmitted);
         }).ToList();
         var page = new Rows { Gap = 1 };
         page.Add(new HeaderBar("Certificate snapshots") {
@@ -191,18 +196,23 @@ public static partial class CertificateInventoryConsoleView {
             Detail = history.Count == 0 ? null : $"{ViewParts.Date(history[history.Count - 1].CapturedAtUtc)} to {ViewParts.Date(history[0].CapturedAtUtc)}"
         });
         if (history.Count == 0) {
-            page.Add(TextBlock.Plain("No snapshots.", ThemeToken.Muted));
+            page.Add(TextBlock.Plain(leftOut > 0 ? $"{ViewParts.Plural(leftOut, "snapshot")} not listed because of the limit." : "No snapshots.", ThemeToken.Muted));
             return page;
         }
         var latest = new Rows { Gap = 1 };
-        latest.Add(ViewParts.Figure(ViewParts.Number(history[0].Total), history[0].Expired > 0 ? StatusKind.Fail : history[0].Other > 0 ? StatusKind.Warn : StatusKind.Pass));
-        latest.Add(TextBlock.Plain("certificates in the latest snapshot"));
+        latest.Add(!history[0].Counted ? ViewParts.Figure("?", StatusKind.Info) : ViewParts.Figure(ViewParts.Number(history[0].Total), history[0].Expired > 0 ? StatusKind.Fail : history[0].Other > 0 ? StatusKind.Warn : StatusKind.Pass));
+        latest.Add(TextBlock.Plain(history[0].Counted ? "certificates in the latest snapshot" : "The snapshots were loaded without their certificates."));
         latest.Add(ViewParts.Counts(("Valid", history[0].Valid, ThemeToken.Pass), ("Other problems", history[0].Other, ThemeToken.Warn), ("Expired", history[0].Expired, ThemeToken.Fail)));
 
         var found = new BarChart();
         var bad = new BarChart();
         foreach (var snapshot in history.Take(MaxHistory)) {
             string time = ViewParts.Time(snapshot.CapturedAtUtc);
+            if (!snapshot.Counted) {
+                found.Missing(time, "not loaded");
+                bad.Missing(time, "not loaded");
+                continue;
+            }
             found.Add(time, snapshot.Total);
             bad.Add(time, snapshot.Total - snapshot.Valid, snapshot.Total == snapshot.Valid ? ThemeToken.Pass : ThemeToken.Warn);
         }
@@ -212,6 +222,9 @@ public static partial class CertificateInventoryConsoleView {
             .Add(new Panel(bad, "Not valid"), LayoutSize.Fraction());
         page.Add(trend);
         ViewParts.AddMore(page, history.Count - MaxHistory);
+        if (leftOut > 0) {
+            page.Add(TextBlock.Plain($"{ViewParts.Plural(leftOut, "more snapshot")} matched but the limit left them out.", ThemeToken.Muted));
+        }
         return page;
     }
 

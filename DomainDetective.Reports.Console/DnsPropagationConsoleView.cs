@@ -14,6 +14,7 @@ public static class DnsPropagationConsoleView {
     private const int MaxAnswers = 6;
     private const int MaxCountries = 12;
     private const int MaxServers = 3;
+    private const int MaxSilent = 8;
 
     /// <summary>Builds the view.</summary>
     /// <param name="domain">Name that was looked up, when known.</param>
@@ -73,6 +74,16 @@ public static class DnsPropagationConsoleView {
             list.Add(TextBlock.Plain("Different answers are normal when a site is served from several places. After a change, they mean it is still spreading.", ThemeToken.Muted));
         }
         page.Add(ViewParts.Pair(new Panel(agreement, "Agreement"), new Panel(answers.Count == 0 ? TextBlock.Plain("None", ThemeToken.Muted) : list, "Answers"), 40));
+
+        if (silent > 0) {
+            var missing = new Rows();
+            foreach (DnsPropagationResult result in results.Where(static result => !result.Success).Take(MaxSilent)) {
+                string place = result.Server.Country is { } country ? $"({country.ToName()}) " : string.Empty;
+                missing.Add(ViewParts.Finding(StatusKind.Skip, result.Server.IPAddress.ToString(), place + (string.IsNullOrWhiteSpace(result.Error) ? "no records" : result.Error), string.Empty));
+            }
+            ViewParts.AddMore(missing, silent - MaxSilent);
+            page.Add(new Panel(missing, "No answer from"));
+        }
 
         IWidget? countries = Countries(results, answers.Count == 0 ? null : answers[0]);
         if (countries != null) {

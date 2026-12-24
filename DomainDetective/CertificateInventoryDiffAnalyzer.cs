@@ -28,6 +28,8 @@ namespace DomainDetective {
         public int ChangedCount { get; set; }
         /// <summary>Gets or sets the unchanged count value.</summary>
         public int UnchangedCount { get; set; }
+        /// <summary>Selected endpoint rows left out by the row limit.</summary>
+        public int EndpointsTruncatedByMaxEndpoints { get; set; }
         /// <summary>Gets or sets the warnings value.</summary>
         public List<string> Warnings { get; set; } = new();
         /// <summary>Gets or sets the endpoints value.</summary>
@@ -191,6 +193,7 @@ namespace DomainDetective {
                 }
             }
 
+            summary.EndpointsTruncatedByMaxEndpoints = Math.Max(0, rows.Count - Math.Max(0, maxEndpoints));
             summary.Endpoints = rows
                 .OrderBy(row => StatusOrder(row.Status))
                 .ThenBy(row => row.Host, StringComparer.OrdinalIgnoreCase)

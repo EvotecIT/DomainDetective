@@ -10,7 +10,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandUtilities {
     /// <summary>Renders every collected domain run before returning the first batch failure to the command.</summary>
     internal static int WriteBatchResults(IReadOnlyList<DomainHealthCheckRun> runs, HealthCheckType[] checks,
-        bool checkHttp, bool checkWeb, bool checkTakeover, bool autodiscoverEndpoints, bool outputJson, bool summaryOnly, bool unicodeOutput, bool details = false, bool browse = false) {
+        bool checkHttp, bool checkWeb, bool checkTakeover, bool autodiscoverEndpoints, bool outputJson, bool summaryOnly, bool unicodeOutput, bool details = false, bool browse = false, CancellationToken cancellationToken = default) {
         ExceptionDispatchInfo? failure = null;
         foreach (var run in runs) {
             if (run.Error != null) { failure ??= ExceptionDispatchInfo.Capture(run.Error); }
@@ -42,7 +42,7 @@ internal static partial class CommandUtilities {
         // Each JSON document already names its failure, so the exit code is enough.
         if (outputJson) { return failure == null ? 0 : 1; }
         if (!summaryOnly && !details) {
-            SecurityReportView.Write(runs.Where(static run => run.HealthCheck != null).Select(static run => run.HealthCheck!), browse);
+            SecurityReportView.Write(runs.Where(static run => run.HealthCheck != null).Select(static run => run.HealthCheck!), browse, cancellationToken);
             foreach (var run in runs) {
                 if (run.HealthCheck != null) {
                     WriteRequestedExtras(run.DomainName, run.HealthCheck, checkHttp, checkTakeover, autodiscoverEndpoints, unicodeOutput);
