@@ -145,7 +145,8 @@ namespace DomainDetective {
                     domain,
                     DnsRecordType.TXT,
                     includeAliasesInFilter: true);
-                if (!answers.Any(static answer => answer.Type == DnsRecordType.TXT)) {
+                // A macro makes the name depend on the sender, so its literal text says nothing.
+                if (domain.IndexOf('%') < 0 && !answers.Any(static answer => answer.Type == DnsRecordType.TXT)) {
                     VoidLookups.Add(domain);
                 }
                 var records = answers

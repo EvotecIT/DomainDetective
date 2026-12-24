@@ -11,7 +11,7 @@ public class TestSpfVoidLookups {
     [InlineData("v=spf1 a:gone1.test mx:gone2.test -all", 2, false)]
     [InlineData("v=spf1 a:gone1.test mx:gone2.test exists:gone3.test -all", 3, true)]
     [InlineData("v=spf1 a:gone1.test mx:gone2.test include:partner.test -all", 3, true)]
-    [InlineData("v=spf1 a:live.test a:ipv6.test exists:%{i}.gone.test ptr a:broken.test -all", 0, false)]
+    [InlineData("v=spf1 a:live.test a:ipv6.test exists:%{i}.gone.test include:%{d2}.gone.test ptr a:broken.test -all", 0, false)]
     [InlineData("v=spf1 a:live.test -all a:gone1.test a:gone2.test a:gone3.test", 0, false)]
     public async Task NamesWithoutAnswersCountTowardTheLimit(string record, int count, bool exceeded) {
         using var health = CreateHealthCheck();
