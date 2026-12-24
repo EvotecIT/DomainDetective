@@ -18,6 +18,10 @@
 - Repeating a check on the same object reports only the findings of the latest run. Earlier warnings and errors used to stay in `Assessments` for about 30 checks, such as CAA, SOA, MX, TLS-RPT and open relay. Views and `FilterAnalyses` snapshots taken earlier keep theirs
 - A failed WHOIS query is recorded in `Assessments`, and security.txt fields no longer carry over from an earlier file
 
+### Stability
+- `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library
+- A test keeps assessments stored as JSON readable, with every value
+
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade
 - Added `AssessmentHtmlReport`, a single offline HTML report on the HtmlForgeX report shell with a summary, "fix first" list ordered by security exposure, coverage matrix across domains and a section per domain; it is the only HTML layout of the CLI `report` command and `Export-DDSecurityReport` (the Document and Dashboard layouts are removed; `-HtmlProfile` values stay accepted and are obsolete)
