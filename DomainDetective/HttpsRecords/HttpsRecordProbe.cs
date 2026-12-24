@@ -56,8 +56,7 @@ internal static class HttpsRecordProbe {
             }, deadline.Token).ConfigureAwait(false);
             return tls.NegotiatedApplicationProtocol == SslApplicationProtocol.Http2 ? HttpsRecordProbeResult.Confirmed : HttpsRecordProbeResult.Denied;
         } catch (Exception ex) when (Failure(ex, token) is { } failure) {
-            // A failed handshake says nothing about the protocol.
-            return failure == HttpsRecordProbeResult.Denied ? HttpsRecordProbeResult.Unknown : failure;
+            return failure;
         }
 #else
         await Task.CompletedTask.ConfigureAwait(false);
@@ -71,9 +70,8 @@ internal static class HttpsRecordProbe {
         }
         return exception switch {
             SocketException { SocketErrorCode: SocketError.ConnectionRefused } => HttpsRecordProbeResult.Refused,
-            // The server ended the handshake for this name.
-            AuthenticationException => HttpsRecordProbeResult.Denied,
-            SocketException or IOException or TimeoutException or OperationCanceledException or ObjectDisposedException => HttpsRecordProbeResult.Unknown,
+            // A failed handshake says nothing about the certificate or the protocol.
+            AuthenticationException or SocketException or IOException or TimeoutException or OperationCanceledException or ObjectDisposedException => HttpsRecordProbeResult.Unknown,
             _ => null
         };
     }

@@ -41,4 +41,4 @@ A domain without HTTPS records passes, because they are optional.
 - The check reads and compares the ECH configuration. It does not make a connection with ECH, so it cannot tell whether the server still has the private key.
 - HTTP/3 is shown but not tested, so nothing is contacted when a record offers only HTTP/3. HTTP/2 is tested on .NET 8 and later, not on .NET Framework.
 - Aliases are followed to the records they lead to. The eight preferred records of a name are checked.
-- One address is contacted per record, an address hint if there is one. Private addresses are never contacted.
+- One address is contacted per record, an address hint if there is one. Private addresses are never contacted, and a target that has no other makes the result incomplete.

@@ -9,6 +9,9 @@ public static partial class Converters {
     /// <summary>Converts an HTTPS record analysis into its report view.</summary>
     public static HttpsRecordsInfo Convert(HttpsRecordsAnalysis analysis) {
         Summarize(analysis.Assessments, out var warnCount, out var errCount, out var status);
+        if (!analysis.LookupComplete && errCount == 0) {
+            status = "Incomplete";
+        }
         var recs = RecommendationEngine.FromProblems(analysis.Assessments);
         var positives = RecommendationEngine.FromPositives(analysis.Assessments);
         var refs = new[] {

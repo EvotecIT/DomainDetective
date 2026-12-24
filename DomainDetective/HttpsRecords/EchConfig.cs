@@ -26,7 +26,7 @@ public sealed class EchConfig {
 
     /// <summary>Reads the value of an <c>ech</c> parameter.</summary>
     /// <param name="data">The ECHConfigList.</param>
-    /// <param name="configs">The configurations, in order of preference.</param>
+    /// <param name="configs">The configurations, in order of preference; empty when the list could not be read.</param>
     /// <param name="error">Why the list could not be read; null on success.</param>
     /// <returns>True when the whole list was read.</returns>
     public static bool TryParseList(byte[]? data, out IReadOnlyList<EchConfig> configs, out string? error) {
@@ -51,6 +51,8 @@ public sealed class EchConfig {
             }
             return true;
         } catch (FormatException ex) {
+            // Clients reject the whole value, also when it starts with a good configuration.
+            result.Clear();
             error = ex.Message;
             return false;
         }

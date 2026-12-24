@@ -74,10 +74,57 @@ public class TestHttpsRecords {
 
     [Fact]
     public async Task AnEndpointThatOnlyOffersHttp3IsNotContacted() {
-        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h3 no-default-alpn port=8443" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h3,h3-29 no-default-alpn port=8443" }, ["example.com A"] = new[] { "104.16.1.1" } });
         await health.VerifyHttpsRecordsAsync("example.com");
         Assert.Null(Assert.Single(health.HttpsRecordsAnalysis.Records).CheckedAddress);
         Assert.Equal("HTTPSRECORDS.Published", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Fact]
+    public async Task ATargetWithoutAPublicAddressIsNotReportedAsCorrect() {
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h2" }, ["example.com A"] = new[] { "10.0.0.1" } });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal("HTTPSRECORDS.ProbeFailed", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Fact]
+    public async Task RecordsNextToAnAliasAreNotChecked() {
+        DomainHealthCheck health = Create(new() {
+            ["example.com HTTPS"] = new[] { "0 a.example.net.", "1 gone.example.net. alpn=h2" }, ["a.example.net HTTPS"] = new[] { "1 . alpn=h2" }, ["a.example.net A"] = new[] { "104.16.1.1" }
+        });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal("HTTPSRECORDS.Alias.Conflict", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Theory]
+    [InlineData(4, null)]
+    [InlineData(3, true)]
+    public async Task EveryEchPublicNameHasToBeChecked(int names, bool? trusted) {
+        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . ech=" + EchList(names) }, ["example.com A"] = new[] { "104.16.1.1" } });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.Equal(trusted, Assert.Single(health.HttpsRecordsAnalysis.Records).EchPublicNameTrusted);
+        Assert.Equal(trusted == null, health.HttpsRecordsAnalysis.Assessments.Any(static item => item.Code == "HTTPSRECORDS.ProbeFailed"));
+    }
+
+    [Fact]
+    public void AListThatIsCutOffHasNoUsableConfiguration() {
+        byte[] list = Convert.FromBase64String(EchList(2));
+        byte[] cut = list.Take(list.Length - 5).ToArray();
+        cut[1] -= 5;
+        Assert.False(EchConfig.TryParseList(cut, out IReadOnlyList<EchConfig> configs, out _));
+        Assert.Empty(configs);
+    }
+
+    /// <summary>The configuration above several times, each with a public name of its own.</summary>
+    private static string EchList(int count) {
+        byte[] config = Convert.FromBase64String(Ech).Skip(2).ToArray();
+        int name = Array.IndexOf(config, (byte)'c', 48);
+        byte[] all = Enumerable.Range(0, count).SelectMany(i => {
+            byte[] copy = (byte[])config.Clone();
+            copy[name] = (byte)('a' + i);
+            return copy;
+        }).ToArray();
+        return Convert.ToBase64String(new[] { (byte)(all.Length >> 8), (byte)all.Length }.Concat(all).ToArray());
     }
 
     [Fact]

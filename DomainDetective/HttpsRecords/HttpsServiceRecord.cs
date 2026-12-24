@@ -8,6 +8,9 @@ public sealed class HttpsServiceRecord {
     /// <summary>Name that was asked about.</summary>
     public string Name { get; internal set; } = string.Empty;
 
+    /// <summary>Name the record is published at, which is another one after an alias.</summary>
+    public string PublishedAt { get; internal set; } = string.Empty;
+
     /// <summary>The record as published.</summary>
     public string Value { get; internal set; } = string.Empty;
 

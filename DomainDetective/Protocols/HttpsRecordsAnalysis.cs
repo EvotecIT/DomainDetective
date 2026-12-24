@@ -19,6 +19,7 @@ namespace DomainDetective;
 public class HttpsRecordsAnalysis : IHasAssessments {
     private const int MaxRecordsPerName = 8;
     private const int MaxAliases = 8;
+    private const int MaxPublicNames = 3;
     private const int LastKnownParameter = 9;
     private const string NoTarget = ".";
 
@@ -79,7 +80,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     }
 
     private HttpsServiceRecord Read(string name, string queried, DnsAnswer answer) {
-        var record = new HttpsServiceRecord { Name = name, Value = answer.Data, Target = queried };
+        var record = new HttpsServiceRecord { Name = name, Value = answer.Data, Target = queried, PublishedAt = queried };
         if (DnsRecordFactory.Create(answer, false) is not SvcbRecord data) {
             Add(AssessmentSeverity.Error, HttpsRecordCodes.Malformed, "An HTTPS record is malformed, so browsers ignore it", name);
             return record;
@@ -95,7 +96,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         }
         record.Alpn = data.Alpn.ToArray();
         record.Port = data.Port;
-        record.UsesTcp = !data.Parameters.ContainsKey(2) || record.Alpn.Any(static protocol => protocol != "h3");
+        record.UsesTcp = !data.Parameters.ContainsKey(2) || record.Alpn.Any(static protocol => protocol != "h3" && !protocol.StartsWith("h3-", StringComparison.Ordinal));
         record.AddressHints = data.Ipv4Hints.Concat(data.Ipv6Hints).Select(static address => address.ToString()).ToArray();
         if (data.MandatoryKeys.Any(static key => key > LastKnownParameter)) {
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.Malformed, "An HTTPS record requires a parameter that browsers do not know, so they ignore the record", name);
@@ -116,7 +117,9 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     private async Task<List<HttpsServiceRecord>> CheckAsync(string name, DnsAnswer[] answers, DnsConfiguration dns, CancellationToken token) {
         int before = Assessments.Count;
         List<HttpsServiceRecord> records = await FollowAsync(name, answers, dns, token).ConfigureAwait(false);
-        List<HttpsServiceRecord> services = records.Where(static record => record.Valid && !record.IsAlias).ToList();
+        // Browsers ignore what is published next to an alias.
+        HashSet<string> aliased = new(records.Where(static record => record.IsAlias).Select(static record => record.PublishedAt), StringComparer.OrdinalIgnoreCase);
+        List<HttpsServiceRecord> services = records.Where(record => record.Valid && !record.IsAlias && !aliased.Contains(record.PublishedAt)).ToList();
         foreach (HttpsServiceRecord record in services.Take(MaxRecordsPerName)) {
             await CheckAsync(record, dns, token).ConfigureAwait(false);
         }
@@ -196,8 +199,13 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         IPAddress? address = hints.Concat(addresses).Where(PublicNetworkTargetValidator.IsPublicAddress)
             .OrderBy(static candidate => candidate.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault();
         // HTTP/3 runs over UDP, which is not tested.
-        if (address != null && record.UsesTcp) {
+        if (!record.UsesTcp) {
+            return;
+        }
+        if (address != null) {
             await ConnectAsync(record, address, token).ConfigureAwait(false);
+        } else if (addresses.Count > 0) {
+            Add(AssessmentSeverity.Warning, HttpsRecordCodes.ProbeFailed, $"{record.Target} has no public address, so its server was not checked", record.Name);
         }
     }
 
@@ -219,8 +227,9 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     private async Task ConnectAsync(HttpsServiceRecord record, IPAddress address, CancellationToken token) {
         int port = record.Port ?? 443;
         string endpoint = address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{address}]:{port}" : $"{address}:{port}";
-        string[] publicNames = record.EchConfigs.Where(static config => config.Usable).Select(static config => config.PublicName!)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
+        string[] allPublicNames = record.EchConfigs.Where(static config => config.Usable).Select(static config => config.PublicName!)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        string[] publicNames = allPublicNames.Take(MaxPublicNames).ToArray();
         bool offersHttp2 = record.Alpn.Contains("h2", StringComparer.Ordinal) && (Http2Override != null || HttpsRecordProbe.CanTestHttp2);
         // The certificate for the site itself belongs to the certificate check. It is read here only to see whether the port answers.
         bool portOnly = !offersHttp2 && publicNames.Length == 0 && record.Port != null;
@@ -247,11 +256,14 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         }
         if (publicNames.Length > 0) {
             string[] untrusted = publicNames.Where((_, i) => results[i] == HttpsRecordProbeResult.Denied).ToArray();
-            record.EchPublicNameTrusted = untrusted.Length > 0 ? false : results.Contains(HttpsRecordProbeResult.Unknown) ? null : true;
+            record.EchPublicNameTrusted = untrusted.Length > 0 ? false : results.Contains(HttpsRecordProbeResult.Unknown) || allPublicNames.Length > publicNames.Length ? null : true;
             if (untrusted.Length > 0) {
                 Add(AssessmentSeverity.Warning, HttpsRecordCodes.EchPublicNameUntrusted,
                     $"The server has no valid certificate for the ECH public name {string.Join(", ", untrusted)}, so browsers with an old key cannot recover", record.Name);
             }
+        }
+        if (allPublicNames.Length > publicNames.Length) {
+            Add(AssessmentSeverity.Warning, HttpsRecordCodes.ProbeFailed, $"The certificates of {allPublicNames.Length - publicNames.Length} more ECH public names were not checked", record.Name);
         }
         if (http2?.Result == HttpsRecordProbeResult.Unknown || results.Contains(HttpsRecordProbeResult.Unknown)) {
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.ProbeFailed, $"The server at {endpoint} could not be checked", record.Name);
