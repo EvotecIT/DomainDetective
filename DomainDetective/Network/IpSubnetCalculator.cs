@@ -89,7 +89,7 @@ public static class IpSubnetCalculator {
             IpNumber current = IpNumber.FromExact(subnet.Network);
             IpNumber last = current.WithHostBitsSet(subnet.PrefixLength);
             while (true) {
-                yield return IpCidrRange.FromFirstAddress(current.ToAddress(), prefixLength);
+                yield return subnet.Part(current.ToAddress(), prefixLength);
                 IpNumber end = current.WithHostBitsSet(prefixLength);
                 if (end.CompareTo(last) >= 0) {
                     yield break;
@@ -133,7 +133,7 @@ public static class IpSubnetCalculator {
         return new IpSubnetMatch(
             address.PrefixLength == bits ? address.Network.ToString() : address.ToString(),
             subnets.Where(subnet => subnet.Contains(address))
-                .OrderByDescending(subnet => subnet.PrefixLength)
+                .OrderBy(subnet => subnet.Network.GetAddressBytes().Length * 8 - subnet.PrefixLength)
                 .Select(subnet => subnet.ToString())
                 .Distinct()
                 .ToArray());

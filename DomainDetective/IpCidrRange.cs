@@ -33,14 +33,17 @@ public readonly struct IpCidrRange {
         PrefixLength = prefixLength;
     }
 
-    private IpCidrRange(int prefixLength, IPAddress network) {
-        _wasMapped = false;
+    private IpCidrRange(int prefixLength, IPAddress network, bool wasMapped) {
+        _wasMapped = wasMapped;
         Network = network;
         PrefixLength = prefixLength;
     }
 
     /// <summary>Creates a range from its exact first address. Unlike the constructor, IPv4-mapped blocks stay IPv6.</summary>
-    internal static IpCidrRange FromFirstAddress(IPAddress network, int prefixLength) => new(prefixLength, network);
+    internal static IpCidrRange FromFirstAddress(IPAddress network, int prefixLength) => new(prefixLength, network, false);
+
+    /// <summary>Creates a part of this range from its exact first address.</summary>
+    internal IpCidrRange Part(IPAddress network, int prefixLength) => new(prefixLength, network, _wasMapped);
 
     /// <summary>Checks if the range contains the specified address.</summary>
     public bool Contains(IPAddress address) {

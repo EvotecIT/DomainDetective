@@ -128,6 +128,15 @@ public class TestIpSubnetCalculator {
         Assert.Equal(expected, IpSubnetCalculator.Parse(subnet).Contains(IpSubnetCalculator.Parse(address)));
 
     [Fact]
+    public void IPv4MappedInputKeepsMatchingAcrossFamilies() {
+        IpCidrRange address = IpSubnetCalculator.Parse("::ffff:10.1.2.3");
+        IpCidrRange[] subnets = new[] { "::/0", "::fffe:0:0/95", "10.0.0.0/8", "10.1.0.0/16" }.Select(IpSubnetCalculator.Parse).ToArray();
+
+        Assert.Equal(new[] { "10.1.0.0/16", "10.0.0.0/8" }, IpSubnetCalculator.Match(address, subnets).MatchingSubnets.Take(2));
+        Assert.Equal(4, IpSubnetCalculator.Match(IpSubnetCalculator.Split(address, 32).Single(), subnets).MatchingSubnets.Count);
+    }
+
+    [Fact]
     public void SplitIPv4MappedBlockContainsItsAddresses() {
         IpCidrRange mapped = IpSubnetCalculator.Split(IpSubnetCalculator.Parse("::fffe:0:0/95"), 96).Last();
 
