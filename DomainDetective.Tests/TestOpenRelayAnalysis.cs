@@ -440,6 +440,7 @@ namespace DomainDetective.Tests {
             health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => throw new System.InvalidOperationException("DNS is not available");
             health.OpenRelayAnalysis.ServerResults["mx.example.com:25"] = new OpenRelayAnalysis.OpenRelayResult { Status = OpenRelayStatus.AllowsRelay };
             health.OpenResolverAnalysis.ServerResults["ns.example.com:53"] = true;
+            health.OpenResolverAnalysis.ServerDetails["ns.example.com:53"] = new OpenResolverResult { Status = OpenResolverStatus.Open };
             health.SmtpBannerAnalysis.ServerResults["mx.example.com:25"] = new SMTPBannerAnalysis.BannerResult();
             health.SmtpAuthAnalysis.ServerMechanisms["mx.example.com:25"] = new[] { "PLAIN" };
             health.SmtpAuthAnalysis.ServerCapabilities["mx.example.com:25"] = new[] { "AUTH PLAIN" };
@@ -454,6 +455,8 @@ namespace DomainDetective.Tests {
 
             Assert.Empty(health.OpenRelayAnalysis.ServerResults);
             Assert.Empty(health.OpenResolverAnalysis.ServerResults);
+            Assert.Empty(health.OpenResolverAnalysis.ServerDetails);
+            Assert.Equal("co.uk", health.OpenResolverAnalysis.Subject);
             Assert.Empty(health.SmtpBannerAnalysis.ServerResults);
             Assert.Empty(health.SmtpAuthAnalysis.ServerMechanisms);
             Assert.Empty(health.SmtpAuthAnalysis.ServerCapabilities);

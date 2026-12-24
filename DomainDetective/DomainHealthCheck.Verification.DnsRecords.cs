@@ -73,11 +73,12 @@ namespace DomainDetective {
             UpdateIsPublicSuffix(domainName);
             AssessmentCollector.StartRun(OpenResolverAnalysis, cancellationToken);
             OpenResolverAnalysis.ServerResults.Clear();
+            OpenResolverAnalysis.ServerDetails.Clear();
+            OpenResolverAnalysis.Subject = domainName;
             if (IsPublicSuffix) {
                 return;
             }
             var nsRecords = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
-            OpenResolverAnalysis.Subject = domainName;
             var hosts = nsRecords
                 .Select(r => (r.Data ?? string.Empty).Trim('.'))
                 .Where(h => !string.IsNullOrWhiteSpace(h))
