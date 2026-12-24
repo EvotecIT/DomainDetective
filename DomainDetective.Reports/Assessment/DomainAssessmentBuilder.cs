@@ -369,11 +369,12 @@ public static class DomainAssessmentBuilder {
         }
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.
-        // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage.
+        // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage. So are certificates
+        // from an issuer the domain does not use.
         if (check.Check.HasValue && DomainAssessmentCatalog.GathersData(check.Check.Value)
             && check.Check is not (HealthCheckType.TYPOSQUATTING or HealthCheckType.SUBDOMAINS)) {
             check.WarningCount = check.Check == HealthCheckType.CTTIMELINE
-                ? check.Findings.Count(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning && f.Code == ManualRenewalCode)
+                ? check.Findings.Count(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning && f.Code is ManualRenewalCode or UnexpectedIssuerCode)
                 : 0;
         }
         check.Outcome = check.ErrorCount > 0 ? CheckOutcome.Error
@@ -443,8 +444,9 @@ public static class DomainAssessmentBuilder {
 
     // Markers of a lookup or probe that did not finish. They name the acquisition, not the record, so an observed defect
     // ("missing glue", "key could not be validated") never matches.
-    // CtTimelineCodes.ManualRenewal: series renewed by hand, the one CT timeline finding that asks for a fix.
-    private const string ManualRenewalCode = "CTTL.ManualRenewal";
+    // CtTimelineCodes: the CT timeline findings that ask for a fix.
+    internal const string ManualRenewalCode = "CTTL.ManualRenewal";
+    internal const string UnexpectedIssuerCode = "CTTL.UnexpectedIssuer";
 
     private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked" };
 

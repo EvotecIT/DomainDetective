@@ -36,7 +36,7 @@ namespace DomainDetective {
             new() {
                 AuthorityFamily = "LetsEncrypt",
                 NormalizedName = "Let's Encrypt",
-                Tokens = new[] { "let's encrypt", "lets encrypt", "isrg", "acme" },
+                Tokens = new[] { "let's encrypt", "lets encrypt", "isrg" },
                 ExactCommonNames = new[] { "R3", "E1", "E5" }
             },
             new() { AuthorityFamily = "DigiCert", NormalizedName = "DigiCert", Tokens = new[] { "digicert" } },
