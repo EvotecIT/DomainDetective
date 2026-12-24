@@ -68,12 +68,32 @@ public sealed class TestPowerShellExports : IDisposable {
     public async Task ADomainWithoutDkimSelectorsStaysInTheReport() {
         string path = Path.Combine(_directory, "dkim.html");
         using var cmdlet = new CmdletTestDkimRecord { ExportFormat = new[] { ReportFormat.Html, ReportFormat.Json }, ExportPath = path };
-        cmdlet.AddExport("none.example", "DKIM Report", CmdletTestDkimRecord.NoSelectorsFound("none.example"), Array.Empty<object>());
+        cmdlet.AddExport("none.example", "DKIM Report", CmdletTestDkimRecord.NoSelectorsFound("none.example", new DkimAnalysis()), Array.Empty<object>());
 
         await FinishAsync(cmdlet);
 
         Assert.Contains("None of the common DKIM selectors exist", File.ReadAllText(path));
         Assert.Equal("[]", File.ReadAllText(Path.ChangeExtension(path, ".json")));
+    }
+
+    [Fact]
+    public async Task AFailedSelectorLookupIsNotReportedAsAMissingSelector() {
+        bool failed = false;
+        var dns = new DnsConfiguration {
+            QueryDnsOverride = (name, type) => {
+                if (!failed && !name.StartsWith("_adsp", StringComparison.Ordinal)) {
+                    failed = true;
+                    throw new DnsQueryFailureException(name, type, new DnsClientX.DnsResponse { Status = DnsClientX.DnsResponseCode.ServerFailure });
+                }
+                return Task.FromResult(Array.Empty<DnsClientX.DnsAnswer>());
+            }
+        };
+        var analysis = new DkimAnalysis { SelectorQueryConcurrency = 1 };
+        await analysis.QueryWellKnownSelectors("some.example", dns, new InternalLogger());
+
+        var finding = Assert.Single(CmdletTestDkimRecord.NoSelectorsFound("some.example", analysis).Assessments);
+
+        Assert.Contains("queries failed for 1 of", finding.Message);
     }
 
     [Fact]
