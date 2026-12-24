@@ -446,6 +446,10 @@ namespace DomainDetective.Tests {
             health.SmtpAuthAnalysis.ServerCapabilities["mx.example.com:25"] = new[] { "AUTH PLAIN" };
             health.MailLatencyAnalysis.ServerResults["mx.example.com:25"] = new MailLatencyAnalysis.LatencyResult();
 
+            var relayView = DomainDetective.Views.Converters.Convert(health.OpenRelayAnalysis);
+            var latencyView = DomainDetective.Views.Converters.Convert(health.MailLatencyAnalysis);
+            var resolverView = DomainDetective.Views.Converters.Convert(health.OpenResolverAnalysis);
+
             // A public suffix ends the first two checks early, and the failed MX lookup ends the others.
             await health.VerifyOpenRelay("co.uk");
             await health.VerifyOpenResolver("co.uk");
@@ -453,6 +457,8 @@ namespace DomainDetective.Tests {
             await Record.ExceptionAsync(() => health.VerifySmtpAuth("example.org"));
             await Record.ExceptionAsync(() => health.VerifyMailLatency("example.org"));
 
+            Assert.Single(relayView.Results);
+            Assert.Single(resolverView.Details);
             Assert.Empty(health.OpenRelayAnalysis.ServerResults);
             Assert.Empty(health.OpenResolverAnalysis.ServerResults);
             Assert.Empty(health.OpenResolverAnalysis.ServerDetails);
@@ -461,6 +467,7 @@ namespace DomainDetective.Tests {
             Assert.Empty(health.SmtpAuthAnalysis.ServerMechanisms);
             Assert.Empty(health.SmtpAuthAnalysis.ServerCapabilities);
             Assert.Empty(health.MailLatencyAnalysis.ServerResults);
+            Assert.Single(latencyView.Servers);
         }
 
         private class CountingTcpClient : System.Net.Sockets.TcpClient {
