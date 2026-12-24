@@ -1,0 +1,6 @@
+.subnet-calculator { margin-top: 1.25rem; }
+.subnet-calculator form { display: grid; gap: .7rem; margin-bottom: 1rem; }
+.subnet-calculator input, .subnet-calculator textarea { width: 100%; box-sizing: border-box; padding: .6rem; color: inherit; background: var(--surface-color, transparent); border: 1px solid var(--border-color, #888); border-radius: .35rem; }
+.subnet-calculator textarea { resize: vertical; font-family: monospace; }
+.subnet-calculator ::deep td { overflow-wrap: anywhere; }
+.subnet-error { color: var(--danger-color, #b42318); }

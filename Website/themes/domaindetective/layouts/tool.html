@@ -54,7 +54,7 @@
     {{~ else ~}}
     <div id="dd-tool-root" class="dd-tool-root" data-dd-tool-root data-tool="{{ tool.slug }}" data-category="{{ tool.category }}">
       <div class="tool-page tool-page--static">
-        {{~ if tool.slug != "message-analyzer" && tool.slug != "raw-dns-query" ~}}
+        {{~ if tool.slug != "message-analyzer" && tool.slug != "raw-dns-query" && tool.slug != "subnet-calculator" ~}}
         <form class="tool-input-form" action="/tools/{{ tool.slug }}/" method="get" data-dd-tool-form>
           <div class="tool-input-fields">
             <label class="dd-visually-hidden" for="dd-tool-input">Domain</label>

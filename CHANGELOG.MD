@@ -51,6 +51,10 @@
 - Added `Show-DDResult`, which draws the same views from the matching cmdlets
 - `DnsPropagationResult` now carries the domain that was looked up
 
+### Subnets
+- Added `Get-DDNetworkSubnet`, `Test-DDNetworkSubnet`, `Split-DDNetworkSubnet` and `Merge-DDNetworkSubnet` for IPv4 and IPv6, with the same calculations in `IpSubnetCalculator` for .NET
+- Added a subnet calculator to the website that runs entirely in the browser
+
 ### Fixes
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)
 - Wildcard DNS results now name the analyzed domain, so they appear in reports

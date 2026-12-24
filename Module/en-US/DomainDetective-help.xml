@@ -10140,6 +10140,93 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Get-DDNetworkSubnet</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>DDNetworkSubnet</command:noun>
+      <maml:description>
+        <maml:para>Shows the masks, usable addresses, size and scope of IPv4 and IPv6 subnets.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Part of the DomainDetective project. No network lookups are made.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Get-DDNetworkSubnet</maml:name>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+          <maml:name>Subnet</maml:name>
+          <maml:description>
+            <maml:para>Subnets in CIDR notation, addresses with a subnet mask, or single addresses.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+        <maml:name>Subnet</maml:name>
+        <maml:description>
+          <maml:para>Subnets in CIDR notation, addresses with a subnet mask, or single addresses.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DomainDetective.Network.IpSubnetInfo</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Describe the subnet an address belongs to.</maml:title>
+        <dev:code>Get-DDNetworkSubnet -Subnet '192.168.1.77/26'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Use a subnet mask instead of a prefix length.</maml:title>
+        <dev:code>Get-DDNetworkSubnet -Subnet '10.20.30.40 255.255.240.0'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Describe an IPv6 subnet.</maml:title>
+        <dev:code>'2001:db8:10::/48' | Get-DDNetworkSubnet</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>Get-DDRdap</command:name>
       <command:verb>Get</command:verb>
       <command:noun>DDRdap</command:noun>
@@ -15466,6 +15553,93 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:example>
         <maml:title>Launch the wizard.</maml:title>
         <dev:code>Invoke-DDDomainWizard</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
+      <command:name>Merge-DDNetworkSubnet</command:name>
+      <command:verb>Merge</command:verb>
+      <command:noun>DDNetworkSubnet</command:noun>
+      <maml:description>
+        <maml:para>Merges subnets, addresses and ranges into the fewest subnets that cover the same addresses.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Part of the DomainDetective project. Useful for shortening SPF records, firewall rules and allow lists.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Merge-DDNetworkSubnet</maml:name>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+          <maml:name>Subnet</maml:name>
+          <maml:description>
+            <maml:para>Subnets, addresses, or ranges written as "first - last".</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+        <maml:name>Subnet</maml:name>
+        <maml:description>
+          <maml:para>Subnets, addresses, or ranges written as "first - last".</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DomainDetective.Network.IpSubnetInfo</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Merge neighboring and overlapping subnets.</maml:title>
+        <dev:code>Merge-DDNetworkSubnet -Subnet '10.0.0.0/25', '10.0.0.128/25', '10.0.0.7'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Turn an address range into subnets.</maml:title>
+        <dev:code>'192.0.2.10 - 192.0.2.20' | Merge-DDNetworkSubnet</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Merge the addresses an SPF record resolves to.</maml:title>
+        <dev:code>(Get-DDDomainFlattenedSpfIp -DomainName 'example.com').UniqueIps | Merge-DDNetworkSubnet</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -28102,6 +28276,156 @@ $views += Test-DDEmailDmarcRecord -DomainName 'contoso.com', 'fabrikam.com'&#xD;
 $views | Show-DDSecurityReport -FixFirstCount 3</dev:code>
         <dev:remarks>
           <maml:para>Starts with a table of both domains, followed by a report for each.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
+      <command:name>Split-DDNetworkSubnet</command:name>
+      <command:verb>Split</command:verb>
+      <command:noun>DDNetworkSubnet</command:noun>
+      <maml:description>
+        <maml:para>Splits IPv4 and IPv6 subnets into smaller subnets of equal size.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Part of the DomainDetective project. Subnets are written one at a time, so very large splits can be cut short with Select-Object -First.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="PrefixLength">
+        <maml:name>Split-DDNetworkSubnet</maml:name>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
+          <maml:name>PrefixLength</maml:name>
+          <maml:description>
+            <maml:para>Prefix length of the resulting subnets.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+          <maml:name>Subnet</maml:name>
+          <maml:description>
+            <maml:para>Subnets to split.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem parameterSetName="Count">
+        <maml:name>Split-DDNetworkSubnet</maml:name>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Count</maml:name>
+          <maml:description>
+            <maml:para>Number of subnets needed. It is rounded up to a power of two.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+          <maml:name>Subnet</maml:name>
+          <maml:description>
+            <maml:para>Subnets to split.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Count</maml:name>
+        <maml:description>
+          <maml:para>Number of subnets needed. It is rounded up to a power of two.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
+        <maml:name>PrefixLength</maml:name>
+        <maml:description>
+          <maml:para>Prefix length of the resulting subnets.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="none">
+        <maml:name>Subnet</maml:name>
+        <maml:description>
+          <maml:para>Subnets to split.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DomainDetective.Network.IpSubnetInfo</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Split a subnet into /26 subnets.</maml:title>
+        <dev:code>Split-DDNetworkSubnet -Subnet '192.168.1.0/24' -PrefixLength 26</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Split a subnet into at least five parts. Eight are returned, the next power of two.</maml:title>
+        <dev:code>Split-DDNetworkSubnet -Subnet '10.0.0.0/16' -Count 5</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Take the first ten /64 networks of an IPv6 allocation.</maml:title>
+        <dev:code>Split-DDNetworkSubnet -Subnet '2001:db8::/32' -PrefixLength 64 | Select-Object -First 10</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
@@ -82189,6 +82513,139 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:example>
         <maml:title>Scan using profiles.</maml:title>
         <dev:code>Test-DDNetworkPortScan -HostName example.com -Profile Default,SMB</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
+      <command:name>Test-DDNetworkSubnet</command:name>
+      <command:verb>Test</command:verb>
+      <command:noun>DDNetworkSubnet</command:noun>
+      <maml:description>
+        <maml:para>Tests whether addresses or whole subnets lie inside any of the given subnets.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Part of the DomainDetective project. No network lookups are made.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Test-DDNetworkSubnet</maml:name>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
+          <maml:name>Address</maml:name>
+          <maml:description>
+            <maml:para>Addresses or subnets to look for.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Quiet</maml:name>
+          <maml:description>
+            <maml:para>Returns only true or false for each address.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+          <maml:name>Subnet</maml:name>
+          <maml:description>
+            <maml:para>Subnets to look in.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
+        <maml:name>Address</maml:name>
+        <maml:description>
+          <maml:para>Addresses or subnets to look for.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Quiet</maml:name>
+        <maml:description>
+          <maml:para>Returns only true or false for each address.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+        <maml:name>Subnet</maml:name>
+        <maml:description>
+          <maml:para>Subnets to look in.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DomainDetective.Network.IpSubnetMatch</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Boolean</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Find the subnets that contain an address, smallest first.</maml:title>
+        <dev:code>Test-DDNetworkSubnet -Address '10.1.2.3' -Subnet '10.0.0.0/8', '10.1.0.0/16', '192.168.0.0/16'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Keep only the addresses that are outside a subnet.</maml:title>
+        <dev:code>'2001:db8::1', '2001:db9::1' | Where-Object { -not (Test-DDNetworkSubnet -Address $_ -Subnet '2001:db8::/32' -Quiet) }</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
