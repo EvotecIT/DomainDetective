@@ -1,9 +1,6 @@
 using DomainDetective.Helpers;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -16,98 +13,70 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// Settings for <see cref="CertificateInventoryDriftCommand"/>.
 /// </summary>
-internal sealed class CertificateInventoryDriftSettings : CommandSettings {
+internal sealed class CertificateInventoryDriftSettings {
     /// <summary>Certificate monitor cache directory (defaults to system temp path).</summary>
-    [Description("Certificate monitor cache directory (defaults to system temp path).")]
-    [CommandOption("--cache-dir <PATH>")]
     public string? CacheDirectory { get; set; }
 
     /// <summary>Only include snapshots captured since this UTC timestamp.</summary>
-    [Description("Only include snapshots captured since this UTC timestamp.")]
-    [CommandOption("--since-utc <UTC>")]
     public DateTime? SinceUtc { get; set; }
 
     /// <summary>Only return endpoints where drift was observed.</summary>
-    [Description("Only return endpoints where drift was observed.")]
-    [CommandOption("--changed-only")]
     public bool ChangedOnly { get; set; }
 
     /// <summary>Maximum endpoint rows returned.</summary>
-    [Description("Maximum endpoint rows returned.")]
-    [CommandOption("--max-endpoints <N>")]
-    [DefaultValue(200)]
     public int MaxEndpoints { get; set; } = 200;
 
     /// <summary>Optional minimum drift severity filter (none, low, medium, high).</summary>
-    [Description("Optional minimum drift severity filter (none, low, medium, high).")]
-    [CommandOption("--minimum-severity <SEVERITY>")]
     public string? MinimumSeverity { get; set; }
 
     /// <summary>Optional drift change-kind filter (repeat option to include multiple kinds).</summary>
-    [Description("Optional drift change-kind filter (certificate, issuer, expiry, service, auth-profile, chain-source). Repeat option to include multiple kinds.")]
-    [CommandOption("--change-kind <KIND>")]
     public string[]? ChangeKinds { get; set; }
 
     /// <summary>Optional change-kind matching mode (any or all).</summary>
-    [Description("Optional change-kind matching mode (any or all).")]
-    [CommandOption("--change-kind-match <MODE>")]
     public string? ChangeKindMatchMode { get; set; }
 
     /// <summary>Output JSON instead of tables.</summary>
-    [Description("Output JSON instead of tables.")]
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
     /// <summary>Optional CSV output path for endpoint drift rows.</summary>
-    [Description("Optional CSV output path for endpoint drift rows.")]
-    [CommandOption("--csv-path <PATH>")]
     public string? CsvPath { get; set; }
 
     /// <summary>Optional NDJSON output path for endpoint drift rows (one JSON object per line).</summary>
-    [Description("Optional NDJSON output path for endpoint drift rows (one JSON object per line).")]
-    [CommandOption("--ndjson-path <PATH>")]
     public string? NdjsonPath { get; set; }
 }
 
 /// <summary>
 /// Displays endpoint-level certificate drift from persisted inventory snapshots.
 /// </summary>
-internal sealed class CertificateInventoryDriftCommand : AsyncCommand<CertificateInventoryDriftSettings> {
-    /// <summary>Runs the command implementation from tests without going through the Spectre command app.</summary>
+internal sealed class CertificateInventoryDriftCommand {
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    internal Task<int> ExecuteForTestingAsync(CommandContext context, CertificateInventoryDriftSettings settings, CancellationToken cancellationToken = default) {
-        return ExecuteAsync(context, settings, cancellationToken);
-    }
-
-    [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    public override Task<int> ExecuteAsync(CommandContext context, CertificateInventoryDriftSettings settings, CancellationToken cancellationToken) {
+    public Task<int> ExecuteAsync(CertificateInventoryDriftSettings settings, CancellationToken cancellationToken) {
         if (settings == null) {
             throw new ArgumentNullException(nameof(settings));
         }
 
         if (settings.MaxEndpoints < 0) {
-            AnsiConsole.MarkupLine("[red]--max-endpoints must be 0 or greater.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--max-endpoints must be 0 or greater.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         if (!CertificateInventoryDriftAnalyzer.TryNormalizeSeverity(settings.MinimumSeverity, out var minimumSeverity)) {
-            AnsiConsole.MarkupLine("[red]--minimum-severity must be one of: none, low, medium, high.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--minimum-severity must be one of: none, low, medium, high.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         if (!CertificateInventoryDriftAnalyzer.TryNormalizeChangeKindMatchMode(settings.ChangeKindMatchMode, out var changeKindMatchMode)) {
-            AnsiConsole.MarkupLine("[red]--change-kind-match must be one of: any, all.[/]");
-            return Task.FromResult(1);
+            CliOutput.Error("--change-kind-match must be one of: any, all.");
+            return Task.FromResult(ExitCode.Usage);
         }
 
         var normalizedChangeKinds = new List<string>();
         var dedupeChangeKinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var rawChangeKind in settings.ChangeKinds ?? Array.Empty<string>()) {
             if (!CertificateInventoryDriftAnalyzer.TryNormalizeChangeKind(rawChangeKind, out var normalizedChangeKind) || string.IsNullOrWhiteSpace(normalizedChangeKind)) {
-                AnsiConsole.MarkupLine("[red]--change-kind must be one of: certificate, issuer, expiry, service, auth-profile, chain-source.[/]");
-                return Task.FromResult(1);
+                CliOutput.Error("--change-kind must be one of: certificate, issuer, expiry, service, auth-profile, chain-source.");
+                return Task.FromResult(ExitCode.Usage);
             }
 
             if (dedupeChangeKinds.Add(normalizedChangeKind)) {
@@ -115,7 +84,7 @@ internal sealed class CertificateInventoryDriftCommand : AsyncCommand<Certificat
             }
         }
         if (normalizedChangeKinds.Count == 0 && changeKindMatchMode.Equals("All", StringComparison.OrdinalIgnoreCase)) {
-            AnsiConsole.MarkupLine("[yellow]--change-kind-match all has no effect without --change-kind.[/]");
+            CliOutput.Warning("--change-kind-match all has no effect without --change-kind.");
         }
 
         var cacheDirectory = CertificateInventoryCommandHelpers.ResolveCacheDirectory(settings.CacheDirectory);
@@ -136,9 +105,9 @@ internal sealed class CertificateInventoryDriftCommand : AsyncCommand<Certificat
         if (!string.IsNullOrWhiteSpace(settings.CsvPath)) {
             try {
                 WriteCsv(drift, settings.CsvPath!);
-                AnsiConsole.MarkupLine($"[grey]CSV written:[/] {settings.CsvPath}");
+                CliOutput.Note($"CSV written: {settings.CsvPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write CSV:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write CSV: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -146,9 +115,9 @@ internal sealed class CertificateInventoryDriftCommand : AsyncCommand<Certificat
         if (!string.IsNullOrWhiteSpace(settings.NdjsonPath)) {
             try {
                 WriteNdjson(drift, settings.NdjsonPath!);
-                AnsiConsole.MarkupLine($"[grey]NDJSON written:[/] {settings.NdjsonPath}");
+                CliOutput.Note($"NDJSON written: {settings.NdjsonPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write NDJSON:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write NDJSON: {ex.Message}");
                 return Task.FromResult(1);
             }
         }
@@ -160,86 +129,84 @@ internal sealed class CertificateInventoryDriftCommand : AsyncCommand<Certificat
         }
 
         if (drift.SnapshotCount == 0) {
-            AnsiConsole.MarkupLine($"[yellow]No inventory snapshots found in:[/] {cacheDirectory}");
+            CliOutput.Warning($"No inventory snapshots found in: {cacheDirectory}");
             return Task.FromResult(0);
         }
 
-        var summary = new Table().Border(TableBorder.Rounded);
-        summary.AddColumn("Metric");
-        summary.AddColumn("Value");
-        summary.AddRow("Snapshots", drift.SnapshotCount.ToString());
-        summary.AddRow("Endpoints (Total)", drift.EndpointCount.ToString());
-        summary.AddRow("Endpoints Matching Filters", drift.EndpointsMatchingFilters.ToString());
+        var summary = new KeyValueList();
+        summary.Value("Snapshots", drift.SnapshotCount.ToString());
+        summary.Value("Endpoints (Total)", drift.EndpointCount.ToString());
+        summary.Value("Endpoints Matching Filters", drift.EndpointsMatchingFilters.ToString());
         if (drift.EndpointsExcludedByFilters > 0) {
-            summary.AddRow("Excluded by Filters", drift.EndpointsExcludedByFilters.ToString());
-            summary.AddRow("Excluded by ChangedOnly", drift.EndpointsExcludedByChangedOnly.ToString());
-            summary.AddRow("Excluded by Severity", drift.EndpointsExcludedByMinimumSeverity.ToString());
-            summary.AddRow("Excluded by Change Kind", drift.EndpointsExcludedByChangeKindFilter.ToString());
+            summary.Value("Excluded by Filters", drift.EndpointsExcludedByFilters.ToString());
+            summary.Value("Excluded by ChangedOnly", drift.EndpointsExcludedByChangedOnly.ToString());
+            summary.Value("Excluded by Severity", drift.EndpointsExcludedByMinimumSeverity.ToString());
+            summary.Value("Excluded by Change Kind", drift.EndpointsExcludedByChangeKindFilter.ToString());
         }
-        summary.AddRow("Returned Endpoints", drift.Endpoints.Count.ToString());
+        summary.Value("Returned Endpoints", drift.Endpoints.Count.ToString());
         if (drift.EndpointsTruncatedByMaxEndpoints > 0) {
-            summary.AddRow("Truncated by Max Endpoints", drift.EndpointsTruncatedByMaxEndpoints.ToString());
+            summary.Value("Truncated by Max Endpoints", drift.EndpointsTruncatedByMaxEndpoints.ToString());
         }
-        summary.AddRow("Minimum Severity", minimumSeverity ?? "None");
-        summary.AddRow("Change Kind Filter", drift.AppliedChangeKinds.Count == 0 ? "Any" : string.Join(", ", drift.AppliedChangeKinds));
+        summary.Value("Minimum Severity", minimumSeverity ?? "None");
+        summary.Value("Change Kind Filter", drift.AppliedChangeKinds.Count == 0 ? "Any" : string.Join(", ", drift.AppliedChangeKinds));
         if (drift.AppliedChangeKinds.Count > 0) {
-            summary.AddRow("Change Kind Match", drift.AppliedChangeKindMatchMode);
+            summary.Value("Change Kind Match", drift.AppliedChangeKindMatchMode);
         }
-        summary.AddRow("Any Change", drift.EndpointsWithAnyChange.ToString());
-        summary.AddRow("High Severity", drift.EndpointsWithHighSeverityDrift.ToString());
-        summary.AddRow("Medium Severity", drift.EndpointsWithMediumSeverityDrift.ToString());
-        summary.AddRow("Low Severity", drift.EndpointsWithLowSeverityDrift.ToString());
-        summary.AddRow("Certificate Change", drift.EndpointsWithCertificateChange.ToString());
-        summary.AddRow("Issuer Change", drift.EndpointsWithIssuerChange.ToString());
-        summary.AddRow("Expiry Change", drift.EndpointsWithExpiryChange.ToString());
-        summary.AddRow("Service Change", drift.EndpointsWithServiceChange.ToString());
-        summary.AddRow("Auth Profile Change", drift.EndpointsWithAuthenticationProfileChange.ToString());
-        summary.AddRow("Chain Source Change", drift.EndpointsWithChainSourceChange.ToString());
-        AnsiConsole.Write(summary);
+        summary.Value("Any Change", drift.EndpointsWithAnyChange.ToString());
+        summary.Value("High Severity", drift.EndpointsWithHighSeverityDrift.ToString());
+        summary.Value("Medium Severity", drift.EndpointsWithMediumSeverityDrift.ToString());
+        summary.Value("Low Severity", drift.EndpointsWithLowSeverityDrift.ToString());
+        summary.Value("Certificate Change", drift.EndpointsWithCertificateChange.ToString());
+        summary.Value("Issuer Change", drift.EndpointsWithIssuerChange.ToString());
+        summary.Value("Expiry Change", drift.EndpointsWithExpiryChange.ToString());
+        summary.Value("Service Change", drift.EndpointsWithServiceChange.ToString());
+        summary.Value("Auth Profile Change", drift.EndpointsWithAuthenticationProfileChange.ToString());
+        summary.Value("Chain Source Change", drift.EndpointsWithChainSourceChange.ToString());
+        CliOutput.WriteSummary("Certificate drift", summary);
 
         if (drift.Endpoints.Count == 0) {
-            AnsiConsole.MarkupLine("[yellow]No endpoint drift rows to display.[/]");
+            CliOutput.Warning("No endpoint drift rows to display.");
             return Task.FromResult(0);
         }
 
-        var rows = new Table().Border(TableBorder.Rounded);
-        rows.Title = new TableTitle("Certificate Drift");
-        rows.AddColumn("Host");
-        rows.AddColumn("Port");
-        rows.AddColumn("Service");
-        rows.AddColumn("Vantage");
-        rows.AddColumn("Obs");
-        rows.AddColumn("Distinct Certs");
-        rows.AddColumn("Severity");
-        rows.AddColumn("Changes");
-        rows.AddColumn("Changed");
-        rows.AddColumn("Last Change");
-        rows.AddColumn("Current Issuer");
-        rows.AddColumn("Current Expiry");
-        rows.AddColumn("Auth Profile");
-        rows.AddColumn("Chain Source");
+        var rows = new Table();
+        rows.Title = "Certificate Drift";
+        rows.Column("Host");
+        rows.Column("Port");
+        rows.Column("Service");
+        rows.Column("Vantage");
+        rows.Column("Obs");
+        rows.Column("Distinct Certs");
+        rows.Column("Severity");
+        rows.Column("Changes");
+        rows.Column("Changed");
+        rows.Column("Last Change");
+        rows.Column("Current Issuer");
+        rows.Column("Current Expiry");
+        rows.Column("Auth Profile");
+        rows.Column("Chain Source");
         foreach (var endpoint in drift.Endpoints) {
             var changed = BuildChangedFlags(endpoint);
             var lastChange = endpoint.LastChangedAtUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
             var expiry = endpoint.CurrentNotAfterUtc?.UtcDateTime.ToString("yyyy-MM-dd") ?? "-";
-            rows.AddRow(
-                Markup.Escape(endpoint.Host),
+            rows.PlainRow(
+                endpoint.Host,
                 endpoint.Port.ToString(),
-                Markup.Escape(endpoint.Service),
-                Markup.Escape(endpoint.ProbeVantage),
+                endpoint.Service,
+                endpoint.ProbeVantage,
                 endpoint.ObservationCount.ToString(),
                 endpoint.DistinctCertificateCount.ToString(),
-                Markup.Escape(endpoint.DriftSeverity),
-                Markup.Escape(BuildChangeKinds(endpoint)),
-                Markup.Escape(changed),
+                endpoint.DriftSeverity,
+                BuildChangeKinds(endpoint),
+                changed,
                 lastChange,
-                Markup.Escape(string.IsNullOrWhiteSpace(endpoint.CurrentIssuer) ? "-" : endpoint.CurrentIssuer!),
+                (string.IsNullOrWhiteSpace(endpoint.CurrentIssuer) ? "-" : endpoint.CurrentIssuer!),
                 expiry,
-                Markup.Escape(string.IsNullOrWhiteSpace(endpoint.CurrentAuthenticationProfile) ? "-" : endpoint.CurrentAuthenticationProfile!),
-                Markup.Escape(NormalizeChainSource(endpoint.CurrentChainSource)));
+                (string.IsNullOrWhiteSpace(endpoint.CurrentAuthenticationProfile) ? "-" : endpoint.CurrentAuthenticationProfile!),
+                NormalizeChainSource(endpoint.CurrentChainSource));
         }
-        AnsiConsole.Write(rows);
-        AnsiConsole.MarkupLine("[grey]Flags: C=Certificate, I=Issuer, E=Expiry, S=Service, A=AuthProfile, H=ChainSource[/]");
+        Terminal.Write(rows);
+        CliOutput.Line("Flags: C=Certificate, I=Issuer, E=Expiry, S=Service, A=AuthProfile, H=ChainSource");
 
         return Task.FromResult(0);
     }

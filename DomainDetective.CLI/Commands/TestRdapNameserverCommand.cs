@@ -1,30 +1,30 @@
 namespace DomainDetective.CLI;
 
 using DomainDetective;
-using Spectre.Console.Cli;
 using System.Threading;
 using System.Threading.Tasks;
 
 /// <summary>
 /// Settings for <see cref="TestRdapNameserverCommand"/>.
 /// </summary>
-internal sealed class TestRdapNameserverSettings : CommandSettings {
+internal sealed class TestRdapNameserverSettings {
     /// <summary>Nameserver host name.</summary>
-    [CommandArgument(0, "<host>")]
     public string Host { get; set; } = string.Empty;
 }
 
 /// <summary>
 /// Queries RDAP information for a nameserver.
 /// </summary>
-internal sealed class TestRdapNameserverCommand : AsyncCommand<TestRdapNameserverSettings> {
+internal sealed class TestRdapNameserverCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, TestRdapNameserverSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(TestRdapNameserverSettings settings, CancellationToken cancellationToken) {
         var client = new RdapClient();
         var result = await client.QueryNameserverAsync(settings.Host, cancellationToken);
-        if (result != null) {
-            CliHelpers.ShowPropertiesTable($"RDAP nameserver {settings.Host}", result, false);
+        if (result == null) {
+            CliOutput.Error($"No RDAP data for {settings.Host}.");
+            return ExitCode.Failure;
         }
-        return 0;
+        CliHelpers.ShowPropertiesTable($"RDAP nameserver {settings.Host}", result, false);
+        return ExitCode.Success;
     }
 }

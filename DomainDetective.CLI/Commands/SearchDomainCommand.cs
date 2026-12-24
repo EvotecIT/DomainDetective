@@ -1,5 +1,3 @@
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -14,59 +12,50 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Settings for <see cref="SearchDomainCommand"/>.
 /// </summary>
-internal sealed class SearchDomainSettings : CommandSettings
+internal sealed class SearchDomainSettings
 {
     /// <summary>Keywords used to generate domains.</summary>
-    [CommandArgument(0, "<keywords>")]
     public string[] Keywords { get; set; } = Array.Empty<string>();
 
     /// <summary>Optional prefix list.</summary>
-    [CommandOption("--prefixes <PREFIXES>")]
     public string[] Prefixes { get; set; } = Array.Empty<string>();
 
     /// <summary>Optional suffix list.</summary>
-    [CommandOption("--suffixes <SUFFIXES>")]
     public string[] Suffixes { get; set; } = Array.Empty<string>();
 
     /// <summary>TLDs to use.</summary>
-    [CommandOption("--tlds <TLDS>")]
     public string[] Tlds { get; set; } = new[] { "com" };
 
     /// <summary>TLD preset name.</summary>
-    [CommandOption("--preset <PRESET>")]
     public string? Preset { get; set; }
 
     /// <summary>Output format: text, json, json-stream, json-array.</summary>
-    [CommandOption("--output <FMT>")]
     public string Output { get; set; } = "text";
 
     /// <summary>Minimum length for the domain label.</summary>
-    [CommandOption("--min-length <N>")]
     public int MinLength { get; set; }
 
     /// <summary>Maximum length for the domain label.</summary>
-    [CommandOption("--max-length <N>")]
     public int MaxLength { get; set; } = int.MaxValue;
 
     /// <summary>Number of concurrent RDAP requests.</summary>
-    [CommandOption("--concurrency <N>")]
     public int Concurrency { get; set; } = 10;
 }
 
 /// <summary>
 /// Searches domain availability using RDAP.
 /// </summary>
-internal sealed class SearchDomainCommand : AsyncCommand<SearchDomainSettings>
+internal sealed class SearchDomainCommand
 {
     /// <inheritdoc />
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize")]
-    public override async Task<int> ExecuteAsync(CommandContext context, SearchDomainSettings settings, CancellationToken cancellationToken)
+    public async Task<int> ExecuteAsync(SearchDomainSettings settings, CancellationToken cancellationToken)
     {
         if (settings.Keywords.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]No keywords provided.[/]");
-            return 1;
+            CliOutput.Error("No keywords provided.");
+            return ExitCode.Usage;
         }
 
         var search = new DomainAvailabilitySearch
@@ -121,8 +110,7 @@ internal sealed class SearchDomainCommand : AsyncCommand<SearchDomainSettings>
             {
                 await foreach (var r in results)
                 {
-                    var color = r.Available ? "green" : "red";
-                    AnsiConsole.MarkupLine($"[{color}]{r.Domain} - {(r.Available ? "available" : "taken")}[/]");
+                    Terminal.WriteMarkupLine($"[{(r.Available ? "pass" : "muted")}]{Markup.Escape(r.Domain)}[/] - {(r.Available ? "available" : "taken")}");
                 }
                 break;
             }

@@ -1,332 +1,154 @@
-using Spectre.Console;
-using Spectre.Console.Cli;
-using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using DomainDetective.CLI.Wizard;
-using DomainDetective.Scanning;
 
 namespace DomainDetective.CLI;
 
-/// <summary>Settings for the Hacker Wizard scan.</summary>
-internal sealed class WizardScanSettings : CommandSettings
-{
-    [Description("Domain to scan (e.g. example.com)")]
-    [CommandOption("--domain <DOMAIN>")]
+/// <summary>Settings for a scan.</summary>
+internal sealed class WizardScanSettings {
     public string Domain { get; set; } = string.Empty;
-
-    [Description("Run a quick scan (skip Web & Reputation)")]
-    [CommandOption("--quick")]
     public bool Quick { get; set; }
-
-    [Description("Run a full scan (includes Reputation)")]
-    [CommandOption("--full")]
     public bool Full { get; set; }
-
-    [Description("Output format: console|json|html")]
-    [CommandOption("--output <FMT>")]
-    [DefaultValue("console")]
     public string Output { get; set; } = "console";
-
-    [Description("Path for JSON/HTML export")]
-    [CommandOption("--out <PATH>")]
     public string? Out { get; set; }
-
-    [Description("Disable ANSI coloring")]
-    [CommandOption("--no-ansi")]
-    public bool NoAnsi { get; set; }
-
-    [Description("Matrix theme")]
-    [CommandOption("--matrix")]
-    public bool Matrix { get; set; }
-
-    [Description("Enable active mail transport probes")]
-    [CommandOption("--active-mail-probes")]
     public bool ActiveMailProbes { get; set; }
-
-    [Description("Details level: summary|standard|advanced")]
-    [CommandOption("--details <LEVEL>")]
-    [DefaultValue("standard")]
     public string Details { get; set; } = "standard";
-
-    [Description("Interactive selection of checks (checkboxes)")]
-    [CommandOption("--interactive")]
     public bool Interactive { get; set; }
-
-    [Description("Narration persona: business|funny|geek|noir|pirate")]
-    [CommandOption("--persona <KIND>")]
-    [DefaultValue("business")]
     public string Persona { get; set; } = "business";
-
-    [Description("Show live persona narration during checks")]
-    [CommandOption("--persona-live")]
     public bool PersonaLive { get; set; }
-
-    [Description("Include verbose persona narration (info-level logs)")]
-    [CommandOption("--persona-verbose")]
     public bool PersonaVerbose { get; set; }
-
-    [Description("Keep console open after run and show next steps")]
-    [CommandOption("--pause-exit")]
     public bool PauseExit { get; set; }
-
-    [Description("Use simple streaming UI (no live layout)")]
-    [CommandOption("--simple-ui")]
     public bool SimpleUi { get; set; }
-
-    [Description("Use live UI layout (panels + progress)")]
-    [CommandOption("--live-ui")]
     public bool LiveUi { get; set; }
 
-    public override ValidationResult Validate()
-    {
-        // In interactive mode, domain is chosen via prompts; skip strict validation here
-        if (!Interactive && string.IsNullOrWhiteSpace(Domain))
-            return ValidationResult.Error("--domain is required");
-        return ValidationResult.Success();
+    /// <summary>What is wrong with the settings, or null.</summary>
+    internal string? Validate() {
+        if (!Interactive && string.IsNullOrWhiteSpace(Domain)) {
+            return "Name the domain to scan with --domain, or answer the questions with --interactive.";
+        }
+        if (Quick && Full) {
+            return "Use either --quick or --full.";
+        }
+        return SimpleUi && LiveUi ? "Use either --simple-ui or --live-ui." : null;
     }
 }
 
-/// <summary>Runs the Hacker Wizard scan with Spectre UI.</summary>
-internal sealed partial class WizardScanCommand : AsyncCommand<WizardScanSettings>
-{
-    [RequiresDynamicCode("Calls JSON serialization")]
-    public override async Task<int> ExecuteAsync(CommandContext context, WizardScanSettings s, CancellationToken cancellationToken)
-    {
-        // Note: Spectre.Console global profile is read-only in this version.
-        // We skip toggling ANSI here and rely on environment/terminal settings.
-        if (s.Matrix)
-        {
-            Console.ForegroundColor = ConsoleColor.Green;
-            Console.BackgroundColor = ConsoleColor.Black;
-            Console.Clear();
+/// <summary>Scans a domain, with questions first when asked for.</summary>
+internal sealed partial class WizardScanCommand {
+    public async Task<int> ExecuteAsync(WizardScanSettings settings, CancellationToken cancellationToken) {
+        int exitCode = ExitCode.Success;
+        if (settings.Interactive) {
+            Terminal.Write(new Logo("DomainDetective", "DNS, email, web and certificate checks"));
         }
-
-        bool runAgain;
-        int exitCode = 0;
-        do
-        {
-            runAgain = false;
-
-            var mode = s.Full ? DomainDetective.CLI.Wizard.ScanMode.Full : (s.Quick ? DomainDetective.CLI.Wizard.ScanMode.Quick : DomainDetective.CLI.Wizard.ScanMode.Default);
-
-            HealthCheckType[]? selectedChecks = null;
-            bool activeProbes = s.ActiveMailProbes;
-            string details = s.Details.ToLowerInvariant();
-
-            if (s.Interactive)
-            {
-                // Welcome
-                AnsiConsole.Clear();
-                var fig = new FigletText("DomainDetective").Color(Color.Green);
-                AnsiConsole.Write(new Panel(fig) { Border = BoxBorder.Double, Header = new PanelHeader("[bold yellow]Welcome[/]") });
-
-                // Main Settings (at start)
-                var setup = AnsiConsole.Prompt(
-                    new MultiSelectionPrompt<string>()
-                        .Title("Scan setup — toggle options")
-                        .InstructionsText("[grey](<space> to toggle, <enter> to continue)[/]")
-                        .AddChoices(new[] {
-                            "🎙 Live narration",
-                            "🪵 Verbose details",
-                            "🖨 Output: JSON",
-                            "🖨 Output: HTML",
-                            "🟩 Matrix theme",
-                            "🧩 Animated panels UI"
-                        })
-                        .Select("🎙 Live narration")
-                );
-                s.PersonaLive = setup.Contains("🎙 Live narration");
-                s.PersonaVerbose = setup.Contains("🪵 Verbose details");
-                if (setup.Contains("🖨 Output: JSON") && setup.Contains("🖨 Output: HTML"))
-                {
-                    // Prefer JSON when both toggled; user can change later via flags
-                    s.Output = "json";
-                }
-                else if (setup.Contains("🖨 Output: JSON")) s.Output = "json";
-                else if (setup.Contains("🖨 Output: HTML")) s.Output = "html";
-                s.Matrix = setup.Contains("🟩 Matrix theme");
-                s.LiveUi = setup.Contains("🧩 Animated panels UI");
-                s.SimpleUi = !s.LiveUi;
-
-                // Recent domains or enter new
-                var recent = RecentDomains.Load();
-                var domainChoices = new List<string>();
-                if (recent.Count > 0)
-                {
-                    domainChoices.AddRange(recent.Take(10).Select(d => $"📌 {d}"));
-                }
-                domainChoices.Add("➕ Enter new domain");
-                var pickDomain = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                    .Title("Choose a domain")
-                    .AddChoices(domainChoices));
-                if (pickDomain.StartsWith("📌 "))
-                {
-                    s.Domain = pickDomain.Substring(2).Trim();
-                }
-                else
-                {
-                    s.Domain = AnsiConsole
-                        .Prompt(new TextPrompt<string>("Enter domain:")
-                            .PromptStyle("green")
-                            .Validate(input =>
-                            {
-                                input = (input ?? string.Empty).Trim();
-                                if (string.IsNullOrWhiteSpace(input))
-                                    return ValidationResult.Error("Domain cannot be empty.");
-                                if (input.Contains('/') || input.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                                    return ValidationResult.Error("Enter a bare domain (e.g., example.com), not a URL.");
-                                if (!input.Contains('.'))
-                                    return ValidationResult.Error("Domain should contain a dot (e.g., example.com).");
-                                return ValidationResult.Success();
-                            }))
-                        .Trim();
-                }
-
-                // Scan mode menu (styled with icons)
-                var modeChoice = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                    .Title($"Select scan mode for [bold]{s.Domain}[/]")
-                    .AddChoices(new[] { "⚡ Quick", "🧪 Advanced", "🧩 Custom" })
-                    .HighlightStyle(new Style(Color.Green))
-                );
-
-            var list = new List<HealthCheckType>();
-            switch (modeChoice)
-            {
-                case var m when m.Contains("Quick", StringComparison.OrdinalIgnoreCase):
-                    s.Quick = true; s.Full = false;
-                        // DNS + Mail essential (balanced for speed)
-                        list.AddRange(new[] { HealthCheckType.NS, HealthCheckType.SOA, HealthCheckType.DNSSEC, HealthCheckType.MX, HealthCheckType.SPF, HealthCheckType.DKIM, HealthCheckType.DMARC, HealthCheckType.MTASTS, HealthCheckType.TLSRPT });
-                        break;
-                    case var m when m.Contains("Advanced", StringComparison.OrdinalIgnoreCase):
-                        s.Quick = false; s.Full = true;
-                        // DNS + Mail + Web + Reputation
-                        list.AddRange(new[] { HealthCheckType.NS, HealthCheckType.SOA, HealthCheckType.DNSSEC, HealthCheckType.WILDCARDDNS, HealthCheckType.OPENRESOLVER, HealthCheckType.ZONETRANSFER, HealthCheckType.TTL });
-                        list.AddRange(new[] { HealthCheckType.MX, HealthCheckType.SPF, HealthCheckType.DKIM, HealthCheckType.DMARC, HealthCheckType.BIMI, HealthCheckType.MTASTS, HealthCheckType.TLSRPT });
-                        list.AddRange(new[] { HealthCheckType.HTTP, HealthCheckType.CERT, HealthCheckType.DANE });
-                        list.AddRange(new[] { HealthCheckType.DNSBL, HealthCheckType.RPKI, HealthCheckType.RDAP });
-                        // Mail probes option as part of Advanced
-                        var wantProbes = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                            .Title("Active mail probes")
-                            .AddChoices(new[] { "Skip", "Include" })
-                            .HighlightStyle(new Style(Color.Green)));
-                        activeProbes = wantProbes.Equals("Include", StringComparison.OrdinalIgnoreCase);
-                        if (activeProbes)
-                            list.AddRange(new[] { HealthCheckType.STARTTLS, HealthCheckType.SMTPTLS, HealthCheckType.IMAPTLS, HealthCheckType.POP3TLS, HealthCheckType.SMTPBANNER, HealthCheckType.SMTPAUTH, HealthCheckType.OPENRELAY });
-                        break;
-                    default: // Custom
-                    {
-                        var choices = new[]
-                        {
-                            "🧭 DNS",
-                            "📧 Mail",
-                            "🌐 Web",
-                            "🛡 Reputation",
-                            "⚙️ Active mail probes"
-                        };
-                        var picked = AnsiConsole.Prompt(
-                            new MultiSelectionPrompt<string>()
-                                .Title($"[green]Select what to scan for [bold]{s.Domain}[/]:[/]")
-                                .InstructionsText("[grey](Press [yellow]<space>[/] to toggle, [yellow]<enter>[/] to accept)[/]")
-                                .NotRequired()
-                                .PageSize(10)
-                                .HighlightStyle(new Style(Color.Green))
-                                .AddChoices(choices)
-                                .Select("🧭 DNS").Select("📧 Mail")
-                        );
-                        if (picked.Contains("🧭 DNS")) list.AddRange(new[] { HealthCheckType.NS, HealthCheckType.SOA, HealthCheckType.DNSSEC, HealthCheckType.WILDCARDDNS, HealthCheckType.OPENRESOLVER, HealthCheckType.ZONETRANSFER, HealthCheckType.TTL });
-                        if (picked.Contains("📧 Mail"))
-                        {
-                            list.AddRange(new[] { HealthCheckType.MX, HealthCheckType.SPF, HealthCheckType.DKIM, HealthCheckType.DMARC, HealthCheckType.BIMI, HealthCheckType.MTASTS, HealthCheckType.TLSRPT });
-                            if (picked.Contains("⚙️ Active mail probes"))
-                            {
-                                activeProbes = true;
-                                list.AddRange(new[] { HealthCheckType.STARTTLS, HealthCheckType.SMTPTLS, HealthCheckType.IMAPTLS, HealthCheckType.POP3TLS, HealthCheckType.SMTPBANNER, HealthCheckType.SMTPAUTH, HealthCheckType.OPENRELAY });
-                            }
-                        }
-                        if (picked.Contains("🌐 Web")) list.AddRange(new[] { HealthCheckType.HTTP, HealthCheckType.CERT, HealthCheckType.DANE });
-                        if (picked.Contains("🛡 Reputation")) list.AddRange(new[] { HealthCheckType.DNSBL, HealthCheckType.RPKI, HealthCheckType.RDAP });
-                        // Infer Full if Reputation selected
-                        s.Full = picked.Contains("🛡 Reputation"); s.Quick = !s.Full;
-                        break;
-                    }
-                }
-            selectedChecks = list.Distinct().ToArray();
-
-            // Details level quick picker
-            details = AnsiConsole.Prompt(
-                new SelectionPrompt<string>()
-                    .Title("Details level")
-                    .AddChoices(new[] { "standard", "summary", "advanced" })
-                    .HighlightStyle(new Style(Color.Green))
-            );
-
-            
+        while (true) {
+            HealthCheckType[]? checks = settings.Interactive ? AskWhatToScan(settings, cancellationToken) : null;
+            string domain = CliHelpers.ToAscii(settings.Domain.Trim()).ToLowerInvariant();
+            var wizard = new DomainWizard(new WizardOptions {
+                Domain = domain,
+                Mode = settings.Full ? ScanMode.Full : settings.Quick ? ScanMode.Quick : ScanMode.Default,
+                Output = settings.Output.ToLowerInvariant(),
+                Out = settings.Out,
+                ActiveMailProbes = settings.ActiveMailProbes,
+                Details = settings.Details,
+                Checks = checks,
+                Persona = settings.Persona,
+                PersonaLive = settings.PersonaLive || !settings.Persona.Equals("business", StringComparison.OrdinalIgnoreCase),
+                PersonaVerbose = settings.PersonaVerbose,
+                DisableLive = settings.SimpleUi
+            });
+            using (DomainHealthCheck health = await wizard.RunAsync(cancellationToken).ConfigureAwait(false)) {
+                RecentDomains.Add(domain);
+                exitCode = Math.Max(exitCode, WriteScanOutputs(health, wizard.Options, domain));
             }
-
-            // Defaults: if user asked for verbose narration, ensure live is on; if neither specified, enable live by default
-            if (s.PersonaVerbose) s.PersonaLive = true;
-            if (!s.Interactive && !s.PersonaLive && !s.PersonaVerbose) s.PersonaLive = true;
-
-        // Default UI: Simple/Testimo-style unless user opted in to live UI
-        var wizard = new DomainWizard(new WizardOptions
-        {
-            Domain = s.Domain.Trim().ToLowerInvariant(),
-            Mode = mode,
-            Output = s.Output.ToLowerInvariant(),
-            Out = s.Out,
-            Matrix = s.Matrix,
-            ActiveMailProbes = activeProbes,
-            Details = details,
-            Checks = selectedChecks,
-            Persona = s.Persona,
-            PersonaLive = s.PersonaLive,
-            PersonaVerbose = s.PersonaVerbose,
-            ShowTitle = !s.Interactive, // we already showed the Welcome header in interactive mode
-            DisableLive = s.SimpleUi || !s.LiveUi
-        });
-
-            using var hc = await wizard.RunAsync(cancellationToken);
-            // Save domain to recent list
-            RecentDomains.Add(s.Domain);
-
-            // Console summary: provider chain (primary, gateways, outbound)
-            try
-            {
-                var pm = hc.EmailProviderMatch;
-                if (pm != null)
-                {
-                    var primary = pm.Primary?.DisplayName ?? "(unknown)";
-                    var gateways = (pm.Gateways != null && pm.Gateways.Count > 0) ? string.Join(", ", pm.Gateways.Select(g => g.DisplayName).Distinct()) : "none";
-                    var outbound = (pm.OutboundSenders != null && pm.OutboundSenders.Count > 0) ? string.Join(", ", pm.OutboundSenders.Select(o => o.DisplayName).Distinct()) : "none";
-                    var panel = new Panel($"[bold]Primary:[/] {primary}\n[bold]Gateways:[/] {gateways}\n[bold]Outbound:[/] {outbound}")
-                    {
-                        Border = BoxBorder.Rounded,
-                        Header = new PanelHeader("Mail Provider Chain", Justify.Center)
-                    };
-                    AnsiConsole.Write(panel);
-                }
-            } catch { }
-
-            exitCode = Math.Max(exitCode, WriteScanOutputs(hc, wizard.Options, s.Domain));
-
-            // Post-run next-step menu to keep window open and allow re-runs
-            if (s.Interactive || s.PauseExit)
-            {
-                AnsiConsole.WriteLine();
-                var next = AnsiConsole.Prompt(new SelectionPrompt<string>()
-                    .Title("What next?")
-                    .AddChoices(new[] { "🔁 Run again", "🚪 Exit" })
-                    .HighlightStyle(new Style(Color.Green))
-                );
-                if (next.StartsWith("🔁"))
-                {
-                    runAgain = true;
-                    s.Interactive = true; // return to interactive prompts to choose other tests
-                }
+            if (!(settings.Interactive || settings.PauseExit) || !CliOutput.IsInteractive) {
+                return exitCode;
             }
-
-        } while (runAgain && !cancellationToken.IsCancellationRequested);
-
-        return exitCode;
+            bool again = new SelectPrompt<string>("What next?", new[] {
+                new Choice("again", "Scan another domain"), new Choice("exit", "Exit")
+            }).Show(cancellationToken: cancellationToken) == "again";
+            if (!again) {
+                return exitCode;
+            }
+            settings.Interactive = true;
+        }
     }
+
+    /// <summary>Asks for the domain, the checks and the output, and returns the checks when they were picked one by one.</summary>
+    private static HealthCheckType[]? AskWhatToScan(WizardScanSettings settings, CancellationToken cancellationToken) {
+        settings.Domain = AskDomain(settings.Domain, cancellationToken);
+        string mode = new SelectPrompt<string>("What should be checked?", new[] {
+            new Choice("quick", "Quick") { Description = "DNS and email policy" },
+            new Choice("default", "Standard") { Description = "Quick, plus website and certificate" },
+            new Choice("full", "Full") { Description = "Standard, plus blocklists, routing and registration" },
+            new Choice("custom", "Custom") { Description = "Pick the checks" }
+        }) { Default = "default" }.Show(cancellationToken: cancellationToken);
+        settings.Quick = mode == "quick";
+        settings.Full = mode == "full";
+        HealthCheckType[]? checks = null;
+        if (mode == "custom") {
+            IReadOnlyDictionary<HealthCheckType, string> groups = GetSelectableChecks();
+            checks = new MultiSelectPrompt<HealthCheckType>("Checks", groups.Keys, DescribeCheck, type => groups[type]) {
+                Minimum = 1
+            }.Show(cancellationToken: cancellationToken).ToArray();
+            settings.ActiveMailProbes = false;
+        } else {
+            settings.ActiveMailProbes = new ConfirmPrompt("Connect to the mail servers to test encryption and relaying?", settings.ActiveMailProbes)
+                .Show(cancellationToken: cancellationToken);
+        }
+        settings.Output = new SelectPrompt<string>("Where should the results go?", new[] {
+            new Choice("console", "This window"), new Choice("html", "HTML file"), new Choice("json", "JSON file")
+        }) { Default = settings.Output.ToLowerInvariant() }.Show(cancellationToken: cancellationToken);
+        if (settings.Output == "json") {
+            settings.Out = new TextPrompt("File name") { Required = true, Default = settings.Out ?? settings.Domain + ".json" }
+                .Show(cancellationToken: cancellationToken);
+        } else if (settings.Output == "console") {
+            settings.Details = new SelectPrompt<string>("How much detail?", new[] {
+                new Choice("standard", "Report") { Description = "Score, what to fix first and every check" },
+                new Choice("summary", "One line per check"),
+                new Choice("advanced", "Everything") { Description = "Report, then all collected data" }
+            }) { Default = settings.Details.ToLowerInvariant() }.Show(cancellationToken: cancellationToken);
+        }
+        return checks;
+    }
+
+    /// <summary>Every check that can run against a domain, with the stage it belongs to.</summary>
+    internal static IReadOnlyDictionary<HealthCheckType, string> GetSelectableChecks() {
+        var plan = DomainWizard.BuildPlan(new WizardOptions { Domain = "example.com", Mode = ScanMode.Full, ActiveMailProbes = true });
+        var groups = new Dictionary<HealthCheckType, string>();
+        foreach (var stage in plan.Stages) {
+            foreach (HealthCheckType type in stage.Types.Where(DomainHealthCheck.SupportsDomainVerification)) {
+                groups.TryAdd(type, stage.Title);
+            }
+        }
+        foreach (HealthCheckType type in Enum.GetValues<HealthCheckType>().Where(DomainHealthCheck.SupportsDomainVerification)) {
+            groups.TryAdd(type, "Other");
+        }
+        return groups;
+    }
+
+    private static string AskDomain(string current, CancellationToken cancellationToken) {
+        const string Other = "";
+        List<string> recent = RecentDomains.Load().Take(10).ToList();
+        if (recent.Count > 0) {
+            string picked = new SelectPrompt<string>("Domain", recent.Select(static domain => new Choice(domain, domain))
+                .Append(new Choice(Other, "Another domain"))).Show(cancellationToken: cancellationToken);
+            if (picked != Other) {
+                return picked;
+            }
+        }
+        var prompt = new TextPrompt("Domain") { Placeholder = "example.com", Required = true, Validator = ValidateDomain };
+        if (current.Length > 0) {
+            prompt.Default = current;
+        }
+        return prompt.Show(cancellationToken: cancellationToken).Trim();
+    }
+
+    private static string? ValidateDomain(string input) {
+        string domain = input.Trim();
+        if (domain.Contains('/') || domain.StartsWith("http", StringComparison.OrdinalIgnoreCase) && domain.Contains(':')) {
+            return "Enter a domain such as example.com, not a URL.";
+        }
+        return domain.Contains('.') ? null : "A domain has at least one dot, such as example.com.";
+    }
+
+    private static string DescribeCheck(HealthCheckType check) =>
+        DomainHealthCheck.GetCheckDescription(check) is { } description ? $"{check}: {description.Summary}" : check.ToString();
 }

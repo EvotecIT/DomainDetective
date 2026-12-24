@@ -5,7 +5,7 @@ using System.Xml.Linq;
 using DomainDetective.CLI.Commands;
 using DomainDetective.Reports;
 using DomainDetective.Views;
-using Spectre.Console.Cli;
+using ConsoleMonster.Commands;
 
 namespace DomainDetective.CLI.Tests;
 
@@ -20,7 +20,7 @@ public sealed class TestCombinedReportExports {
         string directory = Path.Combine(Path.GetTempPath(), "dd-cli-json-" + Guid.NewGuid().ToString("N"));
         using var health = new DomainHealthCheck();
         health.SpfAnalysis.Subject = "example.test";
-        var settings = Bind<GenerateReportCommand.Settings>("example.test", "--format", requested,
+        var settings = BindReport("example.test", "--format", requested,
             "--output", Path.Combine(directory, "assessment.json"));
         settings.OpenInBrowser = false;
         try {
@@ -42,29 +42,29 @@ public sealed class TestCombinedReportExports {
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SpectreBindsWordAndPdfRepeatedOrCommaSeparated(bool commaSeparated) {
+    public void CommandLineBindsWordAndPdfRepeatedOrCommaSeparated(bool commaSeparated) {
         string[] args = commaSeparated
             ? new[] { "example.test", "--format", "word,pdf" }
             : new[] { "example.test", "--format", "word", "--format", "pdf" };
-        var report = Bind<GenerateReportCommand.Settings>(args);
+        var report = BindReport(args);
         Assert.Equal("example.test", report.Domain);
         Assert.Equal(new[] { ReportFormat.Word, ReportFormat.Pdf }, GenerateReportCommand.ValidatePresentation(report));
-        var desired = Bind<DesiredStateCommand.Settings>(args);
+        var desired = BindDesiredState(args);
         Assert.Equal(new[] { "example.test" }, desired.Domains);
         Assert.Equal(new[] { ReportFormat.Word, ReportFormat.Pdf }, ReportFormatParser.Parse(desired.Formats));
     }
 
     [Fact]
-    public void SpectreDefaultReportIsHtmlAndAliasesDeduplicateInInputOrder() {
-        Assert.Equal(ReportFormat.Html, Assert.Single(GenerateReportCommand.ValidatePresentation(Bind<GenerateReportCommand.Settings>("example.test"))));
-        var settings = Bind<GenerateReportCommand.Settings>("example.test", "--report", "PDF,docx", "-f", "word,pdf");
+    public void CommandLineDefaultReportIsHtmlAndAliasesDeduplicateInInputOrder() {
+        Assert.Equal(ReportFormat.Html, Assert.Single(GenerateReportCommand.ValidatePresentation(BindReport("example.test"))));
+        var settings = BindReport("example.test", "--report", "PDF,docx", "-f", "word,pdf");
         Assert.Equal(new[] { ReportFormat.Pdf, ReportFormat.Word }, GenerateReportCommand.ValidatePresentation(settings));
     }
 
     [Fact]
     public void UnknownFormatFailsBeforeExportCreatesDirectory() {
         string directory = Path.Combine(Path.GetTempPath(), "dd-cli-invalid-" + Guid.NewGuid().ToString("N"));
-        var settings = Bind<GenerateReportCommand.Settings>("example.test", "--format", "word,not-a-format", "--output", Path.Combine(directory, "report.docx"));
+        var settings = BindReport("example.test", "--format", "word,not-a-format", "--output", Path.Combine(directory, "report.docx"));
         var error = Assert.Throws<ArgumentException>(() => GenerateReportCommand.ValidatePresentation(settings));
         Assert.Contains("not-a-format", error.Message);
         Assert.False(Directory.Exists(directory));
@@ -80,12 +80,12 @@ public sealed class TestCombinedReportExports {
         try {
             CompositionExportResult result;
             if (desiredState) {
-                var settings = Bind<DesiredStateCommand.Settings>("example.test", "--format", "word,pdf", "--output", path);
+                var settings = BindDesiredState("example.test", "--format", "word,pdf", "--output", path);
                 result = await DesiredStateCommand.ExportReportsAsync(settings, new object[] {
                     new DesiredStateInfo { Subject = "example.test", DesiredAssessments = new[] { finding } }
                 });
             } else {
-                var settings = Bind<GenerateReportCommand.Settings>("example.test", "--format", "word", "--format", "pdf", "--output", path);
+                var settings = BindReport("example.test", "--format", "word", "--format", "pdf", "--output", path);
                 settings.OpenInBrowser = false;
                 result = await GenerateReportCommand.ExportReportsAsync(settings, new object[] {
                     new SpfRecordInfo { Subject = "example.test", Check = HealthCheckType.SPF, Assessments = new[] { finding } }
@@ -116,7 +116,7 @@ public sealed class TestCombinedReportExports {
         if (reverseOrder) { Array.Reverse(formats); }
         var finding = new Assessment { Code = "EXPORT.FIXTURE", Severity = AssessmentSeverity.Warning, Message = "Fixture export finding", Target = "example.test" };
         try {
-            var settings = Bind<GenerateReportCommand.Settings>("example.test", "--format", string.Join(",", formats), "--theme", theme,
+            var settings = BindReport("example.test", "--format", string.Join(",", formats), "--theme", theme,
                 "--output", Path.Combine(directory, "report.html"));
             settings.OpenInBrowser = false;
             var result = await GenerateReportCommand.ExportReportsAsync(settings, new object[] {
@@ -153,7 +153,7 @@ public sealed class TestCombinedReportExports {
         // Resolve the explicit PDF base path normally, but make its Word sibling unwritable as a file.
         Directory.CreateDirectory(Path.Combine(directory, "assessment.docx"));
         try {
-            var settings = Bind<GenerateReportCommand.Settings>("example.test", "--format", "word,pdf", "--output", path);
+            var settings = BindReport("example.test", "--format", "word,pdf", "--output", path);
             settings.OpenInBrowser = false;
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => GenerateReportCommand.ExportReportsAsync(settings,
                 new object[] { new SpfRecordInfo { Subject = "example.test", Check = HealthCheckType.SPF } }));
@@ -163,22 +163,20 @@ public sealed class TestCombinedReportExports {
         } finally { if (Directory.Exists(directory)) { Directory.Delete(directory, true); } }
     }
 
-    private static TSettings Bind<TSettings>(params string[] args) where TSettings : CommandSettings, new() {
-        TSettings? captured = null;
-        CaptureCommand<TSettings>.Capture.Value = settings => captured = settings;
-        try {
-            var app = new CommandApp<CaptureCommand<TSettings>>();
-            app.Configure(config => config.PropagateExceptions());
-            Assert.Equal(0, app.Run(args));
-            return Assert.IsType<TSettings>(captured);
-        } finally { CaptureCommand<TSettings>.Capture.Value = null; }
-    }
+    private static GenerateReportCommand.Settings BindReport(params string[] args) =>
+        Bind<GenerateReportCommand.Settings>("report", run => CommandBindings.CreateGenerateReport(run), args);
 
-    public sealed class CaptureCommand<TSettings> : Command<TSettings> where TSettings : CommandSettings, new() {
-        internal static readonly AsyncLocal<Action<TSettings>?> Capture = new();
-        public override int Execute(CommandContext context, TSettings settings, CancellationToken cancellationToken) {
-            Capture.Value!(settings);
-            return 0;
-        }
+    private static DesiredStateCommand.Settings BindDesiredState(params string[] args) =>
+        Bind<DesiredStateCommand.Settings>("DesiredState", run => CommandBindings.CreateDesiredState(run), args);
+
+    private static TSettings Bind<TSettings>(string name, Func<Func<TSettings, CancellationToken, Task<int>>, Command> create, string[] args) where TSettings : class {
+        TSettings? captured = null;
+        var app = new CommandApp("test", "test");
+        app.Add(create((settings, _) => {
+            captured = settings;
+            return Task.FromResult(0);
+        }));
+        Assert.Equal(0, app.RunAsync(args.Prepend(name).ToArray()).GetAwaiter().GetResult());
+        return Assert.IsType<TSettings>(captured);
     }
 }

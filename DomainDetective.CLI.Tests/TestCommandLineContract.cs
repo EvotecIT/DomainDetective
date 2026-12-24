@@ -1,0 +1,48 @@
+namespace DomainDetective.CLI.Tests;
+
+/// <summary>What scripts rely on: exit codes, and results alone on standard output.</summary>
+[Collection("HttpListener")]
+public class TestCommandLineContract {
+    [Theory]
+    [InlineData("--jsn", "check", "example.com", "--jsn")]
+    [InlineData("SPFF", "check", "example.com", "--checks", "SPF,SPFF")]
+    [InlineData("99999", "check", "example.com", "--dane-ports", "25,99999")]
+    [InlineData("nowhere", "check", "example.com", "--dns-endpoints", "nowhere")]
+    [InlineData("at least one domain", "check")]
+    [InlineData("--domain", "DnsPropagation")]
+    [InlineData("not-a-format", "report", "example.com", "--format", "not-a-format")]
+    [InlineData("--file or --header", "AnalyzeARC", "--json")]
+    public async Task MistakesInTheCommandAreRejectedBeforeAnythingRuns(string expected, params string[] args) {
+        using var output = new ConsoleCapture();
+        Assert.Equal(2, await Program.CreateApp().RunAsync(args));
+        Assert.Contains(expected, output.Messages, StringComparison.Ordinal);
+        Assert.Empty(output.Results);
+    }
+
+    [Fact]
+    public async Task JsonResultsStayParseableWhenThereIsAlsoAWarning() {
+        string missing = Path.Combine(Path.GetTempPath(), "dd-no-runs-" + Guid.NewGuid().ToString("N"));
+        using var output = new ConsoleCapture();
+        Assert.Equal(0, await Program.CreateApp().RunAsync(new[] { "RunsList", "--json", "--artifacts-dir", missing }));
+        using var document = System.Text.Json.JsonDocument.Parse(output.Results);
+        Assert.Equal(0, document.RootElement.GetArrayLength());
+        Assert.Contains(missing, output.Messages, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "", "wizard --interactive --pause-exit")]
+    [InlineData(false, "", "--help")]
+    [InlineData(false, "--domain example.com", "wizard --domain example.com")]
+    [InlineData(false, "--no-color --domain example.com", "wizard --no-color --domain example.com")]
+    [InlineData(false, "--no-color check example.com", "--no-color check example.com")]
+    [InlineData(false, "--version", "--version")]
+    public void ScanOptionsWorkWithoutNamingTheCommand(bool interactive, string args, string expected) =>
+        Assert.Equal(expected, string.Join(' ', Program.Normalize(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), interactive)));
+
+    [Fact]
+    public void DmarcRecordLeavesOutUnansweredTags() {
+        Assert.Equal("v=DMARC1; p=none;", BuildDmarcCommand.BuildRecord("none", "", "", "", "", "", ""));
+        Assert.Equal("v=DMARC1; p=reject; sp=quarantine; rua=mailto:dmarc@example.com; adkim=s;",
+            BuildDmarcCommand.BuildRecord("reject", "quarantine", "mailto:dmarc@example.com", "", "", "s", ""));
+    }
+}

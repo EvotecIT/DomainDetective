@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Spectre.Console;
 
 namespace DomainDetective.CLI;
 
@@ -20,33 +19,30 @@ internal static partial class CommandUtilities {
     }
 
     internal static void WriteChromeP256Summary(ChromeP256Summary summary) {
-        var rows = new List<Spectre.Console.Rendering.IRenderable> {
-            new Markup($"[bold]{Markup.Escape(summary.Headline)}[/]"),
-            new Markup($"[grey]{Markup.Escape(ChromeP256Exposure.Impact)}[/]")
+        var rows = new List<IWidget> {
+            TextBlock.FromMarkup($"[strong]{Markup.Escape(summary.Headline)}[/]"),
+            TextBlock.FromMarkup($"[muted]{Markup.Escape(ChromeP256Exposure.Impact)}[/]")
         };
         // One block per CA rather than a table: the thumbprint and long domain lists stay readable at 80 columns, and
         // domains wrap only between names.
         foreach (ChromeP256CaGroup group in summary.Groups) {
             string domains = group.Domains.Count == 1 ? "1 domain" : group.Domains.Count.ToString("N0", CultureInfo.InvariantCulture) + " domains";
-            rows.Add(new Text(string.Empty));
-            rows.Add(new Markup($"[yellow bold]{Markup.Escape(group.Name)}[/] [grey]· {domains}[/]"));
-            rows.Add(new Markup(
-                $"  [grey]{Markup.Escape(group.Role.ToLowerInvariant())} · {Markup.Escape(group.Key)} · expires {group.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}[/]"));
-            if (group.Thumbprint.Length > 0) rows.Add(new Markup($"  [grey]SHA-1 {Markup.Escape(group.Thumbprint)}[/]"));
-            rows.Add(new Padder(new Markup(Markup.Escape(string.Join(", ", group.Domains))), new Padding(2, 0, 0, 0)));
+            rows.Add(TextBlock.Plain(string.Empty));
+            rows.Add(TextBlock.FromMarkup($"[warn]{Markup.Escape(group.Name)}[/] [muted]· {domains}[/]"));
+            rows.Add(TextBlock.FromMarkup(
+                $"  [muted]{Markup.Escape(group.Role.ToLowerInvariant())} · {Markup.Escape(group.Key)} · expires {group.NotAfterUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}[/]"));
+            if (group.Thumbprint.Length > 0) rows.Add(TextBlock.FromMarkup($"  [muted]SHA-1 {Markup.Escape(group.Thumbprint)}[/]"));
+            rows.Add(new Padding(TextBlock.FromMarkup(Markup.Escape(string.Join(", ", group.Domains))), left: 2, right: 0));
         }
         if (summary.Groups.Count > 0) {
-            rows.Add(new Text(string.Empty));
-            rows.Add(new Markup($"[grey]{Markup.Escape(ChromeP256Exposure.OwnerAction)}[/]"));
+            rows.Add(TextBlock.Plain(string.Empty));
+            rows.Add(TextBlock.FromMarkup($"[muted]{Markup.Escape(ChromeP256Exposure.OwnerAction)}[/]"));
         }
         var counts = new List<string> { $"{summary.NotAffected.ToString("N0", CultureInfo.InvariantCulture)} not affected (no P-256 CA key)" };
         if (summary.NotPublic > 0) counts.Add($"{summary.NotPublic.ToString("N0", CultureInfo.InvariantCulture)} on a chain that does not end in a public root");
         if (summary.NotEvaluated > 0) counts.Add($"{summary.NotEvaluated.ToString("N0", CultureInfo.InvariantCulture)} without a complete chain");
-        rows.Add(new Markup(Markup.Escape(string.Join(" · ", counts))));
-        AnsiConsole.Write(new Panel(new Rows(rows)) {
-            Header = new PanelHeader("CHROME P-256 CA KEYS"),
-            Expand = true
-        });
+        rows.Add(TextBlock.Plain(string.Join(" · ", counts)));
+        Terminal.Write(new Panel(new Rows(rows.ToArray()), "CHROME P-256 CA KEYS"));
     }
 
     private static bool HasWebsiteCertificate(DomainHealthCheck hc)

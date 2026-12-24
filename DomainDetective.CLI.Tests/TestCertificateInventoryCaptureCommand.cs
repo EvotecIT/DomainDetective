@@ -1,7 +1,7 @@
+using ConsoleMonster.Commands;
 using System;
 using System.IO;
 using DomainDetective.CLI.Commands;
-using Spectre.Console;
 
 namespace DomainDetective.CLI.Tests;
 
@@ -12,9 +12,9 @@ public class TestCertificateInventoryCaptureCommand {
         var command = new CertificateInventoryCaptureCommand();
         var settings = new CertificateInventoryCaptureSettings();
 
-        var exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        var exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
-        Assert.Equal(1, exitCode);
+        Assert.Equal(ExitCode.Usage, exitCode);
     }
 
     [Theory]
@@ -22,76 +22,56 @@ public class TestCertificateInventoryCaptureCommand {
     [InlineData(0)]
     [InlineData(301)]
     public async Task ExecuteAsync_ReturnsErrorForInvalidFtpTlsTimeout(int timeoutSeconds) {
-        IAnsiConsole originalConsole = AnsiConsole.Console;
-        using var output = new StringWriter();
-        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings {
-            Ansi = AnsiSupport.No,
-            ColorSystem = ColorSystemSupport.NoColors,
-            Out = new AnsiConsoleOutput(output)
-        });
-        try {
-            var command = new CertificateInventoryCaptureCommand();
-            var settings = new CertificateInventoryCaptureSettings {
-                Domains = new[] { "example.com" },
-                NoApexHttps = true,
-                NoWwwHttps = true,
-                DisableMxDiscovery = true,
-                DisableSmtpStartTls = true,
-                DisableSubmissionStartTls = true,
-                IncludeImapTls = false,
-                IncludePop3Tls = false,
-                NoPersist = true,
-                FtpTlsTimeoutSeconds = timeoutSeconds
-            };
+        using var output = new ConsoleCapture();
+        var command = new CertificateInventoryCaptureCommand();
+        var settings = new CertificateInventoryCaptureSettings {
+            Domains = new[] { "example.com" },
+            NoApexHttps = true,
+            NoWwwHttps = true,
+            DisableMxDiscovery = true,
+            DisableSmtpStartTls = true,
+            DisableSubmissionStartTls = true,
+            IncludeImapTls = false,
+            IncludePop3Tls = false,
+            NoPersist = true,
+            FtpTlsTimeoutSeconds = timeoutSeconds
+        };
 
-            int exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        int exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
-            Assert.Equal(1, exitCode);
-            Assert.Contains(
-                "--ftps-timeout-seconds must be between 1 and 300.",
-                output.ToString(),
-                StringComparison.Ordinal);
-        } finally {
-            AnsiConsole.Console = originalConsole;
-        }
+        Assert.Equal(ExitCode.Usage, exitCode);
+        Assert.Contains(
+            "--ftps-timeout-seconds must be between 1 and 300.",
+            output.Messages,
+            StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData(0)]
     [InlineData(513)]
     public async Task ExecuteAsync_ReturnsErrorForInvalidDnsEnrichmentParallelism(int parallelism) {
-        IAnsiConsole originalConsole = AnsiConsole.Console;
-        using var output = new StringWriter();
-        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings {
-            Ansi = AnsiSupport.No,
-            ColorSystem = ColorSystemSupport.NoColors,
-            Out = new AnsiConsoleOutput(output)
-        });
-        try {
-            var command = new CertificateInventoryCaptureCommand();
-            var settings = new CertificateInventoryCaptureSettings {
-                Domains = new[] { "example.com" },
-                NoApexHttps = true,
-                NoWwwHttps = true,
-                DisableMxDiscovery = true,
-                DisableSmtpStartTls = true,
-                DisableSubmissionStartTls = true,
-                IncludeImapTls = false,
-                IncludePop3Tls = false,
-                NoPersist = true,
-                DnsEnrichmentParallelism = parallelism
-            };
+        using var output = new ConsoleCapture();
+        var command = new CertificateInventoryCaptureCommand();
+        var settings = new CertificateInventoryCaptureSettings {
+            Domains = new[] { "example.com" },
+            NoApexHttps = true,
+            NoWwwHttps = true,
+            DisableMxDiscovery = true,
+            DisableSmtpStartTls = true,
+            DisableSubmissionStartTls = true,
+            IncludeImapTls = false,
+            IncludePop3Tls = false,
+            NoPersist = true,
+            DnsEnrichmentParallelism = parallelism
+        };
 
-            int exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        int exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
-            Assert.Equal(1, exitCode);
-            Assert.Contains(
-                "--dns-enrichment-parallelism must be between 1 and 512.",
-                output.ToString(),
-                StringComparison.Ordinal);
-        } finally {
-            AnsiConsole.Console = originalConsole;
-        }
+        Assert.Equal(ExitCode.Usage, exitCode);
+        Assert.Contains(
+            "--dns-enrichment-parallelism must be between 1 and 512.",
+            output.Messages,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -106,41 +86,31 @@ public class TestCertificateInventoryCaptureCommand {
             Json = true
         };
 
-        int exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        int exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
         Assert.Equal(0, exitCode);
     }
 
     [Fact]
     public async Task ExecuteAsync_ShowEndpointsIncludesFtpTlsTargets() {
-        IAnsiConsole originalConsole = AnsiConsole.Console;
-        using var output = new StringWriter();
-        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings {
-            Ansi = AnsiSupport.No,
-            ColorSystem = ColorSystemSupport.NoColors,
-            Out = new AnsiConsoleOutput(output)
-        });
-        try {
-            var command = new CertificateInventoryCaptureCommand();
-            var settings = new CertificateInventoryCaptureSettings {
-                AdditionalEndpoints = new[] { "ftps-explicit://localhost:1" },
-                NoApexHttps = true,
-                NoWwwHttps = true,
-                DisableMxDiscovery = true,
-                NoPersist = true,
-                ShowEndpoints = true,
-                FtpTlsTimeoutSeconds = 1
-            };
+        using var output = new ConsoleCapture();
+        var command = new CertificateInventoryCaptureCommand();
+        var settings = new CertificateInventoryCaptureSettings {
+            AdditionalEndpoints = new[] { "ftps-explicit://localhost:1" },
+            NoApexHttps = true,
+            NoWwwHttps = true,
+            DisableMxDiscovery = true,
+            NoPersist = true,
+            ShowEndpoints = true,
+            FtpTlsTimeoutSeconds = 1
+        };
 
-            int exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        int exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
-            string rendered = output.ToString();
-            Assert.Equal(0, exitCode);
-            Assert.Contains("FTPTLS", rendered, StringComparison.Ordinal);
-            Assert.Contains("ftps-explicit://localhost:1", rendered, StringComparison.Ordinal);
-        } finally {
-            AnsiConsole.Console = originalConsole;
-        }
+        string rendered = output.Results;
+        Assert.Equal(0, exitCode);
+        Assert.Contains("FTPTLS", rendered, StringComparison.Ordinal);
+        Assert.Contains("ftps-explicit://localhost:1", rendered, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,7 +129,7 @@ public class TestCertificateInventoryCaptureCommand {
             Json = true
         };
 
-        var exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        var exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
         Assert.Equal(0, exitCode);
     }
@@ -182,7 +152,7 @@ public class TestCertificateInventoryCaptureCommand {
             Json = true
         };
 
-        var exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        var exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
         Assert.Equal(0, exitCode);
     }
@@ -208,7 +178,7 @@ public class TestCertificateInventoryCaptureCommand {
                 CsvPath = csvPath
             };
 
-            var exitCode = await command.ExecuteForTestingAsync(null!, settings);
+            var exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
             Assert.Equal(0, exitCode);
             Assert.True(File.Exists(csvPath));
@@ -347,7 +317,7 @@ public class TestCertificateInventoryCaptureCommand {
                 NdjsonPath = ndjsonPath
             };
 
-            var exitCode = await command.ExecuteForTestingAsync(null!, settings);
+            var exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
             Assert.Equal(0, exitCode);
             Assert.True(File.Exists(ndjsonPath));
@@ -384,7 +354,7 @@ public class TestCertificateInventoryCaptureCommand {
             Json = true
         };
 
-        var exitCode = await command.ExecuteForTestingAsync(null!, settings);
+        var exitCode = await command.ExecuteAsync(settings, CancellationToken.None);
 
         Assert.Equal(2, exitCode);
     }

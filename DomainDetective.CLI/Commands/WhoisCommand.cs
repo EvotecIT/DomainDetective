@@ -1,5 +1,3 @@
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System.Text.Json;
 using System.Threading;
 
@@ -8,26 +6,23 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Settings used by <see cref="WhoisCommand"/>.
 /// </summary>
-internal sealed class WhoisSettings : CommandSettings {
+internal sealed class WhoisSettings {
     /// <summary>Domain name to query.</summary>
-    [CommandArgument(0, "<domain>")]
     public string Domain { get; set; } = string.Empty;
 
     /// <summary>Optional directory for snapshot storage.</summary>
-    [CommandOption("--snapshot-path <PATH>")]
     public DirectoryInfo? SnapshotPath { get; set; }
 
     /// <summary>Show differences to previous snapshot.</summary>
-    [CommandOption("--diff")]
     public bool Diff { get; set; }
 }
 
 /// <summary>
 /// Retrieves WHOIS information for a domain.
 /// </summary>
-internal sealed class WhoisCommand : AsyncCommand<WhoisSettings> {
+internal sealed class WhoisCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, WhoisSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(WhoisSettings settings, CancellationToken cancellationToken) {
         var analysis = new WhoisAnalysis { SnapshotDirectory = settings.SnapshotPath?.FullName };
         var domain = CliHelpers.ToAscii(settings.Domain);
         await analysis.QueryWhoisServer(domain, cancellationToken);
@@ -40,7 +35,7 @@ internal sealed class WhoisCommand : AsyncCommand<WhoisSettings> {
         }
         CliHelpers.ShowPropertiesTable($"WHOIS for {domain}", analysis, false);
         if (changes != null && changes.Any()) {
-            AnsiConsole.MarkupLine("[yellow]Changes since last snapshot:[/]");
+            CliOutput.Line("Changes since last snapshot:");
             foreach (var line in changes) {
                 Console.WriteLine(line);
             }

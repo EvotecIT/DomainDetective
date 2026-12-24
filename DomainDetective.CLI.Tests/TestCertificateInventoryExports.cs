@@ -4,7 +4,6 @@ using System.Text.Json;
 using DomainDetective;
 using DomainDetective.CLI.Commands;
 using DomainDetective.Helpers;
-using Spectre.Console;
 
 namespace DomainDetective.CLI.Tests;
 
@@ -75,7 +74,7 @@ public class TestCertificateInventoryExports {
                 Json = true
             };
 
-            var result = await command.ExecuteForTestingAsync(null!, settings);
+            var result = await command.ExecuteAsync(settings, CancellationToken.None);
 
             Assert.Equal(0, result);
             Assert.True(File.Exists(csvPath));
@@ -159,7 +158,7 @@ public class TestCertificateInventoryExports {
                 MaxEndpoints = 100
             };
 
-            var result = await command.ExecuteForTestingAsync(null!, settings);
+            var result = await command.ExecuteAsync(settings, CancellationToken.None);
 
             Assert.Equal(0, result);
             Assert.True(File.Exists(csvPath));
@@ -174,30 +173,18 @@ public class TestCertificateInventoryExports {
             Assert.Contains("\"Status\":\"Changed\"", ndjson);
             Assert.Contains("\"Host\":\"changed.example.com\"", ndjson);
 
-            IAnsiConsole originalConsole = AnsiConsole.Console;
-            using var output = new StringWriter();
-            var testConsole = AnsiConsole.Create(new AnsiConsoleSettings {
-                Ansi = AnsiSupport.No,
-                ColorSystem = ColorSystemSupport.NoColors,
-                Out = new AnsiConsoleOutput(output)
-            });
-            testConsole.Profile.Width = 500;
-            AnsiConsole.Console = testConsole;
-            try {
-                var tableResult = await command.ExecuteForTestingAsync(null!, new CertificateInventoryDiffSettings {
-                    CacheDirectory = cacheDirectory,
-                    MaxEndpoints = 100
-                });
+            using var output = new ConsoleCapture(500);
+            var tableResult = await command.ExecuteAsync(new CertificateInventoryDiffSettings {
+                CacheDirectory = cacheDirectory,
+                MaxEndpoints = 100
+            }, CancellationToken.None);
 
-                string rendered = output.ToString();
-                Assert.Equal(0, tableResult);
-                Assert.Contains("Service", rendered, StringComparison.Ordinal);
-                Assert.Contains("HTTPS", rendered, StringComparison.Ordinal);
-                Assert.Contains("Vantage", rendered, StringComparison.Ordinal);
-                Assert.Contains("[branch]", rendered, StringComparison.Ordinal);
-            } finally {
-                AnsiConsole.Console = originalConsole;
-            }
+            string rendered = output.Results;
+            Assert.Equal(0, tableResult);
+            Assert.Contains("Service", rendered, StringComparison.Ordinal);
+            Assert.Contains("HTTPS", rendered, StringComparison.Ordinal);
+            Assert.Contains("Vantage", rendered, StringComparison.Ordinal);
+            Assert.Contains("[branch]", rendered, StringComparison.Ordinal);
         } finally {
             DeleteDirectory(tempDirectory);
         }
@@ -232,33 +219,20 @@ public class TestCertificateInventoryExports {
             WriteSnapshot(inventoryDirectory, "snapshot-new.json", Snapshot(now.AddHours(-1), "BB:BB"));
 
             var csvPath = Path.Combine(tempDirectory, "out", "drift.csv");
-            IAnsiConsole originalConsole = AnsiConsole.Console;
-            using var output = new StringWriter();
-            var testConsole = AnsiConsole.Create(new AnsiConsoleSettings {
-                Ansi = AnsiSupport.No,
-                ColorSystem = ColorSystemSupport.NoColors,
-                Out = new AnsiConsoleOutput(output)
-            });
-            testConsole.Profile.Width = 500;
-            AnsiConsole.Console = testConsole;
-            try {
-                var result = await new CertificateInventoryDriftCommand().ExecuteForTestingAsync(
-                    null!,
-                    new CertificateInventoryDriftSettings {
-                        CacheDirectory = cacheDirectory,
-                        CsvPath = csvPath,
-                        MaxEndpoints = 100
-                    });
+            using var output = new ConsoleCapture(500);
+            var result = await new CertificateInventoryDriftCommand().ExecuteAsync(
+                new CertificateInventoryDriftSettings {
+                    CacheDirectory = cacheDirectory,
+                    CsvPath = csvPath,
+                    MaxEndpoints = 100
+                }, CancellationToken.None);
 
-                Assert.Equal(0, result);
-                string rendered = output.ToString();
-                Assert.Contains("Service", rendered, StringComparison.Ordinal);
-                Assert.Contains("HTTPS", rendered, StringComparison.Ordinal);
-                Assert.Contains("Vantage", rendered, StringComparison.Ordinal);
-                Assert.Contains("[branch]", rendered, StringComparison.Ordinal);
-            } finally {
-                AnsiConsole.Console = originalConsole;
-            }
+            Assert.Equal(0, result);
+            string rendered = output.Results;
+            Assert.Contains("Service", rendered, StringComparison.Ordinal);
+            Assert.Contains("HTTPS", rendered, StringComparison.Ordinal);
+            Assert.Contains("Vantage", rendered, StringComparison.Ordinal);
+            Assert.Contains("[branch]", rendered, StringComparison.Ordinal);
 
             string csv = File.ReadAllText(csvPath, Encoding.UTF8);
             Assert.Contains("Host,Port,Service,ProbeVantage,ObservationCount", csv, StringComparison.Ordinal);
@@ -318,7 +292,7 @@ public class TestCertificateInventoryExports {
                 Json = true
             };
 
-            var result = await command.ExecuteForTestingAsync(null!, settings);
+            var result = await command.ExecuteAsync(settings, CancellationToken.None);
 
             Assert.Equal(0, result);
             Assert.True(File.Exists(csvPath));
@@ -426,7 +400,7 @@ public class TestCertificateInventoryExports {
                 MaxEndpoints = 100
             };
 
-            var result = await command.ExecuteForTestingAsync(null!, settings);
+            var result = await command.ExecuteAsync(settings, CancellationToken.None);
 
             Assert.Equal(0, result);
             Assert.True(File.Exists(csvPath));

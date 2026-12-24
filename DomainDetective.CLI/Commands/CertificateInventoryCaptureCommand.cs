@@ -1,10 +1,7 @@
 using DnsClientX;
 using DomainDetective.Helpers;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -17,518 +14,313 @@ namespace DomainDetective.CLI.Commands;
 /// <summary>
 /// Settings for <see cref="CertificateInventoryCaptureCommand"/>.
 /// </summary>
-internal sealed class CertificateInventoryCaptureSettings : CommandSettings {
-    [Description("Domains to discover/probe.")]
-    [CommandArgument(0, "[domains]")]
+internal sealed class CertificateInventoryCaptureSettings {
     public string[] Domains { get; set; } = Array.Empty<string>();
 
-    [Description("Optional text file containing domains/endpoints (one per line).")]
-    [CommandOption("--domains-file <PATH>")]
     public string? DomainsFile { get; set; }
 
-    [Description("Certificate monitor cache directory (defaults to system temp path).")]
-    [CommandOption("--cache-dir <PATH>")]
     public string? CacheDirectory { get; set; }
 
-    [Description("DNS endpoint used for MX discovery.")]
-    [CommandOption("--dns-endpoint <ENDPOINT>")]
     public DnsEndpoint DnsEndpoint { get; set; } = DnsEndpoint.System;
 
-    [Description("Do not probe apex domains over HTTPS.")]
-    [CommandOption("--no-apex-https")]
     public bool NoApexHttps { get; set; }
 
-    [Description("Do not probe www.<domain> over HTTPS.")]
-    [CommandOption("--no-www-https")]
     public bool NoWwwHttps { get; set; }
 
-    [Description("Enable HTTPS probing for discovered MX hosts.")]
-    [CommandOption("--include-mx-https")]
     public bool IncludeMxHttps { get; set; }
 
-    [Description("Disable MX discovery from DNS.")]
-    [CommandOption("--disable-mx-discovery")]
     public bool DisableMxDiscovery { get; set; }
 
-    [Description("Disable SMTP STARTTLS probing on port 25.")]
-    [CommandOption("--disable-smtp-starttls")]
     public bool DisableSmtpStartTls { get; set; }
 
-    [Description("Disable SMTP STARTTLS probing on submission port 587.")]
-    [CommandOption("--disable-submission-starttls")]
     public bool DisableSubmissionStartTls { get; set; }
 
-    [Description("Enable IMAP TLS probing on port 993.")]
-    [CommandOption("--include-imap-tls")]
     public bool IncludeImapTls { get; set; }
 
-    [Description("Enable POP3 TLS probing on port 995.")]
-    [CommandOption("--include-pop3-tls")]
     public bool IncludePop3Tls { get; set; }
 
-    [Description("Discover CT-observed subdomains and probe them over HTTPS.")]
-    [CommandOption("--include-ct-subdomains")]
     public bool IncludeCtSubdomains { get; set; }
 
-    [Description("When CT subdomain discovery is enabled, only include CT subdomains that currently resolve in DNS.")]
-    [CommandOption("--verify-ct-subdomains")]
     public bool VerifyCtSubdomains { get; set; }
 
-    [Description("Maximum CT rows processed per domain for CT subdomain discovery (0 means no explicit cap override).")]
-    [CommandOption("--ct-max-rows-per-domain <N>")]
-    [DefaultValue(10000)]
     public int MaxCtRowsPerDomain { get; set; } = 10000;
 
-    [Description("Maximum CT subdomains retained per domain for CT subdomain discovery (0 means no explicit cap override).")]
-    [CommandOption("--ct-max-subdomains-per-domain <N>")]
-    [DefaultValue(2000)]
     public int MaxCtSubdomainsPerDomain { get; set; } = 2000;
 
-    [Description("Enable native RFC6962 CT log polling for CT subdomain discovery.")]
-    [CommandOption("--enable-native-ct-logs")]
     public bool EnableNativeCtLogs { get; set; }
 
-    [Description("Disable shared native CT ingestion pass across all domains (uses per-domain native CT discovery).")]
-    [CommandOption("--disable-native-ct-shared-ingestion")]
     public bool DisableNativeCtSharedIngestion { get; set; }
 
-    [Description("Use only native CT log polling for CT subdomain discovery (skip crt.sh/Cert Spotter).")]
-    [CommandOption("--native-ct-log-only")]
     public bool NativeCtLogOnly { get; set; }
 
-    [Description("Enable passive/public CT fallback for CT subdomain discovery.")]
-    [CommandOption("--enable-passive-ct-fallback")]
     public bool EnablePassiveCtFallback { get; set; }
 
-    [Description("Enable passive/public CT metadata rescue without broadly enabling passive CT discovery fallback.")]
-    [CommandOption("--enable-passive-ct-metadata-fallback")]
     public bool EnablePassiveCtMetadataFallback { get; set; }
 
-    [Description("Timeout in seconds for each passive/public CT HTTP request.")]
-    [CommandOption("--passive-ct-request-timeout-seconds <N>")]
-    [DefaultValue(15)]
     public int PassiveCtRequestTimeoutSeconds { get; set; } = 15;
 
-    [Description("Maximum retry count for transient passive/public CT HTTP failures.")]
-    [CommandOption("--passive-ct-retry-count <N>")]
-    [DefaultValue(2)]
     public int PassiveCtRetryCount { get; set; } = 2;
 
-    [Description("Base delay in milliseconds between passive/public CT retry attempts.")]
-    [CommandOption("--passive-ct-retry-base-delay-ms <N>")]
-    [DefaultValue(750)]
     public int PassiveCtRetryBaseDelayMilliseconds { get; set; } = 750;
 
-    [Description("Maximum delay in milliseconds between passive/public CT retry attempts.")]
-    [CommandOption("--passive-ct-retry-max-delay-ms <N>")]
-    [DefaultValue(15000)]
     public int PassiveCtRetryMaxDelayMilliseconds { get; set; } = 15000;
 
-    [Description("Cooldown in seconds applied to passive/public CT sources after transient failures or rate limits.")]
-    [CommandOption("--passive-ct-source-cooldown-seconds <N>")]
-    [DefaultValue(60)]
     public int PassiveCtSourceCooldownSeconds { get; set; } = 60;
 
-    [Description("Native CT log list URL used to resolve CT logs.")]
-    [CommandOption("--native-ct-log-list-url <URL>")]
     public string NativeCtLogListUrl { get; set; } = "https://www.gstatic.com/ct/log_list/v3/log_list.json";
 
-    [Description("Explicit native CT log URL(s). Repeat for multiple values.")]
-    [CommandOption("--native-ct-log-url <URL>")]
     public string[] NativeCtLogUrls { get; set; } = Array.Empty<string>();
 
-    [Description("Maximum CT logs processed per domain when native CT polling is enabled (0 means all).")]
-    [CommandOption("--native-ct-max-logs <N>")]
-    [DefaultValue(12)]
     public int NativeCtMaxLogs { get; set; } = 12;
 
-    [Description("Maximum CT entries processed per log per domain when native CT polling is enabled (0 means uncapped).")]
-    [CommandOption("--native-ct-max-entries-per-log <N>")]
-    [DefaultValue(2000)]
     public int NativeCtMaxEntriesPerLog { get; set; } = 2000;
 
-    [Description("Maximum get-entries batch size for native CT polling.")]
-    [CommandOption("--native-ct-entry-batch-size <N>")]
-    [DefaultValue(256)]
     public int NativeCtEntryBatchSize { get; set; } = 256;
 
-    [Description("Initial per-log backfill when native CT cursor is missing (0 starts at current tree head).")]
-    [CommandOption("--native-ct-initial-backfill-per-log <N>")]
-    [DefaultValue(2000)]
     public int NativeCtInitialBackfillEntriesPerLog { get; set; } = 2000;
 
-    [Description("Optional native CT cursor state file path.")]
-    [CommandOption("--native-ct-cursor-state-path <PATH>")]
     public string? NativeCtCursorStatePath { get; set; }
 
-    [Description("Include pending logs from CT log list when native polling is enabled.")]
-    [CommandOption("--native-ct-include-pending-logs")]
     public bool NativeCtIncludePendingLogs { get; set; }
 
-    [Description("Delay in milliseconds between native CT requests.")]
-    [CommandOption("--native-ct-request-delay-ms <N>")]
-    [DefaultValue(0)]
     public int NativeCtRequestDelayMilliseconds { get; set; }
 
-    [Description("Timeout in seconds for each native CT HTTP request.")]
-    [CommandOption("--native-ct-request-timeout-seconds <N>")]
-    [DefaultValue(15)]
     public int NativeCtRequestTimeoutSeconds { get; set; } = 15;
 
-    [Description("Maximum retry count for transient native CT HTTP failures.")]
-    [CommandOption("--native-ct-retry-count <N>")]
-    [DefaultValue(3)]
     public int NativeCtRetryCount { get; set; } = 3;
 
-    [Description("Base delay in milliseconds between native CT retry attempts.")]
-    [CommandOption("--native-ct-retry-base-delay-ms <N>")]
-    [DefaultValue(500)]
     public int NativeCtRetryBaseDelayMilliseconds { get; set; } = 500;
 
-    [Description("Maximum delay in milliseconds between native CT retry attempts.")]
-    [CommandOption("--native-ct-retry-max-delay-ms <N>")]
-    [DefaultValue(10000)]
     public int NativeCtRetryMaxDelayMilliseconds { get; set; } = 10000;
 
-    [Description("Consecutive native CT failures required before opening per-log circuit breaker.")]
-    [CommandOption("--native-ct-circuit-breaker-threshold <N>")]
-    [DefaultValue(3)]
     public int NativeCtCircuitBreakerFailureThreshold { get; set; } = 3;
 
-    [Description("Native CT circuit-breaker open duration in seconds.")]
-    [CommandOption("--native-ct-circuit-breaker-duration-seconds <N>")]
-    [DefaultValue(600)]
     public int NativeCtCircuitBreakerDurationSeconds { get; set; } = 600;
 
-    [Description("Disable native CT catch-up mode that expands limits when cursor lag is high.")]
-    [CommandOption("--disable-native-ct-catch-up")]
     public bool DisableNativeCtCatchUpMode { get; set; }
 
-    [Description("Native CT cursor lag threshold that enables catch-up mode.")]
-    [CommandOption("--native-ct-catch-up-lag-threshold <N>")]
-    [DefaultValue(50000)]
     public int NativeCtCatchUpLagThreshold { get; set; } = 50000;
 
-    [Description("Maximum CT entries per log while native CT catch-up mode is active.")]
-    [CommandOption("--native-ct-catch-up-max-entries-per-log <N>")]
-    [DefaultValue(20000)]
     public int NativeCtCatchUpMaxEntriesPerLog { get; set; } = 20000;
 
-    [Description("Maximum get-entries batch size while native CT catch-up mode is active.")]
-    [CommandOption("--native-ct-catch-up-batch-size <N>")]
-    [DefaultValue(1024)]
     public int NativeCtCatchUpBatchSize { get; set; } = 1024;
 
-    [Description("Additional endpoint(s) to probe, including HTTPS, mail TLS, ftps://, and ftps-explicit://. Repeat for multiple values.")]
-    [CommandOption("--endpoint <ENDPOINT>")]
     public string[] AdditionalEndpoints { get; set; } = Array.Empty<string>();
 
-    [Description("Resolve endpoint DNS evidence and perform explainable provider/service attribution.")]
-    [CommandOption("--detect-services")]
     public bool EnableEndpointAttribution { get; set; }
 
-    [Description("Label identifying the network vantage used for this observation.")]
-    [CommandOption("--probe-vantage <LABEL>")]
-    [DefaultValue("default")]
     public string ProbeVantage { get; set; } = "default";
 
-    [Description("Optional current Azure service-tag JSON file used for IP-based attribution.")]
-    [CommandOption("--azure-service-tags-json <PATH>")]
     public string? AzureServiceTagsJsonPath { get; set; }
 
-    [Description("Maximum concurrent DNS evidence lookups used by service detection.")]
-    [CommandOption("--dns-enrichment-parallelism <N>")]
-    [DefaultValue(8)]
     public int DnsEnrichmentParallelism { get; set; } = 8;
 
-    [Description("Maximum MX hosts retained per domain (0 means unlimited).")]
-    [CommandOption("--mx-max-hosts <N>")]
-    [DefaultValue(50)]
     public int MaxMxHostsPerDomain { get; set; } = 50;
 
-    [Description("Maximum concurrent probe operations.")]
-    [CommandOption("--max-parallelism <N>")]
-    [DefaultValue(16)]
     public int MaxParallelism { get; set; } = 16;
 
-    [Description("Maximum concurrent domain discovery operations.")]
-    [CommandOption("--discovery-parallelism <N>")]
-    [DefaultValue(20)]
     public int DiscoveryParallelism { get; set; } = 20;
 
-    [Description("Mail TLS timeout in seconds.")]
-    [CommandOption("--mail-timeout-seconds <SECONDS>")]
-    [DefaultValue(15)]
     public int MailTimeoutSeconds { get; set; } = 15;
 
-    [Description("FTP TLS timeout in seconds.")]
-    [CommandOption("--ftps-timeout-seconds <SECONDS>")]
-    [DefaultValue(15)]
     public int FtpTlsTimeoutSeconds { get; set; } = 15;
 
-    [Description("HTTPS certificate probe timeout in seconds.")]
-    [CommandOption("--https-timeout-seconds <SECONDS>")]
-    [DefaultValue(30)]
     public int HttpsTimeoutSeconds { get; set; } = 30;
 
-    [Description("Maximum total probe targets (HTTPS + mail + FTP TLS) kept after discovery (0 means unlimited).")]
-    [CommandOption("--max-targets <N>")]
-    [DefaultValue(0)]
     public int MaxTargets { get; set; }
 
-    [Description("Maximum number of probe starts per second (0 means unlimited).")]
-    [CommandOption("--max-probe-starts-per-second <N>")]
-    [DefaultValue(0)]
     public int MaxProbeStartsPerSecond { get; set; }
 
-    [Description("Reuse recent persisted endpoint results to avoid re-probing unchanged endpoints.")]
-    [CommandOption("--reuse-recent-results")]
     public bool ReuseRecentResults { get; set; }
 
-    [Description("Maximum age in hours of persisted endpoint results used for reuse.")]
-    [CommandOption("--recent-result-ttl-hours <N>")]
-    [DefaultValue(24)]
     public int RecentResultTtlHours { get; set; } = 24;
 
-    [Description("Reuse recent persisted stable failures to avoid immediately re-probing dead or timeout-heavy endpoints.")]
-    [CommandOption("--reuse-recent-failures")]
     public bool ReuseRecentFailures { get; set; }
 
-    [Description("Maximum age in hours of persisted stable failures used for reuse.")]
-    [CommandOption("--recent-failure-result-ttl-hours <N>")]
-    [DefaultValue(1)]
     public int RecentFailureResultTtlHours { get; set; } = 1;
 
-    [Description("Always re-probe endpoints with certificates expiring within this many days.")]
-    [CommandOption("--reprobe-expiring-within-days <N>")]
-    [DefaultValue(14)]
     public int ReprobeExpiringWithinDays { get; set; } = 14;
 
-    [Description("Skip revocation checks for HTTPS probes.")]
-    [CommandOption("--skip-revocation")]
     public bool SkipRevocation { get; set; }
 
-    [Description("CT enrichment profile: Default, Disabled, Public, Extended.")]
-    [CommandOption("--ct-profile <PROFILE>")]
     public CertificateCtEnrichmentProfile CtProfile { get; set; } = CertificateCtEnrichmentProfile.Default;
 
-    [Description("Disable default crt.sh template during CT lookups.")]
-    [CommandOption("--disable-default-ct-template")]
     public bool DisableDefaultCtTemplate { get; set; }
 
-    [Description("Additional CT API template(s). Repeat option for multiple values.")]
-    [CommandOption("--ct-template <TEMPLATE>")]
     public string[] CtApiTemplates { get; set; } = Array.Empty<string>();
 
-    [Description("Enable Censys CT source.")]
-    [CommandOption("--enable-censys-ct")]
     public bool EnableCensysCtSource { get; set; }
 
-    [Description("Censys API identifier.")]
-    [CommandOption("--censys-api-id <ID>")]
     public string? CensysApiId { get; set; }
 
-    [Description("Censys API secret.")]
-    [CommandOption("--censys-api-secret <SECRET>")]
     public string? CensysApiSecret { get; set; }
 
-    [Description("Environment variable containing Censys API secret.")]
-    [CommandOption("--censys-api-secret-env <ENV>")]
     public string? CensysApiSecretEnv { get; set; }
 
-    [Description("Censys CT URL template containing {0} fingerprint placeholder.")]
-    [CommandOption("--censys-ct-url-template <TEMPLATE>")]
     public string? CensysCtApiUrlTemplate { get; set; }
 
-    [Description("Enable Shodan CT source.")]
-    [CommandOption("--enable-shodan-ct")]
     public bool EnableShodanCtSource { get; set; }
 
-    [Description("Shodan API key.")]
-    [CommandOption("--shodan-api-key <KEY>")]
     public string? ShodanApiKey { get; set; }
 
-    [Description("Environment variable containing Shodan API key.")]
-    [CommandOption("--shodan-api-key-env <ENV>")]
     public string? ShodanApiKeyEnv { get; set; }
 
-    [Description("Shodan CT URL template containing {0} fingerprint and {1} API key placeholders.")]
-    [CommandOption("--shodan-ct-url-template <TEMPLATE>")]
     public string? ShodanCtApiUrlTemplate { get; set; }
 
-    [Description("Do not persist snapshot file; only print output.")]
-    [CommandOption("--no-persist")]
     public bool NoPersist { get; set; }
 
-    [Description("Output JSON instead of tables.")]
-    [CommandOption("--json")]
     public bool Json { get; set; }
 
-    [Description("Show discovered/probed endpoint lists.")]
-    [CommandOption("--show-endpoints")]
     public bool ShowEndpoints { get; set; }
 
-    [Description("Optional CSV output path for captured entries.")]
-    [CommandOption("--csv-path <PATH>")]
     public string? CsvPath { get; set; }
 
-    [Description("Optional NDJSON output path for captured entries.")]
-    [CommandOption("--ndjson-path <PATH>")]
     public string? NdjsonPath { get; set; }
 
-    [Description("Return a nonzero exit code when warning-level target-decision buckets are present.")]
-    [CommandOption("--fail-on-warning-target-decisions")]
     public bool FailOnWarningTargetDecisions { get; set; }
 }
 
 /// <summary>
 /// Captures one certificate inventory snapshot from domains and discovered service endpoints.
 /// </summary>
-internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<CertificateInventoryCaptureSettings> {
-    /// <summary>Runs the command implementation from tests without going through the Spectre command app.</summary>
+internal sealed class CertificateInventoryCaptureCommand {
     [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
     [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    internal Task<int> ExecuteForTestingAsync(CommandContext context, CertificateInventoryCaptureSettings settings, CancellationToken cancellationToken = default) {
-        return ExecuteAsync(context, settings, cancellationToken);
-    }
-
-    [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    [RequiresDynamicCode("Calls System.Text.Json.JsonSerializer.Serialize<TValue>(TValue, JsonSerializerOptions)")]
-    public override async Task<int> ExecuteAsync(CommandContext context, CertificateInventoryCaptureSettings settings, CancellationToken cancellationToken) {
+    public async Task<int> ExecuteAsync(CertificateInventoryCaptureSettings settings, CancellationToken cancellationToken) {
         if (settings == null) {
             throw new ArgumentNullException(nameof(settings));
         }
         if (settings.MaxMxHostsPerDomain < 0) {
-            AnsiConsole.MarkupLine("[red]--mx-max-hosts must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--mx-max-hosts must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.MaxParallelism < 1) {
-            AnsiConsole.MarkupLine("[red]--max-parallelism must be 1 or greater.[/]");
-            return 1;
+            CliOutput.Error("--max-parallelism must be 1 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.DiscoveryParallelism < 1) {
-            AnsiConsole.MarkupLine("[red]--discovery-parallelism must be 1 or greater.[/]");
-            return 1;
+            CliOutput.Error("--discovery-parallelism must be 1 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.MailTimeoutSeconds < 1 || settings.MailTimeoutSeconds > 300) {
-            AnsiConsole.MarkupLine("[red]--mail-timeout-seconds must be between 1 and 300.[/]");
-            return 1;
+            CliOutput.Error("--mail-timeout-seconds must be between 1 and 300.");
+            return ExitCode.Usage;
         }
         if (settings.FtpTlsTimeoutSeconds < 1 || settings.FtpTlsTimeoutSeconds > 300) {
-            AnsiConsole.MarkupLine("[red]--ftps-timeout-seconds must be between 1 and 300.[/]");
-            return 1;
+            CliOutput.Error("--ftps-timeout-seconds must be between 1 and 300.");
+            return ExitCode.Usage;
         }
         if (settings.HttpsTimeoutSeconds < 1 || settings.HttpsTimeoutSeconds > 300) {
-            AnsiConsole.MarkupLine("[red]--https-timeout-seconds must be between 1 and 300.[/]");
-            return 1;
+            CliOutput.Error("--https-timeout-seconds must be between 1 and 300.");
+            return ExitCode.Usage;
         }
         if (settings.DnsEnrichmentParallelism < 1 || settings.DnsEnrichmentParallelism > 512) {
-            AnsiConsole.MarkupLine("[red]--dns-enrichment-parallelism must be between 1 and 512.[/]");
-            return 1;
+            CliOutput.Error("--dns-enrichment-parallelism must be between 1 and 512.");
+            return ExitCode.Usage;
         }
         if (settings.MaxTargets < 0) {
-            AnsiConsole.MarkupLine("[red]--max-targets must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--max-targets must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.MaxProbeStartsPerSecond < 0) {
-            AnsiConsole.MarkupLine("[red]--max-probe-starts-per-second must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--max-probe-starts-per-second must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.RecentResultTtlHours < 0) {
-            AnsiConsole.MarkupLine("[red]--recent-result-ttl-hours must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--recent-result-ttl-hours must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.RecentFailureResultTtlHours < 0) {
-            AnsiConsole.MarkupLine("[red]--recent-failure-result-ttl-hours must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--recent-failure-result-ttl-hours must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.ReprobeExpiringWithinDays < 0) {
-            AnsiConsole.MarkupLine("[red]--reprobe-expiring-within-days must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--reprobe-expiring-within-days must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.MaxCtRowsPerDomain < 0) {
-            AnsiConsole.MarkupLine("[red]--ct-max-rows-per-domain must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--ct-max-rows-per-domain must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.MaxCtSubdomainsPerDomain < 0) {
-            AnsiConsole.MarkupLine("[red]--ct-max-subdomains-per-domain must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--ct-max-subdomains-per-domain must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtMaxLogs < 0) {
-            AnsiConsole.MarkupLine("[red]--native-ct-max-logs must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-max-logs must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtMaxEntriesPerLog < 0) {
-            AnsiConsole.MarkupLine("[red]--native-ct-max-entries-per-log must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-max-entries-per-log must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtEntryBatchSize < 1 || settings.NativeCtEntryBatchSize > 2048) {
-            AnsiConsole.MarkupLine("[red]--native-ct-entry-batch-size must be between 1 and 2048.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-entry-batch-size must be between 1 and 2048.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtInitialBackfillEntriesPerLog < 0) {
-            AnsiConsole.MarkupLine("[red]--native-ct-initial-backfill-per-log must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-initial-backfill-per-log must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtRequestDelayMilliseconds < 0 || settings.NativeCtRequestDelayMilliseconds > 60000) {
-            AnsiConsole.MarkupLine("[red]--native-ct-request-delay-ms must be between 0 and 60000.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-request-delay-ms must be between 0 and 60000.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtRequestTimeoutSeconds < 1 || settings.NativeCtRequestTimeoutSeconds > 300) {
-            AnsiConsole.MarkupLine("[red]--native-ct-request-timeout-seconds must be between 1 and 300.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-request-timeout-seconds must be between 1 and 300.");
+            return ExitCode.Usage;
         }
         if (settings.PassiveCtRequestTimeoutSeconds < 1 || settings.PassiveCtRequestTimeoutSeconds > 300) {
-            AnsiConsole.MarkupLine("[red]--passive-ct-request-timeout-seconds must be between 1 and 300.[/]");
-            return 1;
+            CliOutput.Error("--passive-ct-request-timeout-seconds must be between 1 and 300.");
+            return ExitCode.Usage;
         }
         if (settings.PassiveCtRetryCount < 0 || settings.PassiveCtRetryCount > 20) {
-            AnsiConsole.MarkupLine("[red]--passive-ct-retry-count must be between 0 and 20.[/]");
-            return 1;
+            CliOutput.Error("--passive-ct-retry-count must be between 0 and 20.");
+            return ExitCode.Usage;
         }
         if (settings.PassiveCtRetryBaseDelayMilliseconds < 0 || settings.PassiveCtRetryBaseDelayMilliseconds > 60000) {
-            AnsiConsole.MarkupLine("[red]--passive-ct-retry-base-delay-ms must be between 0 and 60000.[/]");
-            return 1;
+            CliOutput.Error("--passive-ct-retry-base-delay-ms must be between 0 and 60000.");
+            return ExitCode.Usage;
         }
         if (settings.PassiveCtRetryMaxDelayMilliseconds < 0 || settings.PassiveCtRetryMaxDelayMilliseconds > 300000) {
-            AnsiConsole.MarkupLine("[red]--passive-ct-retry-max-delay-ms must be between 0 and 300000.[/]");
-            return 1;
+            CliOutput.Error("--passive-ct-retry-max-delay-ms must be between 0 and 300000.");
+            return ExitCode.Usage;
         }
         if (settings.PassiveCtSourceCooldownSeconds < 0 || settings.PassiveCtSourceCooldownSeconds > 86400) {
-            AnsiConsole.MarkupLine("[red]--passive-ct-source-cooldown-seconds must be between 0 and 86400.[/]");
-            return 1;
+            CliOutput.Error("--passive-ct-source-cooldown-seconds must be between 0 and 86400.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtRetryCount < 0 || settings.NativeCtRetryCount > 20) {
-            AnsiConsole.MarkupLine("[red]--native-ct-retry-count must be between 0 and 20.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-retry-count must be between 0 and 20.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtRetryBaseDelayMilliseconds < 0 || settings.NativeCtRetryBaseDelayMilliseconds > 60000) {
-            AnsiConsole.MarkupLine("[red]--native-ct-retry-base-delay-ms must be between 0 and 60000.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-retry-base-delay-ms must be between 0 and 60000.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtRetryMaxDelayMilliseconds < 0 || settings.NativeCtRetryMaxDelayMilliseconds > 300000) {
-            AnsiConsole.MarkupLine("[red]--native-ct-retry-max-delay-ms must be between 0 and 300000.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-retry-max-delay-ms must be between 0 and 300000.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtCircuitBreakerFailureThreshold < 1 || settings.NativeCtCircuitBreakerFailureThreshold > 100) {
-            AnsiConsole.MarkupLine("[red]--native-ct-circuit-breaker-threshold must be between 1 and 100.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-circuit-breaker-threshold must be between 1 and 100.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtCircuitBreakerDurationSeconds < 1 || settings.NativeCtCircuitBreakerDurationSeconds > 86400) {
-            AnsiConsole.MarkupLine("[red]--native-ct-circuit-breaker-duration-seconds must be between 1 and 86400.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-circuit-breaker-duration-seconds must be between 1 and 86400.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtCatchUpLagThreshold < 1) {
-            AnsiConsole.MarkupLine("[red]--native-ct-catch-up-lag-threshold must be 1 or greater.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-catch-up-lag-threshold must be 1 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtCatchUpMaxEntriesPerLog < 0) {
-            AnsiConsole.MarkupLine("[red]--native-ct-catch-up-max-entries-per-log must be 0 or greater.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-catch-up-max-entries-per-log must be 0 or greater.");
+            return ExitCode.Usage;
         }
         if (settings.NativeCtCatchUpBatchSize < 1 || settings.NativeCtCatchUpBatchSize > 2048) {
-            AnsiConsole.MarkupLine("[red]--native-ct-catch-up-batch-size must be between 1 and 2048.[/]");
-            return 1;
+            CliOutput.Error("--native-ct-catch-up-batch-size must be between 1 and 2048.");
+            return ExitCode.Usage;
         }
         var censysSecret = ResolveSecret(settings.CensysApiSecret, settings.CensysApiSecretEnv);
         var shodanApiKey = ResolveSecret(settings.ShodanApiKey, settings.ShodanApiKeyEnv);
@@ -541,8 +333,8 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
             try {
                 var path = Path.GetFullPath(settings.DomainsFile!);
                 if (!File.Exists(path)) {
-                    AnsiConsole.MarkupLine($"[red]--domains-file not found:[/] {settings.DomainsFile}");
-                    return 1;
+                    CliOutput.Error($"--domains-file not found: {settings.DomainsFile}");
+                    return ExitCode.Usage;
                 }
                 foreach (var line in File.ReadAllLines(path)) {
                     var trimmed = line?.Trim() ?? string.Empty;
@@ -552,14 +344,14 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
                     domains.Add(trimmed);
                 }
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to read --domains-file:[/] {ex.Message}");
+                CliOutput.Error($"Failed to read --domains-file: {ex.Message}");
                 return 1;
             }
         }
         bool hasExplicitEndpoint = settings.AdditionalEndpoints != null && settings.AdditionalEndpoints.Any(endpoint => !string.IsNullOrWhiteSpace(endpoint));
         if (domains.Count == 0 && !hasExplicitEndpoint) {
-            AnsiConsole.MarkupLine("[red]Provide at least one domain or --endpoint.[/]");
-            return 1;
+            CliOutput.Error("Provide at least one domain or --endpoint.");
+            return ExitCode.Usage;
         }
 
         var options = new CertificateInventoryCaptureOptions {
@@ -650,10 +442,10 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
         try {
             result = await capture.CaptureAsync(domains, options, logger, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
-            AnsiConsole.MarkupLine("[yellow]Capture canceled.[/]");
-            return 1;
+            CliOutput.Warning("Capture canceled.");
+            return ExitCode.Cancelled;
         } catch (Exception ex) {
-            AnsiConsole.MarkupLine($"[red]Capture failed:[/] {ex.Message}");
+            CliOutput.Error($"Capture failed: {ex.Message}");
             return 1;
         }
 
@@ -661,10 +453,10 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
             try {
                 WriteCsv(result, settings.CsvPath!);
                 string targetDecisionSummaryCsvPath = WriteTargetDecisionSummaryCsv(result, settings.CsvPath!);
-                AnsiConsole.MarkupLine($"[grey]CSV written:[/] {settings.CsvPath}");
-                AnsiConsole.MarkupLine($"[grey]Target-decision summary CSV written:[/] {targetDecisionSummaryCsvPath}");
+                CliOutput.Note($"CSV written: {settings.CsvPath}");
+                CliOutput.Note($"Target-decision summary CSV written: {targetDecisionSummaryCsvPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write CSV:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write CSV: {ex.Message}");
                 return 1;
             }
         }
@@ -672,10 +464,10 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
             try {
                 WriteNdjson(result, settings.NdjsonPath!);
                 string targetDecisionSummaryNdjsonPath = WriteTargetDecisionSummaryNdjson(result, settings.NdjsonPath!);
-                AnsiConsole.MarkupLine($"[grey]NDJSON written:[/] {settings.NdjsonPath}");
-                AnsiConsole.MarkupLine($"[grey]Target-decision summary NDJSON written:[/] {targetDecisionSummaryNdjsonPath}");
+                CliOutput.Note($"NDJSON written: {settings.NdjsonPath}");
+                CliOutput.Note($"Target-decision summary NDJSON written: {targetDecisionSummaryNdjsonPath}");
             } catch (Exception ex) {
-                AnsiConsole.MarkupLine($"[red]Failed to write NDJSON:[/] {ex.Message}");
+                CliOutput.Error($"Failed to write NDJSON: {ex.Message}");
                 return 1;
             }
         }
@@ -690,88 +482,85 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
         IReadOnlyList<TargetDecisionSummaryEntry> warningTargetDecisionBuckets = GetWarningTargetDecisionBuckets(result.TargetDecisionSummary);
         int warningTargetDecisionEventCount = warningTargetDecisionBuckets.Sum(static summary => summary.Count);
 
-        var summary = new Table().Border(TableBorder.Rounded).Title("Certificate Inventory Capture");
-        summary.AddColumn("Metric");
-        summary.AddColumn("Value");
-        summary.AddRow("CapturedAtUtc", result.CapturedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"));
-        summary.AddRow("Domains", result.DomainCount.ToString());
-        summary.AddRow("MX Hosts", result.MxHostCount.ToString());
-        summary.AddRow("HTTPS Endpoints", result.HttpsEndpointCount.ToString());
-        summary.AddRow("FTP TLS Endpoints", result.FtpTlsEndpointCount.ToString());
-        summary.AddRow("CT Subdomains", result.CtDiscoveredSubdomainCount.ToString());
-        summary.AddRow("CT -> HTTPS", result.CtPromotedHttpsCount.ToString());
-        summary.AddRow("CT Skipped HTTPS", result.CtSkippedHttpsPromotionCount.ToString());
-        summary.AddRow("CT Skipped Unresolved", result.CtSkippedUnresolvedHttpsPromotionCount.ToString());
-        summary.AddRow("CT Skipped Low-Confidence", result.CtSkippedLowConfidenceHttpsPromotionCount.ToString());
-        summary.AddRow("CT Duplicate HTTPS", result.CtSkippedDuplicateHttpsPromotionCount.ToString());
-        summary.AddRow("MX -> HTTPS", result.MxPromotedHttpsCount.ToString());
-        summary.AddRow("MX -> Mail", result.MxPromotedMailCount.ToString());
-        summary.AddRow("MX Invalid Artifacts", result.MxInvalidArtifactCount.ToString());
-        summary.AddRow("MX Duplicate Hosts", result.MxDuplicateHostCount.ToString());
-        summary.AddRow("MX Duplicate HTTPS", result.MxSkippedDuplicateHttpsPromotionCount.ToString());
-        summary.AddRow("Native CT Log Diagnostics", result.NativeCtLogDiagnostics.Count.ToString());
-        summary.AddRow("Mail Endpoints", result.MailEndpointCount.ToString());
-        summary.AddRow("HTTPS Before Limit", result.HttpsTargetCountBeforeLimit.ToString());
-        summary.AddRow("Mail Before Limit", result.MailTargetCountBeforeLimit.ToString());
-        summary.AddRow("FTP TLS Before Limit", result.FtpTlsTargetCountBeforeLimit.ToString());
-        summary.AddRow("HTTPS Dropped By Limit", result.HttpsTargetCountDroppedByLimit.ToString());
-        summary.AddRow("Mail Dropped By Limit", result.MailTargetCountDroppedByLimit.ToString());
-        summary.AddRow("FTP TLS Dropped By Limit", result.FtpTlsTargetCountDroppedByLimit.ToString());
-        summary.AddRow("Target Decision Diagnostics", result.TargetDecisionDiagnostics.Count.ToString());
-        summary.AddRow("Target Decision Summary Buckets", result.TargetDecisionSummary.Count.ToString());
-        summary.AddRow("Warning Decision Buckets", warningTargetDecisionBuckets.Count.ToString());
-        summary.AddRow("Warning Decision Events", warningTargetDecisionEventCount.ToString());
-        summary.AddRow("Snapshot Entries", result.EntryCount.ToString());
-        summary.AddRow("Reused Recent", result.ReusedRecentEntryCount.ToString());
-        summary.AddRow("Reused Recent HTTPS", result.ReusedRecentHttpsCount.ToString());
-        summary.AddRow("Reused Recent Mail", result.ReusedRecentMailCount.ToString());
-        summary.AddRow("Reused Recent FTP TLS", result.ReusedRecentFtpTlsCount.ToString());
-        summary.AddRow("Reused Stable Failures", result.ReusedRecentFailureEntryCount.ToString());
-        summary.AddRow("Probed HTTPS", result.ProbedHttpsCount.ToString());
-        summary.AddRow("Probed Mail", result.ProbedMailCount.ToString());
-        summary.AddRow("Probed FTP TLS", result.ProbedFtpTlsCount.ToString());
-        summary.AddRow("Unique Endpoints", result.UniqueEndpointCount.ToString());
-        summary.AddRow("Valid", result.ValidCount.ToString());
-        summary.AddRow("Expired", result.ExpiredCount.ToString());
-        summary.AddRow("Failed (no cert)", result.FailedCount.ToString());
-        summary.AddRow("Snapshot Path", string.IsNullOrWhiteSpace(result.SnapshotPath) ? "-" : result.SnapshotPath);
-        AnsiConsole.Write(summary);
+        var summary = new KeyValueList();
+        summary.Value("CapturedAtUtc", result.CapturedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"));
+        summary.Value("Domains", result.DomainCount.ToString());
+        summary.Value("MX Hosts", result.MxHostCount.ToString());
+        summary.Value("HTTPS Endpoints", result.HttpsEndpointCount.ToString());
+        summary.Value("FTP TLS Endpoints", result.FtpTlsEndpointCount.ToString());
+        summary.Value("CT Subdomains", result.CtDiscoveredSubdomainCount.ToString());
+        summary.Value("CT -> HTTPS", result.CtPromotedHttpsCount.ToString());
+        summary.Value("CT Skipped HTTPS", result.CtSkippedHttpsPromotionCount.ToString());
+        summary.Value("CT Skipped Unresolved", result.CtSkippedUnresolvedHttpsPromotionCount.ToString());
+        summary.Value("CT Skipped Low-Confidence", result.CtSkippedLowConfidenceHttpsPromotionCount.ToString());
+        summary.Value("CT Duplicate HTTPS", result.CtSkippedDuplicateHttpsPromotionCount.ToString());
+        summary.Value("MX -> HTTPS", result.MxPromotedHttpsCount.ToString());
+        summary.Value("MX -> Mail", result.MxPromotedMailCount.ToString());
+        summary.Value("MX Invalid Artifacts", result.MxInvalidArtifactCount.ToString());
+        summary.Value("MX Duplicate Hosts", result.MxDuplicateHostCount.ToString());
+        summary.Value("MX Duplicate HTTPS", result.MxSkippedDuplicateHttpsPromotionCount.ToString());
+        summary.Value("Native CT Log Diagnostics", result.NativeCtLogDiagnostics.Count.ToString());
+        summary.Value("Mail Endpoints", result.MailEndpointCount.ToString());
+        summary.Value("HTTPS Before Limit", result.HttpsTargetCountBeforeLimit.ToString());
+        summary.Value("Mail Before Limit", result.MailTargetCountBeforeLimit.ToString());
+        summary.Value("FTP TLS Before Limit", result.FtpTlsTargetCountBeforeLimit.ToString());
+        summary.Value("HTTPS Dropped By Limit", result.HttpsTargetCountDroppedByLimit.ToString());
+        summary.Value("Mail Dropped By Limit", result.MailTargetCountDroppedByLimit.ToString());
+        summary.Value("FTP TLS Dropped By Limit", result.FtpTlsTargetCountDroppedByLimit.ToString());
+        summary.Value("Target Decision Diagnostics", result.TargetDecisionDiagnostics.Count.ToString());
+        summary.Value("Target Decision Summary Buckets", result.TargetDecisionSummary.Count.ToString());
+        summary.Value("Warning Decision Buckets", warningTargetDecisionBuckets.Count.ToString());
+        summary.Value("Warning Decision Events", warningTargetDecisionEventCount.ToString());
+        summary.Value("Snapshot Entries", result.EntryCount.ToString());
+        summary.Value("Reused Recent", result.ReusedRecentEntryCount.ToString());
+        summary.Value("Reused Recent HTTPS", result.ReusedRecentHttpsCount.ToString());
+        summary.Value("Reused Recent Mail", result.ReusedRecentMailCount.ToString());
+        summary.Value("Reused Recent FTP TLS", result.ReusedRecentFtpTlsCount.ToString());
+        summary.Value("Reused Stable Failures", result.ReusedRecentFailureEntryCount.ToString());
+        summary.Value("Probed HTTPS", result.ProbedHttpsCount.ToString());
+        summary.Value("Probed Mail", result.ProbedMailCount.ToString());
+        summary.Value("Probed FTP TLS", result.ProbedFtpTlsCount.ToString());
+        summary.Value("Unique Endpoints", result.UniqueEndpointCount.ToString());
+        summary.Value("Valid", result.ValidCount.ToString());
+        summary.Value("Expired", result.ExpiredCount.ToString());
+        summary.Value("Failed (no cert)", result.FailedCount.ToString());
+        summary.Value("Snapshot Path", string.IsNullOrWhiteSpace(result.SnapshotPath) ? "-" : result.SnapshotPath);
+        CliOutput.WriteSummary("Certificate inventory capture", summary);
 
         RenderTargetDecisionSummary(result);
 
         if (result.Warnings.Count > 0) {
-            var warningTable = new Table().Border(TableBorder.Rounded);
-            warningTable.Title = new TableTitle("Warnings");
-            warningTable.AddColumn("Message");
+            var warningTable = new Table();
+            warningTable.Title = "Warnings";
+            warningTable.Column("Message");
             foreach (var warning in result.Warnings.Take(50)) {
-                warningTable.AddRow(Markup.Escape(warning));
+                warningTable.PlainRow(warning);
             }
             if (result.Warnings.Count > 50) {
-                warningTable.AddRow($"... {result.Warnings.Count - 50} more warning(s)");
+                warningTable.PlainRow($"... {result.Warnings.Count - 50} more warning(s)");
             }
-            AnsiConsole.Write(warningTable);
+            Terminal.Write(warningTable);
         }
 
         if (settings.ShowEndpoints) {
-            var endpointTable = new Table().Border(TableBorder.Rounded);
-            endpointTable.Title = new TableTitle("Endpoints");
-            endpointTable.AddColumn("Type");
-            endpointTable.AddColumn("Endpoint");
+            var endpointTable = new Table();
+            endpointTable.Title = "Endpoints";
+            endpointTable.Column("Type");
+            endpointTable.Column("Endpoint");
             foreach (var endpoint in result.HttpsEndpoints.Take(500)) {
-                endpointTable.AddRow("HTTPS", Markup.Escape(endpoint));
+                endpointTable.PlainRow("HTTPS", endpoint);
             }
             foreach (var endpoint in result.MailEndpoints.Take(500)) {
-                endpointTable.AddRow("MAILTLS", Markup.Escape(endpoint));
+                endpointTable.PlainRow("MAILTLS", endpoint);
             }
             foreach (var endpoint in result.FtpTlsEndpoints.Take(500)) {
-                endpointTable.AddRow("FTPTLS", Markup.Escape(endpoint));
+                endpointTable.PlainRow("FTPTLS", endpoint);
             }
-            AnsiConsole.Write(endpointTable);
+            Terminal.Write(endpointTable);
         }
 
         if (settings.FailOnWarningTargetDecisions && warningTargetDecisionBuckets.Count > 0) {
-            AnsiConsole.MarkupLine(
-                $"[yellow]Strict target-decision mode failed:[/] {warningTargetDecisionBuckets.Count} warning bucket(s) covering {warningTargetDecisionEventCount} event(s).");
+            CliOutput.Warning($"Strict target-decision mode failed: {warningTargetDecisionBuckets.Count} warning bucket(s) covering {warningTargetDecisionEventCount} event(s).");
             return 2;
         }
 
@@ -991,14 +780,14 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
             return;
         }
 
-        var table = new Table().Border(TableBorder.Rounded);
-        table.Title = new TableTitle("Target Decisions");
-        table.AddColumn("Severity");
-        table.AddColumn("Stage");
-        table.AddColumn("Reason");
-        table.AddColumn("Count");
-        table.AddColumn("Recommended Action");
-        table.AddColumn("Examples");
+        var table = new Table();
+        table.Title = "Target Decisions";
+        table.Column("Severity");
+        table.Column("Stage");
+        table.Column("Reason");
+        table.Column("Count");
+        table.Column("Recommended Action");
+        table.Column("Examples");
 
         IReadOnlyList<TargetDecisionSummaryEntry> ordered = result.TargetDecisionSummary
             .OrderBy(static summary => GetTargetDecisionSeveritySortOrder(summary.Severity))
@@ -1013,20 +802,20 @@ internal sealed class CertificateInventoryCaptureCommand : AsyncCommand<Certific
             string examples = summary.ExampleTargets == null || summary.ExampleTargets.Count == 0
                 ? "-"
                 : string.Join(", ", summary.ExampleTargets.Take(3));
-            table.AddRow(
-                Markup.Escape(severity),
-                Markup.Escape(summary.Stage),
-                Markup.Escape(summary.Reason),
+            table.PlainRow(
+                severity,
+                summary.Stage,
+                summary.Reason,
                 summary.Count.ToString(),
-                Markup.Escape(summary.RecommendedAction ?? string.Empty),
-                Markup.Escape(examples));
+                (summary.RecommendedAction ?? string.Empty),
+                examples);
         }
 
         if (result.TargetDecisionSummary.Count > ordered.Count) {
-            table.AddRow("...", "...", "...", (result.TargetDecisionSummary.Count - ordered.Count).ToString(), "...", "...");
+            table.PlainRow("...", "...", "...", (result.TargetDecisionSummary.Count - ordered.Count).ToString(), "...", "...");
         }
 
-        AnsiConsole.Write(table);
+        Terminal.Write(table);
     }
 
     private static int GetTargetDecisionSeveritySortOrder(string? severity) {

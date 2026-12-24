@@ -1,12 +1,10 @@
 using DomainDetective;
 using DnsClientX;
 using PortScanProfile = DomainDetective.PortScanProfileDefinition.PortScanProfile;
-using Spectre.Console;
-using Spectre.Console.Cli;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 using DomainDetective.Helpers;
 
 namespace DomainDetective.CLI;
@@ -14,132 +12,42 @@ namespace DomainDetective.CLI;
 /// <summary>
 /// Performs health checks against specified domains.
 /// </summary>
-internal sealed class CheckDomainCommand : AsyncCommand<CheckDomainSettings> {
+internal sealed class CheckDomainCommand {
     /// <inheritdoc/>
-    public override async Task<int> ExecuteAsync(CommandContext context, CheckDomainSettings settings, CancellationToken cancellationToken) {
-        var dnsEndpoint = settings.DnsEndpoint;
-        var dnsEndpoints = CommandUtilities.ParseDnsEndpoints(settings.DnsEndpoints, out var invalidDnsEndpoints);
-        if (invalidDnsEndpoints.Count > 0)
-        {
-            var joined = string.Join(", ", invalidDnsEndpoints.Distinct(StringComparer.OrdinalIgnoreCase));
-            AnsiConsole.MarkupLine($"[yellow]Ignoring invalid --dns-endpoints value(s):[/] {joined}");
-        }
-
+    public async Task<int> ExecuteAsync(CheckDomainSettings settings, CancellationToken cancellationToken) {
+        DnsEndpoint[]? dnsEndpoints = CommandUtilities.ParseDnsEndpoints(settings.DnsEndpoints);
         if (settings.Smime != null) {
-            if (!settings.Smime.Exists) {
-                throw new FileNotFoundException("S/MIME certificate file not found", settings.Smime.FullName);
-            }
-            var smimeAnalysis = new SmimeCertificateAnalysis();
-            smimeAnalysis.AnalyzeFile(settings.Smime.FullName);
-            CliHelpers.ShowPropertiesTable($"S/MIME certificate {settings.Smime.FullName}", smimeAnalysis, settings.Unicode);
-            return 0;
+            RequireFile(settings.Smime, "S/MIME certificate");
+            var smime = new SmimeCertificateAnalysis();
+            smime.AnalyzeFile(settings.Smime.FullName);
+            Write($"S/MIME certificate {settings.Smime.FullName}", smime, settings);
+            return ExitCode.Success;
         }
-
         if (settings.Cert != null) {
-            if (!settings.Cert.Exists) {
-                throw new FileNotFoundException("Certificate file not found", settings.Cert.FullName);
-            }
-            var certAnalysis = new CertificateAnalysis { SkipRevocation = settings.SkipRevocation };
-            await certAnalysis.AnalyzeCertificate(CertificateLoaderCompat.LoadCertificateFromFile(settings.Cert.FullName));
-            CliHelpers.ShowPropertiesTable($"Certificate {settings.Cert.FullName}", certAnalysis, settings.Unicode);
-            return 0;
+            RequireFile(settings.Cert, "Certificate");
+            var certificate = new CertificateAnalysis { SkipRevocation = settings.SkipRevocation };
+            await certificate.AnalyzeCertificate(CertificateLoaderCompat.LoadCertificateFromFile(settings.Cert.FullName));
+            Write($"Certificate {settings.Cert.FullName}", certificate, settings);
+            return ExitCode.Success;
         }
-
-        // Single-URL static web scan mode
-        var webScanTarget = !string.IsNullOrWhiteSpace(settings.WebScanStatic) ? settings.WebScanStatic : settings.WebScan;
-        if (!string.IsNullOrWhiteSpace(webScanTarget)) {
-            var raw = webScanTarget!.Trim();
-            var hc = new DomainHealthCheck(dnsEndpoint) {
-                Progress = false,
-                Verbose = false
-            };
-            if (dnsEndpoints != null && dnsEndpoints.Length > 0)
-            {
-                hc.DnsEndpoints.Clear();
-                hc.DnsEndpoints.AddRange(dnsEndpoints);
-                hc.MultiResolverStrategy = settings.MultiResolverStrategy;
-                hc.MultiResolverMaxParallelism = settings.MultiResolverMaxParallelism;
-            }
-            hc.WebStaticScanAnalysis.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.WebScanMaxSeconds));
-            hc.WebStaticScanAnalysis.MaxResources = Math.Max(1, settings.WebScanMaxResources);
-            hc.WebStaticScanAnalysis.DiscoveryConcurrency = Math.Max(0, settings.WebScanDiscoveryThreads);
-            hc.WebStaticScanAnalysis.CssConcurrency = Math.Max(0, settings.WebScanCssThreads);
-            hc.WebStaticScanAnalysis.TlsConcurrency = Math.Max(0, settings.WebScanTlsThreads);
-            hc.WebStaticScanAnalysis.DnsConcurrency = Math.Max(0, settings.WebScanDnsThreads);
-            hc.WebStaticScanAnalysis.RespectRobots = settings.WebScanRespectRobots;
-            hc.WebStaticScanAnalysis.SkipThirdParty = settings.WebScanFirstPartyOnly;
-            // Link controls
-            hc.WebStaticScanAnalysis.FollowLinks = settings.WebScanFollowLinks;
-            hc.WebStaticScanAnalysis.LinkMaxDepth = Math.Max(0, settings.WebScanLinkMaxDepth);
-            hc.WebStaticScanAnalysis.LinkMaxPages = Math.Max(1, settings.WebScanLinkMaxPages);
-            hc.WebStaticScanAnalysis.LinkFirstPartyOnly = settings.WebScanLinkFirstPartyOnly || hc.WebStaticScanAnalysis.LinkFirstPartyOnly;
-            hc.WebStaticScanAnalysis.LinkConcurrency = Math.Max(0, settings.WebScanLinkThreads);
-            hc.WebStaticScanAnalysis.LinkOnly = settings.WebScanLinkOnly;
-            if (!string.IsNullOrWhiteSpace(settings.TechRules)) hc.WebStaticScanAnalysis.TechRulesPath = settings.TechRules;
-            // Normalize input: allow bare domain; prefer http first to observe redirects, then fallback to https
-            bool hasScheme = false;
-            try { var u = new Uri(raw); hasScheme = u.Scheme == "http" || u.Scheme == "https"; } catch { }
-            string startUrl = raw;
-            if (!hasScheme) {
-                var httpUrl = $"http://{raw}";
-                var httpsUrl = $"https://{raw}";
-                try {
-                    await hc.VerifyWebStaticScan(httpUrl, cancellationToken);
-                    startUrl = httpUrl;
-                } catch {
-                    await hc.VerifyWebStaticScan(httpsUrl, cancellationToken);
-                    startUrl = httpsUrl;
-                }
-            } else {
-                await hc.VerifyWebStaticScan(startUrl, cancellationToken);
-            }
-            var view = DomainDetective.Views.Converters.Convert(hc.WebStaticScanAnalysis);
-            CliHelpers.ShowPropertiesTable($"WEB STATIC for {startUrl}", view, settings.Unicode);
-            return 0;
+        string? page = !string.IsNullOrWhiteSpace(settings.WebScanStatic) ? settings.WebScanStatic : settings.WebScan;
+        if (!string.IsNullOrWhiteSpace(page)) {
+            return await ScanPageAsync(page.Trim(), settings, dnsEndpoints, cancellationToken);
         }
-
         if (settings.Domains.Length == 0) {
-            Console.OutputEncoding = System.Text.Encoding.UTF8;
-            Console.InputEncoding = System.Text.Encoding.UTF8;
-            return await WizardMode.RunInteractiveWizard(cancellationToken);
+            throw new CliUsageException("Name at least one domain to check, or use --cert, --smime or --webscan.");
         }
 
-        settings.Domains = settings.Domains
-            .Select(CliHelpers.ToAscii)
-            .ToArray();
-
-        var selected = CommandUtilities.ParseDomainChecks(settings.Checks, out var invalidChecks, out var unsupportedChecks);
-        if (invalidChecks.Count > 0)
-        {
-            var joined = string.Join(", ", invalidChecks);
-            AnsiConsole.MarkupLine($"[yellow]Ignoring invalid --checks value(s):[/] {joined}");
+        HealthCheckType[] selected = CommandUtilities.ParseDomainChecks(settings.Checks, out var invalidChecks, out var unsupportedChecks);
+        if (invalidChecks.Count > 0) {
+            throw new CliUsageException($"Unknown --checks value(s): {string.Join(", ", invalidChecks)}. Use: {string.Join(", ", CommandUtilities.DomainCheckNames)}.");
         }
-        if (unsupportedChecks.Count > 0)
-        {
-            var joined = string.Join(", ", unsupportedChecks);
-            throw new InvalidOperationException(
-                $"The following checks require specialized input and cannot be used with 'check': {joined}.");
-        }
-
-        int[]? danePorts = null;
-        if (!string.IsNullOrWhiteSpace(settings.DanePorts)) {
-            danePorts = settings.DanePorts.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(p => int.TryParse(p, out var val) ? val : 0)
-                .Where(p => p > 0)
-                .ToArray();
-        }
-
-        PortScanProfile[]? scanProfiles = null;
-        if (!string.IsNullOrWhiteSpace(settings.PortProfiles)) {
-            scanProfiles = settings.PortProfiles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(p => Enum.TryParse<PortScanProfile>(p, true, out var val) ? val : (PortScanProfile?)null)
-                .Where(p => p.HasValue)
-                .Select(p => p!.Value)
-                .ToArray();
+        if (unsupportedChecks.Count > 0) {
+            throw new CliUsageException($"These checks need other input than a domain and cannot be used with 'check': {string.Join(", ", unsupportedChecks)}.");
         }
 
         return await CommandUtilities.RunChecks(
-            settings.Domains,
+            settings.Domains.Select(CliHelpers.ToAscii).ToArray(),
             selected.Length > 0 ? selected : null,
             settings.CheckHttp,
             settings.CheckWeb,
@@ -149,18 +57,87 @@ internal sealed class CheckDomainCommand : AsyncCommand<CheckDomainSettings> {
             settings.Summary,
             settings.SubdomainPolicy,
             settings.Unicode,
-            danePorts,
+            ParsePorts(settings.DanePorts),
             !settings.NoProgress,
             settings.SkipRevocation,
-            scanProfiles,
-            dnsEndpoint: dnsEndpoint,
+            ParsePortProfiles(settings.PortProfiles),
+            dnsEndpoint: settings.DnsEndpoint,
             dnsEndpoints: dnsEndpoints,
             multiResolverStrategy: settings.MultiResolverStrategy,
             multiResolverMaxParallelism: settings.MultiResolverMaxParallelism,
             subdomainsMaxResolutionChecks: settings.SubdomainsMaxResolutionChecks,
             subdomainsResolutionConcurrency: settings.SubdomainsResolutionConcurrency,
             subdomainsResolutionMinIntervalMs: settings.SubdomainsResolutionMinIntervalMs,
+            details: settings.Details,
             cancellationToken: cancellationToken);
+    }
 
+    private static async Task<int> ScanPageAsync(string page, CheckDomainSettings settings, DnsEndpoint[]? dnsEndpoints, CancellationToken cancellationToken) {
+        using var health = new DomainHealthCheck(settings.DnsEndpoint) { Progress = false, Verbose = false };
+        if (dnsEndpoints != null) {
+            health.DnsEndpoints.Clear();
+            health.DnsEndpoints.AddRange(dnsEndpoints);
+            health.MultiResolverStrategy = settings.MultiResolverStrategy;
+            health.MultiResolverMaxParallelism = settings.MultiResolverMaxParallelism;
+        }
+        var scan = health.WebStaticScanAnalysis;
+        scan.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.WebScanMaxSeconds));
+        scan.MaxResources = Math.Max(1, settings.WebScanMaxResources);
+        scan.DiscoveryConcurrency = Math.Max(0, settings.WebScanDiscoveryThreads);
+        scan.CssConcurrency = Math.Max(0, settings.WebScanCssThreads);
+        scan.TlsConcurrency = Math.Max(0, settings.WebScanTlsThreads);
+        scan.DnsConcurrency = Math.Max(0, settings.WebScanDnsThreads);
+        scan.RespectRobots = settings.WebScanRespectRobots;
+        scan.SkipThirdParty = settings.WebScanFirstPartyOnly;
+        scan.FollowLinks = settings.WebScanFollowLinks;
+        scan.LinkMaxDepth = Math.Max(0, settings.WebScanLinkMaxDepth);
+        scan.LinkMaxPages = Math.Max(1, settings.WebScanLinkMaxPages);
+        scan.LinkFirstPartyOnly = settings.WebScanLinkFirstPartyOnly || scan.LinkFirstPartyOnly;
+        scan.LinkConcurrency = Math.Max(0, settings.WebScanLinkThreads);
+        scan.LinkOnly = settings.WebScanLinkOnly;
+        if (!string.IsNullOrWhiteSpace(settings.TechRules)) {
+            scan.TechRulesPath = settings.TechRules;
+        }
+
+        bool hasScheme = Uri.TryCreate(page, UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
+        // A bare name starts at http so that the redirect to https is part of what is examined.
+        string url = hasScheme ? page : $"http://{page}";
+        try {
+            await health.VerifyWebStaticScan(url, cancellationToken);
+        } catch (Exception ex) when (!hasScheme && ex is not OperationCanceledException) {
+            url = $"https://{page}";
+            await health.VerifyWebStaticScan(url, cancellationToken);
+        }
+        Write($"Web page {url}", DomainDetective.Views.Converters.Convert(health.WebStaticScanAnalysis), settings);
+        return ExitCode.Success;
+    }
+
+    private static void Write(string title, object result, CheckDomainSettings settings) {
+        if (settings.Json) {
+            Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions.Default));
+        } else {
+            CliHelpers.ShowPropertiesTable(title, result, settings.Unicode);
+        }
+    }
+
+    private static void RequireFile(FileInfo file, string kind) {
+        if (!file.Exists) {
+            throw new FileNotFoundException($"{kind} file not found: {file.FullName}", file.FullName);
+        }
+    }
+
+    private static string[] Split(string? text) =>
+        (text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static int[]? ParsePorts(string? text) {
+        int[] ports = Split(text).Select(static port => int.TryParse(port, out int value) && value is > 0 and <= 65535
+            ? value : throw new CliUsageException($"--dane-ports takes port numbers from 1 to 65535, not '{port}'.")).ToArray();
+        return ports.Length == 0 ? null : ports;
+    }
+
+    private static PortScanProfile[]? ParsePortProfiles(string? text) {
+        PortScanProfile[] profiles = Split(text).Select(static name => Enum.TryParse(name, true, out PortScanProfile value) && Enum.IsDefined(value)
+            ? value : throw new CliUsageException($"Unknown --port-profiles value '{name}'. Use: {string.Join(", ", CommandUtilities.PortProfileNames)}.")).ToArray();
+        return profiles.Length == 0 ? null : profiles;
     }
 }
