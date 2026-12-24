@@ -147,16 +147,18 @@ public static class LookupConsoleView {
                 .Add("Mailbox full", email.Smtp.HasFullInbox ? StatusKind.Warn : StatusKind.Pass, YesNo(email.Smtp.HasFullInbox))
                 .Add("Mailbox disabled", email.Smtp.IsDisabled ? StatusKind.Fail : StatusKind.Pass, YesNo(email.Smtp.IsDisabled));
         }
-        if (!string.IsNullOrWhiteSpace(email.Misc.GravatarUrl)) {
-            flags.Add("Gravatar image", StatusKind.Info, email.Misc.GravatarUrl!);
-        }
         if (email.Misc.HaveIBeenPwned is bool leaked) {
             flags.Add("Seen in a data breach", leaked ? StatusKind.Warn : StatusKind.Pass, YesNo(leaked));
         }
-        return new Rows { Gap = 1 }
+        var page = new Rows { Gap = 1 }
             .Add(new HeaderBar(email.Input) { Subtitle = "email address" })
             .Add(new Panel(verdict, "Can it receive mail?"))
             .Add(ViewParts.Pair(new Panel(steps, "Step by step"), new Panel(flags, "Good to know")));
+        if (!string.IsNullOrWhiteSpace(email.Misc.GravatarUrl)) {
+            // The address is too long for the list beside the steps, which would cut it off.
+            page.Add(new Panel(TextBlock.Plain(email.Misc.GravatarUrl!), "Gravatar image"));
+        }
+        return page;
     }
 
     private static string YesNo(bool value) => value ? "yes" : "no";

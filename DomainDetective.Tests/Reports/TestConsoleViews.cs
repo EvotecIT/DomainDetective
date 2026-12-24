@@ -115,6 +115,14 @@ public class TestConsoleViews {
     }
 
     [Fact]
+    public void Email_ShowsTheWholeGravatarAddress() {
+        const string url = "https://www.gravatar.com/avatar/0123456789abcdef0123456789abcdef?d=404";
+        var email = new EmailAddressValidationAnalysis();
+        email.Misc.GravatarUrl = url;
+        Assert.Contains(url, Render(LookupConsoleView.Build(email)));
+    }
+
+    [Fact]
     public void Browser_ShowsTheEvidenceOfTheSelectedCheck() {
         var report = new DomainAssessmentReport { Title = "Example" };
         report.Domains.Add(new DomainAssessment {
