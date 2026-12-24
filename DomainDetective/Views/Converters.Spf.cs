@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DomainDetective.Views;
 
@@ -110,6 +111,9 @@ public static partial class Converters
             MultipleSpfRecords = analysis.MultipleSpfRecords,
             DnsLookupsCount = analysis.DnsLookupsCount,
             ExceedsDnsLookups = analysis.ExceedsDnsLookups,
+            VoidLookups = analysis.VoidLookups.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+            ExceedsVoidLookups = analysis.ExceedsVoidLookups,
+            VoidLookupsInconclusive = analysis.VoidLookupsInconclusive,
             MultipleAllMechanisms = analysis.MultipleAllMechanisms,
             ContainsCharactersAfterAll = analysis.ContainsCharactersAfterAll,
             HasPtrType = analysis.HasPtrType,
@@ -220,6 +224,12 @@ public class SpfRecordInfo
     public int DnsLookupsCount { get; set; }
     /// <summary>Gets or sets the exceeds dns lookups value.</summary>
     public bool ExceedsDnsLookups { get; set; }
+    /// <summary>Names in the policy that resolve to nothing.</summary>
+    public IReadOnlyList<string> VoidLookups { get; set; } = System.Array.Empty<string>();
+    /// <summary>True when receivers can stop with a permanent error because of too many void lookups.</summary>
+    public bool ExceedsVoidLookups { get; set; }
+    /// <summary>True when the limit may still be exceeded, because some names depend on the sender or could not be looked up.</summary>
+    public bool VoidLookupsInconclusive { get; set; }
     /// <summary>Gets or sets the multiple all mechanisms value.</summary>
     public bool MultipleAllMechanisms { get; set; }
     /// <summary>Gets or sets the contains characters after all value.</summary>

@@ -26,6 +26,17 @@ internal sealed class RdapRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Medium,
             Verify = "RDAP status no longer includes *Hold."
         };
+        map[RdapCodes.Expired] = new RecommendationAdvice {
+            Code = RdapCodes.Expired,
+            Title = "Renew the expired domain",
+            Why = "The registry can suspend an expired domain and then release it for anyone to register.",
+            How = "Renew it with the registrar now. After the grace period, ask for a restore, which costs more.",
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "rdap", "expiry" },
+            Impact = "Website and mail can stop working, and someone else can take over the name.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that the expiration date is in the future."
+        };
         map[RdapCodes.ExpirySoon] = new RecommendationAdvice {
             Code = RdapCodes.ExpirySoon,
             Title = "Renew domain before RDAP expiry",

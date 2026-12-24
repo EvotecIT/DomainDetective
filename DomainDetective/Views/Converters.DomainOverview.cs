@@ -193,6 +193,7 @@ public static partial class Converters {
         var spfValid = spf.SpfRecordExists &&
                        spf.StartsCorrectly &&
                        !spf.ExceedsDnsLookups &&
+                       !spf.ExceedsVoidLookups &&
                        !spf.MultipleSpfRecords &&
                        !spf.PermError;
 

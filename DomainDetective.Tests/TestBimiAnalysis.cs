@@ -16,7 +16,7 @@ namespace DomainDetective.Tests {
         [Fact]
         public async Task ParseBimiRecord() {
             using var cert = CreateSelfSigned();
-            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg width='64' height='64' viewBox='0 0 64 64'></svg>")), t));
+            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>")), t));
             await server.InitializeAsync();
             var prefix = $"https://localhost:{server.Port}/";
 
@@ -163,9 +163,9 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
-        public async Task SvgMissingViewBoxProducesWarning() {
+        public async Task SvgThatIsNotSquareProducesWarning() {
             using var cert = CreateSelfSigned();
-            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg width='64' height='64'></svg>")), t));
+            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg viewBox='0 0 64 32'></svg>")), t));
             await server.InitializeAsync();
             var prefix = $"https://localhost:{server.Port}/";
 
@@ -217,7 +217,7 @@ namespace DomainDetective.Tests {
         public async Task ValidVmcCertificate() {
             using var cert = CreateSelfSigned();
             var server = new TcpListenerFixture((l, t) => RunServer(l, cert, path => path.EndsWith(".svg")
-                ? ("image/svg+xml", Encoding.UTF8.GetBytes("<svg></svg>"))
+                ? ("image/svg+xml", Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>"))
                 : ("application/pkix-cert", cert.Export(X509ContentType.Cert)), t));
             await server.InitializeAsync();
             var prefix = $"https://localhost:{server.Port}/";
@@ -293,7 +293,7 @@ namespace DomainDetective.Tests {
                 return resp;
             });
             mock.When("https://example.com/logo2.svg")
-                .Respond("image/svg+xml", "<svg width='64' height='64' viewBox='0 0 64 64'></svg>");
+                .Respond("image/svg+xml", "<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>");
 
             var answers = new List<DnsAnswer> {
                 new DnsAnswer {
@@ -309,6 +309,65 @@ namespace DomainDetective.Tests {
 
             Assert.True(analysis.SvgFetched);
             Assert.True(analysis.SvgValid);
+        }
+
+        [Theory]
+        [InlineData("version='1.2' baseProfile='tiny-ps' width='400px' height='400px'", "<title>Example</title>", null)]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' zoomAndPan='disable'", "<title>Example</title><path focusable='false'/>", null)]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' zoomAndPan='magnify'", "<title>Example</title>", "zoomAndPan must be")]
+        [InlineData("version='1.1' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title>", "version")]
+        [InlineData("version='1.2' viewBox='0 0 100 100'", "<title>Example</title>", "baseProfile")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title> </title>", "title")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' x='0'", "<title>Example</title>", "x and y")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><g><script/></g>", "not allowed: script")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><use href='https://example.net/a.svg'/>", "outside the file")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title/><title>Example</title>", "exactly one title")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' onload='alert(1)'", "<title>Example</title>", "onload")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><path fill='url(https://example.net/a.svg#b)'/>", "outside the file")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><style>@import 'a.css';</style>", "outside the file")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='-50 -50 100 100'", "<title>Example</title><use href='#shape'/><path style='fill: url( \"#brand\" )'/>", null)]
+        public async Task LogoHasToFollowTheTinyPsProfile(string attributes, string content, string? problem) {
+            var mock = new MockHttpMessageHandler();
+            mock.When("https://example.com/logo.svg").Respond("image/svg+xml", $"<svg xmlns='http://www.w3.org/2000/svg' {attributes}>{content}</svg>");
+            var answers = new List<DnsAnswer> { new DnsAnswer { DataRaw = "v=BIMI1; l=https://example.com/logo.svg", Type = DnsRecordType.TXT } };
+            var analysis = new BimiAnalysis { HttpHandlerFactory = () => mock };
+
+            await analysis.AnalyzeBimiRecords(answers, new InternalLogger());
+
+            Assert.True(analysis.SvgAttributesPresent && analysis.DimensionsValid && analysis.ViewBoxValid);
+            Assert.Equal(problem == null, analysis.SvgValid);
+            if (problem == null) {
+                Assert.Empty(analysis.SvgProfileProblems);
+            } else {
+                Assert.Contains(problem, Assert.Single(analysis.SvgProfileProblems));
+            }
+        }
+
+        [Fact]
+        public void LongRunsOfSpacesInALogoAreCheckedQuickly() {
+            string svg = $"<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps'><title>Example</title><path fill='url({new string(' ', 500_000)}#brand)'/></svg>";
+
+            Assert.Empty(BimiSvgProfile.FindProblems(System.Xml.Linq.XDocument.Parse(svg)));
+        }
+
+        [Theory]
+        [InlineData("width='100%' height='100%' viewBox='0 0 64 64'", true, true)]
+        [InlineData("width='0' height='64' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='wide' height='wide' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='0.1' height='0.109' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='1in' height='2in' viewBox='0 0 64 64'", false, true)]
+        [InlineData("width='1in' height='2.54cm'", true, true)]
+        [InlineData("width='2em' height='2em' viewBox='0 0 64 64'", true, true)]
+        [InlineData("viewBox='a b 100 100'", true, false)]
+        [InlineData("viewBox='0 0 100px 100px'", true, false)]
+        public async Task LogoShapeHasToBeReadable(string attributes, bool dimensions, bool viewBox) {
+            var mock = new MockHttpMessageHandler();
+            mock.When("https://example.com/logo.svg").Respond("image/svg+xml", $"<svg {attributes}></svg>");
+            var analysis = new BimiAnalysis { HttpHandlerFactory = () => mock };
+
+            await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=BIMI1; l=https://example.com/logo.svg", Type = DnsRecordType.TXT } }, new InternalLogger());
+
+            Assert.Equal((dimensions, viewBox), (analysis.DimensionsValid, analysis.ViewBoxValid));
         }
 
         [Fact]

@@ -17,6 +17,19 @@ internal sealed class SpfRecommendations : IRecommendationProvider {
             Verify = "Evaluate SPF with an online tester; ensure ≤10 DNS lookups."
         };
 
+        map[SpfCodes.VoidLookupsExceeded] = new RecommendationAdvice {
+            Code = SpfCodes.VoidLookupsExceeded,
+            Title = "Remove SPF names that no longer exist",
+            Why = "Receivers stop with a permanent error after more than two lookups that find nothing.",
+            How = "Remove the listed mechanisms, or correct their names. They often belong to services that are no longer used.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4" },
+            Domain = RecommendationDomain.Spf,
+            Tags = new [] { "spf", "dns" },
+            Impact = "SPF can fail for legitimate mail. A leftover name can also be registered by someone else.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that at most two void lookups are left."
+        };
+
         map[SpfCodes.IncludeCycle] = new RecommendationAdvice {
             Code = SpfCodes.IncludeCycle,
             Title = "SPF include cycle detected",

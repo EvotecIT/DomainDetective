@@ -7,8 +7,6 @@ $Domains = @(
     'evotec.pl'
     'microsoft.com'
     'google.com'
-    'eurofins.com'
-    'abb.com'
 )
 
 $CacheDirectory = Join-Path $PSScriptRoot 'cert-monitor'

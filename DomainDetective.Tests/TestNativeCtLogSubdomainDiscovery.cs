@@ -15,9 +15,9 @@ public class TestNativeCtLogSubdomainDiscovery {
     public void BuildSharedKey_IncludesReadableScopePreview() {
         string key = NativeCtCursorState.BuildSharedKey(
             "https://ct.test.example/log1/",
-            new[] { "example.com", "evotec.xyz", "eurofins.com", "evotec.pl" });
+            new[] { "example.com", "evotec.xyz", "contoso.com", "evotec.pl" });
 
-        Assert.Contains("eurofins.com", key, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("contoso.com", key, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("plus1", key, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("https://ct.test.example/log1/", key, StringComparison.OrdinalIgnoreCase);
     }
@@ -188,8 +188,8 @@ public class TestNativeCtLogSubdomainDiscovery {
                 new InternalLogger(),
                 CancellationToken.None);
             var second = await source.DiscoverForDomainsAsync(
-                new[] { "eurofins.com", "evotec.pl" },
-                CreateOptions("eurofins.com"),
+                new[] { "contoso.com", "evotec.pl" },
+                CreateOptions("contoso.com"),
                 new InternalLogger(),
                 CancellationToken.None);
 
@@ -204,7 +204,7 @@ public class TestNativeCtLogSubdomainDiscovery {
             Assert.Equal(
                 NativeCtCursorState.BuildSharedKey(
                     "https://ct.test.example/log1/",
-                    new[] { "eurofins.com", "evotec.pl" }),
+                    new[] { "contoso.com", "evotec.pl" }),
                 second.LogStatuses[0].CursorKey);
         } finally {
             try {
@@ -710,8 +710,8 @@ public class TestNativeCtLogSubdomainDiscovery {
                 new InternalLogger(),
                 CancellationToken.None);
             var second = await source.DiscoverForDomainsAsync(
-                new[] { "eurofins.com" },
-                CreateOptions("eurofins.com"),
+                new[] { "contoso.com" },
+                CreateOptions("contoso.com"),
                 new InternalLogger(),
                 CancellationToken.None);
 
@@ -1234,7 +1234,7 @@ public class TestNativeCtLogSubdomainDiscovery {
                 new InternalLogger(),
                 CancellationToken.None);
             var second = await source.DiscoverForDomainsAsync(
-                new[] { "eurofins.com" },
+                new[] { "contoso.com" },
                 options,
                 new InternalLogger(),
                 CancellationToken.None);
@@ -1409,7 +1409,7 @@ public class TestNativeCtLogSubdomainDiscovery {
 
     [Fact]
     public async Task DiscoverForDomainsAsync_ExactHostSeedsMatchRequestedHost() {
-        using var exactHostCert = CreateSelfSigned("airtoxics.eurofins.com");
+        using var exactHostCert = CreateSelfSigned("portal.contoso.com");
         var entriesJson = BuildCtEntriesResponse((exactHostCert, new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero)));
 
         var source = new NativeCtLogSubdomainDiscovery {
@@ -1429,7 +1429,7 @@ public class TestNativeCtLogSubdomainDiscovery {
         };
 
         var options = new NativeCtLogSubdomainDiscoveryOptions {
-            BaseDomain = "airtoxics.eurofins.com",
+            BaseDomain = "portal.contoso.com",
             LogListUrl = "https://ct-log-list.example/logs.json",
             MaxCtRowsToProcess = 100,
             MaxSubdomains = 100,
@@ -1438,23 +1438,23 @@ public class TestNativeCtLogSubdomainDiscovery {
             EntryBatchSize = 100,
             InitialBackfillEntriesPerLog = 100,
             IncludeRetiredLogs = false,
-            ExactMatchDomains = new[] { "airtoxics.eurofins.com" }
+            ExactMatchDomains = new[] { "portal.contoso.com" }
         };
 
         var result = await source.DiscoverForDomainsAsync(
-            new[] { "airtoxics.eurofins.com" },
+            new[] { "portal.contoso.com" },
             options,
             new InternalLogger(),
             CancellationToken.None);
 
         Assert.True(result.SourceSucceeded);
         Assert.Equal(1, result.CertificateObservationCount);
-        Assert.Contains("airtoxics.eurofins.com", result.SubdomainsByDomain["airtoxics.eurofins.com"].Keys);
+        Assert.Contains("portal.contoso.com", result.SubdomainsByDomain["portal.contoso.com"].Keys);
     }
 
     [Fact]
     public async Task DiscoverForDomainsAsync_ExactHostSeedsDoNotPullDeeperChildren() {
-        using var deeperChildCert = CreateSelfSigned("foo.airtoxics.eurofins.com");
+        using var deeperChildCert = CreateSelfSigned("foo.portal.contoso.com");
         var entriesJson = BuildCtEntriesResponse((deeperChildCert, new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero)));
 
         var source = new NativeCtLogSubdomainDiscovery {
@@ -1474,7 +1474,7 @@ public class TestNativeCtLogSubdomainDiscovery {
         };
 
         var options = new NativeCtLogSubdomainDiscoveryOptions {
-            BaseDomain = "airtoxics.eurofins.com",
+            BaseDomain = "portal.contoso.com",
             LogListUrl = "https://ct-log-list.example/logs.json",
             MaxCtRowsToProcess = 100,
             MaxSubdomains = 100,
@@ -1483,23 +1483,23 @@ public class TestNativeCtLogSubdomainDiscovery {
             EntryBatchSize = 100,
             InitialBackfillEntriesPerLog = 100,
             IncludeRetiredLogs = false,
-            ExactMatchDomains = new[] { "airtoxics.eurofins.com" }
+            ExactMatchDomains = new[] { "portal.contoso.com" }
         };
 
         var result = await source.DiscoverForDomainsAsync(
-            new[] { "airtoxics.eurofins.com" },
+            new[] { "portal.contoso.com" },
             options,
             new InternalLogger(),
             CancellationToken.None);
 
         Assert.True(result.SourceSucceeded);
         Assert.Equal(0, result.CertificateObservationCount);
-        Assert.Empty(result.SubdomainsByDomain["airtoxics.eurofins.com"]);
+        Assert.Empty(result.SubdomainsByDomain["portal.contoso.com"]);
     }
 
     [Fact]
     public async Task DiscoverForDomainsAsync_ExactHostSeedsMatchSingleLabelWildcardCoverage() {
-        using var wildcardCert = CreateSelfSigned("*.eurofins.com");
+        using var wildcardCert = CreateSelfSigned("*.contoso.com");
         var entriesJson = BuildCtEntriesResponse((wildcardCert, new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero)));
 
         var source = new NativeCtLogSubdomainDiscovery {
@@ -1519,7 +1519,7 @@ public class TestNativeCtLogSubdomainDiscovery {
         };
 
         var options = new NativeCtLogSubdomainDiscoveryOptions {
-            BaseDomain = "airtoxics.eurofins.com",
+            BaseDomain = "portal.contoso.com",
             LogListUrl = "https://ct-log-list.example/logs.json",
             MaxCtRowsToProcess = 100,
             MaxSubdomains = 100,
@@ -1528,23 +1528,23 @@ public class TestNativeCtLogSubdomainDiscovery {
             EntryBatchSize = 100,
             InitialBackfillEntriesPerLog = 100,
             IncludeRetiredLogs = false,
-            ExactMatchDomains = new[] { "airtoxics.eurofins.com" }
+            ExactMatchDomains = new[] { "portal.contoso.com" }
         };
 
         var result = await source.DiscoverForDomainsAsync(
-            new[] { "airtoxics.eurofins.com" },
+            new[] { "portal.contoso.com" },
             options,
             new InternalLogger(),
             CancellationToken.None);
 
         Assert.True(result.SourceSucceeded);
         Assert.Equal(1, result.CertificateObservationCount);
-        Assert.Contains("airtoxics.eurofins.com", result.SubdomainsByDomain["airtoxics.eurofins.com"].Keys);
+        Assert.Contains("portal.contoso.com", result.SubdomainsByDomain["portal.contoso.com"].Keys);
     }
 
     [Fact]
     public async Task DiscoverForDomainsAsync_ExactHostSeedsDoNotMatchMultiLabelWildcardCoverage() {
-        using var wildcardCert = CreateSelfSigned("*.eurofins.com");
+        using var wildcardCert = CreateSelfSigned("*.contoso.com");
         var entriesJson = BuildCtEntriesResponse((wildcardCert, new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero)));
 
         var source = new NativeCtLogSubdomainDiscovery {
@@ -1564,7 +1564,7 @@ public class TestNativeCtLogSubdomainDiscovery {
         };
 
         var options = new NativeCtLogSubdomainDiscoveryOptions {
-            BaseDomain = "foo.airtoxics.eurofins.com",
+            BaseDomain = "foo.portal.contoso.com",
             LogListUrl = "https://ct-log-list.example/logs.json",
             MaxCtRowsToProcess = 100,
             MaxSubdomains = 100,
@@ -1573,24 +1573,24 @@ public class TestNativeCtLogSubdomainDiscovery {
             EntryBatchSize = 100,
             InitialBackfillEntriesPerLog = 100,
             IncludeRetiredLogs = false,
-            ExactMatchDomains = new[] { "foo.airtoxics.eurofins.com" }
+            ExactMatchDomains = new[] { "foo.portal.contoso.com" }
         };
 
         var result = await source.DiscoverForDomainsAsync(
-            new[] { "foo.airtoxics.eurofins.com" },
+            new[] { "foo.portal.contoso.com" },
             options,
             new InternalLogger(),
             CancellationToken.None);
 
         Assert.True(result.SourceSucceeded);
         Assert.Equal(0, result.CertificateObservationCount);
-        Assert.Empty(result.SubdomainsByDomain["foo.airtoxics.eurofins.com"]);
+        Assert.Empty(result.SubdomainsByDomain["foo.portal.contoso.com"]);
     }
 
     [Fact]
     public async Task DiscoverForDomainsAsync_ExactHostFastPathPrefersNewestLogAndStopsEarly() {
-        using var newerCert = CreateSelfSigned("airtoxics.eurofins.com");
-        using var olderCert = CreateSelfSigned("airtoxics.eurofins.com");
+        using var newerCert = CreateSelfSigned("portal.contoso.com");
+        using var olderCert = CreateSelfSigned("portal.contoso.com");
         var newerEntriesJson = BuildCtEntriesResponse((newerCert, new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero)));
         var olderEntriesJson = BuildCtEntriesResponse((olderCert, new DateTimeOffset(2022, 7, 11, 15, 36, 47, TimeSpan.Zero)));
         var requestedUrls = new List<string>();
@@ -1619,7 +1619,7 @@ public class TestNativeCtLogSubdomainDiscovery {
         };
 
         var options = new NativeCtLogSubdomainDiscoveryOptions {
-            BaseDomain = "airtoxics.eurofins.com",
+            BaseDomain = "portal.contoso.com",
             LogListUrl = "https://ct-log-list.example/logs.json",
             MaxCtRowsToProcess = 100,
             MaxSubdomains = 100,
@@ -1628,23 +1628,23 @@ public class TestNativeCtLogSubdomainDiscovery {
             EntryBatchSize = 100,
             InitialBackfillEntriesPerLog = 100,
             IncludeRetiredLogs = false,
-            ExactMatchDomains = new[] { "airtoxics.eurofins.com" },
+            ExactMatchDomains = new[] { "portal.contoso.com" },
             PrioritizeLatestExactMatch = true,
             StopAfterMatchedObservations = 1
         };
 
         var result = await source.DiscoverForDomainsAsync(
-            new[] { "airtoxics.eurofins.com" },
+            new[] { "portal.contoso.com" },
             options,
             new InternalLogger(),
             CancellationToken.None);
 
         Assert.True(result.SourceSucceeded);
         Assert.Equal(1, result.CertificateObservationCount);
-        Assert.Contains("airtoxics.eurofins.com", result.SubdomainsByDomain["airtoxics.eurofins.com"].Keys);
+        Assert.Contains("portal.contoso.com", result.SubdomainsByDomain["portal.contoso.com"].Keys);
         Assert.Equal(
             new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero),
-            result.SubdomainsByDomain["airtoxics.eurofins.com"]["airtoxics.eurofins.com"].LatestCertificateCtEntryTimestampUtc);
+            result.SubdomainsByDomain["portal.contoso.com"]["portal.contoso.com"].LatestCertificateCtEntryTimestampUtc);
         Assert.Contains(
             requestedUrls,
             static url => url.Contains("ct.test.example/log-2026/", StringComparison.OrdinalIgnoreCase) &&
@@ -1659,7 +1659,7 @@ public class TestNativeCtLogSubdomainDiscovery {
     [Fact]
     public async Task DiscoverForDomainsAsync_ExactHostFastPathSkipsFutureLogsBeforeSelection() {
         string cursorPath = CreateTemporaryCursorStatePath();
-        using var currentCert = CreateSelfSigned("airtoxics.eurofins.com");
+        using var currentCert = CreateSelfSigned("portal.contoso.com");
         var currentEntriesJson = BuildCtEntriesResponse((currentCert, new DateTimeOffset(2026, 3, 6, 10, 0, 0, TimeSpan.Zero)));
         var requestedUrls = new List<string>();
         try {
@@ -1684,7 +1684,7 @@ public class TestNativeCtLogSubdomainDiscovery {
             };
 
             var options = new NativeCtLogSubdomainDiscoveryOptions {
-                BaseDomain = "airtoxics.eurofins.com",
+                BaseDomain = "portal.contoso.com",
                 LogListUrl = "https://ct-log-list.example/logs.json",
                 CursorStatePath = cursorPath,
                 MaxCtRowsToProcess = 100,
@@ -1694,20 +1694,20 @@ public class TestNativeCtLogSubdomainDiscovery {
                 EntryBatchSize = 100,
                 InitialBackfillEntriesPerLog = 100,
                 IncludeRetiredLogs = false,
-                ExactMatchDomains = new[] { "airtoxics.eurofins.com" },
+                ExactMatchDomains = new[] { "portal.contoso.com" },
                 PrioritizeLatestExactMatch = true,
                 StopAfterMatchedObservations = 1
             };
 
             var result = await source.DiscoverForDomainsAsync(
-                new[] { "airtoxics.eurofins.com" },
+                new[] { "portal.contoso.com" },
                 options,
                 new InternalLogger(),
                 CancellationToken.None);
 
             Assert.True(result.SourceSucceeded);
             Assert.Equal(1, result.CertificateObservationCount);
-            Assert.Contains("airtoxics.eurofins.com", result.SubdomainsByDomain["airtoxics.eurofins.com"].Keys);
+            Assert.Contains("portal.contoso.com", result.SubdomainsByDomain["portal.contoso.com"].Keys);
             Assert.Contains(
                 requestedUrls,
                 static url => url.Contains("ct.test.example/log-current/", StringComparison.OrdinalIgnoreCase) &&

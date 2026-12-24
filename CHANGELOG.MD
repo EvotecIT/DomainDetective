@@ -71,6 +71,9 @@
 - Report examples no longer use the unsupported `Detailed` scope
 
 ### Fixes
+- SPF checks count names that resolve to nothing and warn above the limit of two, where receivers stop with a permanent error. The host evaluation returns that error too
+- BIMI logos are checked against the SVG Tiny PS profile that mailbox providers require. The check no longer insists on 64 by 64 pixels, only on a square logo
+- RDAP reports an expired domain registration as an error instead of leaving it out
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)
 - Wildcard DNS results now name the analyzed domain, so they appear in reports
 
