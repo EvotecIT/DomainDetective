@@ -72,8 +72,7 @@ public static class RegistrationSnapshotBuilder
             return null;
         }
 
-        // Prefer invariant parsing for common RFC3339/ISO8601 strings.
-        if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dto))
+        if (Helpers.RegistryDate.TryParse(value, out var dto))
         {
             return dto;
         }

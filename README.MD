@@ -252,6 +252,7 @@ await healthCheck.Verify("example.com");
 | `Invoke-DDCertificateInventory` | Capture certificate inventory snapshots |
 | `Export-DDSecurityReport` | Build HTML, Word, PDF, Excel, or Markdown reports from checks |
 | `Show-DDSecurityReport` | Show the same assessment in the terminal: score, what to fix first and every check by area |
+| `Show-DDResult` | Show certificate inventory, DNS propagation, baseline, registration, SPF server and email address results as a view |
 
 ### CLI
 

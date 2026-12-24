@@ -19,33 +19,44 @@ public class ZoneTransferAnalysis : IHasAssessments {
     /// <summary>Dictionary mapping server name to transfer allowance.</summary>
     public Dictionary<string, bool> ServerResults { get; private set; } = new();
 
+    /// <summary>Servers whose check failed or timed out. Their <see cref="ServerResults"/> entry is false, but they did not refuse a transfer.</summary>
+    public List<string> UnverifiedServers { get; private set; } = new();
+
+    /// <summary>True when a server allowed a transfer, false when every server refused, null when that could not be established.</summary>
+    public bool? TransferAllowed => ServerResults.Values.Any(allowed => allowed) ? true
+        : ServerResults.Count == 0 || UnverifiedServers.Count > 0 ? null : false;
+
     /// <summary>Maximum time to wait for each transfer attempt.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>Gets the assessments value.</summary>
-    public List<Assessment> Assessments { get; } = new();
+    public List<Assessment> Assessments { get; private set; } = new();
 
     /// <summary>Checks all provided name servers for zone transfer capability.</summary>
     public async Task AnalyzeServers(string domain, IEnumerable<string> nameServers, InternalLogger logger,
         CancellationToken cancellationToken = default) {
         Subject = domain;
-        ServerResults.Clear();
-        foreach (string server in nameServers.Where(value => !string.IsNullOrWhiteSpace(value))) {
+        ServerResults = new();
+        UnverifiedServers = new();
+        Assessments = new();
+        foreach (string server in nameServers.Where(value => !string.IsNullOrWhiteSpace(value)).Distinct()) {
             cancellationToken.ThrowIfCancellationRequested();
             string nameServer = server.Trim().TrimEnd('.');
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "AXFR", target: nameServer);
-            bool allowed = await AttemptZoneTransfer(domain, nameServer, logger, cancellationToken).ConfigureAwait(false);
-            ServerResults[server] = allowed;
-            if (allowed) {
+            bool? allowed = await AttemptZoneTransfer(domain, nameServer, logger, cancellationToken).ConfigureAwait(false);
+            ServerResults[server] = allowed == true;
+            if (allowed == true) {
                 logger.WriteWarningCode(ZoneTransferCodes.Allowed, "AXFR allowed on {0}", nameServer);
-            } else if (!Assessments.Any(assessment => assessment.Code == ZoneTransferCodes.CheckFailed &&
-                                                       string.Equals(assessment.Target, nameServer, StringComparison.OrdinalIgnoreCase))) {
+            } else if (allowed == null) {
+                UnverifiedServers.Add(server);
+            } else {
                 logger.WriteInformationCode(ZoneTransferCodes.Restricted, "AXFR refused on {0}", nameServer);
             }
         }
     }
 
-    private async Task<bool> AttemptZoneTransfer(string zone, string server, InternalLogger logger, CancellationToken token) {
+    /// <summary>Returns null when the server gave no answer to judge.</summary>
+    private async Task<bool?> AttemptZoneTransfer(string zone, string server, InternalLogger logger, CancellationToken token) {
         try {
             DnsResolverEndpoint endpoint = ParseTcpEndpoint(server);
             using ClientX client = ResolverEndpointClientFactory.CreateClient(endpoint);
@@ -61,17 +72,20 @@ public class ZoneTransferAnalysis : IHasAssessments {
                 cancellationToken: timeout.Token).ConfigureAwait(false);
             return results.Any(result => result.IsOpening) && results.Any(result => result.IsClosing);
         } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
-            return false;
+            return Unverified(server, "The server did not answer in time.", logger);
         } catch (OperationCanceledException) {
             throw;
         } catch (DnsClientException exception) when (exception.Response != null &&
                                                      exception.Response.Status != DnsResponseCode.NoError) {
             return false;
         } catch (Exception exception) {
-            using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "AXFR", target: server);
-            logger.WriteWarningCode(ZoneTransferCodes.CheckFailed, "AXFR check failed for {0}: {1}", server, exception.Message);
-            return false;
+            return Unverified(server, exception.Message, logger);
         }
+    }
+
+    private static bool? Unverified(string server, string reason, InternalLogger logger) {
+        logger.WriteWarningCode(ZoneTransferCodes.CheckFailed, "AXFR check failed for {0}: {1}", server, reason);
+        return null;
     }
 
     private static DnsResolverEndpoint ParseTcpEndpoint(string server) {

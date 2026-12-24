@@ -13,6 +13,8 @@ namespace DomainDetective {
     public class DnsPropagationResult {
         /// <summary>Gets the server that was queried.</summary>
         public PublicDnsEntry Server { get; init; } = null!;
+        /// <summary>Gets the name that was looked up, when known.</summary>
+        public string? DomainName { get; init; }
         /// <summary>Gets the DNS record type that was queried.</summary>
         public DnsRecordType RecordType { get; init; }
         /// <summary>Gets the records returned by the server.</summary>

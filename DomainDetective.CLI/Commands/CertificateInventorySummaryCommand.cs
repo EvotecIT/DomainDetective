@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective.Helpers;
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -95,49 +96,7 @@ internal sealed class CertificateInventorySummaryCommand {
             return Task.FromResult(0);
         }
 
-        var overview = new KeyValueList();
-        overview.Value("Snapshots", summary.SnapshotCount.ToString());
-        overview.Value("Samples", summary.SampleCount.ToString());
-        overview.Value("Unique Endpoints", summary.UniqueEndpointCount.ToString());
-        overview.Value("Expired Endpoints", summary.ExpiredEndpointCount.ToString());
-        overview.Value($"Expiring <= {settings.ExpiringWithinDays}d", summary.ExpiringSoonEndpointCount.ToString());
-        overview.Value("Missing ServerAuth EKU", summary.MissingServerAuthEndpointCount.ToString());
-        overview.Value("ClientAuth EKU", summary.ClientAuthEndpointCount.ToString());
-        overview.Value("SecureEmail EKU", summary.SecureEmailEndpointCount.ToString());
-        overview.Value("Self-Signed", summary.SelfSignedEndpointCount.ToString());
-        overview.Value("Incomplete Chains", summary.IncompleteChainEndpointCount.ToString());
-        overview.Value("CT Template Errors", summary.CtTemplateErrorEndpointCount.ToString());
-        CliOutput.WriteSummary("Certificate inventory summary", overview);
-
-        RenderCountTable("Service Distribution", summary.ServiceCounts);
-        RenderCountTable("Issuer Distribution", summary.IssuerCounts);
-        RenderCountTable("Root Distribution", summary.RootIssuerCounts);
-        RenderCountTable("Authentication Profiles", summary.AuthenticationProfileCounts);
-        RenderCountTable("Chain Sources", summary.ChainSourceCounts);
-        RenderCountTable("CT Sources", summary.CtSourceCounts);
-        RenderCountTable("CT Template Error Categories", summary.CtTemplateErrorCounts);
-
-        if (summary.ExpiringSoon.Count > 0) {
-            var expiring = new Table();
-            expiring.Title = "Expiring Endpoints";
-            expiring.Column("Host");
-            expiring.Column("Port");
-            expiring.Column("Service");
-            expiring.Column("Expires");
-            expiring.Column("Days");
-            expiring.Column("Issuer");
-            foreach (var item in summary.ExpiringSoon) {
-                var expires = item.NotAfterUtc?.UtcDateTime.ToString("yyyy-MM-dd") ?? "-";
-                expiring.PlainRow(
-                    item.Host,
-                    item.Port.ToString(),
-                    item.Service,
-                    expires,
-                    item.DaysToExpire.ToString(),
-                    item.Issuer);
-            }
-            Terminal.Write(expiring);
-        }
+        Terminal.Write(CertificateInventoryConsoleView.Build(summary, settings.ExpiringWithinDays, summary.ExpiringSoon.Count));
 
         return Task.FromResult(0);
     }
@@ -276,17 +235,6 @@ internal sealed class CertificateInventorySummaryCommand {
         }
 
         sb.AppendLine();
-    }
-
-    private static void RenderCountTable(string title, System.Collections.Generic.Dictionary<string, int> counters) {
-        var table = new Table();
-        table.Title = Markup.Escape(title);
-        table.Column("Name");
-        table.Column("Count");
-        foreach (var kv in counters.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Take(20)) {
-            table.PlainRow(kv.Key, kv.Value.ToString());
-        }
-        Terminal.Write(table);
     }
 
 }

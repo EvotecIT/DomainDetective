@@ -20,6 +20,8 @@ namespace DomainDetective {
         public int CrossServiceCertificateCount { get; set; }
         /// <summary>Gets or sets the wildcard certificate count value.</summary>
         public int WildcardCertificateCount { get; set; }
+        /// <summary>Matching certificates left out by the row limit.</summary>
+        public int CertificatesTruncatedByMaxCertificates { get; set; }
         /// <summary>Gets or sets the certificates value.</summary>
         public List<CertificateInventoryCertificateReuse> Certificates { get; set; } = new();
     }
@@ -204,6 +206,7 @@ namespace DomainDetective {
                 rows.Add(row);
             }
 
+            summary.CertificatesTruncatedByMaxCertificates = Math.Max(0, rows.Count - Math.Max(0, maxCertificates));
             summary.Certificates = rows
                 .OrderByDescending(x => x.EndpointCount)
                 .ThenByDescending(x => x.DistinctServiceCount)

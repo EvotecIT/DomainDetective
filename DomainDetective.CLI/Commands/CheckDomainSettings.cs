@@ -31,6 +31,9 @@ internal sealed class CheckDomainSettings {
     /// <summary>Show everything each check collected instead of the report.</summary>
     public bool Details { get; set; }
 
+    /// <summary>Open the report to look through the checks and their evidence.</summary>
+    public bool Browse { get; set; }
+
     /// <summary>Output JSON to the console.</summary>
     public bool Json { get; set; }
 

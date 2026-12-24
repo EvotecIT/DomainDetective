@@ -268,6 +268,9 @@ Sets global export defaults for DomainDetective reports.
 ### [Set-DDPersona](Set-DDPersona.md)
 Enables, configures, or disables narration personas.
 
+### [Show-DDResult](Show-DDResult.md)
+Shows one result as a view in the terminal.
+
 ### [Show-DDSecurityReport](Show-DDSecurityReport.md)
 Shows an assessment in the terminal from pipeline view objects.
 

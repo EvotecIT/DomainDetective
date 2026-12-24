@@ -502,6 +502,7 @@ namespace DomainDetective {
                 }
 
                 return new DnsPropagationResult {
+                    DomainName = domain,
                     Server = server,
                     RecordType = recordType,
                     Duration = sw.Elapsed,
@@ -518,6 +519,7 @@ namespace DomainDetective {
             } catch (Exception ex) {
                 sw.Stop();
                 return new DnsPropagationResult {
+                    DomainName = domain,
                     Server = server,
                     RecordType = recordType,
                     Duration = sw.Elapsed,

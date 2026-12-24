@@ -48,6 +48,15 @@ internal static class IpNetworkMetadata {
             return document.RootElement.GetProperty("data").GetProperty("status").GetString();
         }, token);
 
+    internal static RpkiValidationState ParseRpkiStatus(string? status) => status?.ToLowerInvariant() switch {
+        "valid" => RpkiValidationState.Valid,
+        "invalid_asn" => RpkiValidationState.InvalidOriginAsn,
+        "invalid_length" => RpkiValidationState.InvalidPrefixLength,
+        "invalid" => RpkiValidationState.Invalid,
+        "unknown" => RpkiValidationState.NotFound,
+        _ => RpkiValidationState.QueryFailed
+    };
+
     private static Task<T> ShareAsync<T>(object key, Func<CancellationToken, Task<T>> operation, CancellationToken caller) =>
         ScanObservations.Current?.ShareNetworkAsync(key, operation, caller) ?? operation(caller);
 }

@@ -46,10 +46,13 @@ public class RobotsTxtAnalysis : IHasAssessments
     public List<Assessment> Assessments { get; } = new();
 
     private static readonly HttpClient _client;
+    // RFC 9309 asks for at least 500 KiB.
+    internal const int MaxDownloadBytes = 4 * 1024 * 1024;
 
     static RobotsTxtAnalysis()
     {
         _client = HttpClientPlatformFactory.CreateRedirectClient(userAgent: "Mozilla/5.0 (compatible; DomainDetective)");
+        _client.MaxResponseContentBufferSize = MaxDownloadBytes;
     }
 
     /// <summary>Clears the shared cache.</summary>

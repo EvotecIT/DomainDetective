@@ -20,8 +20,6 @@ public sealed partial class CtLogAggregator {
             // HTTP failures. Preserve that contract after moving body reads here.
             throw new HttpRequestException("Error while reading CT response content.", error);
         }
-        using var buffered = new ByteArrayContent(bytes);
-        buffered.Headers.ContentType = content.Headers.ContentType;
-        return await buffered.ReadAsStringAsync().ConfigureAwait(false);
+        return await Helpers.BoundedHttpContentReader.DecodeAsync(bytes, content).ConfigureAwait(false);
     }
 }

@@ -11,7 +11,7 @@ Shows an assessment in the terminal from pipeline view objects.
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Show-DDSecurityReport [-InputObject] <Object> [-Title <string>] [-FixFirstCount <int>] [<CommonParameters>]
+Show-DDSecurityReport [-InputObject] <Object> [-Title <string>] [-FixFirstCount <int>] [-Browse] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -39,6 +39,22 @@ $views | Show-DDSecurityReport -FixFirstCount 3
 Starts with a table of both domains, followed by a report for each.
 
 ## PARAMETERS
+
+### -Browse
+Needs a terminal. The report is written as usual when input or output is redirected.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
 
 ### -FixFirstCount
 Every check is still listed by area.

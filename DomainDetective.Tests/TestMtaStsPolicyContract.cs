@@ -55,6 +55,32 @@ public class TestMtaStsPolicyContract {
         handler.VerifyNoOutstandingExpectation();
     }
 
+    [Theory]
+    [InlineData("mx1.example.com", true)]
+    [InlineData("mx1.eu.example.com", false)]
+    [InlineData("example.com", false)]
+    public async Task WildcardCoversExactlyOneLabel(string host, bool aligned) {
+        using var client = new HttpClient(new HttpStubMessageHandler((_, _) => new HttpResponseMessage {
+            Content = new StringContent("version: STSv1\nmode: enforce\nmx: *.example.com\nmax_age: 0\n")
+        }));
+        var analysis = Create(client);
+        analysis.DnsConfiguration.QueryDnsOverride = (_, _) => Task.FromResult(new[] {
+            new DnsAnswer { Type = DnsRecordType.MX, DataRaw = "10 " + host }
+        });
+        await analysis.AnalyzePolicy("example.com", new InternalLogger());
+        Assert.Equal(aligned, analysis.MxAligned);
+    }
+
+    [Fact]
+    public async Task OversizedPolicyIsRejected() {
+        using var client = new HttpClient(new HttpStubMessageHandler((_, _) => new HttpResponseMessage {
+            Content = new StringContent("version: STSv1\nmode: none\nmax_age: 0\n" + new string('\n', 64 * 1024))
+        }));
+        var analysis = Create(client);
+        await analysis.AnalyzePolicy("example.com", new InternalLogger());
+        Assert.False(analysis.PolicyPresent);
+    }
+
     private static MTASTSAnalysis Create(HttpClient client) => new() {
         HttpClient = client,
         PolicyUrlOverride = "https://mta-sts.example.com/" + Guid.NewGuid().ToString("N"),

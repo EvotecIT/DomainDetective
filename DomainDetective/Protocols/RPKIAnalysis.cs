@@ -68,14 +68,7 @@ public class RPKIAnalysis : IHasAssessments {
             prefix = overview.Prefix;
             int asn = overview.Asn;
             string? status = await Helpers.IpNetworkMetadata.RpkiStatusAsync(client, prefix, asn, ct).ConfigureAwait(false);
-            RpkiValidationState state = status?.ToLowerInvariant() switch {
-                "valid" => RpkiValidationState.Valid,
-                "invalid_asn" => RpkiValidationState.InvalidOriginAsn,
-                "invalid_length" => RpkiValidationState.InvalidPrefixLength,
-                "invalid" => RpkiValidationState.Invalid,
-                "unknown" => RpkiValidationState.NotFound,
-                _ => RpkiValidationState.QueryFailed
-            };
+            RpkiValidationState state = Helpers.IpNetworkMetadata.ParseRpkiStatus(status);
             if (state == RpkiValidationState.QueryFailed) {
                 return Fail(prefix, logger, "Unsupported RPKI validation status for {0}: {1}.", ip, status ?? "<missing>");
             }

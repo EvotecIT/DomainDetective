@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DnsClientX;
 using DomainDetective.Helpers;
 using System;
@@ -482,65 +483,7 @@ internal sealed class CertificateInventoryCaptureCommand {
         IReadOnlyList<TargetDecisionSummaryEntry> warningTargetDecisionBuckets = GetWarningTargetDecisionBuckets(result.TargetDecisionSummary);
         int warningTargetDecisionEventCount = warningTargetDecisionBuckets.Sum(static summary => summary.Count);
 
-        var summary = new KeyValueList();
-        summary.Value("CapturedAtUtc", result.CapturedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss"));
-        summary.Value("Domains", result.DomainCount.ToString());
-        summary.Value("MX Hosts", result.MxHostCount.ToString());
-        summary.Value("HTTPS Endpoints", result.HttpsEndpointCount.ToString());
-        summary.Value("FTP TLS Endpoints", result.FtpTlsEndpointCount.ToString());
-        summary.Value("CT Subdomains", result.CtDiscoveredSubdomainCount.ToString());
-        summary.Value("CT -> HTTPS", result.CtPromotedHttpsCount.ToString());
-        summary.Value("CT Skipped HTTPS", result.CtSkippedHttpsPromotionCount.ToString());
-        summary.Value("CT Skipped Unresolved", result.CtSkippedUnresolvedHttpsPromotionCount.ToString());
-        summary.Value("CT Skipped Low-Confidence", result.CtSkippedLowConfidenceHttpsPromotionCount.ToString());
-        summary.Value("CT Duplicate HTTPS", result.CtSkippedDuplicateHttpsPromotionCount.ToString());
-        summary.Value("MX -> HTTPS", result.MxPromotedHttpsCount.ToString());
-        summary.Value("MX -> Mail", result.MxPromotedMailCount.ToString());
-        summary.Value("MX Invalid Artifacts", result.MxInvalidArtifactCount.ToString());
-        summary.Value("MX Duplicate Hosts", result.MxDuplicateHostCount.ToString());
-        summary.Value("MX Duplicate HTTPS", result.MxSkippedDuplicateHttpsPromotionCount.ToString());
-        summary.Value("Native CT Log Diagnostics", result.NativeCtLogDiagnostics.Count.ToString());
-        summary.Value("Mail Endpoints", result.MailEndpointCount.ToString());
-        summary.Value("HTTPS Before Limit", result.HttpsTargetCountBeforeLimit.ToString());
-        summary.Value("Mail Before Limit", result.MailTargetCountBeforeLimit.ToString());
-        summary.Value("FTP TLS Before Limit", result.FtpTlsTargetCountBeforeLimit.ToString());
-        summary.Value("HTTPS Dropped By Limit", result.HttpsTargetCountDroppedByLimit.ToString());
-        summary.Value("Mail Dropped By Limit", result.MailTargetCountDroppedByLimit.ToString());
-        summary.Value("FTP TLS Dropped By Limit", result.FtpTlsTargetCountDroppedByLimit.ToString());
-        summary.Value("Target Decision Diagnostics", result.TargetDecisionDiagnostics.Count.ToString());
-        summary.Value("Target Decision Summary Buckets", result.TargetDecisionSummary.Count.ToString());
-        summary.Value("Warning Decision Buckets", warningTargetDecisionBuckets.Count.ToString());
-        summary.Value("Warning Decision Events", warningTargetDecisionEventCount.ToString());
-        summary.Value("Snapshot Entries", result.EntryCount.ToString());
-        summary.Value("Reused Recent", result.ReusedRecentEntryCount.ToString());
-        summary.Value("Reused Recent HTTPS", result.ReusedRecentHttpsCount.ToString());
-        summary.Value("Reused Recent Mail", result.ReusedRecentMailCount.ToString());
-        summary.Value("Reused Recent FTP TLS", result.ReusedRecentFtpTlsCount.ToString());
-        summary.Value("Reused Stable Failures", result.ReusedRecentFailureEntryCount.ToString());
-        summary.Value("Probed HTTPS", result.ProbedHttpsCount.ToString());
-        summary.Value("Probed Mail", result.ProbedMailCount.ToString());
-        summary.Value("Probed FTP TLS", result.ProbedFtpTlsCount.ToString());
-        summary.Value("Unique Endpoints", result.UniqueEndpointCount.ToString());
-        summary.Value("Valid", result.ValidCount.ToString());
-        summary.Value("Expired", result.ExpiredCount.ToString());
-        summary.Value("Failed (no cert)", result.FailedCount.ToString());
-        summary.Value("Snapshot Path", string.IsNullOrWhiteSpace(result.SnapshotPath) ? "-" : result.SnapshotPath);
-        CliOutput.WriteSummary("Certificate inventory capture", summary);
-
-        RenderTargetDecisionSummary(result);
-
-        if (result.Warnings.Count > 0) {
-            var warningTable = new Table();
-            warningTable.Title = "Warnings";
-            warningTable.Column("Message");
-            foreach (var warning in result.Warnings.Take(50)) {
-                warningTable.PlainRow(warning);
-            }
-            if (result.Warnings.Count > 50) {
-                warningTable.PlainRow($"... {result.Warnings.Count - 50} more warning(s)");
-            }
-            Terminal.Write(warningTable);
-        }
+        Terminal.Write(CertificateInventoryConsoleView.Build(result));
 
         if (settings.ShowEndpoints) {
             var endpointTable = new Table();
@@ -773,60 +716,6 @@ internal sealed class CertificateInventoryCaptureCommand {
         return string.IsNullOrWhiteSpace(directory)
             ? companionFileName
             : Path.Combine(directory, companionFileName);
-    }
-
-    private static void RenderTargetDecisionSummary(CertificateInventoryCaptureResult result) {
-        if (result.TargetDecisionSummary == null || result.TargetDecisionSummary.Count == 0) {
-            return;
-        }
-
-        var table = new Table();
-        table.Title = "Target Decisions";
-        table.Column("Severity");
-        table.Column("Stage");
-        table.Column("Reason");
-        table.Column("Count");
-        table.Column("Recommended Action");
-        table.Column("Examples");
-
-        IReadOnlyList<TargetDecisionSummaryEntry> ordered = result.TargetDecisionSummary
-            .OrderBy(static summary => GetTargetDecisionSeveritySortOrder(summary.Severity))
-            .ThenByDescending(static summary => summary.Count)
-            .ThenBy(static summary => summary.Stage, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(static summary => summary.Reason, StringComparer.OrdinalIgnoreCase)
-            .Take(20)
-            .ToList();
-
-        foreach (TargetDecisionSummaryEntry summary in ordered) {
-            string severity = string.IsNullOrWhiteSpace(summary.Severity) ? "informational" : summary.Severity;
-            string examples = summary.ExampleTargets == null || summary.ExampleTargets.Count == 0
-                ? "-"
-                : string.Join(", ", summary.ExampleTargets.Take(3));
-            table.PlainRow(
-                severity,
-                summary.Stage,
-                summary.Reason,
-                summary.Count.ToString(),
-                (summary.RecommendedAction ?? string.Empty),
-                examples);
-        }
-
-        if (result.TargetDecisionSummary.Count > ordered.Count) {
-            table.PlainRow("...", "...", "...", (result.TargetDecisionSummary.Count - ordered.Count).ToString(), "...", "...");
-        }
-
-        Terminal.Write(table);
-    }
-
-    private static int GetTargetDecisionSeveritySortOrder(string? severity) {
-        if (string.Equals(severity, "warning", StringComparison.OrdinalIgnoreCase)) {
-            return 0;
-        }
-        if (string.Equals(severity, "informational", StringComparison.OrdinalIgnoreCase)) {
-            return 1;
-        }
-
-        return 2;
     }
 
     private static bool HasWarningTargetDecisionBuckets(IReadOnlyList<TargetDecisionSummaryEntry>? summaries) {
