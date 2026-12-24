@@ -477,7 +477,9 @@ namespace DomainDetective.Tests {
         public async Task TcpClientIsDisposedAfterAnalysis() {
             CountingTcpClient.DisposeCount = 0;
             var original = OpenRelayAnalysis.CreateClient;
-            OpenRelayAnalysis.CreateClient = () => new CountingTcpClient();
+            // Other tests check open relay at the same time through the same factory. Only connections made from here count.
+            var here = new System.Threading.AsyncLocal<bool> { Value = true };
+            OpenRelayAnalysis.CreateClient = () => here.Value ? new CountingTcpClient() : original();
 
             var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
             listener.Start();
