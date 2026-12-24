@@ -176,7 +176,7 @@ public static partial class Converters {
             MailDnsChecks = failures.Apply(mailDnsChecks),
             WebRegistrationChecks = failures.Apply(webRegistrationChecks),
             Highlights = highlights.Where(static value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Recommendations = OverviewRecommendationFilter.ForProblems(assessments),
             Positives = OverviewRecommendationFilter.ForPositives(assessments)
         };

@@ -25,7 +25,7 @@ public static partial class Converters
             SealsIncludeSignatures = analysis.SealsIncludeSignatures,
             ValidChain = analysis.ValidChain,
             ChainState = chain,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

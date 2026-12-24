@@ -21,7 +21,7 @@ public static partial class Converters
             IsDangling = analysis.IsDangling,
             UnclaimedService = analysis.UnclaimedService,
             FailureReason = analysis.FailureReason ?? string.Empty,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

@@ -25,7 +25,7 @@ public static partial class Converters
             MetadataQueriesComplete = analysis.MetadataQueriesComplete,
             MetadataQueryFailures = analysis.MetadataQueryFailures,
             RootAnchorExpiration = analysis.RootAnchorExpiration,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

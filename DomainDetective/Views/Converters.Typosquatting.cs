@@ -237,7 +237,7 @@ public static partial class Converters
             MonitorCount = monitorCount,
             LikelyImpersonationDispositionCount = likelyImpersonationDispositionCount,
             LikelyMaliciousCount = likelyMaliciousCount,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

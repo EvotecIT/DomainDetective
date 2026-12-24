@@ -55,7 +55,7 @@ public static partial class Converters
             GlueRecordsConsistent = analysis.GlueRecordsConsistent,
             RootServerResponses = analysis.RootServerResponses,
             RecursionEnabled = analysis.RecursionEnabled,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = analysis.DnsQueryFailed ? "Incomplete" : status,
             WarningCount = warnCount,
             ErrorCount = errCount,

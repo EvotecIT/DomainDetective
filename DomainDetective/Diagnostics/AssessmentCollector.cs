@@ -10,6 +10,7 @@ namespace DomainDetective;
 /// <para>Part of the DomainDetective project.</para>
 public sealed class AssessmentCollector : IDisposable {
     private static readonly AsyncLocal<AssessmentCollector?> ActiveCollector = new();
+    private static readonly AsyncLocal<Run?> ActiveRun = new();
 
     private readonly InternalLogger _logger;
     private readonly List<Assessment> _sink;
@@ -53,6 +54,28 @@ public sealed class AssessmentCollector : IDisposable {
     /// </summary>
     public static AssessmentCollector ForAnalysis(InternalLogger logger, IHasAssessments analysis, string? category = null, string? target = null, string? source = null)
         => new(logger, analysis.Assessments, category, target, source);
+
+    /// <summary>
+    /// Groups the analyzer calls of one check, so that calling the same analysis once per host or selector
+    /// keeps the findings of every call. A scope opened inside another one belongs to the outer run.
+    /// </summary>
+    internal static IDisposable BeginRun() => new RunScope();
+
+    /// <summary>
+    /// Removes findings that an earlier run left in <paramref name="analysis"/>. Every analyzer entry point calls
+    /// this before it collects. Later calls in the same <see cref="BeginRun"/> scope, and calls made while a
+    /// collector for the analysis is already open, keep what was found so far. Without a scope each call is a run.
+    /// A call that was cancelled before it started leaves the earlier result as it is.
+    /// </summary>
+    internal static void StartRun(IHasAssessments analysis, CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        var findings = analysis.Assessments;
+        for (var collector = ActiveCollector.Value; collector != null; collector = collector._parentCollector) {
+            if (ReferenceEquals(collector._sink, findings)) { return; }
+        }
+        if (ActiveRun.Value?.TryStart(findings) == false) { return; }
+        lock (findings) { findings.Clear(); }
+    }
 
     /// <summary>
     /// Pushes a new scope, inheriting category, target, and source values that are not supplied.
@@ -139,6 +162,22 @@ public sealed class AssessmentCollector : IDisposable {
         if (ReferenceEquals(ActiveCollector.Value, this)) {
             ActiveCollector.Value = _parentCollector;
         }
+    }
+
+    private sealed class Run {
+        private readonly HashSet<List<Assessment>> _started = new();
+
+        public bool TryStart(List<Assessment> findings) {
+            lock (_started) { return _started.Add(findings); }
+        }
+    }
+
+    private sealed class RunScope : IDisposable {
+        private readonly Run? _outer = ActiveRun.Value;
+
+        public RunScope() { ActiveRun.Value = _outer ?? new Run(); }
+
+        public void Dispose() { ActiveRun.Value = _outer; }
     }
 
     private readonly struct ScopeFrame {

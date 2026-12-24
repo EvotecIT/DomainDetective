@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DomainDetective.Views;
 
@@ -41,7 +42,7 @@ public static partial class Converters
             SendingSignals = result.SendingSignals ?? System.Array.Empty<string>(),
             Score = result.Score,
             ScoreBreakdown = result.ScoreBreakdown,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warn,
             ErrorCount = err,

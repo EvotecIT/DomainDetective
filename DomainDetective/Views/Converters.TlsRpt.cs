@@ -29,7 +29,7 @@ public static partial class Converters
             InvalidRua = analysis.InvalidRua,
             UnknownTags = analysis.UnknownTags,
             PolicyValid = analysis.PolicyValid,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

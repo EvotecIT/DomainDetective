@@ -35,7 +35,7 @@ public static partial class Converters
             Area = AreaForKind(HealthCheckType.SMTPAUTH),
             Subject = analysis.Subject,
             Servers = servers,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

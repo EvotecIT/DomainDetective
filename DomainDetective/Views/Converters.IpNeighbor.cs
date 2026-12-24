@@ -24,7 +24,7 @@ public static partial class Converters
             AddressCount = addrCount,
             TotalNeighborDomains = totalDomains,
             Results = analysis.Results ?? new List<IPNeighborResult>(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

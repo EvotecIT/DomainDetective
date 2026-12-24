@@ -50,7 +50,7 @@ public static partial class Converters {
             CoverageComplete = analysis.CoverageComplete,
             DiscoveryErrors = analysis.DiscoveryErrors,
             Endpoints = endpoints,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

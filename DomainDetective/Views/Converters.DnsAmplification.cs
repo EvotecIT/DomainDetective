@@ -49,7 +49,7 @@ public static partial class Converters
             OpenRecursionCount = open,
             LargeUdpResponseCount = largeUdp,
             Servers = servers,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

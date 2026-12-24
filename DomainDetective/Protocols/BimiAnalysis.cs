@@ -108,6 +108,7 @@ public partial class BimiAnalysis : IHasAssessments {
         /// <param name="logger">Logger instance for diagnostic output.</param>
         /// <param name="cancellationToken">Token used to cancel the operation.</param>
         public async Task AnalyzeBimiRecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this, cancellationToken);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "BIMI");
             await Task.Yield();
 

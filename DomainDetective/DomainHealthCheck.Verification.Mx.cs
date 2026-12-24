@@ -21,6 +21,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            AssessmentCollector.StartRun(MXAnalysis, cancellationToken);
             if (IsPublicSuffix) {
                 return;
             }

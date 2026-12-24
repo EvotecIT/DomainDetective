@@ -138,6 +138,7 @@ namespace DomainDetective {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(analysisTimeout);
             var effectiveLogger = logger ?? new InternalLogger();
+            AssessmentCollector.StartRun(this, ct);
             using var collector = AssessmentCollector.ForAnalysis(effectiveLogger, this, category: "DNSSEC", target: domainName);
             try {
                 await AnalyzeRecordCore(domainName, subjectRecordType, effectiveLogger, dnsConfiguration, deadline.Token).ConfigureAwait(false);

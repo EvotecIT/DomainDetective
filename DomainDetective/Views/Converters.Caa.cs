@@ -27,7 +27,7 @@ public static partial class Converters
             CanIssueWildcardCertificatesForDomain = analysis.CanIssueWildcardCertificatesForDomain,
             CanIssueMail = analysis.CanIssueMail,
             ReportViolationEmail = analysis.ReportViolationEmail,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

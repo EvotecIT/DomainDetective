@@ -35,6 +35,7 @@ public class ContactInfoAnalysis : IHasAssessments {
     /// Processes TXT records to extract contact information.
     /// </summary>
     public async Task AnalyzeContactRecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger) {
+        AssessmentCollector.StartRun(this);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "CONTACT", target: Subject);
         await Task.Yield();
 

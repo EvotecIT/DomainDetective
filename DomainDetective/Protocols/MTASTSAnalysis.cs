@@ -204,13 +204,14 @@ public class MTASTSAnalysis : IHasAssessments {
         /// <param name="cancellationToken">Token used to cancel DNS and HTTP operations.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task AnalyzePolicy(string domainName, InternalLogger logger, CancellationToken cancellationToken = default) {
+            if (!Uri.TryCreate($"http://{domainName}", UriKind.Absolute, out _)) {
+                throw new ArgumentException("Invalid host name.", nameof(domainName));
+            }
+            AssessmentCollector.StartRun(this, cancellationToken);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "MTASTS", target: domainName);
             Reset();
             Logger = logger;
 
-            if (!Uri.TryCreate($"http://{domainName}", UriKind.Absolute, out _)) {
-                throw new ArgumentException("Invalid host name.", nameof(domainName));
-            }
             Domain = domainName;
 
             var dns = await QueryDns($"_mta-sts.{domainName}", DnsRecordType.TXT, cancellationToken);
@@ -252,6 +253,8 @@ public class MTASTSAnalysis : IHasAssessments {
             var key = PolicyUrlOverride ?? domainName;
 
             if (_cache.TryGetValue(key, out var entry) && entry.Expires > DateTimeOffset.UtcNow && entry.PolicyId == PolicyId) {
+                // A cached policy was fetched over HTTPS and must not read differently from a new one.
+                Logger?.WriteInformationCode(MtaStsCodes.HttpsAvailable, "MTA-STS policy host reachable.");
                 PolicyPresent = true;
                 Policy = entry.Policy;
                 ParsePolicy(entry.Policy);
@@ -295,13 +298,14 @@ public class MTASTSAnalysis : IHasAssessments {
         /// <param name="cancellationToken">Token used to cancel the DNS operation.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task AnalyzeDnsBootstrap(string domainName, InternalLogger logger, CancellationToken cancellationToken = default) {
+            if (!Uri.TryCreate($"http://{domainName}", UriKind.Absolute, out _)) {
+                throw new ArgumentException("Invalid host name.", nameof(domainName));
+            }
+            AssessmentCollector.StartRun(this, cancellationToken);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "MTASTS", target: domainName);
             Reset();
             Logger = logger;
 
-            if (!Uri.TryCreate($"http://{domainName}", UriKind.Absolute, out _)) {
-                throw new ArgumentException("Invalid host name.", nameof(domainName));
-            }
             Domain = domainName;
 
             var dns = await QueryDns($"_mta-sts.{domainName}", DnsRecordType.TXT, cancellationToken);
@@ -332,6 +336,7 @@ public class MTASTSAnalysis : IHasAssessments {
         /// </summary>
         /// <param name="text">Raw policy contents.</param>
         public void AnalyzePolicyText(string text) {
+            AssessmentCollector.StartRun(this);
             Reset();
             ParsePolicy(text);
             UpdateAdvisory();

@@ -19,7 +19,7 @@ public static partial class Converters
             RecordExists = analysis.RecordExists,
             ContactRecord = analysis.ContactRecord ?? string.Empty,
             Fields = analysis.Fields,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warn,
             ErrorCount = err,

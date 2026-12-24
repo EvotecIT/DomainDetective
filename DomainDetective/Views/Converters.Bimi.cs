@@ -40,7 +40,7 @@ public static partial class Converters
             VmcSignedByKnownRoot = analysis.VmcSignedByKnownRoot,
             VmcContainsLogo = analysis.VmcContainsLogo,
             FailureReason = analysis.FailureReason ?? string.Empty,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

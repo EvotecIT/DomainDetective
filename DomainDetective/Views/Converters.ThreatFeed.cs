@@ -20,7 +20,7 @@ public static partial class Converters
             Subject = analysis.Subject,
             Listings = listings,
             FailureReason = analysis.FailureReason,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

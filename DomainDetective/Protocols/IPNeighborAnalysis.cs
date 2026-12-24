@@ -115,6 +115,7 @@ public class IPNeighborAnalysis : IHasAssessments
     public async Task Analyze(string domainName, InternalLogger logger, CancellationToken ct = default)
     {
         Subject = domainName;
+        AssessmentCollector.StartRun(this, ct);
         Results = new List<IPNeighborResult>();
         Errors = new List<Exception>();
         var answers = await QueryDns(domainName, DnsRecordType.A);
@@ -194,6 +195,10 @@ public class IPNeighborAnalysis : IHasAssessments
     public async Task AnalyzeMx(string domainName, InternalLogger logger, CancellationToken ct = default)
     {
         Subject = domainName;
+        // Mail hosts add to the addresses that Analyze collected, so only an earlier mail host pass is replaced.
+        ct.ThrowIfCancellationRequested();
+        Results.RemoveAll(result => result.Type == "MX");
+        lock (Assessments) { Assessments.RemoveAll(item => item.Source == "MX"); }
         var mxRecords = await QueryDns(domainName, DnsRecordType.MX);
         var mxHosts = CertificateAnalysis.ExtractMxHosts(mxRecords);
         foreach (var host in mxHosts)
@@ -223,7 +228,7 @@ public class IPNeighborAnalysis : IHasAssessments
                     }
                     if (list.Count > 50)
                     {
-                        using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "IPNeighbor", target: ipStr);
+                        using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "IPNeighbor", target: ipStr, source: "MX");
                         logger.WriteWarningCode(IpNeighborCodes.MailOnSharedIp, "MX IP {0} hosts {1} domains", ipStr, list.Count);
                     }
                 }
@@ -241,7 +246,7 @@ public class IPNeighborAnalysis : IHasAssessments
 
         if (!Results.Any(r => r.CoHostCount > 50))
         {
-            using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "IPNeighbor", target: domainName);
+            using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "IPNeighbor", target: domainName, source: "MX");
             logger.WriteInformationCode(IpNeighborCodes.NoMaliciousNeighbors, "No malicious IP neighbors detected");
         }
     }

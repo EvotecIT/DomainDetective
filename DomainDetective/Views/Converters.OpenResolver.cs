@@ -23,7 +23,7 @@ public static partial class Converters
             OpenResolvers = openCount,
             FailedChecks = failedCount,
             Details = analysis.ServerDetails ?? new Dictionary<string, OpenResolverResult>(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

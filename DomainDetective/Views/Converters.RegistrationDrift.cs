@@ -92,7 +92,7 @@ public static partial class Converters
             Previous = previous,
             Drift = drift,
             Snapshots = list,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

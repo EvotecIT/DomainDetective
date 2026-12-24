@@ -86,7 +86,7 @@ public static partial class Converters
             CookiesSet = analysis.CookiesSet,
             BrokenLinksTotal = brokenTotal,
             BrokenLinksFirstParty = brokenFirstParty,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             TechDetails = analysis.TechDetails.ToArray(),
             Status = status,
             WarningCount = warnCount,

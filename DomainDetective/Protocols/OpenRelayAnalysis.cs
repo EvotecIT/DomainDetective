@@ -33,6 +33,7 @@ namespace DomainDetective {
 
         /// <summary>Analyzes server.</summary>
         public async Task AnalyzeServer(string host, int port, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this, cancellationToken);
             ServerResults.Clear();
             cancellationToken.ThrowIfCancellationRequested();
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "OpenRelay", target: $"{host}:{port}");
@@ -49,6 +50,7 @@ namespace DomainDetective {
         /// Tests multiple servers for open relay capabilities.
         /// </summary>
         public async Task AnalyzeServers(IEnumerable<string> hosts, IEnumerable<int> ports, InternalLogger logger, CancellationToken cancellationToken = default) {
+            AssessmentCollector.StartRun(this, cancellationToken);
             ServerResults.Clear();
             foreach (var host in hosts) {
                 foreach (var port in ports) {

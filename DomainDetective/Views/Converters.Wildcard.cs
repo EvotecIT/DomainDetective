@@ -22,7 +22,7 @@ public static partial class Converters
             TestedNames = analysis.TestedNames,
             ResolvedNames = analysis.ResolvedNames,
             ResolvedAddresses = analysis.ResolvedAddresses,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

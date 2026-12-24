@@ -33,7 +33,7 @@ public static partial class Converters
             Servers = serverResults,
             AverageConnectMs = averageConnectMs,
             AverageBannerMs = averageBannerMs,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warn,
             ErrorCount = 0,
