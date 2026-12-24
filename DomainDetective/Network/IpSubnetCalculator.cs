@@ -15,7 +15,7 @@ public static class IpSubnetCalculator {
         "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.2.0/24",
         "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
         "::/128", "::1/128", "2001:db8::/32", "fc00::/7", "fe80::/10", "ff00::/8"
-    }.Select(IpCidrRange.Parse).ToArray();
+    }.Select(IpCidrRange.Parse).Append(IpCidrRange.FromFirstAddress(IPAddress.Parse("::ffff:0:0"), 96)).ToArray();
 
     /// <summary>
     /// Parses a subnet written as CIDR (192.168.1.0/24), as an address with a mask (192.168.1.0 255.255.255.0)
@@ -23,7 +23,10 @@ public static class IpSubnetCalculator {
     /// </summary>
     public static bool TryParse(string? text, out IpCidrRange subnet) {
         subnet = default;
-        string[] parts = (text ?? string.Empty).Split(new[] { '/', ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        string value = (text ?? string.Empty).Trim();
+        string[] parts = value.IndexOf('/') >= 0
+            ? value.Split('/').Select(part => part.Trim()).ToArray()
+            : value.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 1 || parts.Length > 2 || !TryParseAddress(parts[0], out IPAddress? address)) {
             return false;
         }
@@ -48,7 +51,7 @@ public static class IpSubnetCalculator {
 
     /// <summary>Describes a subnet: masks, usable addresses, size and scope.</summary>
     public static IpSubnetInfo Describe(IpCidrRange subnet) {
-        IpNumber first = IpNumber.From(subnet.Network);
+        IpNumber first = IpNumber.FromExact(subnet.Network);
         IpNumber last = first.WithHostBitsSet(subnet.PrefixLength);
         int bits = first.IsIPv6 ? 128 : 32;
         BigInteger count = BigInteger.One << (bits - subnet.PrefixLength);
@@ -83,10 +86,10 @@ public static class IpSubnetCalculator {
         return Enumerate();
 
         IEnumerable<IpCidrRange> Enumerate() {
-            IpNumber current = IpNumber.From(subnet.Network);
+            IpNumber current = IpNumber.FromExact(subnet.Network);
             IpNumber last = current.WithHostBitsSet(subnet.PrefixLength);
             while (true) {
-                yield return new IpCidrRange(current.ToAddress(), prefixLength);
+                yield return IpCidrRange.FromFirstAddress(current.ToAddress(), prefixLength);
                 IpNumber end = current.WithHostBitsSet(prefixLength);
                 if (end.CompareTo(last) >= 0) {
                     yield break;
@@ -189,7 +192,7 @@ public static class IpSubnetCalculator {
             while (prefix > 0 && first.IsNetworkStart(prefix - 1) && first.WithHostBitsSet(prefix - 1).CompareTo(last) <= 0) {
                 prefix--;
             }
-            result.Add(new IpCidrRange(first.ToAddress(), prefix));
+            result.Add(IpCidrRange.FromFirstAddress(first.ToAddress(), prefix));
             IpNumber end = first.WithHostBitsSet(prefix);
             if (end.CompareTo(last) >= 0) {
                 return;
@@ -199,7 +202,7 @@ public static class IpSubnetCalculator {
     }
 
     private static (IpNumber First, IpNumber Last) ToRange(IpCidrRange subnet) {
-        IpNumber first = IpNumber.From(subnet.Network);
+        IpNumber first = IpNumber.FromExact(subnet.Network);
         return (first, first.WithHostBitsSet(subnet.PrefixLength));
     }
 
@@ -252,8 +255,12 @@ public static class IpSubnetCalculator {
         return true;
     }
 
-    private static IpAddressVisibility? GetScope(IpCidrRange subnet) =>
-        ScopeBlocks.Any(block => block.PrefixLength > subnet.PrefixLength && subnet.Contains(block))
+    private static IpAddressVisibility? GetScope(IpCidrRange subnet) {
+        if (subnet.Network.IsIPv4MappedToIPv6) {
+            subnet = new IpCidrRange(subnet.Network, subnet.PrefixLength);
+        }
+        return ScopeBlocks.Any(block => block.PrefixLength > subnet.PrefixLength && subnet.Contains(block))
             ? null
             : IpAddressClassifier.Classify(subnet.Network);
+    }
 }

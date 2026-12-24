@@ -33,6 +33,11 @@ internal readonly struct IpNumber : IComparable<IpNumber>, IEquatable<IpNumber> 
         if (address.IsIPv4MappedToIPv6) {
             address = address.MapToIPv4();
         }
+        return FromExact(address);
+    }
+
+    /// <summary>Converts an address without turning IPv4-mapped IPv6 addresses into IPv4.</summary>
+    internal static IpNumber FromExact(IPAddress address) {
         byte[] bytes = address.GetAddressBytes();
         if (address.AddressFamily == AddressFamily.InterNetwork) {
             ulong v4 = ((ulong)bytes[0] << 24) | ((ulong)bytes[1] << 16) | ((ulong)bytes[2] << 8) | bytes[3];

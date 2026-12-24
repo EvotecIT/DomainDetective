@@ -29,6 +29,14 @@ public readonly struct IpCidrRange {
         PrefixLength = prefixLength;
     }
 
+    private IpCidrRange(int prefixLength, IPAddress network) {
+        Network = network;
+        PrefixLength = prefixLength;
+    }
+
+    /// <summary>Creates a range from its exact first address. Unlike the constructor, IPv4-mapped blocks stay IPv6.</summary>
+    internal static IpCidrRange FromFirstAddress(IPAddress network, int prefixLength) => new(prefixLength, network);
+
     /// <summary>Checks if the range contains the specified address.</summary>
     public bool Contains(IPAddress address) {
         if (address == null) {

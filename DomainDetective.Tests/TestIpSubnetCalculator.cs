@@ -37,6 +37,7 @@ public class TestIpSubnetCalculator {
     [InlineData("0.0.0.0/0", null)]
     [InlineData("192.168.0.0/15", null)]
     [InlineData("::/0", null)]
+    [InlineData("::fffe:0:0/95", null)]
     public void ScopeIsUnsetWhenASubnetSpansSeveral(string subnet, IpAddressVisibility? scope) =>
         Assert.Equal(scope, IpSubnetCalculator.Describe(subnet).Scope);
 
@@ -45,6 +46,9 @@ public class TestIpSubnetCalculator {
     [InlineData("10.1/16")]
     [InlineData("010.0.0.0/8")]
     [InlineData("192.0.2.0/33")]
+    [InlineData("192.0.2.1/")]
+    [InlineData("192.0.2.1//24")]
+    [InlineData("/24")]
     [InlineData("192.0.2.0/-1")]
     [InlineData("192.0.2.0 255.0.255.0")]
     [InlineData("2001:db8::/129")]
@@ -66,6 +70,15 @@ public class TestIpSubnetCalculator {
     }
 
     [Fact]
+    public void SplitKeepsIPv4MappedBlocksIPv6() {
+        IpSubnetInfo[] parts = IpSubnetCalculator.Split(IpSubnetCalculator.Parse("::fffe:0:0/95"), 96)
+            .Select(IpSubnetCalculator.Describe).ToArray();
+
+        Assert.All(parts, part => Assert.Equal(("IPv6", 96, BigInteger.Pow(2, 32)), (part.AddressFamily, part.PrefixLength, part.AddressCount)));
+        Assert.Equal(new[] { "::fffe:0:0", "::ffff:0.0.0.0" }, parts.Select(part => part.NetworkAddress));
+    }
+
+    [Fact]
     public void LargeIPv6SplitIsProducedOnDemand() {
         IpCidrRange subnet = IpSubnetCalculator.Parse("2001:db8::/32");
 
@@ -78,6 +91,8 @@ public class TestIpSubnetCalculator {
     [InlineData("10.0.1.0/24, 10.0.2.0/24", "10.0.1.0/24, 10.0.2.0/24")]
     [InlineData("192.0.2.10 - 192.0.2.20", "192.0.2.10/31, 192.0.2.12/30, 192.0.2.16/30, 192.0.2.20/32")]
     [InlineData("2001:db8:1::/48, 2001:db8::/48, 192.0.2.1", "192.0.2.1/32, 2001:db8::/47")]
+    [InlineData("::fffe:ffff:ffff, ::ffff:0:0 - ::ffff:0:1", "0.0.0.0/31, ::fffe:ffff:ffff/128")]
+    [InlineData("::fffe:ffff:0/112, ::fffe:0:0 - ::fffe:fffe:ffff", "::fffe:0:0/96")]
     [InlineData("0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1", "0.0.0.0/0, ::/0")]
     [InlineData("2001:db8::ffff:ffff:ffff:ffff, 2001:db8:0:1::", "2001:db8::ffff:ffff:ffff:ffff/128, 2001:db8:0:1::/128")]
     public void MergeReturnsTheFewestSubnets(string entries, string expected) => Assert.Equal(expected,

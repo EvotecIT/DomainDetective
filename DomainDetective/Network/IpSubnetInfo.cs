@@ -19,7 +19,7 @@ public sealed class IpSubnetInfo {
     public int PrefixLength => Range.PrefixLength;
 
     /// <summary>"IPv4" or "IPv6".</summary>
-    public string AddressFamily => IpAddressClassifier.GetAddressFamilyLabel(Range.Network);
+    public string AddressFamily => Range.Network.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "IPv6" : "IPv4";
 
     /// <summary>IPv4 subnet mask, for example 255.255.255.0. Null for IPv6.</summary>
     public string? SubnetMask { get; internal set; }
