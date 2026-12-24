@@ -222,29 +222,6 @@ public sealed class CmdletTestEmailAddress : ExportableAsyncPSCmdlet {
         await _healthCheck.VerifyEmailAddress(EmailAddress, options, CancelToken);
         var analysis = _healthCheck.EmailAddressValidationAnalysis;
         WriteObject(analysis);
-        if (IsExportRequested()) {
-            try {
-                var hadUnsupportedFormats = false;
-                CompositionExportHelper.WriteReports(
-                    new System.Collections.Generic.List<object> { analysis },
-                    GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                    ExportPath,
-                    "email-address",
-                    DomainDetective.Reports.ReportScope.Normal,
-                    $"Email Address Report - {EmailAddress}",
-                    OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                    TryOpenReport,
-                    out hadUnsupportedFormats,
-                    CancelToken);
-
-                if (hadUnsupportedFormats) {
-                    await ExportNotImplementedAsync("Test-DDEmailAddress");
-                }
-            } catch (System.OperationCanceledException) {
-                throw;
-            } catch (System.Exception ex) {
-                WriteWarning($"Email address export failed: {ex.Message}");
-            }
-        }
+        AddExport("email-address", "Email Address Report", analysis, title: $"Email Address Report - {EmailAddress}");
     }
 }

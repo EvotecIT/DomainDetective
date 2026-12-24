@@ -34,10 +34,6 @@ namespace DomainDetective.PowerShell {
 
         // View-by-default: Raw analysis is attached to view.Raw
 
-        private readonly System.Collections.Generic.List<object> _items = new();
-        private readonly System.Collections.Generic.List<string> _subjects = new();
-        private readonly object _exportLock = new();
-        private bool _hadUnsupportedFormats;
 
         // BeginProcessing handled per-domain to allow safe parallelism.
         /// <summary>
@@ -81,67 +77,13 @@ namespace DomainDetective.PowerShell {
                     WriteObject(output, true);
                 }
 
-                if (IsExportRequested()) {
-                    var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-                    var wantsComposition = formats.Any(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html);
-                    var hasUnsupportedFormats = formats.Any(f => f != DomainDetective.Reports.ReportFormat.Word && f != DomainDetective.Reports.ReportFormat.Pdf && f != DomainDetective.Reports.ReportFormat.Html);
-
-                    if (wantsComposition) {
-                        lock (_exportLock) {
-                            _items.AddRange(output);
-                            if (!_subjects.Contains(domain, StringComparer.OrdinalIgnoreCase)) {
-                                _subjects.Add(domain);
-                            }
-                            _hadUnsupportedFormats |= hasUnsupportedFormats;
-                        }
-                    }
-
-                    if (!wantsComposition) {
-                        await ExportNotImplementedAsync("Test-DDEmailDkimRecord");
-                    }
-                }
+                AddExport(domain, "DKIM Report", output);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);
         }
 
-        /// <summary>Composes DKIM sections into one document for Word/PDF/HTML export.</summary>
-        protected override Task EndProcessingAsync() {
-            if (_items.Count == 0) return Task.CompletedTask;
-            var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-                .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-                .ToArray();
-            if (formats.Length == 0) return Task.CompletedTask;
-
-            var label = _subjects.Count switch {
-                0 => "dkim",
-                1 => _subjects[0],
-                2 => $"{_subjects[0]}+{_subjects[1]}",
-                _ => $"{_subjects[0]}+{_subjects[1]}(+{_subjects.Count - 2})"
-            };
-            try {
-                var hadUnsupportedFormats = false;
-                CompositionExportHelper.WriteReports(
-                    _items,
-                    formats,
-                    ExportPath,
-                    label,
-                    DomainDetective.Reports.ReportScope.Normal,
-                    $"DKIM Report — {label}",
-                    OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                    TryOpenReport,
-                    out hadUnsupportedFormats,
-                    CancelToken);
-
-                if (_hadUnsupportedFormats || hadUnsupportedFormats) {
-                    return ExportNotImplementedAsync("Test-DDEmailDkimRecord");
-                }
-            } catch (System.OperationCanceledException) {
-                throw;
-            } catch (System.Exception ex) {
-                WriteWarning($"DKIM export failed: {ex.Message}");
-            }
-            return Task.CompletedTask;
-        }
+        /// <summary>Several subjects share one report.</summary>
+        protected override bool CombineReports => true;
     }
 }

@@ -158,67 +158,7 @@ namespace DomainDetective.PowerShell {
                 if (changes != null && changes.Any()) {
                     WriteObject(changes, true);
                 }
-                if (IsExportRequested()) {
-                    var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-                    var compositionFormats = formats
-                        .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-                        .ToArray();
-                    var wantsJson = formats.Contains(DomainDetective.Reports.ReportFormat.Json);
-                    var hadUnsupportedFormats = formats.Any(f =>
-                        f != DomainDetective.Reports.ReportFormat.Word
-                        && f != DomainDetective.Reports.ReportFormat.Pdf
-                        && f != DomainDetective.Reports.ReportFormat.Html
-                        && f != DomainDetective.Reports.ReportFormat.Json);
-                    var generated = false;
-                    var label = $"{domain}-{RecordType}";
-
-                    if (compositionFormats.Length > 0) {
-                        try {
-                            var compositionUnsupportedFormats = false;
-                            CompositionExportHelper.WriteReports(
-                                new List<object> { view },
-                                compositionFormats,
-                                ExportPath,
-                                label,
-                                DomainDetective.Reports.ReportScope.Normal,
-                                $"DNS Propagation Report - {domain} ({RecordType})",
-                                OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                                TryOpenReport,
-                                out compositionUnsupportedFormats,
-                                CancelToken);
-                            generated = true;
-                            hadUnsupportedFormats |= compositionUnsupportedFormats;
-                        } catch (System.OperationCanceledException) {
-                            throw;
-                        } catch (Exception ex) {
-                            WriteWarning($"DNS propagation export failed: {ex.Message}");
-                        }
-                    }
-
-                    if (wantsJson) {
-                        var outPath = ResolveOutPathForFormat(
-                            ExportPath,
-                            ExportDefaults.OutputDirectory,
-                            label,
-                            DomainDetective.Reports.ReportFormat.Json,
-                            formats);
-                        try {
-                            var json = System.Text.Json.JsonSerializer.Serialize(report, DomainDetective.Helpers.JsonOptions.Default);
-                            File.WriteAllText(outPath, json);
-                            generated = true;
-                            WriteVerbose($"DNS propagation JSON saved: {outPath}");
-                            if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                                TryOpenReport(outPath);
-                            }
-                        } catch (Exception ex) {
-                            WriteWarning($"DNS propagation export failed: {ex.Message}");
-                        }
-                    }
-
-                    if (!generated || hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDDnsPropagation");
-                    }
-                }
+                AddExport($"{domain}-{RecordType}", "DNS Propagation Report", view, report, $"DNS Propagation Report - {domain} ({RecordType})");
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

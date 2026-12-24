@@ -113,111 +113,47 @@ namespace DomainDetective.PowerShell {
 
                 // 2) Export (post-run) if requested, after emitting data
                 if (IsExportRequested()) {
-                    var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-                        .Distinct()
-                        .ToArray();
-                    var wantArtifacts = ExportArtifacts.IsPresent || ExportDefaults.EmitArtifacts;
-                    var compositionFormats = formats
-                        .Where(f => f == ReportFormat.Word || f == ReportFormat.Pdf || f == ReportFormat.Html)
-                        .ToArray();
-                    var dispatcherFormats = formats
-                        .Where(f => f != ReportFormat.Word && f != ReportFormat.Pdf && f != ReportFormat.Html)
-                        .ToList();
-
-                    if (wantArtifacts) {
+                    if (ExportArtifacts.IsPresent || ExportDefaults.EmitArtifacts) {
                         try {
-                            var artDir = !string.IsNullOrWhiteSpace(this.ArtifactsDirectory)
-                                ? this.ArtifactsDirectory
-                                : (string.IsNullOrWhiteSpace(ExportDefaults.ArtifactsDirectory) ? null : ExportDefaults.ArtifactsDirectory);
+                            string artifacts = !string.IsNullOrWhiteSpace(ArtifactsDirectory) ? ArtifactsDirectory! : ExportDefaults.ArtifactsDirectory;
+                            string output = string.IsNullOrWhiteSpace(ExportDefaults.OutputDirectory) ? "." : ExportDefaults.OutputDirectory;
                             var dir = DomainDetective.Reports.ReportRunService.WriteArtifactsOnly(
                                 logger,
                                 domain,
                                 healthCheck,
-                                ExportPath,
-                                ExportDefaults.OutputDirectory,
-                                artDir);
+                                string.IsNullOrWhiteSpace(ExportPath) ? null : ResolveFileSystemPath(ExportPath!),
+                                ResolveFileSystemPath(output),
+                                string.IsNullOrWhiteSpace(artifacts) ? null : ResolveFileSystemPath(artifacts));
                             WriteVerbose($"Artifacts written to {dir}.");
-                        } catch (System.Exception ex) {
-                            WriteWarning($"Artifact export failed: {ex.Message}");
+                        } catch (System.Exception ex) when (ex is not PipelineStoppedException) {
+                            WriteExportError(new System.InvalidOperationException($"Artifact export failed: {ex.Message}", ex), domain);
                         }
                     }
 
-                    // If specific HealthCheckType selection is provided and we support writers for it,
-                    // use one assessment export batch for Word/PDF/HTML.
-                    if (compositionFormats.Length > 0) {
-                        // Conversion retains existing execution evidence and never reruns failed checks.
-                        var conversionErrors = new System.Collections.Generic.List<string>();
-                        var items = DomainDetective.Views.Converters.ConvertChecks(healthCheck, healthCheck.LastVerifiedChecks, conversionErrors);
-                        foreach (var conversionError in conversionErrors) {
-                            WriteWarning($"Report evidence is incomplete: {conversionError}");
-                        }
-
-                        try {
-                            var hadUnsupportedFormats = false;
-                            CompositionExportHelper.WriteReports(
-                                items,
-                                compositionFormats,
-                                ExportPath,
-                                domain,
-                                Reports.ReportScope.Normal,
-                                $"Security Report — {domain}",
-                                OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                                TryOpen,
-                                out hadUnsupportedFormats,
-                                CancelToken);
-                        } catch (System.NotSupportedException) {
-                            throw;
-                        } catch (System.ArgumentException) {
-                            throw;
-                        } catch (System.OperationCanceledException) {
-                            throw;
-                        } catch (System.Exception ex) {
-                            // These formats already use the assessment owner. Retrying them through
-                            // the dispatcher would rebuild paper output and overwrite partial success.
-                            WriteWarning($"Assessment report export failed: {ex.Message}");
-                        }
+                    // Conversion retains existing execution evidence and never reruns failed checks.
+                    var conversionErrors = new System.Collections.Generic.List<string>();
+                    var items = DomainDetective.Views.Converters.ConvertChecks(healthCheck, healthCheck.LastVerifiedChecks, conversionErrors);
+                    foreach (var conversionError in conversionErrors) {
+                        WriteWarning($"Report evidence is incomplete: {conversionError}");
                     }
-
-                    if (dispatcherFormats.Count > 0) {
-                        var dispatcher = new ReportDispatcher();
-                        foreach (var format in dispatcherFormats.Distinct()) {
-                            try {
-                                var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, domain, format, formats);
-                                var options = new ReportOptions { Format = format, OutputPath = outPath };
-                                options.CustomProperties["Domain"] = domain;
-                                var reportResult = await dispatcher.GenerateAsync(
-                                    healthCheck,
-                                    options,
-                                    domain,
-                                    OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser);
-
-                            if (reportResult.Success) {
-                                WriteVerbose($"Report generated successfully: {reportResult.FilePath}");
-                            } else {
-                                WriteWarning(reportResult.ErrorMessage ?? "Export failed.");
-                            }
-                            } catch (System.Exception ex) {
-                                WriteWarning($"Export failed: {ex.Message}");
-                            }
-                        }
-                    }
+                    AddExport(domain, "Security Report", items, healthCheck);
                 }
                 if (verificationFailure != null) {
-                    WriteError(new ErrorRecord(verificationFailure, "DomainCheckFailed", ErrorCategory.InvalidOperation, domain));
+                    _failures.Enqueue(new ErrorRecord(verificationFailure, "DomainCheckFailed", ErrorCategory.InvalidOperation, domain));
                 }
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);
         }
 
-        private void TryOpen(string? path) {
-            if (string.IsNullOrWhiteSpace(path)) {
-                return;
+        private readonly System.Collections.Concurrent.ConcurrentQueue<ErrorRecord> _failures = new();
+
+        /// <summary>Writes the reports before raising failed checks, so they are kept with <c>-ErrorAction Stop</c>.</summary>
+        protected override async Task EndProcessingAsync() {
+            await base.EndProcessingAsync();
+            while (_failures.TryDequeue(out var failure)) {
+                WriteError(failure);
             }
-            try {
-                var psi = new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true };
-                System.Diagnostics.Process.Start(psi);
-            } catch { }
         }
     }
 }

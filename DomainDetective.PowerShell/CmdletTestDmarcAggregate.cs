@@ -127,9 +127,8 @@ namespace DomainDetective.PowerShell {
                     exportItems = byDomain.Cast<object>().ToList();
                     break;
             }
-            if (IsExportRequested()) {
-                await ExportReportsAsync(exportItems);
-            }
+            AddExport($"dmarc-aggregate-{SummarizeBy.ToString().ToLowerInvariant()}", "DMARC Aggregate Report", exportItems, exportItems,
+                $"DMARC Aggregate Report - {SummarizeBy}");
         }
 
         private static IEnumerable<string> ExpandPaths(string input) {
@@ -166,67 +165,6 @@ namespace DomainDetective.PowerShell {
             if (Json.IsPresent) {
                 var json = System.Text.Json.JsonSerializer.Serialize(data, DomainDetective.Helpers.JsonOptions.Default);
                 WriteObject(json);
-            }
-        }
-
-        private async Task ExportReportsAsync(IReadOnlyList<object> items) {
-            var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-            var label = $"dmarc-aggregate-{SummarizeBy.ToString().ToLowerInvariant()}";
-            var supportedCompositionFormats = formats
-                .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-                .ToArray();
-            var generated = false;
-            var hadUnsupportedFormats = formats.Any(f =>
-                f != DomainDetective.Reports.ReportFormat.Word
-                && f != DomainDetective.Reports.ReportFormat.Pdf
-                && f != DomainDetective.Reports.ReportFormat.Html
-                && f != DomainDetective.Reports.ReportFormat.Json);
-
-            if (supportedCompositionFormats.Length > 0) {
-                try {
-                    var compositionUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        items,
-                        supportedCompositionFormats,
-                        ExportPath,
-                        label,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"DMARC Aggregate Report - {SummarizeBy}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out compositionUnsupportedFormats,
-                        CancelToken);
-                    generated = true;
-                    hadUnsupportedFormats |= compositionUnsupportedFormats;
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (Exception ex) {
-                    WriteWarning($"DMARC aggregate export failed: {ex.Message}");
-                }
-            }
-
-            if (formats.Contains(DomainDetective.Reports.ReportFormat.Json)) {
-                try {
-                    var outPath = ResolveOutPathForFormat(
-                        ExportPath,
-                        ExportDefaults.OutputDirectory,
-                        label,
-                        DomainDetective.Reports.ReportFormat.Json,
-                        formats);
-                    var json = System.Text.Json.JsonSerializer.Serialize(items, DomainDetective.Helpers.JsonOptions.Default);
-                    File.WriteAllText(outPath, json);
-                    generated = true;
-                    WriteVerbose($"DMARC aggregate JSON saved: {outPath}");
-                    if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                        TryOpenReport(outPath);
-                    }
-                } catch (Exception ex) {
-                    WriteWarning($"DMARC aggregate JSON export failed: {ex.Message}");
-                }
-            }
-
-            if (!generated || hadUnsupportedFormats) {
-                await ExportNotImplementedAsync("Test-DDDmarcAggregate");
             }
         }
     }

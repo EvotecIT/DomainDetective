@@ -74,30 +74,7 @@ namespace DomainDetective.PowerShell {
                     await healthCheck.VerifySMTPBanner(domain, Port, cancellationToken: CancelToken);
                     var view = DomainDetective.Views.Converters.Convert(healthCheck.SmtpBannerAnalysis);
                     WriteObject(view);
-                    if (IsExportRequested()) {
-                        try {
-                            var hadUnsupportedFormats = false;
-                            CompositionExportHelper.WriteReports(
-                                new System.Collections.Generic.List<object> { view },
-                                GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                                ExportPath,
-                                domain,
-                                DomainDetective.Reports.ReportScope.Normal,
-                                $"SMTP Banner Report - {domain}",
-                                OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                                TryOpenReport,
-                                out hadUnsupportedFormats,
-                                CancelToken);
-
-                            if (hadUnsupportedFormats) {
-                                await ExportNotImplementedAsync("Test-DDEmailSmtpBanner");
-                            }
-                        } catch (System.OperationCanceledException) {
-                            throw;
-                        } catch (System.Exception ex) {
-                            WriteWarning($"SMTP banner export failed: {ex.Message}");
-                        }
-                    }
+                    AddExport(domain, "SMTP Banner Report", view);
                 }
 
                 await ForEachAsync(DomainName, ProcessDomainAsync);
@@ -123,30 +100,7 @@ namespace DomainDetective.PowerShell {
             await directHealthCheck.CheckSmtpBannerHost(HostName, Port, cancellationToken: CancelToken);
             var directView = DomainDetective.Views.Converters.Convert(directHealthCheck.SmtpBannerAnalysis);
             WriteObject(directView);
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { directView },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        HostName,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"SMTP Banner Report - {HostName}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDEmailSmtpBanner");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"SMTP banner export failed: {ex.Message}");
-                }
-            }
+            AddExport(HostName, "SMTP Banner Report", directView);
         }
     }
 }

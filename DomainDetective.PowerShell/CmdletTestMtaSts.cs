@@ -30,10 +30,6 @@ public sealed class CmdletTestMtaSts : ExportableAsyncPSCmdlet {
     [Parameter(Mandatory = false, Position = 1, ParameterSetName = "ServerName")]
     public DnsEndpoint DnsEndpoint = DnsEndpoint.System;
 
-    private readonly List<object> _items = new();
-    private readonly List<string> _subjects = new();
-    private readonly object _exportLock = new();
-    private bool _hadUnsupportedFormats;
 
     // BeginProcessing handled per-domain to allow safe parallelism.
 
@@ -59,91 +55,12 @@ public sealed class CmdletTestMtaSts : ExportableAsyncPSCmdlet {
 
             var view = DomainDetective.Views.Converters.Convert(healthCheck.MTASTSAnalysis);
             WriteObject(view);
-
-            if (!IsExportRequested()) {
-                return;
-            }
-            var fmts = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-            var wantsComposition = fmts.Any(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html);
-            var wantsJson = fmts.Contains(DomainDetective.Reports.ReportFormat.Json);
-            var hasUnsupportedFormats = fmts.Any(f =>
-                f != DomainDetective.Reports.ReportFormat.Word
-                && f != DomainDetective.Reports.ReportFormat.Pdf
-                && f != DomainDetective.Reports.ReportFormat.Html
-                && f != DomainDetective.Reports.ReportFormat.Json);
-
-            if (wantsComposition) {
-                lock (_exportLock) {
-                    _items.Add(view);
-                    if (!_subjects.Contains(domain, StringComparer.OrdinalIgnoreCase)) {
-                        _subjects.Add(domain);
-                    }
-                    _hadUnsupportedFormats |= hasUnsupportedFormats;
-                }
-            }
-
-            if (wantsJson) {
-                var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, domain, DomainDetective.Reports.ReportFormat.Json, fmts);
-                try {
-                    var json = JsonSerializer.Serialize(healthCheck.MTASTSAnalysis, DomainDetective.Helpers.JsonOptions.Default);
-                    File.WriteAllText(outPath, json);
-                    WriteVerbose($"MTA-STS JSON saved: {outPath}");
-                    if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                        TryOpenReport(outPath);
-                    }
-                } catch (Exception ex) {
-                    WriteWarning($"MTA-STS export failed: {ex.Message}");
-                }
-            }
-
-            if (hasUnsupportedFormats) {
-                await ExportNotImplementedAsync("Test-DDEmailMtaSts");
-            }
+            AddExport(domain, "MTA-STS Report", view);
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);
     }
 
-    /// <summary>Finalizes multi-domain exports for Word/PDF/HTML by composing a single file.</summary>
-    protected override Task EndProcessingAsync() {
-        if (_items.Count == 0) {
-            return Task.CompletedTask;
-        }
-        var fmts = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-            .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-            .ToArray();
-        if (fmts.Length == 0) {
-            return Task.CompletedTask;
-        }
-
-        var label = _subjects.Count switch {
-            0 => "mtasts",
-            1 => _subjects[0],
-            2 => $"{_subjects[0]}+{_subjects[1]}",
-            _ => $"{_subjects[0]}+{_subjects[1]}(+{_subjects.Count - 2})"
-        };
-        try {
-            var hadUnsupportedFormats = false;
-            CompositionExportHelper.WriteReports(
-                _items,
-                fmts,
-                ExportPath,
-                label,
-                DomainDetective.Reports.ReportScope.Normal,
-                $"MTA-STS Report - {label}",
-                OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                TryOpenReport,
-                out hadUnsupportedFormats,
-                CancelToken);
-
-            if (_hadUnsupportedFormats || hadUnsupportedFormats) {
-                return ExportNotImplementedAsync("Test-DDEmailMtaSts");
-            }
-        } catch (System.OperationCanceledException) {
-            throw;
-        } catch (Exception ex) {
-            WriteWarning($"MTA-STS export failed: {ex.Message}");
-        }
-        return Task.CompletedTask;
-    }
+    /// <summary>Several subjects share one report.</summary>
+    protected override bool CombineReports => true;
 }

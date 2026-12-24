@@ -28,13 +28,12 @@ public class TestPowerShellExportDefaults
     }
 
     [Fact]
-    public void DesiredStateExportRequestUsesSharedExportDefaults()
+    public void ReportRequestUsesSharedExportDefaults()
     {
         var snapshot = CaptureExportDefaults();
         try
         {
             ExportDefaults.OutputDirectory = "reports";
-            ExportDefaults.OpenInBrowser = true;
             ExportDefaults.NarrativePlacement = NarrativePlacement.Global;
             ExportDefaults.CompanyName = "Evotec";
             ExportDefaults.CompanyAddress = "Street";
@@ -46,15 +45,9 @@ public class TestPowerShellExportDefaults
             ExportDefaults.HeaderLogoSizePx = 64;
             ExportDefaults.FooterLogoSizePx = 32;
 
-            var request = CmdletTestDesiredState.CreateExportRequest(
-                new object[] { "view" },
-                new[] { ReportFormat.Html },
-                exportPath: null,
-                openInBrowserRequested: false,
-                defaultOpenInBrowser: ExportDefaults.OpenInBrowser);
+            var request = ExportDefaults.CreateReportRequest();
 
             Assert.Equal("reports", request.DefaultOutputDirectory);
-            Assert.True(request.OpenInBrowser);
             Assert.Equal(NarrativePlacement.Global, request.NarrativePlacement);
             Assert.Equal("Evotec", request.CompanyName);
             Assert.Equal("Street", request.CompanyAddress);

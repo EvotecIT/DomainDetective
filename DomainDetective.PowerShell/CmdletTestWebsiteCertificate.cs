@@ -64,30 +64,7 @@ namespace DomainDetective.PowerShell {
             if (ShowChain && _healthCheck.CertificateAnalysis.Chain.Count > 0) {
                 WriteObject(_healthCheck.CertificateAnalysis.Chain, true);
             }
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        Url,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"Website Certificate Report - {Url}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDDomainCertificate");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"Website certificate export failed: {ex.Message}");
-                }
-            }
+            AddExport(Url, "Website Certificate Report", view);
         }
     }
 }

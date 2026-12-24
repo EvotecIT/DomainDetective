@@ -21,34 +21,24 @@ public static class ReportPathHelper
         };
     }
 
+    /// <summary>Tells whether a path names a file rather than a directory to place generated names in.</summary>
+    public static bool IsFilePath(string path) =>
+        !Directory.Exists(path) && Path.HasExtension(path)
+        && !path.EndsWith(Path.DirectorySeparatorChar.ToString()) && !path.EndsWith(Path.AltDirectorySeparatorChar.ToString());
+
+    /// <summary>Resolves the output file. A path that can't be used throws instead of placing the report elsewhere.</summary>
     public static string ResolveOutputPath(string? explicitPath, string? defaultOutputDirectory, string subject, ReportFormat format)
     {
-        if (!string.IsNullOrWhiteSpace(explicitPath))
+        if (string.IsNullOrWhiteSpace(explicitPath))
         {
-            try
-            {
-                var p = explicitPath!;
-                var looksLikeDirectory = false;
-                if (Directory.Exists(p)) looksLikeDirectory = true;
-                else if (p.EndsWith(Path.DirectorySeparatorChar.ToString()) || p.EndsWith(Path.AltDirectorySeparatorChar.ToString())) looksLikeDirectory = true;
-                else if (!Path.HasExtension(p)) looksLikeDirectory = true;
-
-                if (looksLikeDirectory)
-                {
-                    // Generate a default file name under this directory
-                    return GenerateDefaultPath(subject, format, p);
-                }
-
-                EnsureParentDirectoryExists(p);
-                return p;
-            }
-            catch
-            {
-                // Fall back to default path generation
-                return GenerateDefaultPath(subject, format, defaultOutputDirectory);
-            }
+            return GenerateDefaultPath(subject, format, defaultOutputDirectory);
         }
-        return GenerateDefaultPath(subject, format, defaultOutputDirectory);
+        if (!IsFilePath(explicitPath!))
+        {
+            return GenerateDefaultPath(subject, format, explicitPath);
+        }
+        EnsureParentDirectoryExists(explicitPath);
+        return explicitPath!;
     }
 
     public static string ResolveOutputPathForFormat(string? explicitPath, string? defaultOutputDirectory, string subject, ReportFormat format, IReadOnlyList<ReportFormat>? allFormats = null)
@@ -59,48 +49,18 @@ public static class ReportPathHelper
             return Path.Combine(Path.GetDirectoryName(path) ?? string.Empty,
                 Path.GetFileNameWithoutExtension(path) + ".markdown.html");
         }
-        var formats = allFormats ?? new[] { format };
-        if (!string.IsNullOrWhiteSpace(explicitPath))
+        if (!string.IsNullOrWhiteSpace(explicitPath) && IsFilePath(explicitPath!))
         {
-            try
+            bool severalFormats = allFormats != null && allFormats.Count > 1;
+            if (severalFormats || !string.Equals(Path.GetExtension(explicitPath), GetExtension(format), StringComparison.OrdinalIgnoreCase))
             {
-                var p = explicitPath!;
-                var looksLikeDirectory = false;
-                if (Directory.Exists(p)) looksLikeDirectory = true;
-                else if (p.EndsWith(Path.DirectorySeparatorChar.ToString()) || p.EndsWith(Path.AltDirectorySeparatorChar.ToString())) looksLikeDirectory = true;
-                else if (!Path.HasExtension(p)) looksLikeDirectory = true;
-
-                if (!looksLikeDirectory && formats.Count > 1)
-                {
-                    var dir = Path.GetDirectoryName(p) ?? string.Empty;
-                    var name = Path.GetFileNameWithoutExtension(p);
-                    var ext = GetExtension(format);
-                    var combined = Path.Combine(string.IsNullOrEmpty(dir) ? "." : dir, name + ext);
-                    try { Directory.CreateDirectory(string.IsNullOrEmpty(dir) ? "." : dir); } catch { }
-                    return combined;
-                }
-
-                if (!looksLikeDirectory)
-                {
-                    var currentExtension = Path.GetExtension(p);
-                    var expectedExtension = GetExtension(format);
-                    if (!string.IsNullOrWhiteSpace(currentExtension) &&
-                        !string.Equals(currentExtension, expectedExtension, StringComparison.OrdinalIgnoreCase))
-                    {
-                        var dir = Path.GetDirectoryName(p) ?? string.Empty;
-                        var name = Path.GetFileNameWithoutExtension(p);
-                        var combined = Path.Combine(string.IsNullOrEmpty(dir) ? "." : dir, name + expectedExtension);
-                        try { Directory.CreateDirectory(string.IsNullOrEmpty(dir) ? "." : dir); } catch { }
-                        return combined;
-                    }
-                }
+                var directory = Path.GetDirectoryName(explicitPath);
+                explicitPath = Path.Combine(string.IsNullOrEmpty(directory) ? "." : directory!,
+                    Path.GetFileNameWithoutExtension(explicitPath) + GetExtension(format));
             }
-            catch
-            {
-                return ResolveOutputPath(explicitPath, defaultOutputDirectory, subject, format);
-            }
+            EnsureParentDirectoryExists(explicitPath);
+            return explicitPath!;
         }
-
         return ResolveOutputPath(explicitPath, defaultOutputDirectory, subject, format);
     }
 
@@ -129,17 +89,17 @@ public static class ReportPathHelper
     {
         var ts = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         var safe = (subject ?? "domain").Replace('.', '_');
+        foreach (char invalid in "<>:\"/\\|?*")
+        {
+            safe = safe.Replace(invalid, '_');
+        }
         var ext = GetExtension(format).TrimStart('.');
         var file = $"{safe}_{ts}.{ext}";
-        if (!string.IsNullOrWhiteSpace(outputDirectory))
+        if (string.IsNullOrWhiteSpace(outputDirectory))
         {
-            try
-            {
-                Directory.CreateDirectory(outputDirectory!);
-                return Path.Combine(outputDirectory!, file);
-            }
-            catch { /* fall back */ }
+            return file;
         }
-        return file;
+        Directory.CreateDirectory(outputDirectory!);
+        return Path.Combine(outputDirectory!, file);
     }
 }

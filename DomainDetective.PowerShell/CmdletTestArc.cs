@@ -33,9 +33,6 @@ namespace DomainDetective.PowerShell {
 
     private InternalLogger _logger = null!;
     private DomainHealthCheck _healthCheck = null!;
-    private readonly System.Collections.Generic.List<object> _items = new();
-    private readonly System.Collections.Generic.List<string> _subjects = new();
-    private bool _hadUnsupportedFormats;
 
         /// <summary>
         /// Initializes logging and the ARC health checker.
@@ -68,82 +65,11 @@ namespace DomainDetective.PowerShell {
             var view = DomainDetective.Views.Converters.Convert(result);
             // Prefer consistent view output across cmdlets
             WriteObject(view);
-            if (!IsExportRequested()) return;
-            var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
             var label = ParameterSetName == "File" && !string.IsNullOrWhiteSpace(File) ? System.IO.Path.GetFileName(File) : "Message";
-            var wantsComposition = formats.Contains(DomainDetective.Reports.ReportFormat.Word)
-                || formats.Contains(DomainDetective.Reports.ReportFormat.Pdf)
-                || formats.Contains(DomainDetective.Reports.ReportFormat.Html);
-            if (wantsComposition) {
-                _items.Add(view);
-                _subjects.Add(label);
-            }
-
-            if (formats.Contains(DomainDetective.Reports.ReportFormat.Json)) {
-                var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, label, DomainDetective.Reports.ReportFormat.Json, formats);
-                try {
-                    var json = System.Text.Json.JsonSerializer.Serialize(result, DomainDetective.Helpers.JsonOptions.Default);
-                    System.IO.File.WriteAllText(outPath, json);
-                    WriteVerbose($"ARC JSON saved: {outPath}");
-                    if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) TryOpenReport(outPath);
-                } catch (System.Exception ex) {
-                    WriteWarning($"ARC export failed: {ex.Message}");
-                }
-            }
-
-            var hasUnsupportedFormats = formats.Any(f =>
-                f != DomainDetective.Reports.ReportFormat.Word
-                && f != DomainDetective.Reports.ReportFormat.Pdf
-                && f != DomainDetective.Reports.ReportFormat.Html
-                && f != DomainDetective.Reports.ReportFormat.Json);
-            _hadUnsupportedFormats |= hasUnsupportedFormats;
-
-            if (!wantsComposition && !formats.Contains(DomainDetective.Reports.ReportFormat.Json)) {
-                await ExportNotImplementedAsync("Test-DDEmailArcRecord");
-            } else if (hasUnsupportedFormats) {
-                await ExportNotImplementedAsync("Test-DDEmailArcRecord");
-            }
+            AddExport(label, "ARC Report", view);
         }
 
-        /// <summary>
-        /// Finalizes exports for Word/PDF/HTML by composing a single file.
-        /// </summary>
-        protected override Task EndProcessingAsync() {
-            if (_items.Count == 0) return Task.CompletedTask;
-            var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-                .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-                .ToArray();
-            if (formats.Length == 0) return Task.CompletedTask;
-
-            var label = _subjects.Count switch {
-                0 => "arc",
-                1 => _subjects[0],
-                2 => $"{_subjects[0]}+{_subjects[1]}",
-                _ => $"{_subjects[0]}+{_subjects[1]}(+{_subjects.Count - 2})"
-            };
-            try {
-                var hadUnsupportedFormats = false;
-                CompositionExportHelper.WriteReports(
-                    _items,
-                    formats,
-                    ExportPath,
-                    label,
-                    DomainDetective.Reports.ReportScope.Normal,
-                    $"ARC Report — {label}",
-                    OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                    TryOpenReport,
-                    out hadUnsupportedFormats,
-                    CancelToken);
-
-                if (_hadUnsupportedFormats || hadUnsupportedFormats) {
-                    return ExportNotImplementedAsync("Test-DDEmailArcRecord");
-                }
-            } catch (System.OperationCanceledException) {
-                throw;
-            } catch (System.Exception ex) {
-                WriteWarning($"ARC export failed: {ex.Message}");
-            }
-            return Task.CompletedTask;
-        }
+        /// <summary>Several subjects share one report.</summary>
+        protected override bool CombineReports => true;
 }
 }

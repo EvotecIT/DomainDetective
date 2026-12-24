@@ -47,30 +47,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.Verify(domain, new[] { HealthCheckType.CONTACT }, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.ContactInfoAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Contact Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync();
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex) {
-                        WriteWarning($"Contact export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Contact Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

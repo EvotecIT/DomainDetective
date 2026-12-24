@@ -112,30 +112,7 @@ public sealed class CmdletTestSitemap : ExportableAsyncPSCmdlet {
             var view = DomainDetective.Views.Converters.Convert(analysis);
             WriteObject(view);
 
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        subject,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"Sitemap Report - {subject}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDSitemap").ConfigureAwait(false);
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (Exception ex) {
-                    WriteWarning($"Sitemap export failed: {ex.Message}");
-                }
-            }
+            AddExport(subject, "Sitemap Report", view);
         }
 
         await ForEachAsync(Subject, ProcessSubjectAsync).ConfigureAwait(false);

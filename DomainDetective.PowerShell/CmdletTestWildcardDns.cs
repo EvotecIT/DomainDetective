@@ -48,30 +48,7 @@ public sealed class CmdletTestWildcardDns : ExportableAsyncPSCmdlet
             await healthCheck.Verify(domain, new[] { HealthCheckType.WILDCARDDNS }, cancellationToken: CancelToken);
             var view = DomainDetective.Views.Converters.Convert(healthCheck.WildcardDnsAnalysis);
             WriteObject(view);
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        domain,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"Wildcard DNS — {domain}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDDnsWildcard");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"Wildcard DNS export failed: {ex.Message}");
-                }
-            }
+            AddExport(domain, "Wildcard DNS", view);
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);

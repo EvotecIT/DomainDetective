@@ -50,35 +50,7 @@ public sealed class CmdletTestDnsAmplification : ExportableAsyncPSCmdlet
             {
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.DnsAmplificationAnalysis);
                 WriteObject(view);
-                if (IsExportRequested())
-                {
-                    try
-                    {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"DNS Amplification Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats)
-                        {
-                            await ExportNotImplementedAsync("Test-DDDnsAmplification").ConfigureAwait(false);
-                        }
-                    }
-                    catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex)
-                    {
-                        WriteWarning($"DNS amplification export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "DNS Amplification Report", view);
             }
             catch (System.OperationCanceledException) {
                 throw;

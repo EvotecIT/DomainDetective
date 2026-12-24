@@ -138,13 +138,9 @@ public sealed class CmdletTestDesiredState : ExportableAsyncPSCmdlet {
                 WriteObject(view);
 
                 if (IsExportRequested()) {
-                    var request = CreateExportRequest(
-                        new object[] { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        OpenInBrowser.IsPresent,
-                        ExportDefaults.OpenInBrowser);
-                    await DomainDetective.Reports.CompositionExportService.ExportAsync(request, logger, CancelToken).ConfigureAwait(false);
+                    var report = DomainDetective.Reports.DomainAssessmentBuilder.Build(new object[] { view });
+                    using var json = System.Text.Json.JsonDocument.Parse(DomainDetective.Reports.DomainAssessmentJson.Serialize(report));
+                    AddExport(domain, "Desired State Report", view, json.RootElement.Clone());
                 }
             } catch (OperationCanceledException) {
                 throw;
@@ -156,21 +152,5 @@ public sealed class CmdletTestDesiredState : ExportableAsyncPSCmdlet {
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);
-    }
-
-    internal static DomainDetective.Reports.CompositionExportRequest CreateExportRequest(
-        IReadOnlyList<object> items,
-        IReadOnlyList<DomainDetective.Reports.ReportFormat> formats,
-        string? exportPath,
-        bool openInBrowserRequested,
-        bool defaultOpenInBrowser)
-    {
-        var request = ExportDefaults.CreateReportRequest();
-        request.Items = items ?? Array.Empty<object>();
-        request.Formats = formats ?? Array.Empty<DomainDetective.Reports.ReportFormat>();
-        request.ExportPath = exportPath;
-        request.OpenInBrowser = openInBrowserRequested || defaultOpenInBrowser;
-        request.AutoCollectTtl = true;
-        return request;
     }
 }

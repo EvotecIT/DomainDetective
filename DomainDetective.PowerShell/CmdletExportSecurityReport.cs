@@ -353,7 +353,9 @@ namespace DomainDetective.PowerShell {
             request.Items = _items;
             request.Formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
             request.ShowInfoFindings = ResolveShowInfoFindings(ShowInfoFindings, MyInvocation?.BoundParameters);
-            request.ExportPath = ExportPath;
+            request.ExportPath = string.IsNullOrWhiteSpace(ExportPath) ? null : ResolveFileSystemPath(ExportPath!);
+            request.DefaultOutputDirectory = ResolveFileSystemPath(
+                string.IsNullOrWhiteSpace(ExportDefaults.OutputDirectory) ? "." : ExportDefaults.OutputDirectory);
             request.OpenInBrowser = OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser;
             request.LogSectionOrder = IsVerboseEnabled();
             request.AutoCollectTtl = true;
@@ -362,8 +364,10 @@ namespace DomainDetective.PowerShell {
                 MaxParallelism = MaxParallelism
             };
 
-            await DomainDetective.Reports.CompositionExportService.ExportAsync(request, logger, CancelToken).ConfigureAwait(false);
-            return;
+            var export = await DomainDetective.Reports.CompositionExportService.ExportAsync(request, logger, CancelToken).ConfigureAwait(false);
+            foreach (var report in export.Reports.Where(report => !report.Success)) {
+                WriteExportError(new InvalidOperationException($"{report.Format} export to '{report.FilePath}' failed: {report.ErrorMessage}"), report.FilePath);
+            }
         }
 
         /// <summary>Validates explicit and inherited presentation options before composition has side effects.</summary>

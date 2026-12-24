@@ -25,10 +25,6 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false, Position = 1, ParameterSetName = "ServerName")]
         public DnsEndpoint DnsEndpoint = DnsEndpoint.System;
 
-        private readonly System.Collections.Generic.List<object> _items = new();
-        private readonly System.Collections.Generic.List<string> _subjects = new();
-        private readonly object _exportLock = new();
-        private bool _hadUnsupportedFormats;
 
         // BeginProcessing handled per-domain to allow safe parallelism.
 
@@ -53,91 +49,13 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyRPKI(domain, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.RpkiAnalysis);
                 WriteObject(view);
-                if (!IsExportRequested()) {
-                    return;
-                }
-                var fmts = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-                var wantsComposition = fmts.Any(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html);
-                var wantsJson = fmts.Contains(DomainDetective.Reports.ReportFormat.Json);
-                var hasUnsupportedFormats = fmts.Any(f =>
-                    f != DomainDetective.Reports.ReportFormat.Word
-                    && f != DomainDetective.Reports.ReportFormat.Pdf
-                    && f != DomainDetective.Reports.ReportFormat.Html
-                    && f != DomainDetective.Reports.ReportFormat.Json);
-
-                if (wantsComposition) {
-                    lock (_exportLock) {
-                        _items.Add(view);
-                        if (!_subjects.Contains(domain, StringComparer.OrdinalIgnoreCase)) {
-                            _subjects.Add(domain);
-                        }
-                        _hadUnsupportedFormats |= hasUnsupportedFormats;
-                    }
-                }
-
-                if (wantsJson) {
-                    var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, domain, DomainDetective.Reports.ReportFormat.Json, fmts);
-                    try {
-                        var json = System.Text.Json.JsonSerializer.Serialize(healthCheck.RpkiAnalysis, DomainDetective.Helpers.JsonOptions.Default);
-                        System.IO.File.WriteAllText(outPath, json);
-                        WriteVerbose($"RPKI JSON saved: {outPath}");
-                        if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                            TryOpenReport(outPath);
-                        }
-                    } catch (System.Exception ex) {
-                        WriteWarning($"RPKI export failed: {ex.Message}");
-                    }
-                }
-
-                if (hasUnsupportedFormats) {
-                    await ExportNotImplementedAsync("Test-DDRpki");
-                }
+                AddExport(domain, "RPKI Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);
         }
 
-        /// <summary>Finalizes multi-domain exports for Word/PDF/HTML by composing a single file.</summary>
-        protected override Task EndProcessingAsync() {
-            if (_items.Count == 0) {
-                return Task.CompletedTask;
-            }
-            var fmts = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-                .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-                .ToArray();
-            if (fmts.Length == 0) {
-                return Task.CompletedTask;
-            }
-
-            var label = _subjects.Count switch {
-                0 => "rpki",
-                1 => _subjects[0],
-                2 => $"{_subjects[0]}+{_subjects[1]}",
-                _ => $"{_subjects[0]}+{_subjects[1]}(+{_subjects.Count - 2})"
-            };
-            try {
-                var hadUnsupportedFormats = false;
-                CompositionExportHelper.WriteReports(
-                    _items,
-                    fmts,
-                    ExportPath,
-                    label,
-                    DomainDetective.Reports.ReportScope.Normal,
-                    $"RPKI Report - {label}",
-                    OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                    TryOpenReport,
-                    out hadUnsupportedFormats,
-                    CancelToken);
-
-                if (_hadUnsupportedFormats || hadUnsupportedFormats) {
-                    return ExportNotImplementedAsync("Test-DDRpki");
-                }
-            } catch (System.OperationCanceledException) {
-                throw;
-            } catch (System.Exception ex) {
-                WriteWarning($"RPKI export failed: {ex.Message}");
-            }
-            return Task.CompletedTask;
-        }
+        /// <summary>Several subjects share one report.</summary>
+        protected override bool CombineReports => true;
     }
 }

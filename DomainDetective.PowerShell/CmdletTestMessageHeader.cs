@@ -65,7 +65,6 @@ namespace DomainDetective.PowerShell {
         public string[]? ExpectedMx { get; set; }
 
         private InternalLogger _logger = null!;
-        private readonly List<object> _items = new();
 
         /// <summary>Initializes logging and helper classes.</summary>
         /// <returns>A <see cref="System.Threading.Tasks.Task"/> representing the asynchronous operation.</returns>
@@ -115,40 +114,7 @@ namespace DomainDetective.PowerShell {
 
         private void Emit(MessageHeaderAnalysis result) {
             WriteObject(result);
-            if (IsExportRequested()) { _items.Add(result); }
-        }
-
-        /// <summary>Writes a single export for all piped message header results.</summary>
-        /// <returns>A task that represents the asynchronous operation.</returns>
-        protected override Task EndProcessingAsync() {
-            if (_items.Count == 0) {
-                return Task.CompletedTask;
-            }
-
-            var label = _items.Count == 1 ? "message-header" : "message-headers";
-            try {
-                var hadUnsupportedFormats = false;
-                CompositionExportHelper.WriteReports(
-                    _items,
-                    GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                    ExportPath,
-                    label,
-                    DomainDetective.Reports.ReportScope.Normal,
-                    "Email Message Header Report",
-                    OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                    TryOpenReport,
-                    out hadUnsupportedFormats,
-                    CancelToken);
-
-                if (hadUnsupportedFormats) {
-                    return ExportNotImplementedAsync("Get-DDEmailMessageHeaderInfo");
-                }
-            } catch (System.OperationCanceledException) {
-                throw;
-            } catch (System.Exception ex) {
-                WriteWarning($"Message header export failed: {ex.Message}");
-            }
-            return Task.CompletedTask;
+            AddExport("message-header", "Email Message Header Report", result, title: "Email Message Header Report");
         }
     }
 }

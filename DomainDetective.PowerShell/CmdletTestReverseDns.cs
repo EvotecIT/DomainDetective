@@ -43,30 +43,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.Verify(domain, new[] { HealthCheckType.REVERSEDNS }, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.ReverseDnsAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Reverse DNS Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsReverseDns");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"Reverse DNS export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Reverse DNS Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

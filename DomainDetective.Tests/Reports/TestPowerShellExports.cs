@@ -1,0 +1,78 @@
+using System.Reflection;
+using System.Text.Json;
+using DomainDetective.PowerShell;
+using DomainDetective.Reports;
+using DomainDetective.Views;
+
+namespace DomainDetective.Tests.Reports;
+
+[Collection("ExportDefaults")]
+public sealed class TestPowerShellExports : IDisposable {
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "dd-exports-" + Guid.NewGuid().ToString("N"));
+    private readonly bool _openInBrowser = ExportDefaults.OpenInBrowser;
+
+    public TestPowerShellExports() {
+        ExportDefaults.OpenInBrowser = false;
+    }
+
+    public void Dispose() {
+        ExportDefaults.OpenInBrowser = _openInBrowser;
+        if (Directory.Exists(_directory)) {
+            Directory.Delete(_directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task SeveralDomainsShareANamedFile() {
+        await ExportMxAsync(Path.Combine(_directory, "mx.html"));
+
+        string html = File.ReadAllText(Path.Combine(_directory, "mx.html"));
+        Assert.Contains("one.example", html);
+        Assert.Contains("two.example", html);
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "mx.json")));
+        Assert.Equal(new[] { "one.example", "two.example" }, json.RootElement.EnumerateObject().Select(property => property.Name));
+    }
+
+    [Fact]
+    public async Task SeveralDomainsKeepTheirOwnFilesInAFolder() {
+        await ExportMxAsync(_directory);
+
+        string[] names = Directory.GetFiles(_directory).Select(path => Path.GetFileName(path)).ToArray();
+        Assert.Equal(4, names.Length);
+        foreach (string domain in new[] { "one_example", "two_example" }) {
+            Assert.Single(names, name => name.StartsWith(domain, StringComparison.Ordinal) && name.EndsWith(".html", StringComparison.Ordinal));
+            Assert.Single(names, name => name.StartsWith(domain, StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void GeneratedFileNamesAreValidForUrlsAndIPv6Addresses() {
+        string path = ReportPathHelper.ResolveOutputPath(_directory, null, "https://[2001:db8::1]/a?b", ReportFormat.Json);
+
+        Assert.Equal(_directory, Path.GetDirectoryName(path));
+        Assert.StartsWith("https___[2001_db8__1]_a_b_", Path.GetFileName(path));
+    }
+
+    [Theory]
+    [MemberData(nameof(AnalysisTypes))]
+    public void EveryAnalysisBehindAViewCanBeWrittenAsJson(Type type) {
+        object analysis = Activator.CreateInstance(type, nonPublic: true)!;
+
+        Assert.Equal(JsonValueKind.Object, JsonSerializer.SerializeToElement(analysis, type, Helpers.JsonOptions.Default).ValueKind);
+    }
+
+    public static IEnumerable<object[]> AnalysisTypes() => typeof(SpfRecordInfo).Assembly.GetTypes()
+        .Where(type => type.Namespace == typeof(SpfRecordInfo).Namespace)
+        .Select(type => type.GetProperty("Raw")?.PropertyType)
+        .Where(type => type is { IsClass: true } && type != typeof(string)
+            && type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null) != null)
+        .Distinct().Select(type => new object[] { type! });
+
+    private static async Task ExportMxAsync(string path) {
+        using var cmdlet = new CmdletTestMxRecord { ExportFormat = new[] { ReportFormat.Html, ReportFormat.Json }, ExportPath = path };
+        foreach (string domain in new[] { "one.example", "two.example" }) {
+            cmdlet.AddExport(domain, "MX Report", new MxInfo { Subject = domain, Check = HealthCheckType.MX, Raw = new MXAnalysis() });
+        }
+        await (Task)typeof(AsyncPSCmdlet).GetMethod("EndProcessingAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(cmdlet, null)!;
+    }
+}

@@ -55,30 +55,7 @@ public sealed class CmdletTestDirectoryExposure : ExportableAsyncPSCmdlet {
             await healthCheck.DirectoryExposureAnalysis.Analyze(url, logger, cancellationToken: CancelToken);
             var view = DomainDetective.Views.Converters.Convert(healthCheck.DirectoryExposureAnalysis);
             WriteObject(view);
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        domain,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"Directory Exposure Report — {domain}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDDirectoryExposure");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"Directory exposure export failed: {ex.Message}");
-                }
-            }
+            AddExport(domain, "Directory Exposure Report", view);
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);

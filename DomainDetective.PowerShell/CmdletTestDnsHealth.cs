@@ -38,30 +38,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.Verify(domain, new[] { HealthCheckType.DNSHEALTH }, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.DnsHealthAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"DNS Health Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsHealth");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"DNS health export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "DNS Health Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

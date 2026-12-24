@@ -26,10 +26,6 @@ public sealed class CmdletTestMailDomainClassification : ExportableAsyncPSCmdlet
     [Parameter(Mandatory = false, Position = 1, ParameterSetName = "ByName")]
     public DnsEndpoint DnsEndpoint = DnsEndpoint.System;
 
-    private readonly System.Collections.Generic.List<object> _items = new();
-    private readonly System.Collections.Generic.List<string> _subjects = new();
-    private readonly object _exportLock = new();
-    private bool _hadUnsupportedFormats;
 
     // BeginProcessing handled per-domain to allow safe parallelism.
 
@@ -68,104 +64,31 @@ public sealed class CmdletTestMailDomainClassification : ExportableAsyncPSCmdlet
 
             // When exporting, enrich the composition with detailed MX/SPF/DKIM/DMARC/MTASTS/TLS-RPT sections
             if (IsExportRequested()) {
-                var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-                var wantsComposition = formats.Any(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html);
-                var wantsJson = formats.Contains(DomainDetective.Reports.ReportFormat.Json);
-                var hasUnsupportedFormats = formats.Any(f =>
-                    f != DomainDetective.Reports.ReportFormat.Word
-                    && f != DomainDetective.Reports.ReportFormat.Pdf
-                    && f != DomainDetective.Reports.ReportFormat.Html
-                    && f != DomainDetective.Reports.ReportFormat.Json);
+                // Ensure DMARC is available (not required by classifier but expected in composed reports)
+                try { await healthCheck.VerifyDMARC(domain, cancellationToken: CancelToken); } catch (System.Exception ex) when (ex is not System.OperationCanceledException) { WriteVerbose($"DMARC check failed: {ex.Message}"); }
 
-                if (wantsComposition) {
-                    // Ensure DMARC is available (not required by classifier but expected in composed reports)
-                    try { await healthCheck.VerifyDMARC(domain, cancellationToken: CancelToken); } catch { }
-
-                    lock (_exportLock) {
-                        if (!_subjects.Contains(domain, System.StringComparer.OrdinalIgnoreCase)) {
-                            _subjects.Add(domain);
-                        }
-                        _items.Add(view); // Mail Classification
-                        if (healthCheck.MXAnalysis != null) _items.Add(DomainDetective.Views.Converters.Convert(healthCheck.MXAnalysis));
-                        if (healthCheck.SpfAnalysis != null) _items.Add(DomainDetective.Views.Converters.Convert(healthCheck.SpfAnalysis));
-                        if (healthCheck.DKIMAnalysis != null) _items.AddRange(DomainDetective.Views.Converters.Convert(healthCheck.DKIMAnalysis));
-                        if (healthCheck.DmarcAnalysis != null) _items.Add(DomainDetective.Views.Converters.Convert(healthCheck.DmarcAnalysis));
-                        if (healthCheck.MTASTSAnalysis != null) _items.Add(DomainDetective.Views.Converters.Convert(healthCheck.MTASTSAnalysis));
-                        if (healthCheck.TLSRPTAnalysis != null) _items.Add(DomainDetective.Views.Converters.Convert(healthCheck.TLSRPTAnalysis));
-                        _hadUnsupportedFormats |= hasUnsupportedFormats;
-                    }
-                }
-
-                if (wantsJson) {
-                    var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, domain, DomainDetective.Reports.ReportFormat.Json, formats);
-                    try {
-                        var payload = new {
-                            Classification = result,
-                            MailExchangers = healthCheck.MXAnalysis,
-                            Spf = healthCheck.SpfAnalysis,
-                            Dkim = healthCheck.DKIMAnalysis,
-                            Dmarc = healthCheck.DmarcAnalysis,
-                            MtaSts = healthCheck.MTASTSAnalysis,
-                            TlsRpt = healthCheck.TLSRPTAnalysis
-                        };
-                        var json = System.Text.Json.JsonSerializer.Serialize(payload, DomainDetective.Helpers.JsonOptions.Default);
-                        System.IO.File.WriteAllText(outPath, json);
-                        WriteVerbose($"Mail classification JSON saved: {outPath}");
-                        if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                            TryOpenReport(outPath);
-                        }
-                    } catch (System.Exception ex) {
-                        WriteWarning($"Mail classification export failed: {ex.Message}");
-                    }
-                }
-
-                if (!wantsComposition && !wantsJson) {
-                    await ExportNotImplementedAsync("Test-DDMailDomainClassification");
-                } else if (hasUnsupportedFormats) {
-                    await ExportNotImplementedAsync("Test-DDMailDomainClassification");
-                }
+                var views = new System.Collections.Generic.List<object> { view };
+                if (healthCheck.MXAnalysis != null) { views.Add(DomainDetective.Views.Converters.Convert(healthCheck.MXAnalysis)); }
+                if (healthCheck.SpfAnalysis != null) { views.Add(DomainDetective.Views.Converters.Convert(healthCheck.SpfAnalysis)); }
+                if (healthCheck.DKIMAnalysis != null) { views.AddRange(DomainDetective.Views.Converters.Convert(healthCheck.DKIMAnalysis)); }
+                if (healthCheck.DmarcAnalysis != null) { views.Add(DomainDetective.Views.Converters.Convert(healthCheck.DmarcAnalysis)); }
+                if (healthCheck.MTASTSAnalysis != null) { views.Add(DomainDetective.Views.Converters.Convert(healthCheck.MTASTSAnalysis)); }
+                if (healthCheck.TLSRPTAnalysis != null) { views.Add(DomainDetective.Views.Converters.Convert(healthCheck.TLSRPTAnalysis)); }
+                AddExport(domain, "Mail Classification", views, new {
+                    Classification = result,
+                    MailExchangers = healthCheck.MXAnalysis,
+                    Spf = healthCheck.SpfAnalysis,
+                    Dkim = healthCheck.DKIMAnalysis,
+                    Dmarc = healthCheck.DmarcAnalysis,
+                    MtaSts = healthCheck.MTASTSAnalysis,
+                    TlsRpt = healthCheck.TLSRPTAnalysis
+                });
             }
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);
     }
 
-    /// <summary>When export is requested, compose Mail Classification sections into a single file.</summary>
-    protected override Task EndProcessingAsync() {
-        if (_items.Count == 0) return Task.CompletedTask;
-        var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-            .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-            .ToArray();
-        if (formats.Length == 0) return Task.CompletedTask;
-
-        var label = _subjects.Count switch {
-            0 => "mail-classification",
-            1 => _subjects[0],
-            2 => $"{_subjects[0]}+{_subjects[1]}",
-            _ => $"{_subjects[0]}+{_subjects[1]}(+{_subjects.Count - 2})"
-        };
-        try {
-            var hadUnsupportedFormats = false;
-            CompositionExportHelper.WriteReports(
-                _items,
-                formats,
-                ExportPath,
-                label,
-                DomainDetective.Reports.ReportScope.Normal,
-                $"Mail Classification — {label}",
-                OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                TryOpenReport,
-                out hadUnsupportedFormats,
-                CancelToken);
-
-            if (_hadUnsupportedFormats || hadUnsupportedFormats) {
-                return ExportNotImplementedAsync("Test-DDMailDomainClassification");
-            }
-        } catch (System.OperationCanceledException) {
-            throw;
-        } catch (System.Exception ex) {
-            WriteWarning($"Mail classification export failed: {ex.Message}");
-        }
-        return Task.CompletedTask;
-    }
+    /// <summary>Several subjects share one report.</summary>
+    protected override bool CombineReports => true;
 }
