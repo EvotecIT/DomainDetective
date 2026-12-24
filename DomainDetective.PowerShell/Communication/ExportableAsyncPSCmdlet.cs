@@ -70,8 +70,10 @@ namespace DomainDetective.PowerShell {
         /// <param name="views">Views to include in the report.</param>
         /// <param name="json">Data for JSON exports. By default the analysis behind the views.</param>
         /// <param name="title">Title used instead of the report name and label.</param>
-        protected internal void AddExport(string label, string reportName, IReadOnlyList<object> views, object? json = null, string? title = null) {
-            if (!IsExportRequested() || views.Count == 0) {
+        /// <param name="subject">Key of the result when one JSON file holds several. By default the label.</param>
+        protected internal void AddExport(string label, string reportName, IReadOnlyList<object> views, object? json = null, string? title = null, string? subject = null) {
+            // An empty result with its own data, such as no DMARC failures, is still a result.
+            if (!IsExportRequested() || (views.Count == 0 && json == null)) {
                 return;
             }
             object? data = null;
@@ -84,13 +86,13 @@ namespace DomainDetective.PowerShell {
                 }
             }
             lock (_exports) {
-                _exports.Add(new PendingExport(label, reportName, views, data, title));
+                _exports.Add(new PendingExport(label, reportName, views, data, title, subject ?? label));
             }
         }
 
         /// <summary>Collects a single result for the requested export.</summary>
-        protected internal void AddExport(string label, string reportName, object view, object? json = null, string? title = null)
-            => AddExport(label, reportName, new[] { view }, json, title);
+        protected internal void AddExport(string label, string reportName, object view, object? json = null, string? title = null, string? subject = null)
+            => AddExport(label, reportName, new[] { view }, json, title, subject);
 
         /// <summary>Writes the collected results.</summary>
         protected override Task EndProcessingAsync() {
@@ -120,27 +122,38 @@ namespace DomainDetective.PowerShell {
             // The same subject can arrive twice through the pipeline and would otherwise overwrite its own file.
             var bySubject = exports.GroupBy(export => export.Label, StringComparer.OrdinalIgnoreCase).Select(group => group.ToArray()).ToArray();
             var together = new[] { exports };
+            // Different subjects, such as a_b.example and a.b.example, can lead to the same file name.
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var fileLabels = bySubject.ToDictionary(group => group[0].Label, group => {
+                string label = group[0].Label;
+                for (int number = 2; !usedNames.Add(ReportPathHelper.GetSafeFileName(label)); number++) {
+                    label = $"{group[0].Label}_{number}";
+                }
+                return label;
+            }, StringComparer.OrdinalIgnoreCase);
+            string GetFileLabel(PendingExport[] group) => group.Length > 0 && group.All(export =>
+                string.Equals(export.Label, group[0].Label, StringComparison.OrdinalIgnoreCase)) ? fileLabels[group[0].Label] : GetLabel(group);
 
             if (documents.Length > 0) {
                 foreach (var group in oneFile || CombineReports ? together : bySubject) {
-                    WriteDocuments(group, documents, formats, path, directory);
+                    WriteDocuments(group, documents, formats, path, directory, GetFileLabel(group));
                 }
             }
             if (formats.Contains(ReportFormat.Json)) {
                 foreach (var group in oneFile ? together : bySubject) {
                     // Results that could not be converted were reported when they were collected.
-                    WriteJson(group.Where(export => export.Json != null).ToArray(), formats, path, directory);
+                    WriteJson(group.Where(export => export.Json != null).ToArray(), formats, path, directory, GetFileLabel(group));
                 }
             }
             return Task.CompletedTask;
         }
 
-        private void WriteDocuments(PendingExport[] exports, ReportFormat[] documents, ReportFormat[] formats, string? path, string directory) {
+        private void WriteDocuments(PendingExport[] exports, ReportFormat[] documents, ReportFormat[] formats, string? path, string directory, string fileLabel) {
             string label = GetLabel(exports);
             string title = exports.Select(export => export.Title).Distinct().Count() == 1 && exports[0].Title != null
                 ? exports[0].Title! : $"{exports[0].ReportName} — {label}";
             try {
-                CompositionExportHelper.WriteReports(exports.SelectMany(export => export.Views).ToArray(), documents, path, label,
+                CompositionExportHelper.WriteReports(exports.SelectMany(export => export.Views).ToArray(), documents, path, fileLabel,
                     ReportScope.Normal, title, OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser, TryOpenReport, out _, CancelToken,
                     directory, formats);
             } catch (AggregateException ex) {
@@ -152,25 +165,24 @@ namespace DomainDetective.PowerShell {
             }
         }
 
-        private void WriteJson(PendingExport[] exports, ReportFormat[] formats, string? path, string directory) {
+        private void WriteJson(PendingExport[] exports, ReportFormat[] formats, string? path, string directory, string fileLabel) {
             if (exports.Length == 0) {
                 return;
             }
             CancelToken.ThrowIfCancellationRequested();
-            string label = GetLabel(exports);
             try {
                 // One subject keeps its own shape. Several are keyed by subject because the data alone doesn't always name it.
-                var bySubject = exports.GroupBy(export => export.Label, StringComparer.OrdinalIgnoreCase)
+                var bySubject = exports.GroupBy(export => export.Subject, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(group => group.Key, group => Unwrap(group.Select(export => export.Json!).ToArray()));
                 object data = bySubject.Count == 1 ? bySubject.Values.First() : bySubject;
-                string output = ReportPathHelper.ResolveOutputPathForFormat(path, directory, label, ReportFormat.Json, formats);
+                string output = ReportPathHelper.ResolveOutputPathForFormat(path, directory, fileLabel, ReportFormat.Json, formats);
                 System.IO.File.WriteAllText(output, System.Text.Json.JsonSerializer.Serialize(data, DomainDetective.Helpers.JsonOptions.Default));
                 WriteVerbose($"JSON saved: {output}");
                 if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
                     TryOpenReport(output);
                 }
             } catch (Exception ex) when (ex is not OperationCanceledException && ex is not PipelineStoppedException) {
-                WriteExportError(new InvalidOperationException($"Json export failed: {ex.Message}", ex), path ?? label);
+                WriteExportError(new InvalidOperationException($"Json export failed: {ex.Message}", ex), path ?? fileLabel);
             }
         }
 
@@ -207,12 +219,13 @@ namespace DomainDetective.PowerShell {
         private readonly List<PendingExport> _exports = new();
 
         private sealed class PendingExport {
-            internal PendingExport(string label, string reportName, IReadOnlyList<object> views, object? json, string? title) {
+            internal PendingExport(string label, string reportName, IReadOnlyList<object> views, object? json, string? title, string subject) {
                 Label = label;
                 ReportName = reportName;
                 Views = views;
                 Json = json;
                 Title = title;
+                Subject = subject;
             }
 
             internal string Label { get; }
@@ -220,6 +233,7 @@ namespace DomainDetective.PowerShell {
             internal IReadOnlyList<object> Views { get; }
             internal object? Json { get; }
             internal string? Title { get; }
+            internal string Subject { get; }
         }
     }
 }

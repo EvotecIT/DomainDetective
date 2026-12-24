@@ -85,14 +85,21 @@ public static class ReportPathHelper
         }
     }
 
-    public static string GenerateDefaultPath(string subject, ReportFormat format, string? outputDirectory)
+    /// <summary>Returns a subject as it appears in a generated file name.</summary>
+    public static string GetSafeFileName(string? subject)
     {
-        var ts = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         var safe = (subject ?? "domain").Replace('.', '_');
         foreach (char invalid in "<>:\"/\\|?*")
         {
             safe = safe.Replace(invalid, '_');
         }
+        return safe;
+    }
+
+    public static string GenerateDefaultPath(string subject, ReportFormat format, string? outputDirectory)
+    {
+        var ts = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+        var safe = GetSafeFileName(subject);
         var ext = GetExtension(format).TrimStart('.');
         var file = $"{safe}_{ts}.{ext}";
         if (string.IsNullOrWhiteSpace(outputDirectory))

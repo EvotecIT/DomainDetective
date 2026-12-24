@@ -158,7 +158,7 @@ namespace DomainDetective.PowerShell {
                 if (changes != null && changes.Any()) {
                     WriteObject(changes, true);
                 }
-                AddExport($"{domain}-{RecordType}", "DNS Propagation Report", view, report, $"DNS Propagation Report - {domain} ({RecordType})");
+                AddExport($"{domain}-{RecordType}", "DNS Propagation Report", view, report, $"DNS Propagation Report - {domain} ({RecordType})", domain);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

@@ -138,7 +138,8 @@ public sealed class CmdletTestDesiredState : ExportableAsyncPSCmdlet {
                 WriteObject(view);
 
                 if (IsExportRequested()) {
-                    var report = DomainDetective.Reports.DomainAssessmentBuilder.Build(new object[] { view });
+                    var report = DomainDetective.Reports.DomainAssessmentBuilder.Build(new object[] { view },
+                        new DomainDetective.Reports.DomainAssessmentOptions { Title = ExportDefaults.NarrativeTitle });
                     using var json = System.Text.Json.JsonDocument.Parse(DomainDetective.Reports.DomainAssessmentJson.Serialize(report));
                     AddExport(domain, "Desired State Report", view, json.RootElement.Clone());
                 }

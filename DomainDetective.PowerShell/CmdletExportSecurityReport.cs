@@ -354,8 +354,10 @@ namespace DomainDetective.PowerShell {
             request.Formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
             request.ShowInfoFindings = ResolveShowInfoFindings(ShowInfoFindings, MyInvocation?.BoundParameters);
             request.ExportPath = string.IsNullOrWhiteSpace(ExportPath) ? null : ResolveFileSystemPath(ExportPath!);
-            request.DefaultOutputDirectory = ResolveFileSystemPath(
-                string.IsNullOrWhiteSpace(ExportDefaults.OutputDirectory) ? "." : ExportDefaults.OutputDirectory);
+            if (request.ExportPath == null) {
+                request.DefaultOutputDirectory = ResolveFileSystemPath(
+                    string.IsNullOrWhiteSpace(ExportDefaults.OutputDirectory) ? "." : ExportDefaults.OutputDirectory);
+            }
             request.OpenInBrowser = OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser;
             request.LogSectionOrder = IsVerboseEnabled();
             request.AutoCollectTtl = true;

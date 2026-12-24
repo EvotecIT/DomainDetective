@@ -186,7 +186,7 @@ AfterWrite:
                     var firstKey = healthCheck.DNSBLAnalysis.Results.Keys.FirstOrDefault();
                     view.Subject = string.IsNullOrWhiteSpace(firstKey) ? "DNSBL" : firstKey;
                 }
-                AddExport(view.Subject ?? "DNSBL", "DNSBL Report", view, FullResponse ? BuildFullResponseOutput() : view);
+                AddExport(view.Subject ?? "DNSBL", "DNSBL Report", view, FullResponse ? BuildFullResponseOutput() : BuildViewOutput());
             }
         }
 

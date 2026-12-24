@@ -46,6 +46,39 @@ public sealed class TestPowerShellExports : IDisposable {
     }
 
     [Fact]
+    public async Task SubjectsWithTheSameFileNameKeepTheirOwnFiles() {
+        await ExportMxAsync(_directory, "a_b.example", "a.b.example");
+
+        Assert.Equal(2, Directory.GetFiles(_directory, "*.json").Length);
+        Assert.Equal(2, Directory.GetFiles(_directory, "*.html").Length);
+    }
+
+    [Fact]
+    public async Task AnEmptyResultIsStillWritten() {
+        string path = Path.Combine(_directory, "failures.json");
+        using var cmdlet = new CmdletTestDmarcAggregate { ExportFormat = new[] { ReportFormat.Json }, ExportPath = path };
+        cmdlet.AddExport("dmarc-aggregate-ip", "DMARC Aggregate Report", Array.Empty<object>(), Array.Empty<object>());
+
+        await FinishAsync(cmdlet);
+
+        Assert.Equal("[]", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task JsonKeyCanDifferFromTheFileName() {
+        string path = Path.Combine(_directory, "propagation.json");
+        using var cmdlet = new CmdletTestMxRecord { ExportFormat = new[] { ReportFormat.Json }, ExportPath = path };
+        foreach (string domain in new[] { "one.example", "two.example" }) {
+            cmdlet.AddExport(domain + "-A", "Report", new MxInfo { Subject = domain }, new { domain }, null, domain);
+        }
+
+        await FinishAsync(cmdlet);
+
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(new[] { "one.example", "two.example" }, json.RootElement.EnumerateObject().Select(property => property.Name));
+    }
+
+    [Fact]
     public void GeneratedFileNamesAreValidForUrlsAndIPv6Addresses() {
         string path = ReportPathHelper.ResolveOutputPath(_directory, null, "https://[2001:db8::1]/a?b", ReportFormat.Json);
 
@@ -68,11 +101,15 @@ public sealed class TestPowerShellExports : IDisposable {
             && type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null) != null)
         .Distinct().Select(type => new object[] { type! });
 
-    private static async Task ExportMxAsync(string path) {
+    private static async Task ExportMxAsync(string path, params string[] domains) {
         using var cmdlet = new CmdletTestMxRecord { ExportFormat = new[] { ReportFormat.Html, ReportFormat.Json }, ExportPath = path };
-        foreach (string domain in new[] { "one.example", "two.example" }) {
+        foreach (string domain in domains.Length > 0 ? domains : new[] { "one.example", "two.example" }) {
             cmdlet.AddExport(domain, "MX Report", new MxInfo { Subject = domain, Check = HealthCheckType.MX, Raw = new MXAnalysis() });
         }
+        await FinishAsync(cmdlet);
+    }
+
+    private static async Task FinishAsync(AsyncPSCmdlet cmdlet) {
         await (Task)typeof(AsyncPSCmdlet).GetMethod("EndProcessingAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(cmdlet, null)!;
     }
 }
