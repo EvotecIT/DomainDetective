@@ -169,8 +169,8 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
             Code = DmarcCodes.TagDeprecated,
             Title = "Deprecated/unknown DMARC tag",
             Why = "Unsupported tags may be ignored and cause confusion or misconfiguration.",
-            How = "Remove deprecated tags and keep only standard tags (v, p, rua, ruf, fo, adkim, aspf, sp, pct, ri).",
-            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7489" },
+            How = "Remove deprecated tags and keep only current tags (v, p, sp, np, adkim, aspf, rua, ruf, fo, psd, t). pct, rf and ri are obsolete.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989" },
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc" }
         };

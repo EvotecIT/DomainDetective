@@ -6,6 +6,7 @@
 - Moved the HTML report to HtmlForgeX 3: pages for the summary, every check and each domain, charts and tables that work on a phone, a complete printable copy, and files about half the size. `AssessmentHtmlReport.Build` now returns a `ReportPackage`, and `AssessmentHtmlOptions.LibraryMode` is gone because the file is always self-contained
 - Curated sections for Microsoft 365 and Desired state; a failed SPF or DMARC lookup reads as Unknown instead of Missing record
 - Added `Show-DDSecurityReport` and the `DomainDetective.Reports.Console` package, which draw the assessment in the terminal: score, what to fix first, checks by area, SPF lookups and certificate expiry
+- DMARC advice for deprecated tags now lists the RFC 9989 tags and no longer suggests keeping `pct` and `ri`
 - `Export-DDSecurityReport -ExportFormat Json` now writes the assessment model
 - Added `Converters.ConvertChecks(healthCheck)` and `DomainHealthCheck.LastVerifiedChecks` so every renderer converts exactly the checks that ran; the CLI, `Test-DDDomainHealth` and the HTML report generator share it
 - Added `HealthCheckMonitoring` (routine, slow, intrusive or not per domain) and `DomainAssessmentBuilder.Rescore` for monitoring tools
