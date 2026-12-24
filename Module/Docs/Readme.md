@@ -113,7 +113,7 @@ Imports TLS-RPT JSON reports into a time-series store.
 Captures and optionally persists a certificate inventory snapshot from domains and discovered endpoints.
 
 ### [Invoke-DDDomainWizard](Invoke-DDDomainWizard.md)
-Starts an interactive wizard to run domain checks.
+Asks what to check and shows the result.
 
 ### [New-DDDesiredState](New-DDDesiredState.md)
 Creates a desired state configuration object for use with DomainDetective.

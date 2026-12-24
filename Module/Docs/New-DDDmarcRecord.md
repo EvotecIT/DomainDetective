@@ -124,7 +124,7 @@ Accept wildcard characters: False
 ```
 
 ### -Percent
-Percentage of mail subjected to the policy.
+RFC 9989 retired the pct tag, so receivers may ignore it. Kept for existing scripts.
 
 ```yaml
 Type: Int32
@@ -172,7 +172,7 @@ Accept wildcard characters: False
 ```
 
 ### -ReportingInterval
-Reporting interval in seconds.
+RFC 9989 retired the ri tag; receivers send reports daily. Kept for existing scripts.
 
 ```yaml
 Type: Int32
