@@ -761,7 +761,7 @@ DomainDetective.Pgp/            Optional PGP-backed security.txt verification
 DomainDetective.Visual/         Optional Playwright/ImageSharp visual analysis helpers
 DomainDetective.CtSql/          Optional DbaClientX-backed crt.sh PostgreSQL CT provider
 DomainDetective.PowerShell/     Compiled PowerShell cmdlets
-DomainDetective.CLI/            Spectre.Console CLI and wizard
+DomainDetective.CLI/            CLI and guided scan
 DomainDetective.Reports/        Shared reporting abstractions and dispatch
 DomainDetective.Reports.Html/   HTML composition reports
 DomainDetective.Reports.Office/ Word, PDF and Excel reports
