@@ -130,20 +130,28 @@ public class MonitorScheduler
     private async Task RunDomainAsync(string domain, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var summary = SummaryOverride != null
-            ? await SummaryOverride(domain).WaitWithCancellation(ct).ConfigureAwait(false)
-            : await BuildSummaryAsync(domain, ct).ConfigureAwait(false);
+        DomainSummary? summary = null;
+        try
+        {
+            summary = SummaryOverride != null
+                ? await SummaryOverride(domain).WaitWithCancellation(ct).ConfigureAwait(false)
+                : await BuildSummaryAsync(domain, ct).ConfigureAwait(false);
+        }
+        catch (DnsQueryFailureException)
+        {
+            // An unanswered lookup is not a change. Keep the last summary and run the other checks.
+        }
 
         ct.ThrowIfCancellationRequested();
-        if (_previous.TryGetValue(domain, out var prev))
+        if (summary != null)
         {
-            if (!AreSummariesEqual(prev, summary))
+            if (_previous.TryGetValue(domain, out var prev) && !AreSummariesEqual(prev, summary))
             {
                 await SendNotificationAsync($"Changes detected for {domain}", ct).ConfigureAwait(false);
             }
+            ct.ThrowIfCancellationRequested();
+            _previous[domain] = summary;
         }
-        ct.ThrowIfCancellationRequested();
-        _previous[domain] = summary;
 
         ct.ThrowIfCancellationRequested();
         var cert = CertificateOverride != null

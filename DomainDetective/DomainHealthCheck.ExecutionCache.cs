@@ -66,12 +66,12 @@ public partial class DomainHealthCheck {
 
     private Task<DnsAnswer[]> GetMxRecordsAsync(string domainName, CancellationToken cancellationToken) {
         if (!ExecutionOptions.EnableSharedMxCache) {
-            return DnsConfiguration.QueryDNS(domainName, DnsRecordType.MX, cancellationToken: cancellationToken);
+            return DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.MX, cancellationToken: cancellationToken);
         }
         lock (_executionLock) {
             EnsureCacheDomainLocked(domainName);
             if (_mxRecordsTask == null) {
-                _mxRecordsTask = DnsConfiguration.QueryDNS(domainName, DnsRecordType.MX, cancellationToken: cancellationToken);
+                _mxRecordsTask = DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.MX, cancellationToken: cancellationToken);
             }
             return _mxRecordsTask;
         }

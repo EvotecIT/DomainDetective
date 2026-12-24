@@ -16,7 +16,9 @@ public partial class DomainHealthCheck {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
             PrepareDirectRetry(check);
-            return operation();
+            // Other checks return their shared in-flight task, which must stay the same instance for every caller.
+            return Views.OverviewQueryFailures.Covers(check)
+                ? RetainQueryFailureAsync(check, operation, ownerDomain) : operation();
         }
         var owners = ownerDomains?.ToArray();
         return CompleteAsync();
@@ -57,6 +59,29 @@ public partial class DomainHealthCheck {
                 _ownsVerification.Value = false;
                 _verificationAdmission.Release();
             }
+        }
+    }
+
+    // Without a Verify run there is no stored result to repair, but a caller that handles the
+    // exception and converts this instance must still be able to tell a failed lookup from absence.
+    private async Task RetainQueryFailureAsync(HealthCheckType check, Func<Task> operation, string? domain) {
+        lock (_executionLock) {
+            Assessments.RemoveAll(value => value.Code == "Verification.Check.Failed" && value.Category == check.ToString());
+        }
+        try {
+            await operation().ConfigureAwait(false);
+        } catch (DnsQueryFailureException exception) {
+            lock (_executionLock) {
+                Assessments.Add(new Assessment {
+                    Severity = AssessmentSeverity.Error,
+                    Code = "Verification.Check.Failed",
+                    Category = check.ToString(),
+                    Source = nameof(Verify),
+                    Target = domain,
+                    Message = $"{check}: {exception.Message}"
+                });
+            }
+            throw;
         }
     }
 

@@ -1,8 +1,10 @@
 using System;
 using System.Net.Http;
+using System.Net.Security;
 using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Helpers;
+using X509Chain = System.Security.Cryptography.X509Certificates.X509Chain;
 using Org.BouncyCastle.Asn1;
 using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.Ocsp;
@@ -10,6 +12,21 @@ using Org.BouncyCastle.X509;
 
 namespace DomainDetective {
     public partial class CertificateAnalysis {
+        private void SetTrust(SslPolicyErrors errors, X509Chain? chain) {
+            IsValid = CertificateTrust.IsTrusted(errors, chain, out var revocationUnknown);
+            RevocationStatusUnknown = revocationUnknown;
+        }
+
+        /// <summary>Direct OCSP and CRL answers settle a status that the system chain check left open.</summary>
+        private void ApplyRevocationEvidence() {
+            if (OcspRevoked == true || CrlRevoked == true) {
+                IsValid = false;
+            }
+            if (OcspRevoked.HasValue || CrlRevoked.HasValue) {
+                RevocationStatusUnknown = false;
+            }
+        }
+
         private async Task QueryRevocationEndpoints(CancellationToken cancellationToken) {
             if (SkipRevocation) {
                 return;

@@ -387,7 +387,7 @@ public sealed partial class EmailAddressValidationAnalysis {
         Mx.Checked = true;
         try {
             var dns = DnsConfiguration ?? new DnsConfiguration();
-            var mxRecords = await dns.QueryDNS(domain, DnsRecordType.MX, cancellationToken: cancellationToken);
+            var mxRecords = await dns.QueryPolicyDNS(domain, DnsRecordType.MX, cancellationToken: cancellationToken);
             var parsed = ParseMxRecords(mxRecords);
             var ordered = parsed
                 .Where(p => !p.IsNull)
@@ -412,8 +412,8 @@ public sealed partial class EmailAddressValidationAnalysis {
                 return;
             }
 
-            var aRecords = await dns.QueryDNS(domain, DnsRecordType.A, cancellationToken: cancellationToken);
-            var aaaaRecords = await dns.QueryDNS(domain, DnsRecordType.AAAA, cancellationToken: cancellationToken);
+            var aRecords = await dns.QueryPolicyDNS(domain, DnsRecordType.A, cancellationToken: cancellationToken);
+            var aaaaRecords = await dns.QueryPolicyDNS(domain, DnsRecordType.AAAA, cancellationToken: cancellationToken);
             var hasApex = (aRecords?.Length ?? 0) > 0 || (aaaaRecords?.Length ?? 0) > 0;
             Mx.AcceptsMail = hasApex;
             Mx.UsedApexFallback = hasApex;

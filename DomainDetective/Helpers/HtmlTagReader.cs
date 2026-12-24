@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+
+namespace DomainDetective.Helpers;
+
+/// <summary>A start tag found in an HTML document.</summary>
+internal readonly struct HtmlTag {
+    internal HtmlTag(string name, IReadOnlyDictionary<string, string> attributes, int contentStart, string? rawText) {
+        Name = name;
+        Attributes = attributes;
+        ContentStart = contentStart;
+        RawText = rawText;
+    }
+
+    /// <summary>Lower-case tag name.</summary>
+    internal string Name { get; }
+
+    /// <summary>Undecoded attribute values by case-insensitive name; the first of a repeated attribute wins.</summary>
+    internal IReadOnlyDictionary<string, string> Attributes { get; }
+
+    /// <summary>Index of the first character after the tag.</summary>
+    internal int ContentStart { get; }
+
+    /// <summary>Content of elements that cannot contain tags, such as title; null for other elements.</summary>
+    internal string? RawText { get; }
+
+    internal string Attribute(string name) => Attributes.TryGetValue(name, out var value) ? value : string.Empty;
+}
+
+/// <summary>
+/// Reads the start tags of an untrusted HTML document. The document is read once from start to end, so the time
+/// taken grows with its length whatever it contains. Comments and script or style text are not read as tags.
+/// </summary>
+internal static class HtmlTagReader {
+    private static readonly HashSet<string> _rawTextElements = new(StringComparer.Ordinal) { "script", "style", "title", "textarea" };
+
+    internal static IEnumerable<HtmlTag> Read(string html) {
+        int position = 0;
+        while (position < html.Length && (position = html.IndexOf('<', position)) >= 0) {
+            if (string.CompareOrdinal(html, position, "<!--", 0, 4) == 0) {
+                int end = html.IndexOf("-->", position + 4, StringComparison.Ordinal);
+                if (end < 0) { yield break; }
+                position = end + 3;
+                continue;
+            }
+
+            int nameStart = ++position;
+            while (position < html.Length && IsNameCharacter(html[position])) { position++; }
+            if (position == nameStart || !IsAsciiLetter(html[nameStart])) { continue; }
+            string name = html.Substring(nameStart, position - nameStart).ToLowerInvariant();
+
+            var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (!ReadAttributes(html, ref position, attributes)) { yield break; }
+
+            int contentStart = position;
+            string? rawText = null;
+            if (_rawTextElements.Contains(name)) {
+                int end = html.IndexOf("</" + name, position, StringComparison.OrdinalIgnoreCase);
+                if (end < 0) { yield break; }
+                rawText = html.Substring(position, end - position);
+                position = end + 2;
+            }
+            yield return new HtmlTag(name, attributes, contentStart, rawText);
+        }
+    }
+
+    /// <summary>Reads up to and including the closing bracket. Returns false when the document ends first.</summary>
+    private static bool ReadAttributes(string html, ref int position, Dictionary<string, string> attributes) {
+        while (true) {
+            while (position < html.Length && (char.IsWhiteSpace(html[position]) || html[position] == '/')) { position++; }
+            if (position >= html.Length) { return false; }
+            if (html[position] == '>') { position++; return true; }
+
+            int start = position++;
+            while (position < html.Length && html[position] != '=' && !EndsToken(html[position]) && html[position] != '/') { position++; }
+            string name = html.Substring(start, position - start);
+            SkipWhitespace(html, ref position);
+            string value = string.Empty;
+            if (position < html.Length && html[position] == '=') {
+                position++;
+                SkipWhitespace(html, ref position);
+                if (position >= html.Length) { return false; }
+                char quote = html[position];
+                if (quote == '"' || quote == '\'') {
+                    int end = html.IndexOf(quote, position + 1);
+                    if (end < 0) { return false; }
+                    value = html.Substring(position + 1, end - position - 1);
+                    position = end + 1;
+                } else {
+                    start = position;
+                    while (position < html.Length && !EndsToken(html[position])) { position++; }
+                    value = html.Substring(start, position - start);
+                }
+            }
+            if (!attributes.ContainsKey(name)) { attributes.Add(name, value); }
+        }
+    }
+
+    private static void SkipWhitespace(string html, ref int position) {
+        while (position < html.Length && char.IsWhiteSpace(html[position])) { position++; }
+    }
+
+    private static bool EndsToken(char value) => value == '>' || char.IsWhiteSpace(value);
+    private static bool IsAsciiLetter(char value) => value is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
+    private static bool IsNameCharacter(char value) => IsAsciiLetter(value) || value is >= '0' and <= '9' or '-' or ':';
+}

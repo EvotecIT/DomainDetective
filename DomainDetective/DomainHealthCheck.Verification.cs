@@ -474,6 +474,7 @@ public partial class DomainHealthCheck {
             var spfValid = spf != null &&
                            spf.SpfRecordExists &&
                            spf.StartsCorrectly &&
+                           !spf.PermError &&
                            !spf.ExceedsDnsLookups &&
                            !spf.MultipleSpfRecords;
 

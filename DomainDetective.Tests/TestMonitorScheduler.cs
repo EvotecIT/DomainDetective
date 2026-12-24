@@ -36,6 +36,12 @@ public class TestMonitorScheduler
         scheduler.Domains.Add("example.com");
         await scheduler.RunAsync();
 
+        // a failed lookup is neither a change nor a reason to stop monitoring
+        scheduler.SummaryOverride = _ => Task.FromException<DomainSummary>(new DnsQueryFailureException(
+            "example.com", DnsClientX.DnsRecordType.MX, new DnsClientX.DnsResponse { Status = DnsClientX.DnsResponseCode.ServerFailure }));
+        await scheduler.RunAsync();
+        Assert.DoesNotContain(notifier.Messages, m => m.Contains("Changes detected"));
+
         // next run with different summary should trigger notification
         scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { HasMxRecord = false, ExpiryDate = "2025" });
         await scheduler.RunAsync();

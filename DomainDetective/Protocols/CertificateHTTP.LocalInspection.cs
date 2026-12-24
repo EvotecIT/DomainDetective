@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,7 +36,7 @@ namespace DomainDetective {
                 using var chain = new X509Chain();
                 chain.ChainPolicy.RevocationMode = SkipRevocation ? X509RevocationMode.NoCheck : X509RevocationMode.Online;
                 chain.ChainPolicy.UrlRetrievalTimeout = Timeout;
-                IsValid = chain.Build(Certificate);
+                SetTrust(chain.Build(Certificate) ? SslPolicyErrors.None : SslPolicyErrors.RemoteCertificateChainErrors, chain);
                 ChainValidationPerformed = true;
                 foreach (var element in chain.ChainElements) {
                     Chain.Add(OwnCertificate(CertificateLoaderCompat.Clone(element.Certificate)));
@@ -54,6 +55,7 @@ namespace DomainDetective {
             PopulateSubjectAlternativeNames();
             if (allowNetwork && CaptureExtendedMetadata && !SkipRevocation) {
                 await QueryRevocationEndpoints(cancellationToken).ConfigureAwait(false);
+                ApplyRevocationEvidence();
             }
             if (allowNetwork && (CaptureExtendedMetadata || CaptureCtMetadata)) {
                 await QueryCtLogs(cancellationToken).ConfigureAwait(false);

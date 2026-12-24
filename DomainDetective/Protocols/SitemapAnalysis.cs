@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
@@ -648,25 +647,28 @@ public sealed partial class SitemapAnalysis : IHasAssessments {
             return true;
         }
 
-        return !string.IsNullOrWhiteSpace(body) &&
-               Regex.IsMatch(body, "(?is)<meta\\s+[^>]*(?:name|property)=[\"']robots[\"'][^>]*content=[\"'][^\"']*noindex");
+        return !string.IsNullOrWhiteSpace(body) && HtmlTagReader.Read(body!).Any(static tag => tag.Name == "meta" &&
+            (IsToken(tag.Attribute("name"), "robots") || IsToken(tag.Attribute("property"), "robots")) &&
+            tag.Attribute("content").IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0);
     }
+
+    private static bool IsToken(string value, string expected) =>
+        string.Equals(value.Trim(), expected, StringComparison.OrdinalIgnoreCase);
 
     private static string? ExtractCanonical(Uri baseUri, string? body) {
         if (string.IsNullOrWhiteSpace(body)) {
             return null;
         }
 
-        var match = Regex.Match(body, "(?is)<link\\s+[^>]*rel=[\"']canonical[\"'][^>]*href=[\"']([^\"']+)[\"']");
-        if (!match.Success) {
-            match = Regex.Match(body, "(?is)<link\\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*rel=[\"']canonical[\"']");
-        }
-
-        if (!match.Success) {
+        var href = HtmlTagReader.Read(body!)
+            .Where(static tag => tag.Name == "link" && IsToken(tag.Attribute("rel"), "canonical"))
+            .Select(static tag => tag.Attribute("href").Trim())
+            .FirstOrDefault(static target => target.Length > 0);
+        if (href == null) {
             return null;
         }
 
-        var value = WebUtility.HtmlDecode(match.Groups[1].Value);
+        var value = WebUtility.HtmlDecode(href);
         if (Uri.TryCreate(baseUri, value, out var canonical)) {
             return canonical.AbsoluteUri;
         }

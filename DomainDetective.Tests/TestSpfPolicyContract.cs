@@ -28,6 +28,24 @@ public class TestSpfPolicyContract {
         Assert.True(check.SpfAnalysis.PermError);
         Assert.Equal("permerror", (await Evaluate(check.SpfAnalysis)).Verdict);
         Assert.False(check.SpfAnalysis.DenyAll);
+        Assert.Contains("PermError", check.SpfAnalysis.Advisory);
+        var codes = check.SpfAnalysis.Assessments.Select(assessment => assessment.Code).ToArray();
+        Assert.Contains("SPF.Record.PermError", codes);
+        Assert.DoesNotContain("SPF.Record.Present", codes);
+        Assert.DoesNotContain("SPF.All.Enforced", codes);
+        Assert.False(check.BuildSummary().SpfValid);
+    }
+
+    [Fact]
+    public async Task RedirectedPolicyIsNotAskedForItsOwnAll() {
+        var check = Create();
+        check.DnsConfiguration.QueryDnsOverride = (name, type) => Task.FromResult(
+            name == "_spf.example.net" && type == DnsRecordType.TXT
+                ? new[] { new DnsAnswer { Type = type, DataRaw = "v=spf1 ip4:192.0.2.1 -all" } }
+                : Array.Empty<DnsAnswer>());
+        await check.CheckSPF("v=spf1 redirect=_spf.example.net");
+        Assert.True(check.SpfAnalysis.HasRedirect);
+        Assert.DoesNotContain(check.SpfAnalysis.Assessments, assessment => assessment.Code == "SPF.All.Missing");
     }
 
     [Fact]

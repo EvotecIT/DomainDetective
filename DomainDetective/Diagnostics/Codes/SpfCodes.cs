@@ -11,6 +11,7 @@ internal static class SpfCodes {
     public const string MissingRecord = "SPF.Record.Missing";
     public const string MultipleRecords = "SPF.Record.Multiple";
     public const string StartsInvalid = "SPF.Record.StartsInvalid";
+    public const string PermError = "SPF.Record.PermError";
     public const string RecordLengthExceeds = "SPF.Record.LengthExceeds";
     public const string QueryFailed = "SPF.Query.Failed";
     public const string AllMultiple = "SPF.All.Multiple";

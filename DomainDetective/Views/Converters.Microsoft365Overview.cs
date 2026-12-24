@@ -45,7 +45,8 @@ public static partial class Converters {
         var warnings = assessments.Count(static assessment => assessment.Severity == AssessmentSeverity.Warning);
         var errors = assessments.Count(static assessment => assessment.Severity == AssessmentSeverity.Error);
 
-        var checks = new[] {
+        var failures = new OverviewQueryFailures(assessments);
+        var checks = failures.Apply(new[] {
             BuildSpfStatus(spf),
             BuildDkimStatus(dkim),
             BuildDmarcStatus(dmarc),
@@ -57,7 +58,7 @@ public static partial class Converters {
             BuildDaneStatus(dane),
             BuildDnssecStatus(dnssec),
             BuildNsStatus(ns)
-        };
+        });
 
         var highlights = new List<string>();
         if (tenant.Highlights != null) {
@@ -84,11 +85,11 @@ public static partial class Converters {
             Spf = spf,
             Dkim = dkim,
             Dmarc = dmarc,
-            Mx = mx,
-            Mtasts = mtasts,
-            TlsRpt = tlsRpt,
-            Bimi = bimi,
-            Caa = caa,
+            Mx = failures.Evidence(HealthCheckType.MX, mx),
+            Mtasts = failures.Evidence(HealthCheckType.MTASTS, mtasts),
+            TlsRpt = failures.Evidence(HealthCheckType.TLSRPT, tlsRpt),
+            Bimi = failures.Evidence(HealthCheckType.BIMI, bimi),
+            Caa = failures.Evidence(HealthCheckType.CAA, caa),
             Dane = dane,
             Dnssec = dnssec,
             Ns = ns,
