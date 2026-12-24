@@ -376,6 +376,10 @@ are rejected before export.
 | `Test-DDNetworkIpNeighbor` | `Test-NetworkIpNeighbor` | IP neighbors |
 | `Test-DDNetworkPortAvailability` | `Test-NetworkPortAvailability` | Port availability |
 | `Test-DDNetworkPortScan` | `Test-NetworkPortScan` | Port scan profiles |
+| `Get-DDNetworkSubnet` | `Get-NetworkSubnet` | IPv4 and IPv6 subnet details |
+| `Test-DDNetworkSubnet` | `Test-NetworkSubnet` | Check whether addresses are inside subnets |
+| `Split-DDNetworkSubnet` | `Split-NetworkSubnet` | Split subnets by prefix length or count |
+| `Merge-DDNetworkSubnet` | `Merge-NetworkSubnet` | Merge subnets and ranges into the shortest list |
 | `Test-DDRpki` | `Test-Rpki` | RPKI validation |
 
 ### Configuration and Data

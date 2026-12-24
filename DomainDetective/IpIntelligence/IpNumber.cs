@@ -58,18 +58,27 @@ internal readonly struct IpNumber : IComparable<IpNumber>, IEquatable<IpNumber> 
     }
 
     internal IpNumber WithHostBitsSet(int prefixLength) {
-        int bits = IsIPv6 ? 128 : 32;
-        int host = bits - prefixLength;
+        (ulong high, ulong low) = HostMask(prefixLength);
+        return new IpNumber(High | high, Low | low, IsIPv6);
+    }
+
+    /// <summary>True when the address is the first one of a network with this prefix length.</summary>
+    internal bool IsNetworkStart(int prefixLength) {
+        (ulong high, ulong low) = HostMask(prefixLength);
+        return (High & high) == 0 && (Low & low) == 0;
+    }
+
+    /// <summary>The following address. The highest address of the family has none, so callers check their end first.</summary>
+    internal IpNumber Next() => new IpNumber(Low == ulong.MaxValue ? High + 1 : High, unchecked(Low + 1), IsIPv6);
+
+    private (ulong High, ulong Low) HostMask(int prefixLength) {
+        int host = (IsIPv6 ? 128 : 32) - prefixLength;
         if (host <= 0) {
-            return this;
+            return (0, 0);
         }
-        if (!IsIPv6) {
-            ulong mask = host >= 32 ? 0xFFFFFFFFUL : (1UL << host) - 1;
-            return new IpNumber(0, Low | mask, false);
-        }
-        ulong lowMask = host >= 64 ? ulong.MaxValue : (1UL << host) - 1;
-        ulong highMask = host <= 64 ? 0 : host >= 128 ? ulong.MaxValue : (1UL << (host - 64)) - 1;
-        return new IpNumber(High | highMask, Low | lowMask, true);
+        ulong low = host >= 64 ? ulong.MaxValue : (1UL << host) - 1;
+        ulong high = host <= 64 ? 0 : host >= 128 ? ulong.MaxValue : (1UL << (host - 64)) - 1;
+        return (high, low);
     }
 
     internal IPAddress ToAddress() {
@@ -104,15 +113,10 @@ internal readonly struct IpNumber : IComparable<IpNumber>, IEquatable<IpNumber> 
     internal static string FormatRange(IpNumber first, IpNumber last) {
         int bits = first.IsIPv6 ? 128 : 32;
         for (int prefix = 0; prefix <= bits; prefix++) {
-            if (first.WithHostBitsSet(prefix).Equals(last) && IsNetworkStart(first, prefix)) {
+            if (first.WithHostBitsSet(prefix).Equals(last) && first.IsNetworkStart(prefix)) {
                 return first + "/" + prefix.ToString(CultureInfo.InvariantCulture);
             }
         }
         return first + " - " + last;
-    }
-
-    private static bool IsNetworkStart(IpNumber value, int prefix) {
-        IpCidrRange range = new IpCidrRange(value.ToAddress(), prefix);
-        return From(range.Network).Equals(value);
     }
 }

@@ -54,6 +54,10 @@ public readonly struct IpCidrRange {
         return (addressBytes[fullBytes] & mask) == (networkBytes[fullBytes] & mask);
     }
 
+    /// <summary>Checks if the range contains the whole of another range.</summary>
+    public bool Contains(IpCidrRange other) => other.PrefixLength >= PrefixLength &&
+        other.Network.AddressFamily == Network.AddressFamily && Contains(other.Network);
+
     /// <summary>Parses a CIDR string.</summary>
     public static bool TryParse(string? text, out IpCidrRange range) {
         range = default;

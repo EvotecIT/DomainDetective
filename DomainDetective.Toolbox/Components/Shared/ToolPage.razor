@@ -33,6 +33,9 @@
             case "message-analyzer":
                 <DomainDetective.Toolbox.Components.Tools.EmailSecurity.MessageAnalyzerTool />
                 break;
+            case "subnet-calculator":
+                <DomainDetective.Toolbox.Components.Tools.Network.SubnetCalculatorTool />
+                break;
             case "raw-dns-query":
                 <DomainDetective.Toolbox.Components.Tools.Dns.RawDnsQueryTool />
                 break;
@@ -660,7 +663,7 @@
     }
 
     private static bool UsesCustomToolLayout(ToolDefinition definition) {
-        return definition.Slug == "raw-dns-query" || definition.Slug == "message-analyzer";
+        return definition.Slug is "raw-dns-query" or "message-analyzer" or "subnet-calculator";
     }
 
     private static bool SupportsHostedCache(ToolDefinition definition) {

@@ -70,6 +70,9 @@ Parses raw email message headers.
 ### [Get-DDIdpInfo](Get-DDIdpInfo.md)
 Retrieves identity provider (IdP) information for the specified domain.
 
+### [Get-DDNetworkSubnet](Get-DDNetworkSubnet.md)
+Shows the masks, usable addresses, size and scope of IPv4 and IPv6 subnets.
+
 ### [Get-DDRdap](Get-DDRdap.md)
 Queries RDAP registration information.
 
@@ -114,6 +117,9 @@ Captures and optionally persists a certificate inventory snapshot from domains a
 
 ### [Invoke-DDDomainWizard](Invoke-DDDomainWizard.md)
 Asks what to check and shows the result.
+
+### [Merge-DDNetworkSubnet](Merge-DDNetworkSubnet.md)
+Merges subnets, addresses and ranges into the fewest subnets that cover the same addresses.
 
 ### [New-DDDesiredState](New-DDDesiredState.md)
 Creates a desired state configuration object for use with DomainDetective.
@@ -264,6 +270,9 @@ Enables, configures, or disables narration personas.
 
 ### [Show-DDSecurityReport](Show-DDSecurityReport.md)
 Shows an assessment in the terminal from pipeline view objects.
+
+### [Split-DDNetworkSubnet](Split-DDNetworkSubnet.md)
+Splits IPv4 and IPv6 subnets into smaller subnets of equal size.
 
 ### [Start-DDDnsPropagationMonitor](Start-DDDnsPropagationMonitor.md)
 Starts background monitoring of DNS propagation.
@@ -438,6 +447,9 @@ Checks connectivity to common service ports on a host.
 
 ### [Test-DDNetworkPortScan](Test-DDNetworkPortScan.md)
 Scans a host for open TCP/UDP ports.
+
+### [Test-DDNetworkSubnet](Test-DDNetworkSubnet.md)
+Tests whether addresses or whole subnets lie inside any of the given subnets.
 
 ### [Test-DDRpki](Test-DDRpki.md)
 Validates RPKI origins for domain IPs.
