@@ -25,7 +25,7 @@ namespace DomainDetective.CLI {
                 email = $"{local}@{CliHelpers.ToAscii(domain)}";
             }
             await hc.VerifySMIMEA(email, cancellationToken);
-            CliHelpers.ShowPropertiesTable($"SMIMEA for {settings.Email}", hc.SmimeaAnalysis, false);
+            SecurityReportView.WriteCheck(DomainDetective.Views.Converters.Convert(hc.SmimeaAnalysis), settings.Email);
             return 0;
         }
     }

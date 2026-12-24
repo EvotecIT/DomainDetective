@@ -29,7 +29,7 @@ internal sealed class TestNtpServerCommand {
             ? settings.Server!
             : (settings.Builtin ?? NtpServer.Pool).ToHost();
         await hc.TestNtpServer(host, settings.Port, cancellationToken);
-        CliHelpers.ShowPropertiesTable($"NTP {host}", hc.NtpAnalysis.ServerResults, false);
+        SecurityReportView.WriteCheck(DomainDetective.Views.Converters.Convert(hc.NtpAnalysis), host);
         return 0;
     }
 }

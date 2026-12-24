@@ -7,7 +7,12 @@ namespace DomainDetective.CLI;
 /// <summary>Shows finished checks as the assessment report, the same view and verdicts as Show-DDSecurityReport.</summary>
 internal static class SecurityReportView {
     /// <summary>Writes one report over every domain that was checked, or opens it when asked to and a person is at the terminal.</summary>
-    internal static void Write(IEnumerable<DomainHealthCheck> runs, bool browse = false, CancellationToken cancellationToken = default) {
+    /// <param name="runs">Finished checks.</param>
+    /// <param name="browse">Opens the report to look around in when a person is at the terminal.</param>
+    /// <param name="details">Adds everything known about each check below the report.</param>
+    /// <param name="unicode">Shows internationalized names in Unicode rather than punycode.</param>
+    /// <param name="cancellationToken">Closes the browser.</param>
+    internal static void Write(IEnumerable<DomainHealthCheck> runs, bool browse = false, bool details = false, bool unicode = false, CancellationToken cancellationToken = default) {
         var items = new List<object>();
         foreach (DomainHealthCheck health in runs) {
             var errors = new List<string>();
@@ -17,10 +22,22 @@ internal static class SecurityReportView {
             }
         }
         DomainAssessmentReport report = DomainAssessmentBuilder.Build(items);
+        if (unicode) {
+            foreach (DomainAssessment domain in report.Domains) {
+                domain.Domain = CliHelpers.ToUnicode(domain.Domain);
+            }
+        }
         if (browse && AssessmentConsoleBrowser.IsAvailable) {
             AssessmentConsoleBrowser.Run(report, cancellationToken: cancellationToken);
         } else if (report.Domains.Count > 0) {
             Terminal.Write(AssessmentConsoleReport.Build(report));
+            if (details) {
+                Terminal.Write(CheckConsoleView.Details(report));
+            }
         }
     }
+
+    /// <summary>Writes the result of a single check.</summary>
+    internal static void WriteCheck(object view, string title) =>
+        Terminal.Write(CheckConsoleView.Build(view, title) ?? throw new InvalidOperationException($"No result to show for {title}."));
 }

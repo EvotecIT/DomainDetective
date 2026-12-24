@@ -1,3 +1,4 @@
+using DomainDetective.Reports.Console;
 using DomainDetective;
 using DnsClientX;
 using PortScanProfile = DomainDetective.PortScanProfileDefinition.PortScanProfile;
@@ -103,7 +104,7 @@ internal static partial class CommandUtilities {
             var jsonText = JsonSerializer.Serialize(result, JsonOptions.Default);
             Console.WriteLine(jsonText);
         } else {
-            CliHelpers.ShowPropertiesTable("ARC Analysis", result, false);
+            Terminal.Write(ResultConsoleView.Build(DomainDetective.Views.Converters.Convert(result))!);
         }
     }
 
@@ -121,7 +122,7 @@ internal static partial class CommandUtilities {
             var jsonText = JsonSerializer.Serialize(result, JsonOptions.Default);
             Console.WriteLine(jsonText);
         } else {
-            CliHelpers.ShowPropertiesTable($"DNS Tunneling for {domain}", result, false);
+            SecurityReportView.WriteCheck(DomainDetective.Views.Converters.Convert(result), domain);
         }
     }
 
@@ -134,7 +135,7 @@ internal static partial class CommandUtilities {
             Console.WriteLine(jsonText);
         } else {
             foreach (var report in reports) {
-                CliHelpers.ShowPropertiesTable("DMARC Forensic Report", report, false);
+                Terminal.Write(EvidenceConsoleView.Build(report));
             }
         }
     }

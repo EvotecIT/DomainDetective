@@ -49,6 +49,10 @@
 - `Whois`, `TestRDAP`, `SpfTestHost` and `ValidateEmail` lead with the verdict: days until expiry, whether the server may send, and each step of the address check
 - Added `check --browse` and `Show-DDSecurityReport -Browse` to look through the checks and their evidence in the terminal
 - Added `Show-DDResult`, which draws the same views from the matching cmdlets
+- `TestNtpServer`, `TestOpenResolver`, `TestRPKI`, `TestSMIMEA`, `AnalyzeARC`, `AnalyzeDnsTunneling`, `ImportDmarcForensic`, `AnalyzeMessageHeader` and the RDAP lookups for addresses, networks, contacts and name servers show the verdict, advice and evidence instead of raw properties
+- `check --details` and the advanced wizard results show the report followed by the evidence for every check, and `check --cert`, `--smime` and `--webscan` have views
+- `Show-DDResult` accepts the result of any check
+- RDAP name servers include their addresses, status and dates, and SMIMEA results list the published records
 - `DnsPropagationResult` now carries the domain that was looked up
 
 ### Fixes

@@ -77,6 +77,15 @@ internal static class ViewParts {
         }
     }
 
+    /// <summary>Names and values, without the ones that are empty.</summary>
+    internal static KeyValueList Details(params (string Label, string? Value)[] values) {
+        var details = new KeyValueList();
+        foreach ((string label, string? value) in values.Where(static item => !string.IsNullOrWhiteSpace(item.Value))) {
+            details.Value(label, value!);
+        }
+        return details;
+    }
+
     /// <summary>Two panels beside each other, stacked when the terminal is narrow.</summary>
     internal static Columns Pair(IWidget first, IWidget second, int? firstWidth = null) =>
         new Columns { Gap = 1, CollapseBelow = SideBySide }

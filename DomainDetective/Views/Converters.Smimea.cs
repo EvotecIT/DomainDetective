@@ -21,6 +21,13 @@ public static partial class Converters
             NumberOfRecords = total,
             ValidRecords = valid,
             HasInvalidRecords = total > 0 && valid < total,
+            Records = (analysis.AnalysisResults ?? new List<SMIMEARecordAnalysis>()).Select(static r => new SmimeaRecordDetail {
+                Valid = r.ValidSMIMEARecord,
+                Usage = r.CertificateUsage,
+                Selector = r.SelectorField,
+                MatchingType = r.MatchingTypeField,
+                CertificateData = r.CertificateAssociationData
+            }).ToList(),
             Assessments = analysis.Assessments,
             Status = status,
             WarningCount = warnCount,
@@ -49,6 +56,8 @@ public class SmimeaRecordInfo
     public int ValidRecords { get; set; }
     /// <summary>Gets or sets the has invalid records value.</summary>
     public bool HasInvalidRecords { get; set; }
+    /// <summary>Published records.</summary>
+    public IReadOnlyList<SmimeaRecordDetail> Records { get; set; } = System.Array.Empty<SmimeaRecordDetail>();
     /// <summary>Gets or sets the assessments value.</summary>
     public IReadOnlyList<Assessment> Assessments { get; set; } = null!;
     /// <summary>Gets or sets the status value.</summary>
@@ -67,4 +76,19 @@ public class SmimeaRecordInfo
     public IReadOnlyList<string> References { get; set; } = null!;
     /// <summary>Gets or sets the raw value.</summary>
     public SMIMEAAnalysis Raw { get; set; } = null!;
+}
+
+/// <summary>One published SMIMEA record.</summary>
+public sealed class SmimeaRecordDetail
+{
+    /// <summary>True when the record is well formed.</summary>
+    public bool Valid { get; set; }
+    /// <summary>How the certificate is to be used.</summary>
+    public string Usage { get; set; } = string.Empty;
+    /// <summary>Which part of the certificate the record covers.</summary>
+    public string Selector { get; set; } = string.Empty;
+    /// <summary>Whether the data is the certificate itself or a hash of it.</summary>
+    public string MatchingType { get; set; } = string.Empty;
+    /// <summary>Certificate data as published.</summary>
+    public string CertificateData { get; set; } = string.Empty;
 }

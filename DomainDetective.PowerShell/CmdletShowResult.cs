@@ -8,9 +8,10 @@ using DomainDetective.Reports.Console;
 namespace DomainDetective.PowerShell;
 
 /// <summary>Shows one result as a view in the terminal.</summary>
-/// <para>Draws certificate inventory, DNS propagation, baseline, registration, SPF server and email address results. The
-/// layout follows the terminal width.</para>
-/// <para>Nothing is written to the pipeline. Use Show-DDSecurityReport for the checks of a domain.</para>
+/// <para>Draws the result of any check with its evidence, and has views of their own for certificate inventory, DNS
+/// propagation, baselines, registration data, message headers, DMARC failure reports, SPF server and email address
+/// results. The layout follows the terminal width.</para>
+/// <para>Nothing is written to the pipeline. Use Show-DDSecurityReport to see all checks of a domain in one report.</para>
 /// <example>
 ///   <summary>See which certificates need attention.</summary>
 ///   <prefix>PS&gt; </prefix>
@@ -22,6 +23,12 @@ namespace DomainDetective.PowerShell;
 ///   <prefix>PS&gt; </prefix>
 ///   <code>Test-DDDnsPropagation -DomainName 'example.com' -RecordType A | Show-DDResult</code>
 ///   <para>Draws how many servers agree, what the others answer and which countries differ.</para>
+/// </example>
+/// <example>
+///   <summary>See everything about one check.</summary>
+///   <prefix>PS&gt; </prefix>
+///   <code>Test-DDRpki -DomainName 'example.com' | Show-DDResult</code>
+///   <para>Draws the verdict, what to do about it and the evidence.</para>
 /// </example>
 [Cmdlet(VerbsCommon.Show, "DDResult")]
 public sealed class CmdletShowResult : PSCmdlet {
@@ -70,7 +77,7 @@ public sealed class CmdletShowResult : PSCmdlet {
         }
         IWidget? view = ResultConsoleView.Build(item);
         if (view == null) {
-            WriteWarning($"No view for {item.GetType().Name}. Use Show-DDSecurityReport for check results.");
+            WriteWarning($"No view for {item.GetType().Name}. It is not the result of a check or lookup.");
             return;
         }
         this.WriteView(view);

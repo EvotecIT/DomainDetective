@@ -160,19 +160,8 @@ public sealed partial class DomainWizard {
             OutputFormatters.FormatAsSelectedSummary(health, plan, health.VerificationCompletedChecks.ToHashSet());
             return;
         }
-        SecurityReportView.Write(new[] { health });
+        SecurityReportView.Write(new[] { health }, details: Options.Details.Equals("advanced", StringComparison.OrdinalIgnoreCase));
         WriteMailProviders(health);
-        if (!Options.Details.Equals("advanced", StringComparison.OrdinalIgnoreCase)) {
-            return;
-        }
-        var analyses = health.GetAnalysisMap();
-        foreach (HealthCheckType check in plan) {
-            if (!OutputFormatters.HasCompletedCheck(health, check)) {
-                CliOutput.Warning($"{check}: Incomplete; collected evidence may be partial.");
-            } else if (analyses.TryGetValue(check, out object? analysis) && analysis != null) {
-                CliHelpers.ShowPropertiesTable($"{check} for {Options.Domain}", analysis);
-            }
-        }
     }
 
     private static void WriteMailProviders(DomainHealthCheck health) {

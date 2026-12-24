@@ -21,8 +21,7 @@ public static class AssessmentConsoleBrowser {
     /// <param name="cancellationToken">Closes the browser.</param>
     public static void Run(DomainAssessmentReport report, InteractiveOptions? interactive = null, CancellationToken cancellationToken = default) {
         if (report == null) throw new ArgumentNullException(nameof(report));
-        var entries = report.Domains.SelectMany(static domain => domain.Checks.Select(check => (Domain: domain, Check: check)))
-            .OrderBy(entry => report.Domains.IndexOf(entry.Domain)).ThenBy(static entry => entry.Check.Area).ThenBy(static entry => Order(entry.Check.Outcome)).ToList();
+        var entries = report.Domains.SelectMany(static domain => CheckConsoleView.Ordered(domain).Select(check => (Domain: domain, Check: check))).ToList();
         if (entries.Count == 0) {
             return;
         }
@@ -48,8 +47,6 @@ public static class AssessmentConsoleBrowser {
         ConsoleApp.Run(layout, options: new ConsoleAppOptions { Interactive = interactive, MinimumWidth = 50, MinimumHeight = 16, ReflowBelow = 80 }, cancellationToken: cancellationToken);
     }
 
-    private static int Order(CheckOutcome outcome) => outcome switch { CheckOutcome.Error => 0, CheckOutcome.Warning => 1, CheckOutcome.Incomplete => 2, _ => 3 };
-
     private static string Badge(CheckOutcome outcome) => outcome switch {
         CheckOutcome.Error => "[fail]problem[/]",
         CheckOutcome.Warning => "[warn]warning[/]",
@@ -59,58 +56,6 @@ public static class AssessmentConsoleBrowser {
     };
 
     /// <summary>Everything the assessment holds about one check.</summary>
-    internal static IWidget Detail(CheckAssessment check) {
-        var body = new Rows { Gap = 1 };
-        if (!string.IsNullOrWhiteSpace(check.Description)) {
-            body.Add(TextBlock.Plain(check.Description!, ThemeToken.Muted));
-        }
-        body.Add(ViewParts.Finding(AssessmentConsoleReport.Status(check.Outcome), check.Summary ?? check.Title, string.Empty,
-            string.Join("\n", check.Findings.Select(static finding => finding.Message))));
-        if (check.Metrics.Count > 0) {
-            var metrics = new KeyValueList();
-            foreach (CheckMetric metric in check.Metrics) {
-                metrics.Add(metric.Label, metric.Value, metric.State switch {
-                    MetricState.Good => StatusKind.Pass, MetricState.Warning => StatusKind.Warn, MetricState.Error => StatusKind.Fail, _ => null
-                });
-            }
-            body.Add(metrics);
-        }
-        foreach (CheckGuidance action in check.Recommendations) {
-            var advice = new Rows { Gap = 1 };
-            foreach ((string? label, string? text) in new[] { (null, action.How), ("Why", action.Why), ("Effort", action.Effort) }) {
-                if (!string.IsNullOrWhiteSpace(text)) {
-                    advice.Add(TextBlock.FromMarkup($"{(label == null ? string.Empty : $"[muted]{label}:[/] ")}{Markup.Escape(text!)}"));
-                }
-            }
-            body.Add(new Panel(advice, Markup.Escape(action.Title)) { BorderRole = ThemeToken.Accent });
-        }
-        if (check.Highlights.Count > 0) {
-            body.Add(TextBlock.Plain(string.Join("\n", check.Highlights)));
-        }
-        if (check.Facts.Count > 0) {
-            var facts = new KeyValueList();
-            foreach (CheckFact fact in check.Facts) {
-                facts.Value(fact.Label, fact.Value);
-            }
-            body.Add(facts);
-        }
-        foreach (CheckEvidence evidence in check.Evidence) {
-            var shown = new Rows(TextBlock.Plain(evidence.Title, ThemeToken.Muted));
-            if (evidence.Kind == CheckEvidenceKind.Table) {
-                var table = new Table();
-                foreach (string column in evidence.Columns) {
-                    table.Column(column);
-                }
-                foreach (List<string> row in evidence.Rows) {
-                    table.PlainRow(row.ToArray());
-                }
-                shown.Add(table);
-            } else {
-                shown.Add(TextBlock.Plain(evidence.Kind == CheckEvidenceKind.List ? string.Join("\n", evidence.Items) : evidence.Text ?? string.Empty));
-            }
-            ViewParts.AddMore(shown, evidence.Omitted);
-            body.Add(shown);
-        }
-        return new Panel(new ScrollView(body), Markup.Escape(check.Title)) { HeaderRight = check.Score is int score ? $"[muted]{score}/100[/]" : null };
-    }
+    internal static IWidget Detail(CheckAssessment check) =>
+        new Panel(new ScrollView(CheckConsoleView.Body(check)), Markup.Escape(check.Title)) { HeaderRight = CheckConsoleView.Score(check) };
 }

@@ -6,8 +6,8 @@ namespace DomainDetective.Reports.Console;
 
 /// <summary>Finds the terminal view for a result.</summary>
 public static class ResultConsoleView {
-    /// <summary>Builds the view, or returns null when the result has none of its own.</summary>
-    /// <param name="result">An inventory, baseline, registration, SPF server or email address result.</param>
+    /// <summary>Builds the view, or returns null when the object is not a result.</summary>
+    /// <param name="result">Result of a check, lookup, inventory or baseline.</param>
     public static IWidget? Build(object? result) => result switch {
         CertificateInventorySummary summary => CertificateInventoryConsoleView.Build(summary),
         CertificateInventoryRiskSummary risk => CertificateInventoryConsoleView.Build(risk),
@@ -22,6 +22,13 @@ public static class ResultConsoleView {
         RdapInfo rdap => LookupConsoleView.Build(rdap),
         SpfHostEvaluation spf => LookupConsoleView.Build(spf),
         EmailAddressValidationAnalysis email => LookupConsoleView.Build(email),
-        _ => null
+        RdapIpNetwork network => RdapConsoleView.Build(network),
+        RdapAutnum system => RdapConsoleView.Build(system),
+        RdapEntity entity => RdapConsoleView.Build(entity),
+        RdapNameserver server => RdapConsoleView.Build(server),
+        DmarcForensicReport failure => EvidenceConsoleView.Build(failure),
+        SmimeCertificateAnalysis certificate => EvidenceConsoleView.Build(certificate),
+        null => null,
+        _ => MessageEvidenceReport.TryCreate(result) is { } message ? MessageConsoleView.Build(message) : CheckConsoleView.Build(result)
     };
 }

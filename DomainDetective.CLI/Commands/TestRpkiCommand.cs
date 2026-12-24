@@ -19,7 +19,7 @@ internal sealed class TestRpkiCommand {
     public async Task<int> ExecuteAsync(TestRpkiSettings settings, CancellationToken cancellationToken) {
         var hc = new DomainHealthCheck();
         await hc.VerifyRPKI(settings.Domain, cancellationToken);
-        CliHelpers.ShowPropertiesTable($"RPKI for {settings.Domain}", hc.RpkiAnalysis.Results, false);
+        SecurityReportView.WriteCheck(DomainDetective.Views.Converters.Convert(hc.RpkiAnalysis), settings.Domain);
         return 0;
     }
 }
