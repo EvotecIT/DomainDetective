@@ -55,6 +55,15 @@
 - Added `Get-DDNetworkSubnet`, `Test-DDNetworkSubnet`, `Split-DDNetworkSubnet` and `Merge-DDNetworkSubnet` for IPv4 and IPv6, with the same calculations in `IpSubnetCalculator` for .NET
 - Added a subnet calculator to the website that runs entirely in the browser
 
+### PowerShell exports
+- A failed export is now an error instead of a warning, so `-ErrorAction Stop` and `$?` notice it. The same goes for a domain whose check fails unexpectedly
+- Exporting several domains to one file puts all of them in it instead of keeping only the last one. With JSON the file is keyed by domain, except for `Export-DDSecurityReport`, which keeps its `domains` list
+- `-ExportFormat Json` works on every check command that offers it (`Export-DDSecurityReport` still can't write message headers as JSON), and the email authentication commands also write Excel and Markdown
+- Relative export paths follow the current PowerShell location. A folder that can't be used is reported instead of writing the report elsewhere
+- `Test-DDWebsite` and `Test-DDWebsiteStaticScan` write the exports they accept
+- Generated file names are valid for URLs and IPv6 addresses
+- Report examples no longer use the unsupported `Detailed` scope
+
 ### Fixes
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)
 - Wildcard DNS results now name the analyzed domain, so they appear in reports

@@ -47,6 +47,7 @@ namespace DomainDetective.PowerShell {
                 var httpView = DomainDetective.Views.Converters.Convert(healthCheck.HttpAnalysis);
                 var combined = DomainDetective.Views.Converters.CombineWebsite(certView, httpView);
                 WriteObject(combined);
+                AddExport(domain, "Website Report", new object[] { certView, httpView }, combined);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

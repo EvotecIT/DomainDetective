@@ -69,31 +69,7 @@ namespace DomainDetective.PowerShell {
             if (ShowChain && result.Chain.Count > 0) {
                 WriteObject(result.Chain, true);
             }
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        $"{HostName}-{Port}",
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"POP3 TLS — {HostName}:{Port}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDEmailPop3Tls");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"POP3 TLS export failed: {ex.Message}");
-                }
-                return;
-            }
+            AddExport($"{HostName}-{Port}", "POP3 TLS", view);
         }
     }
 }

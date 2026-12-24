@@ -198,8 +198,7 @@ public class TestAssessmentExportSettings {
             cmdlet.ExportFormat = new[] { format };
             cmdlet.ExportPath = path;
             // Exercise each real finalizer with already-collected views, without invoking its network analysis phase.
-            var items = Assert.IsType<List<object>>(cmdlet.GetType().GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cmdlet));
-            items.Add(view);
+            cmdlet.AddExport("example.test", caller + " Report", view);
             var finalize = cmdlet.GetType().GetMethod("EndProcessingAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
             await (Task)finalize.Invoke(cmdlet, null)!;
             string text = ReportArtifactText.Read(path);
@@ -222,9 +221,7 @@ public class TestAssessmentExportSettings {
         };
         try {
             ExportDefaults.OpenInBrowser = false;
-            var items = Assert.IsType<List<object>>(typeof(CmdletTestSpfRecord)
-                .GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cmdlet));
-            items.Add(new SpfRecordInfo { Subject = "example.test", Check = HealthCheckType.SPF, SpfRecord = "v=spf1 -all" });
+            cmdlet.AddExport("example.test", "SPF Report", new SpfRecordInfo { Subject = "example.test", Check = HealthCheckType.SPF, SpfRecord = "v=spf1 -all" });
             typeof(AsyncPSCmdlet).GetMethod("StopProcessing", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(cmdlet, null);
             Assert.True(cmdlet.CancelToken.IsCancellationRequested);
             var finalize = typeof(CmdletTestSpfRecord).GetMethod("EndProcessingAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;

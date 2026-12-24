@@ -44,30 +44,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyMX(domain, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.MXAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"MX Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsMxRecord");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"MX export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "MX Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

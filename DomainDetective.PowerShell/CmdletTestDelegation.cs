@@ -44,30 +44,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyDelegation(domain, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.NSAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Delegation Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsDelegation");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"Delegation export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Delegation Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

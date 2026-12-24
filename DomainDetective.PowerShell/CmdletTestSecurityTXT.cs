@@ -45,30 +45,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.Verify(domain, new[] { HealthCheckType.SECURITYTXT }, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.SecurityTXTAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Security TXT Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync();
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex) {
-                        WriteWarning($"Security.txt export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Security TXT Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

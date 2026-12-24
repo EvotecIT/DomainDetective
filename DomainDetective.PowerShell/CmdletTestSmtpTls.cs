@@ -80,31 +80,7 @@ namespace DomainDetective.PowerShell {
                     WriteObject(tls.Chain, true);
                 }
             }
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        $"{HostName}-{Port}",
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"SMTP TLS — {HostName}:{Port}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDEmailSmtpTls");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"SMTP TLS export failed: {ex.Message}");
-                }
-                return;
-            }
+            AddExport($"{HostName}-{Port}", "SMTP TLS", view);
         }
     }
 }

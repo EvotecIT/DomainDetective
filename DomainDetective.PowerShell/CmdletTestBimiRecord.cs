@@ -46,30 +46,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyBIMI(domain, cancellationToken: CancelToken);
                 var output = DomainDetective.Views.Converters.Convert(healthCheck.BimiAnalysis);
                 WriteObject(output);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { output },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"BIMI Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync();
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex) {
-                        WriteWarning($"BIMI export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "BIMI Report", output);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

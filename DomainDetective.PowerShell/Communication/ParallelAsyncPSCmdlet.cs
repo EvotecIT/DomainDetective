@@ -90,8 +90,10 @@ namespace DomainDetective.PowerShell {
                     throw;
                 } catch (PipelineStoppedException) {
                     throw;
+                } catch (ActionPreferenceStopException) {
+                    throw;
                 } catch (Exception ex) {
-                    WriteWarning($"Parallel item '{label}' failed: {ex.Message}");
+                    WriteError(new ErrorRecord(ex, "ItemFailed", ErrorCategory.NotSpecified, item));
                     WriteVerbose(ex.ToString());
                 } finally {
                     if (sw != null) {

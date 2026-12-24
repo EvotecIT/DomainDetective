@@ -54,30 +54,7 @@ namespace DomainDetective.PowerShell {
                 if (IncludeEndpoints) {
                     WriteObject(healthCheck.AutodiscoverHttpAnalysis.Endpoints, true);
                 }
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Autodiscover Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDEmailAutoDiscover");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"Autodiscover export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Autodiscover Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

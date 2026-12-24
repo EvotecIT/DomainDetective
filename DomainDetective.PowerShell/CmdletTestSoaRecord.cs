@@ -44,30 +44,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifySOA(domain, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.SOAAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"SOA Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsSoaRecord");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"SOA export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "SOA Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

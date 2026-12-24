@@ -5,10 +5,10 @@ $Output | Format-List
 return
 
 # Classification-only report composed via script block
-Export-DDSecurityReport -Scope Minimal -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport {
+Export-DDSecurityReport -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport {
     Test-DDMailDomainClassification -DomainName 'evotec.pl'
 }
 
 return
 # Classification-only report composed via pipeline
-Test-DDMailDomainClassification -DomainName 'evotec.pl' | Export-DDSecurityReport -Scope Minimal -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport
+Test-DDMailDomainClassification -DomainName 'evotec.pl' | Export-DDSecurityReport -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport

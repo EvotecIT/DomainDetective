@@ -39,30 +39,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.CheckDnsTunnelingAsync(domain, CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.DnsTunnelingAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"DNS Tunneling Report - {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsTunneling");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex) {
-                        WriteWarning($"DNS tunneling export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "DNS Tunneling Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

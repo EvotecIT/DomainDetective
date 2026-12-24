@@ -45,30 +45,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyZoneTransfer(domain, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.ZoneTransferAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Zone Transfer — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDDnsZoneTransfer");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"Zone Transfer export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Zone Transfer", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

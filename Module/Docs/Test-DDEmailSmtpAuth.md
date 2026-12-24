@@ -146,7 +146,7 @@ Accept wildcard characters: False
 ```
 
 ### -ExportPath
-Output file path for export.
+Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.
 
 ```yaml
 Type: String

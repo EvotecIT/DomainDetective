@@ -43,10 +43,6 @@ public sealed class CmdletTestEmailProtocolTls : ExportableAsyncPSCmdlet {
     [Parameter(Mandatory = false)]
     public MailTransportAddressFamily AddressFamily = MailTransportAddressFamily.Any;
 
-    private readonly List<object> _items = new();
-    private readonly List<string> _subjects = new();
-    private readonly object _exportLock = new();
-    private bool _hadUnsupportedFormats;
 
     // BeginProcessing handled per-domain to allow safe parallelism.
 
@@ -90,131 +86,30 @@ public sealed class CmdletTestEmailProtocolTls : ExportableAsyncPSCmdlet {
 
             logger.WriteVerbose("Checking mail protocol TLS for domain: {0}", domain);
             await healthCheck.Verify(domain, checkTypes.ToArray(), cancellationToken: CancelToken);
-            var exportFormats = IsExportRequested()
-                ? GetRequestedFormatsOrDefault(ExportDefaults.Format)
-                : Array.Empty<DomainDetective.Reports.ReportFormat>();
-            var wantsComposition = exportFormats.Any(f =>
-                f == DomainDetective.Reports.ReportFormat.Word
-                || f == DomainDetective.Reports.ReportFormat.Pdf
-                || f == DomainDetective.Reports.ReportFormat.Html);
-            var wantsJson = exportFormats.Contains(DomainDetective.Reports.ReportFormat.Json);
-            var hasUnsupportedFormats = exportFormats.Any(f =>
-                f != DomainDetective.Reports.ReportFormat.Word
-                && f != DomainDetective.Reports.ReportFormat.Pdf
-                && f != DomainDetective.Reports.ReportFormat.Html
-                && f != DomainDetective.Reports.ReportFormat.Json);
-
-            var hasAny = false;
+            var views = new List<object>();
             if (checkTypes.Contains(HealthCheckType.SMTPTLS)) {
-                var view = DomainDetective.Views.Converters.Convert(healthCheck.SmtpTlsAnalysis);
-                WriteObject(view);
-                if (wantsComposition) {
-                    AddForExport(view, domain);
-                }
-                hasAny = true;
+                views.Add(DomainDetective.Views.Converters.Convert(healthCheck.SmtpTlsAnalysis));
             }
             if (checkTypes.Contains(HealthCheckType.IMAPTLS)) {
-                var view = DomainDetective.Views.Converters.Convert(healthCheck.ImapTlsAnalysis);
-                WriteObject(view);
-                if (wantsComposition) {
-                    AddForExport(view, domain);
-                }
-                hasAny = true;
+                views.Add(DomainDetective.Views.Converters.Convert(healthCheck.ImapTlsAnalysis));
             }
             if (checkTypes.Contains(HealthCheckType.POP3TLS)) {
-                var view = DomainDetective.Views.Converters.Convert(healthCheck.Pop3TlsAnalysis);
+                views.Add(DomainDetective.Views.Converters.Convert(healthCheck.Pop3TlsAnalysis));
+            }
+            foreach (var view in views) {
                 WriteObject(view);
-                if (wantsComposition) {
-                    AddForExport(view, domain);
-                }
-                hasAny = true;
             }
-
-            if (IsExportRequested() && hasAny) {
-                if (wantsComposition) {
-                    lock (_exportLock) {
-                        _hadUnsupportedFormats |= hasUnsupportedFormats;
-                    }
-                }
-
-                if (wantsJson) {
-                    var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, domain, DomainDetective.Reports.ReportFormat.Json, exportFormats);
-                    try {
-                        var payload = new {
-                            Domain = domain,
-                            SmtpTls = checkTypes.Contains(HealthCheckType.SMTPTLS) ? healthCheck.SmtpTlsAnalysis : null,
-                            ImapTls = checkTypes.Contains(HealthCheckType.IMAPTLS) ? healthCheck.ImapTlsAnalysis : null,
-                            Pop3Tls = checkTypes.Contains(HealthCheckType.POP3TLS) ? healthCheck.Pop3TlsAnalysis : null
-                        };
-                        var json = JsonSerializer.Serialize(payload, DomainDetective.Helpers.JsonOptions.Default);
-                        File.WriteAllText(outPath, json);
-                        WriteVerbose($"Mail TLS JSON saved: {outPath}");
-                        if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                            TryOpenReport(outPath);
-                        }
-                    } catch (Exception ex) {
-                        WriteWarning($"Mail TLS export failed: {ex.Message}");
-                    }
-                }
-
-                if (hasUnsupportedFormats) {
-                    await ExportNotImplementedAsync("Test-DDEmailProtocolTls");
-                }
-            }
+            AddExport(domain, "Mail TLS Report", views, new {
+                Domain = domain,
+                SmtpTls = checkTypes.Contains(HealthCheckType.SMTPTLS) ? healthCheck.SmtpTlsAnalysis : null,
+                ImapTls = checkTypes.Contains(HealthCheckType.IMAPTLS) ? healthCheck.ImapTlsAnalysis : null,
+                Pop3Tls = checkTypes.Contains(HealthCheckType.POP3TLS) ? healthCheck.Pop3TlsAnalysis : null
+            });
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);
     }
 
-    private void AddForExport(object view, string domain) {
-        lock (_exportLock) {
-            _items.Add(view);
-            if (!_subjects.Contains(domain, StringComparer.OrdinalIgnoreCase)) {
-                _subjects.Add(domain);
-            }
-        }
-    }
-
-    /// <summary>Finalizes multi-domain exports for Word/PDF/HTML by composing a single file.</summary>
-    protected override Task EndProcessingAsync() {
-        if (_items.Count == 0) {
-            return Task.CompletedTask;
-        }
-        var fmts = GetRequestedFormatsOrDefault(ExportDefaults.Format)
-            .Where(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html)
-            .ToArray();
-        if (fmts.Length == 0) {
-            return Task.CompletedTask;
-        }
-
-        var label = _subjects.Count switch {
-            0 => "mail-tls",
-            1 => _subjects[0],
-            2 => $"{_subjects[0]}+{_subjects[1]}",
-            _ => $"{_subjects[0]}+{_subjects[1]}(+{_subjects.Count - 2})"
-        };
-        try {
-            var hadUnsupportedFormats = false;
-            CompositionExportHelper.WriteReports(
-                _items,
-                fmts,
-                ExportPath,
-                label,
-                DomainDetective.Reports.ReportScope.Normal,
-                $"Mail TLS Report - {label}",
-                OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                TryOpenReport,
-                out hadUnsupportedFormats,
-                CancelToken);
-
-            if (_hadUnsupportedFormats || hadUnsupportedFormats) {
-                return ExportNotImplementedAsync("Test-DDEmailProtocolTls");
-            }
-        } catch (System.OperationCanceledException) {
-            throw;
-        } catch (Exception ex) {
-            WriteWarning($"Mail TLS export failed: {ex.Message}");
-        }
-        return Task.CompletedTask;
-    }
+    /// <summary>Several subjects share one report.</summary>
+    protected override bool CombineReports => true;
 }

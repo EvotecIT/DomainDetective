@@ -409,7 +409,7 @@ stream/inline composition.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -875,7 +875,7 @@ stream/inline composition.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -1341,7 +1341,7 @@ stream/inline composition.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -9008,7 +9008,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -9309,7 +9309,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -9610,7 +9610,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -10444,7 +10444,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -10727,7 +10727,7 @@ $views | Export-DDSecurityReport -ExportFormat Markdown -ExportPath ".\\Reports"
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -38142,7 +38142,7 @@ Data/DNS/PublicDNS.json in the module directory is used when present.</maml:para
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -38412,7 +38412,7 @@ Data/DNS/PublicDNS.json in the module directory is used when present.</maml:para
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -39387,7 +39387,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -39723,7 +39723,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -40071,7 +40071,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -40424,7 +40424,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -40707,7 +40707,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -40986,7 +40986,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -41259,7 +41259,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -41623,7 +41623,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -41894,7 +41894,7 @@ CA/Browser Forum lifetime schedule and how many renewals a year it needs then.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -42244,7 +42244,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -42597,7 +42597,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -43000,7 +43000,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -43271,7 +43271,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -43579,7 +43579,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -43850,7 +43850,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -44158,7 +44158,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -44429,7 +44429,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -44737,7 +44737,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -45008,7 +45008,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -45316,7 +45316,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -45587,7 +45587,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -45841,7 +45841,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -46058,7 +46058,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -46366,7 +46366,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -46637,7 +46637,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -46945,7 +46945,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -47216,7 +47216,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -47512,7 +47512,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -47795,7 +47795,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -48127,7 +48127,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -48398,7 +48398,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -48907,7 +48907,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -52187,7 +52187,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -55479,7 +55479,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -58614,7 +58614,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -58885,7 +58885,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -59193,7 +59193,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -59464,7 +59464,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -59772,7 +59772,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -60043,7 +60043,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -60351,7 +60351,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -60622,7 +60622,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -60930,7 +60930,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -61201,7 +61201,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -61455,7 +61455,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -61684,7 +61684,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -62004,7 +62004,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -62275,7 +62275,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -62583,7 +62583,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -62854,7 +62854,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -63150,7 +63150,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -63457,7 +63457,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -63827,7 +63827,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -64098,7 +64098,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -64458,7 +64458,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -64885,7 +64885,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -65313,7 +65313,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -65584,7 +65584,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -65880,7 +65880,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -66187,7 +66187,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -66627,7 +66627,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -67018,7 +67018,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -67530,7 +67530,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -68197,7 +68197,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -68735,7 +68735,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -69006,7 +69006,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -69277,7 +69277,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -69616,7 +69616,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -69900,7 +69900,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -70221,7 +70221,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -70492,7 +70492,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -70800,7 +70800,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -71095,7 +71095,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -71427,7 +71427,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -71698,7 +71698,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -72023,7 +72023,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -72347,7 +72347,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -72686,7 +72686,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -72969,7 +72969,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -73301,7 +73301,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -73572,7 +73572,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -73874,7 +73874,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -74157,7 +74157,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -74506,7 +74506,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -74830,7 +74830,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -75198,7 +75198,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -75503,7 +75503,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -75787,7 +75787,7 @@ Notes:&#xD;
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -76028,7 +76028,7 @@ Notes:&#xD;
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -76386,7 +76386,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -76705,7 +76705,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -77000,7 +77000,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -77362,7 +77362,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -77698,7 +77698,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -78068,7 +78068,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -78339,7 +78339,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -78664,7 +78664,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -78976,7 +78976,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -79312,7 +79312,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -79663,7 +79663,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -79934,7 +79934,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -80242,7 +80242,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -80513,7 +80513,7 @@ The returned view includes Assessments, Status, Counts, Recommendations, Referen
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -80831,7 +80831,7 @@ Raw exposes the full IPNeighborAnalysis.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -81114,7 +81114,7 @@ Raw exposes the full IPNeighborAnalysis.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -81428,7 +81428,7 @@ Raw exposes the full IPNeighborAnalysis.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -81711,7 +81711,7 @@ Raw exposes the full IPNeighborAnalysis.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -82032,7 +82032,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -82345,7 +82345,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -82860,7 +82860,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -83131,7 +83131,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -83385,7 +83385,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -83734,7 +83734,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -84761,7 +84761,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -85056,7 +85056,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -85334,7 +85334,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -85575,7 +85575,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -85877,7 +85877,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -86176,7 +86176,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -86512,7 +86512,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>ExportPath</maml:name>
           <maml:description>
-            <maml:para>Output file path for export.</maml:para>
+            <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -86897,7 +86897,7 @@ Profiles provide curated port lists; Ports overrides scan a custom set.</maml:pa
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>ExportPath</maml:name>
         <maml:description>
-          <maml:para>Output file path for export.</maml:para>
+          <maml:para>Output file or folder for export, relative to the current location. Results for several domains share a named file; in a folder most commands write one file per domain.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
         <dev:type>

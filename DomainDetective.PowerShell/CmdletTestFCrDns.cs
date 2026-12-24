@@ -45,30 +45,7 @@ public sealed class CmdletTestFCrDns : ExportableAsyncPSCmdlet {
             await healthCheck.Verify(domain, new[] { HealthCheckType.FCRDNS }, cancellationToken: CancelToken);
             var view = DomainDetective.Views.Converters.Convert(healthCheck.FcrDnsAnalysis);
             WriteObject(view);
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        domain,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"FCrDNS Report — {domain}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDDnsForwardReverse");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"FCrDNS export failed: {ex.Message}");
-                }
-            }
+            AddExport(domain, "FCrDNS Report", view);
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);

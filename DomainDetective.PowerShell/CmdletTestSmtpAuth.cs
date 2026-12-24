@@ -57,30 +57,7 @@ public sealed class CmdletTestSmtpAuth : ExportableAsyncPSCmdlet {
             await healthCheck.VerifySmtpAuth(domain, Port, cancellationToken: CancelToken);
             var view = DomainDetective.Views.Converters.Convert(healthCheck.SmtpAuthAnalysis);
             WriteObject(view);
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new System.Collections.Generic.List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        domain,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"SMTP AUTH Report - {domain}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDEmailSmtpAuth");
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"SMTP AUTH export failed: {ex.Message}");
-                }
-            }
+            AddExport(domain, "SMTP AUTH Report", view);
         }
 
         await ForEachAsync(DomainName, ProcessDomainAsync);

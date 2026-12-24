@@ -180,60 +180,13 @@ namespace DomainDetective.PowerShell {
             }
 AfterWrite:
             if (IsExportRequested()) {
-                try {
-                    var formats = GetRequestedFormatsOrDefault(ExportDefaults.Format);
-                    var wantsComposition = formats.Any(f => f == DomainDetective.Reports.ReportFormat.Word || f == DomainDetective.Reports.ReportFormat.Pdf || f == DomainDetective.Reports.ReportFormat.Html);
-                    var wantsJson = formats.Contains(DomainDetective.Reports.ReportFormat.Json);
-                    if (wantsComposition) {
-                        var view = BuildViewOutput();
-                        // Ensure a non-empty Subject for grouping when inputs are IP-only
-                        if (string.IsNullOrWhiteSpace(view.Subject)) {
-                            var firstKey = healthCheck.DNSBLAnalysis.Results.Keys.FirstOrDefault();
-                            view.Subject = string.IsNullOrWhiteSpace(firstKey) ? "DNSBL" : firstKey;
-                        }
-                        var items = new System.Collections.Generic.List<object> { view };
-                        var label = view.Subject ?? "DNSBL";
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            items,
-                            formats,
-                            ExportPath,
-                            label,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"DNSBL Report — {label}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync();
-                        }
-                    }
-
-                    if (wantsJson) {
-                        var label = healthCheck.DNSBLAnalysis.Results.Keys.FirstOrDefault() ?? "DNSBL";
-                        var outPath = ResolveOutPathForFormat(ExportPath, ExportDefaults.OutputDirectory, label, DomainDetective.Reports.ReportFormat.Json, formats);
-                        var payload = FullResponse
-                            ? BuildFullResponseOutput()
-                            : (object)BuildViewOutput();
-                        var json = System.Text.Json.JsonSerializer.Serialize(payload, DomainDetective.Helpers.JsonOptions.Default);
-                        System.IO.File.WriteAllText(outPath, json);
-                        WriteVerbose($"DNSBL JSON saved: {outPath}");
-                        if (OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser) {
-                            TryOpenReport(outPath);
-                        }
-                    }
-
-                    if (!wantsComposition && !wantsJson) {
-                        await ExportNotImplementedAsync();
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (System.Exception ex) {
-                    WriteWarning($"DNSBL export failed: {ex.Message}");
+                var view = BuildViewOutput();
+                // Ensure a non-empty Subject for grouping when inputs are IP-only
+                if (string.IsNullOrWhiteSpace(view.Subject)) {
+                    var firstKey = healthCheck.DNSBLAnalysis.Results.Keys.FirstOrDefault();
+                    view.Subject = string.IsNullOrWhiteSpace(firstKey) ? "DNSBL" : firstKey;
                 }
-                return;
+                AddExport(view.Subject ?? "DNSBL", "DNSBL Report", view, FullResponse ? BuildFullResponseOutput() : BuildViewOutput());
             }
         }
 

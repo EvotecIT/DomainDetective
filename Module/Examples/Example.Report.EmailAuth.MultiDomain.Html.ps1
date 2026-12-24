@@ -6,7 +6,7 @@ $domains = @('evotec.pl', 'evotec.xyz', 'cyberdrain.com')
 $dkimSelectors = @('s1', 's2')
 $reportPath = Join-Path -Path $PSScriptRoot -ChildPath 'Reports'
 
-Export-DDSecurityReport -ExportFormat Html -ExportPath $reportPath -Scope Detailed -DomainOrder Input -SectionOrderMode Custom `
+Export-DDSecurityReport -ExportFormat Html -ExportPath $reportPath -DomainOrder Input -SectionOrderMode Custom `
     -SectionOrder MX, SPF, DKIM, DMARC, BIMI, MTA-STS, TLS-RPT, DNSBL, DNSSEC, DANE, RPKI, NS, SOA, CAA, TTL, ZoneTransfer, Wildcard, Classification, MAILTLS `
     -OpenInBrowser -Compose {
     Test-DDEmailSpfRecord -DomainName $domains

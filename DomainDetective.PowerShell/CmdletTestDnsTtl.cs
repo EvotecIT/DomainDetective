@@ -44,30 +44,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.Verify(domain, new[] { HealthCheckType.TTL }, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.DnsTtlAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"DNS TTL Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync();
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex) {
-                        WriteWarning($"DNS TTL export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "DNS TTL Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

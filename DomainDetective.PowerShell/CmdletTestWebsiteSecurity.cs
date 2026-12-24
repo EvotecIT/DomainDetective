@@ -89,30 +89,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyWebsiteHttps(domain, options, captureBody: !NoBody.IsPresent, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.HttpAnalysis);
                 WriteObject(view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"Website Security Report - {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDWebsiteSecurity");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"Website security export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "Website Security Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

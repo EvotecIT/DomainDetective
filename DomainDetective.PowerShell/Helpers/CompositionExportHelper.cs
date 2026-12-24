@@ -20,7 +20,9 @@ internal static class CompositionExportHelper
         string defaultTitle,
         bool openInBrowser,
         Action<string?>? openReport,
-        out bool hadUnsupportedFormats, CancellationToken cancellationToken = default)
+        out bool hadUnsupportedFormats, CancellationToken cancellationToken = default,
+        string? outputDirectory = null,
+        IReadOnlyList<ReportFormat>? allFormats = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var generatedPaths = new List<string>();
@@ -40,7 +42,7 @@ internal static class CompositionExportHelper
 
         formats = formats.Distinct().ToArray();
         var paths = formats.ToDictionary(format => format, format => ReportPathHelper.ResolveOutputPathForFormat(
-            explicitPath, ExportDefaults.OutputDirectory, label, format, formats));
+            explicitPath, outputDirectory ?? ExportDefaults.OutputDirectory, label, format, allFormats ?? formats));
         Dictionary<ReportFormat, ReportResult>? paperResults = null;
         var failures = new List<Exception>();
         foreach (var format in formats)

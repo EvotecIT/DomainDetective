@@ -8,7 +8,7 @@ Below are concise PowerShell examples for evotec.xyz, evotec.pl, and evo.yt that
   - SPF only → Word (single composed doc; detailed sections)
 
     Test-DDEmailSpfRecord -DomainName $domains |
-      Export-DDSecurityReport -ExportFormat Word -ExportPath .\Reports -Scope Detailed -OpenReport
+      Export-DDSecurityReport -ExportFormat Word -ExportPath .\Reports -OpenReport
   - SPF + DMARC → HTML (input order, only those sections)
 
     Export-DDSecurityReport -ExportFormat Html -ExportPath .\Reports -DomainOrder Input -SectionOrderMode Custom -SectionOrder SPF,DMARC -OpenReport {
@@ -18,7 +18,7 @@ Below are concise PowerShell examples for evotec.xyz, evotec.pl, and evo.yt that
   - DKIM only → HTML
 
     Test-DDEmailDkimRecord -DomainName $domains |
-      Export-DDSecurityReport -ExportFormat Html -ExportPath .\Reports -Scope Detailed -OpenReport
+      Export-DDSecurityReport -ExportFormat Html -ExportPath .\Reports -OpenReport
   - Email transport pack (TLS-RPT + MTA-STS) → HTML
 
     Export-DDSecurityReport -ExportFormat Html -ExportPath .\Reports -OpenReport {
@@ -34,7 +34,7 @@ Below are concise PowerShell examples for evotec.xyz, evotec.pl, and evo.yt that
     }
   - Mixed core (SPF/DKIM/DMARC + a few DNS) → Excel
 
-    Export-DDSecurityReport -ExportFormat Excel -ExportPath .\Reports -Scope Normal {
+    Export-DDSecurityReport -ExportFormat Excel -ExportPath .\Reports {
       Test-DDEmailSpfRecord   -DomainName $domains
       Test-DDEmailDkimRecord  -DomainName $domains
       Test-DDEmailDmarcRecord -DomainName $domains
@@ -53,7 +53,7 @@ Below are concise PowerShell examples for evotec.xyz, evotec.pl, and evo.yt that
 
     Test-DDEmailSpfRecord   -DomainName $domains
     Test-DDEmailDmarcRecord -DomainName $domains |
-      Export-DDSecurityReport -ExportFormat Word -ExportPath .\Reports -Scope Normal `
+      Export-DDSecurityReport -ExportFormat Word -ExportPath .\Reports `
         -ProviderHelpPreset Detailed -OpenReport
 
         #>
@@ -68,7 +68,7 @@ $Data = @(
     Test-DDEmailDmarcRecord -DomainName $domains
 )
 
-Export-DDSecurityReport -ExportFormat Excel -ExportPath "$PSScriptRoot\Reports" -Scope Detailed {
+Export-DDSecurityReport -ExportFormat Excel -ExportPath "$PSScriptRoot\Reports" {
     $Data
     # Test-DDDnsNsRecord -DomainName 'evotec.pl'
     # Test-DDDnsSecStatus -DomainName 'evotec.pl'

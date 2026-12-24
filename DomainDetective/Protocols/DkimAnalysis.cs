@@ -50,6 +50,7 @@ namespace DomainDetective {
 
         /// <summary>Clears <see cref="AnalysisResults"/>.</summary>
         public void Reset() {
+            Assessments.Clear();
             AnalysisResults = new Dictionary<string, DkimRecordAnalysis>();
             AdspRecord = null;
             AdspRecordExists = false;
@@ -381,6 +382,7 @@ namespace DomainDetective {
 
             var failed = failures.Where(static failure => failure != null).ToArray();
             if (found.Count == 0 && failed.Length > 0) {
+                using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "DKIM", target: domainName);
                 logger.WriteWarningCode(DkimCodes.QueryFailed, "DKIM DNS queries failed for {0} of {1} built-in selectors on {2}: {3}",
                     failed.Length, selectors.Length, domainName, failed[0]!.Message);
                 if (failed.Length == selectors.Length) {

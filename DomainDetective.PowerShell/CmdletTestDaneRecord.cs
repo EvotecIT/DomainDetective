@@ -56,30 +56,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifyDANE(domain, ports, cancellationToken: CancelToken);
                 var output = DomainDetective.Views.Converters.Convert(healthCheck.DaneAnalysis);
                 WriteObject(FullResponse.IsPresent ? (object)healthCheck.DaneAnalysis : output);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { output },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"DANE Report — {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync();
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (Exception ex) {
-                        WriteWarning($"DANE export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "DANE Report", output);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

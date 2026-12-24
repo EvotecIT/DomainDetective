@@ -9,10 +9,10 @@ $dmarc = Test-DDEmailDmarcRecord -DomainName $domain
 $mx = Test-DDDnsMxRecord -DomainName $domain
 
 # 1) Minimal preset — MX-only quick links, no summaries/badges/dates
-$spf, $dkim, $dmarc, $mx | Export-DDSecurityReport -Scope Detailed -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport -ProviderHelpPreset Minimal
+$spf, $dkim, $dmarc, $mx | Export-DDSecurityReport -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport -ProviderHelpPreset Minimal
 
 # 2) Standard preset — default (links + summaries + badges + verified date under MX/SPF/DKIM/DMARC)
-$spf, $dkim, $dmarc, $mx | Export-DDSecurityReport -Scope Detailed -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport -ProviderHelpPreset Standard
+$spf, $dkim, $dmarc, $mx | Export-DDSecurityReport -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport -ProviderHelpPreset Standard
 
 # 3) Custom override — MX, DKIM, DMARC, BIMI, ARC; topics DMARC, DKIM, SPF, BIMI, ARC; hide dates; exclude login-required docs
 $ProviderHelp = @{
@@ -26,4 +26,4 @@ $ProviderHelp = @{
     IncludeThirdParty = $true
     MaxProviders      = 6
 }
-$spf, $dkim, $dmarc, $mx | Export-DDSecurityReport -Scope Detailed -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport -ProviderHelpPreset Standard -ProviderHelpOptions $ProviderHelp
+$spf, $dkim, $dmarc, $mx | Export-DDSecurityReport -ExportFormat Word -ExportPath "$PSScriptRoot\Reports" -OpenReport -ProviderHelpPreset Standard -ProviderHelpOptions $ProviderHelp

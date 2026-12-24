@@ -76,30 +76,7 @@ namespace DomainDetective.PowerShell {
                 healthCheck.StartTlsAnalysis.Subject = HostName;
                 var directView = DomainDetective.Views.Converters.Convert(healthCheck.StartTlsAnalysis);
                 WriteObject(FullResponse.IsPresent ? (object)healthCheck.StartTlsAnalysis : directView);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { directView },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            $"{HostName}-{Port}",
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"STARTTLS Report - {HostName}:{Port}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDEmailStartTls");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"STARTTLS export failed: {ex.Message}");
-                    }
-                }
+                AddExport($"{HostName}-{Port}", "STARTTLS Report", directView);
                 return;
             }
 
@@ -122,30 +99,7 @@ namespace DomainDetective.PowerShell {
                 await healthCheck.VerifySTARTTLS(domain, Port, cancellationToken: CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(healthCheck.StartTlsAnalysis);
                 WriteObject(FullResponse.IsPresent ? (object)healthCheck.StartTlsAnalysis : view);
-                if (IsExportRequested()) {
-                    try {
-                        var hadUnsupportedFormats = false;
-                        CompositionExportHelper.WriteReports(
-                            new System.Collections.Generic.List<object> { view },
-                            GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                            ExportPath,
-                            domain,
-                            DomainDetective.Reports.ReportScope.Normal,
-                            $"STARTTLS Report - {domain}",
-                            OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                            TryOpenReport,
-                            out hadUnsupportedFormats,
-                            CancelToken);
-
-                        if (hadUnsupportedFormats) {
-                            await ExportNotImplementedAsync("Test-DDEmailStartTls");
-                        }
-                    } catch (System.OperationCanceledException) {
-                        throw;
-                    } catch (System.Exception ex) {
-                        WriteWarning($"STARTTLS export failed: {ex.Message}");
-                    }
-                }
+                AddExport(domain, "STARTTLS Report", view);
             }
 
             await ForEachAsync(DomainName, ProcessDomainAsync);

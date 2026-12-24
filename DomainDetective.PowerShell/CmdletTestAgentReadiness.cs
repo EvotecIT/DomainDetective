@@ -71,30 +71,7 @@ public sealed class CmdletTestAgentReadiness : ExportableAsyncPSCmdlet {
             var view = DomainDetective.Views.Converters.Convert(analysis);
             WriteObject(view);
 
-            if (IsExportRequested()) {
-                try {
-                    var hadUnsupportedFormats = false;
-                    CompositionExportHelper.WriteReports(
-                        new List<object> { view },
-                        GetRequestedFormatsOrDefault(ExportDefaults.Format),
-                        ExportPath,
-                        subject,
-                        DomainDetective.Reports.ReportScope.Normal,
-                        $"Agent Readiness Report - {subject}",
-                        OpenInBrowser.IsPresent || ExportDefaults.OpenInBrowser,
-                        TryOpenReport,
-                        out hadUnsupportedFormats,
-                        CancelToken);
-
-                    if (hadUnsupportedFormats) {
-                        await ExportNotImplementedAsync("Test-DDAgentReadiness").ConfigureAwait(false);
-                    }
-                } catch (System.OperationCanceledException) {
-                    throw;
-                } catch (Exception ex) {
-                    WriteWarning($"Agent readiness export failed: {ex.Message}");
-                }
-            }
+            AddExport(subject, "Agent Readiness Report", view);
         }
 
         await ForEachAsync(Subject, ProcessSubjectAsync).ConfigureAwait(false);
