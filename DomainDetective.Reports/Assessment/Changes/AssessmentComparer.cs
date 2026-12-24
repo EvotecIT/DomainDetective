@@ -107,8 +107,9 @@ public static class AssessmentComparer {
             }
             change.Direction = ChangeDirection.Unknown;
             change.Importance = Highest(change.Details);
+            change.Details = change.Details.OrderBy(static detail => Rank(detail.Direction, detail.Importance)).ToList();
             change.Summary = change.Details.Count == 0 ? "Checked again, no problems found"
-                : $"Checked again: {change.Details.OrderByDescending(static detail => detail.Importance).First().Label}";
+                : $"Checked again: {change.Details[0].Label}{Target(change.Details[0])}{More(change.Details)}";
             return change;
         }
 
@@ -127,16 +128,19 @@ public static class AssessmentComparer {
         change.Details = change.Details.OrderBy(static detail => Rank(detail.Direction, detail.Importance)).ToList();
         change.Importance = Highest(change.Details);
         change.Direction = Overall(change);
-        ChangeDetail first = change.Details[0];
-        change.Summary = Describe(first) + (change.Details.Count > 1 ? $" (and {change.Details.Count - 1} more)" : string.Empty);
+        change.Summary = Describe(change.Details[0]) + More(change.Details);
         return change;
     }
+
+    private static string More(List<ChangeDetail> details) => details.Count > 1 ? $" (and {details.Count - 1} more)" : string.Empty;
+
+    private static string Target(ChangeDetail detail) => string.IsNullOrWhiteSpace(detail.Target) ? string.Empty : $" ({detail.Target})";
 
     /// <summary>Describes a difference in one line, for example "Policy: reject → none".</summary>
     /// <param name="detail">Difference to describe.</param>
     public static string Describe(ChangeDetail detail) {
         if (detail == null) { throw new ArgumentNullException(nameof(detail)); }
-        string target = string.IsNullOrWhiteSpace(detail.Target) ? string.Empty : $" ({detail.Target})";
+        string target = Target(detail);
         return detail.Kind switch {
             ChangeKind.FindingAdded => $"New: {detail.Label}{target}",
             ChangeKind.FindingResolved => $"Resolved: {detail.Label}{target}",
@@ -186,14 +190,15 @@ public static class AssessmentComparer {
     private static void AddFindings(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
         List<FindingTarget> resolved = Targets(previous);
         List<FindingTarget> added = Targets(current);
-        // The same message first, so that a finding whose text holds a moving number only pairs with what is left.
-        Pair(resolved, added, static (old, now) => string.Equals(old.Finding.Message, now.Finding.Message, StringComparison.Ordinal), details);
-        Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code), details);
-
         // Certificate logs return another part of their data each time, so a name that is new here may have existed all along.
         bool sampled = IsSampled(current);
+        // The same message first, so that a finding whose text holds a moving number only pairs with what is left.
+        Pair(resolved, added, static (old, now) => string.Equals(old.Finding.Message, now.Finding.Message, StringComparison.Ordinal), sampled, details);
+        Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code), sampled, details);
+
+        HashSet<FindingTarget> movedTargets = Moved(resolved, added);
         foreach (IGrouping<CheckFinding, FindingTarget> group in added.GroupBy(static item => item.Finding)) {
-            bool moved = Moved(group.Key, resolved, added);
+            bool moved = group.All(movedTargets.Contains);
             details.Add(Finding(ChangeKind.FindingAdded, group.Key, Join(group),
                 sampled ? ChangeDirection.Unknown : moved ? ChangeDirection.Neutral : ChangeDirection.Worse,
                 moved ? ChangeImportance.Low : ImportanceOf(group.Key.Severity)));
@@ -206,7 +211,7 @@ public static class AssessmentComparer {
     }
 
     /// <summary>Removes the findings both results have, and reports those whose severity changed.</summary>
-    private static void Pair(List<FindingTarget> before, List<FindingTarget> after, Func<FindingTarget, FindingTarget, bool> same, List<ChangeDetail> details) {
+    private static void Pair(List<FindingTarget> before, List<FindingTarget> after, Func<FindingTarget, FindingTarget, bool> same, bool sampled, List<ChangeDetail> details) {
         var changed = new List<(FindingTarget Now, AssessmentSeverity Old)>();
         for (int i = after.Count - 1; i >= 0; i--) {
             FindingTarget now = after[i];
@@ -225,18 +230,25 @@ public static class AssessmentComparer {
             CheckFinding finding = group.Key.Finding;
             bool worse = finding.Severity > group.Key.Old;
             ChangeDetail detail = Finding(ChangeKind.FindingSeverity, finding, Join(group.Select(static item => item.Now)),
-                worse ? ChangeDirection.Worse : ChangeDirection.Better, worse ? ImportanceOf(finding.Severity) : ChangeImportance.Low);
+                sampled ? ChangeDirection.Unknown : worse ? ChangeDirection.Worse : ChangeDirection.Better, worse ? ImportanceOf(finding.Severity) : ChangeImportance.Low);
             detail.Previous = group.Key.Old.ToString();
             detail.Current = finding.Severity.ToString();
             details.Add(detail);
         }
     }
 
-    /// <summary>Whether a problem is now on other hosts, but on no more of them and no more severe than before.</summary>
-    private static bool Moved(CheckFinding finding, List<FindingTarget> resolved, List<FindingTarget> added) {
-        List<FindingTarget> before = resolved.Where(item => SameCode(item.Finding, finding)).ToList();
-        return before.Count >= added.Count(item => SameCode(item.Finding, finding))
-            && before.Any(item => item.Finding.Severity >= finding.Severity);
+    /// <summary>Hosts whose problem took the place of one that was at least as severe on a host that no longer has it.</summary>
+    private static HashSet<FindingTarget> Moved(List<FindingTarget> resolved, List<FindingTarget> added) {
+        var moved = new HashSet<FindingTarget>();
+        List<FindingTarget> before = resolved.OrderByDescending(static item => item.Finding.Severity).ToList();
+        foreach (FindingTarget now in added.OrderByDescending(static item => item.Finding.Severity)) {
+            int match = before.FindIndex(old => SameCode(old.Finding, now.Finding) && old.Finding.Severity >= now.Finding.Severity);
+            if (match >= 0) {
+                before.RemoveAt(match);
+                moved.Add(now);
+            }
+        }
+        return moved;
     }
 
     private static bool SameCode(CheckFinding first, CheckFinding second) =>

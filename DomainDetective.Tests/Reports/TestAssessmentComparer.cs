@@ -52,6 +52,7 @@ public class TestAssessmentComparer {
         CheckAssessment good = Check(HealthCheckType.DNSSEC, Metric("Chain", "valid", MetricState.Good));
         CheckAssessment broken = Check(HealthCheckType.DNSSEC);
         broken.Findings.Add(Finding("DNSSEC.Broken", "Chain is broken", AssessmentSeverity.Error));
+        broken.Findings[0].Target = "example.com";
         CheckAssessment failed = Check(HealthCheckType.DNSSEC);
         failed.Outcome = CheckOutcome.Incomplete;
         failed.EvidenceComplete = false;
@@ -64,7 +65,7 @@ public class TestAssessmentComparer {
         CheckChange back = AssessmentComparer.CompareCheck(failed, broken)!;
         Assert.Equal(ChangeDirection.Unknown, back.Direction);
         Assert.Equal(ChangeImportance.High, back.Importance);
-        Assert.Equal("Checked again: Chain is broken", back.Summary);
+        Assert.Equal("Checked again: Chain is broken (example.com)", back.Summary);
 
         Assert.Null(AssessmentComparer.CompareCheck(failed, failed));
         Assert.Equal(ChangeImportance.Low, AssessmentComparer.CompareCheck(failed, good)!.Importance);
@@ -152,6 +153,33 @@ public class TestAssessmentComparer {
         after.Outcome = CheckOutcome.Warning;
         CheckChange change = AssessmentComparer.CompareCheck(before, after)!;
         Assert.Equal((ChangeDirection.Worse, "Result: Pass → Warning"), (change.Direction, change.Summary));
+    }
+
+    [Fact]
+    public void OneOldErrorDoesNotExplainTwoNewOnes() {
+        static CheckAssessment Hosts(string errors, string? warning = null) {
+            CheckAssessment check = Check(HealthCheckType.SMTPTLS);
+            CheckFinding error = Finding("TLS.Weak", "Weak", AssessmentSeverity.Error);
+            error.Target = errors;
+            check.Findings.Add(error);
+            if (warning != null) {
+                CheckFinding other = Finding("TLS.Weak", "Weak");
+                other.Target = warning;
+                check.Findings.Add(other);
+            }
+            return check;
+        }
+        Assert.Equal(ChangeDirection.Worse, AssessmentComparer.CompareCheck(Hosts("a", "b"), Hosts("c, d"))!.Direction);
+        Assert.Equal(ChangeDirection.Neutral, AssessmentComparer.CompareCheck(Hosts("a", "b"), Hosts("c", "d"))!.Direction);
+    }
+
+    [Fact]
+    public void ASubdomainFindingWithAnotherSeverityIsNotCalledWorse() {
+        CheckAssessment before = Check(HealthCheckType.SUBDOMAINS);
+        before.Findings.Add(Finding("SUB.Dangling", "Dangling"));
+        CheckAssessment after = Check(HealthCheckType.SUBDOMAINS);
+        after.Findings.Add(Finding("SUB.Dangling", "Dangling", AssessmentSeverity.Error));
+        Assert.Equal(ChangeDirection.Unknown, AssessmentComparer.CompareCheck(before, after)!.Direction);
     }
 
     [Fact]

@@ -164,7 +164,18 @@ internal sealed class GenerateReportCommand {
         } else if (theme != "system") {
             throw new InvalidOperationException("--theme light and --theme dark apply only to HTML reports. Use --theme system for other formats.");
         }
+        if (!string.IsNullOrWhiteSpace(settings.OutputPath)) {
+            EnsureSeparateResult(settings, formats.Select(format => ReportPathHelper.ResolveOutputPathForFormat(settings.OutputPath, null, settings.Domain, format, formats)));
+        }
         return formats;
+    }
+
+    private static void EnsureSeparateResult(Settings settings, IEnumerable<string?> reportPaths) {
+        if (string.IsNullOrWhiteSpace(settings.ResultPath)) { return; }
+        string result = Path.GetFullPath(settings.ResultPath);
+        if (reportPaths.Any(path => !string.IsNullOrWhiteSpace(path) && string.Equals(Path.GetFullPath(path), result, StringComparison.OrdinalIgnoreCase))) {
+            throw new InvalidOperationException($"--save-result would overwrite the report {result}. Use another file name.");
+        }
     }
 
     /// <summary>Exports already-collected views through the same production path used after a CLI scan.</summary>
@@ -199,6 +210,7 @@ internal sealed class GenerateReportCommand {
         if (result.Reports.Count == 0) { throw new InvalidOperationException("No completed report inputs are available to export."); }
         foreach (var report in result.Reports) { EnsureReportSucceeded(report); }
         if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
+            EnsureSeparateResult(settings, result.Reports.Select(static report => report.FilePath));
             string path = Path.GetFullPath(settings.ResultPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
