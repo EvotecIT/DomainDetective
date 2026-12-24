@@ -94,6 +94,7 @@ public class RPKIAnalysis : IHasAssessments {
         using var observations = Helpers.ScanObservations.Current == null ? new Helpers.ScanObservations() : null;
         Subject = domainName;
         Results = new List<RPKIResult>();
+        Assessments.Clear();
         using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RPKI", target: domainName) : null;
         var a = await QueryDns(domainName, DnsRecordType.A, ct);
         var aaaa = await QueryDns(domainName, DnsRecordType.AAAA, ct);

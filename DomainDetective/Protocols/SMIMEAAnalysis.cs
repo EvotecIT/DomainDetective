@@ -25,6 +25,7 @@ namespace DomainDetective {
 
         /// <summary>Executes the reset operation.</summary>
         public void Reset() {
+            Assessments.Clear();
             AnalysisResults = new List<SMIMEARecordAnalysis>();
             NumberOfRecords = 0;
             HasDuplicateRecords = false;

@@ -137,6 +137,8 @@ public class TestConsoleViews {
         Assert.DoesNotContain("100/100", nothing);
         string unauthorized = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", TotalChecked = 1, Summary = "0 of 1 addresses have a valid route origin" })!);
         Assert.DoesNotContain("100/100", unauthorized);
+        string address = Render(ResultConsoleView.Build(new DnsblInfo { Check = HealthCheckType.DNSBL, Summary = "192.0.2.1 is not listed" })!);
+        Assert.Contains("192.0.2.1 is not listed", address);
         Assert.Null(ResultConsoleView.Build(new object()));
         Assert.Null(ResultConsoleView.Build("text"));
     }
@@ -180,6 +182,9 @@ public class TestConsoleViews {
         Assert.Contains(problem, text);
         Assert.Contains(record, text, StringComparison.OrdinalIgnoreCase); // The DNS library writes the data in upper case.
         Assert.DoesNotContain("100/100", text);
+
+        await analysis.AnalyzeSMIMEARecords(new[] { new DnsClientX.DnsAnswer { DataRaw = "3 1 1 " + new string('A', 64), Type = DnsClientX.DnsRecordType.SMIMEA } }, new InternalLogger());
+        Assert.DoesNotContain(analysis.Assessments, item => item.Severity == AssessmentSeverity.Warning);
     }
 
     [Fact]

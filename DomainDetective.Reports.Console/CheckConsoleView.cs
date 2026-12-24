@@ -13,19 +13,23 @@ namespace DomainDetective.Reports.Console;
 /// from the assessment, so they match the other report formats.
 /// </summary>
 public static class CheckConsoleView {
+    // A check of an address or of several targets has no domain to name.
+    private const string NoDomain = "-";
+
     /// <summary>Draws the result of one check.</summary>
     /// <param name="view">Result of a check, such as <see cref="DomainDetective.Views.NtpInfo"/>.</param>
     /// <param name="title">Heading to use instead of the subject of the check.</param>
     /// <returns>The view, or <c>null</c> when the object is not the result of a check.</returns>
     public static IWidget? Build(object view, string? title = null) {
         if (view == null) throw new ArgumentNullException(nameof(view));
-        DomainAssessment? domain = DomainAssessmentBuilder.Build(new[] { view }).Domains.FirstOrDefault();
+        DomainAssessment? domain = DomainAssessmentBuilder.Build(new[] { view }, new DomainAssessmentOptions { NameWithoutDomain = NoDomain }).Domains.FirstOrDefault();
         if (domain == null || domain.Checks.Count == 0) {
             return null;
         }
         var page = new Rows { Gap = 1 };
         foreach (CheckAssessment check in domain.Checks) {
-            page.Add(new HeaderBar(title ?? domain.Domain) { Subtitle = check.Title });
+            string? name = title ?? (domain.Domain == NoDomain ? null : domain.Domain);
+            page.Add(name == null ? new HeaderBar(check.Title) : new HeaderBar(name) { Subtitle = check.Title });
             page.Add(new Panel(Body(check), Markup.Escape(check.Title)) { HeaderRight = Score(check) });
         }
         return page;

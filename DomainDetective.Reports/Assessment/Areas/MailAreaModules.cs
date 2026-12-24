@@ -328,11 +328,12 @@ internal sealed class SmimeaAreaModule : IAssessmentAreaModule {
     public IReadOnlyList<HealthCheckType> Checks { get; } = new[] { HealthCheckType.SMIMEA };
 
     public bool Describe(CheckAssessment check, int maxRows) {
-        SmimeaRecordInfo? smimea = check.Sources.OfType<SmimeaRecordInfo>().FirstOrDefault();
-        if (smimea == null) return false;
-        List(check, "Published records", smimea.Records.Select(static record => record.Record), maxRows);
+        SmimeaRecordInfo[] sources = check.Sources.OfType<SmimeaRecordInfo>().ToArray();
+        if (sources.Length == 0) return false;
+        SmimeaRecordDetail[] records = sources.SelectMany(static source => source.Records).ToArray();
+        List(check, "Published records", records.Select(static record => record.Record), maxRows);
         Table(check, "What they mean", new[] { "Valid", "Usage", "Selector", "Matching" },
-            smimea.Records.Where(static record => record.Usage.Length > 0).Select(static record => (IReadOnlyList<string?>)new[] { YesNo(record.Valid), record.Usage, record.Selector, record.MatchingType }), maxRows);
+            records.Where(static record => record.Usage.Length > 0).Select(static record => (IReadOnlyList<string?>)new[] { YesNo(record.Valid), record.Usage, record.Selector, record.MatchingType }), maxRows);
         return true;
     }
 }

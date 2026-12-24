@@ -6,6 +6,9 @@ namespace DomainDetective.Reports;
 
 /// <summary>Options for <see cref="DomainAssessmentBuilder"/>.</summary>
 public sealed class DomainAssessmentOptions {
+    /// <summary>Files check results without a domain, such as a blocklist check of an address, under this name instead of leaving them out.</summary>
+    public string? NameWithoutDomain { get; set; }
+
     /// <summary>Report title.</summary>
     public string? Title { get; set; }
 
@@ -79,7 +82,7 @@ public static class DomainAssessmentBuilder {
                 continue;
             }
             DomainAssessmentViewReader reader = DomainAssessmentViewReader.For(item.GetType());
-            string? domain = reader.IsView ? NormalizeDomain(reader.Subject(item)) : null;
+            string? domain = reader.IsView ? NormalizeDomain(reader.Subject(item)) ?? options.NameWithoutDomain : null;
             if (domain == null) {
                 if (!options.IgnoreInputsWithoutDomain) report.UnassignedInputs.Add(item.GetType().Name);
                 continue;
