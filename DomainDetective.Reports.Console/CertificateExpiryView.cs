@@ -35,11 +35,11 @@ internal static class CertificateExpiryView {
 
     internal static List<(string Host, int Days)> Certificates(DomainAssessment domain) {
         List<object> sources = domain.Checks.SelectMany(static c => c.Sources).Distinct().ToList();
-        IEnumerable<(string Host, int Days)> web = sources.OfType<CertificateInfo>()
+        IEnumerable<(string Host, int Days)> web = sources.OfType<CertificateInfo>().Concat(sources.OfType<WebsiteInfo>().Select(static w => w.Certificate).OfType<CertificateInfo>())
             .Where(static c => c.IsReachable || c.ProvidedCertificateInspection)
             .Select(static c => (Host(c.Url ?? c.Subject), c.DaysToExpire));
         IEnumerable<(string Host, int Days)> mail = sources.OfType<MailTlsInfo>().SelectMany(static m => m.Servers)
-            .Where(static s => !string.IsNullOrWhiteSpace(s.Protocol))
+            .Where(static s => s.CertificateNotAfter.HasValue)
             .Select(static s => ($"{s.HostName}:{s.Port}", s.DaysToExpire));
         // The same server can be probed on several addresses; the certificate that runs out first is the one to renew.
         return web.Concat(mail)
