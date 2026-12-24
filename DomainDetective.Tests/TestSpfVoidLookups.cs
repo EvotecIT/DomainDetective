@@ -63,6 +63,20 @@ public class TestSpfVoidLookups {
         Assert.Equal(inconclusive, health.SpfAnalysis.VoidLookupsInconclusive);
     }
 
+    [Theory]
+    [InlineData("v=spf1 include:gone1.test a:gone2.test a:gone3.test -all", 1, "gone1.test has no SPF record")]
+    [InlineData("v=spf1 ip4:192.0.2.1 include:no-policy.test -all", 0, "no-policy.test has no SPF record")]
+    [InlineData("v=spf1 include:partner.test -all", 1, null)]
+    public async Task AnIncludeWithoutAPolicyBreaksTheRecord(string record, int voidLookups, string? problem) {
+        using var health = CreateHealthCheck();
+
+        await health.CheckSPF(record);
+
+        Assert.Equal(voidLookups, health.SpfAnalysis.VoidLookups.Count);
+        Assert.Equal(problem != null, health.SpfAnalysis.PermError);
+        Assert.Contains(problem ?? string.Empty, health.SpfAnalysis.Advisory);
+    }
+
     [Fact]
     public async Task EveryMentionOfAPolicyUsesTheSameAnswer() {
         using var health = new DomainHealthCheck();

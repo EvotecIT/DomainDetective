@@ -17,6 +17,12 @@ internal static class BimiSvgProfile {
         "a", "animate", "animateColor", "animateMotion", "animateTransform", "animation", "audio", "discard", "handler", "image", "listener", "script", "set", "switch", "video"
     };
 
+    // The only value the profile allows for each of these, where they are present.
+    private static readonly Dictionary<string, string> RestrictedValues = new(StringComparer.Ordinal) {
+        ["zoomAndPan"] = "disable", ["externalResourcesRequired"] = "false", ["focusable"] = "false", ["snapshotTime"] = "none",
+        ["playbackOrder"] = "all", ["timelineBegin"] = "onLoad", ["editable"] = "none"
+    };
+
     // url(...) in a paint or style value that points anywhere but into the file itself. The atomic groups keep long
     // runs of spaces cheap: a logo comes from the checked domain.
     private static readonly Regex ExternalReference = new(@"url\((?>\s*)(?>[""']?)(?>\s*)(?![""'\s#])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -51,6 +57,9 @@ internal static class BimiSvgProfile {
         if (handlers.Length > 0) {
             problems.Add($"scripts are not allowed: {string.Join(", ", handlers)}");
         }
+        problems.AddRange(root.DescendantsAndSelf().Attributes()
+            .Where(static attribute => attribute.Name.NamespaceName.Length == 0 && RestrictedValues.TryGetValue(attribute.Name.LocalName, out string? allowed) && attribute.Value != allowed)
+            .Select(static attribute => $"{attribute.Name.LocalName} must be \"{RestrictedValues[attribute.Name.LocalName]}\"").Distinct());
         if (root.DescendantsAndSelf().Attributes().Any(static attribute => attribute.Name.LocalName == "href"
                 ? !attribute.Value.TrimStart().StartsWith("#", StringComparison.Ordinal) : ExternalReference.IsMatch(attribute.Value))
             || root.Descendants().Any(static element => element.Name.LocalName == "style" && (ExternalReference.IsMatch(element.Value) || element.Value.IndexOf("@import", StringComparison.OrdinalIgnoreCase) >= 0))) {

@@ -313,6 +313,8 @@ namespace DomainDetective.Tests {
 
         [Theory]
         [InlineData("version='1.2' baseProfile='tiny-ps' width='400px' height='400px'", "<title>Example</title>", null)]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' zoomAndPan='disable'", "<title>Example</title><path focusable='false'/>", null)]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' zoomAndPan='magnify'", "<title>Example</title>", "zoomAndPan must be")]
         [InlineData("version='1.1' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title>", "version")]
         [InlineData("version='1.2' viewBox='0 0 100 100'", "<title>Example</title>", "baseProfile")]
         [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title> </title>", "title")]

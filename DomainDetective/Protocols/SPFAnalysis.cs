@@ -200,6 +200,7 @@ namespace DomainDetective {
             ExceedsDnsLookups = false;
             VoidLookups = new List<string>();
             VoidLookupsInconclusive = false;
+            _targetWithoutPolicy = null;
             _addressTerms.Clear();
             _policyRecords.Clear();
             MultipleAllMechanisms = false;

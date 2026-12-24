@@ -47,7 +47,8 @@ namespace DomainDetective {
                 return;
             }
             if (PermError) {
-                Advisory = "SPF record is broken: evaluation ends in a permanent error (PermError).";
+                Advisory = _targetWithoutPolicy == null ? "SPF record is broken: evaluation ends in a permanent error (PermError)."
+                    : $"SPF record is broken: {_targetWithoutPolicy} has no SPF record, so evaluation ends in a permanent error (PermError).";
                 logger?.WriteWarningCode(SpfCodes.PermError, Advisory);
                 return;
             }
