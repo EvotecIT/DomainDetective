@@ -23,6 +23,7 @@ public class TestCertificateTrust {
             .Select(flag => new X509ChainStatus { Status = flag }).ToArray();
         Assert.Equal(trusted, CertificateTrust.IsTrusted(errors, statuses, out var revocationUnknown));
         Assert.Equal(unknown, revocationUnknown);
+        Assert.Equal((flags & X509ChainStatusFlags.Revoked) != 0, CertificateTrust.IsRevoked(statuses));
     }
 
     [Theory]

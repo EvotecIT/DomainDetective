@@ -16,6 +16,18 @@ internal sealed class RpkiRecommendations : IRecommendationProvider {
             Verify = "Check ROA status with a validator or RIPE Stat."
         };
 
+        map[RpkiCodes.InvalidRoute] = new RecommendationAdvice {
+            Code = RpkiCodes.InvalidRoute,
+            Title = "Correct the route or its ROA",
+            Why = "Many networks drop routes that contradict the published route origin authorization (ROA).",
+            How = "Ask the network that announces the address to compare the origin ASN and prefix length with the ROA, and to correct whichever is wrong.",
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "rpki", "roa" },
+            Impact = "Parts of the internet can't reach the address, or the route is a hijack.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "Run the check again and confirm that the route is valid."
+        };
+
         map[RpkiCodes.PrefixCovered] = new RecommendationAdvice {
             Code = RpkiCodes.PrefixCovered,
             Title = "Prefix covered by ROA",

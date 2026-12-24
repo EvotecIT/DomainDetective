@@ -156,8 +156,10 @@ public static class DomainAssessmentBuilder {
             value = uri.Host;
         }
         value = value.TrimEnd('.').ToLowerInvariant();
-        // Some views describe something other than a domain (ARC reports "Message Headers"); they have no domain.
-        if (value.Length == 0 || value.Any(char.IsWhiteSpace)) return null;
+        // Some views describe something other than a domain (ARC reports "Message Headers"); they have no domain. A quoted
+        // mailbox name may contain spaces.
+        bool quotedMailbox = value.StartsWith("\"", StringComparison.Ordinal) && value.IndexOf("\"@", StringComparison.Ordinal) > 0;
+        if (value.Length == 0 || !quotedMailbox && value.Any(char.IsWhiteSpace)) return null;
         return value;
     }
 
@@ -351,10 +353,10 @@ public static class DomainAssessmentBuilder {
             check.Scored = false;
             check.Summary = AssessmentReportWording.NoTlsRptRecord;
         }
-        // Nor is a route check without an address to look up.
+        // Nor is a route check without an address to look up, or one that found routes without any authorization.
         if (check.Check == HealthCheckType.RPKI && check.ErrorCount == 0 && check.WarningCount == 0
             && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().All(static v => v.TotalChecked == 0)) {
+            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().All(static v => !v.AllValid)) {
             check.Scored = false;
         }
         if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0

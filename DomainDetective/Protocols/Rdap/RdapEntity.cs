@@ -10,17 +10,31 @@ using System.Text.Json.Serialization;
 /// </summary>
 public sealed class RdapEntity
 {
+    // A registry may send null instead of leaving a list out.
+    private List<string> _roles = new();
+    private List<RdapDomainStatus> _status = new();
+    private List<RdapEntity> _entities = new();
+    private List<RdapEvent> _events = new();
+
     /// <summary>Entity handle.</summary>
     [JsonPropertyName("handle")]
     public string? Handle { get; set; }
 
     /// <summary>Roles assigned to the entity.</summary>
     [JsonPropertyName("roles")]
-    public List<string> Roles { get; set; } = new();
+    public List<string> Roles
+    {
+        get => _roles;
+        set => _roles = value ?? new List<string>();
+    }
 
     /// <summary>Status values for the entity.</summary>
     [JsonPropertyName("status")]
-    public List<RdapDomainStatus> Status { get; set; } = new();
+    public List<RdapDomainStatus> Status
+    {
+        get => _status;
+        set => _status = value ?? new List<RdapDomainStatus>();
+    }
 
     /// <summary>Raw vCard array.</summary>
     [JsonPropertyName("vcardArray")]
@@ -28,11 +42,19 @@ public sealed class RdapEntity
 
     /// <summary>Entities nested under this one, for example the abuse contact of a registrant organisation.</summary>
     [JsonPropertyName("entities")]
-    public List<RdapEntity> Entities { get; set; } = new();
+    public List<RdapEntity> Entities
+    {
+        get => _entities;
+        set => _entities = value ?? new List<RdapEntity>();
+    }
 
     /// <summary>Events recorded for the entity.</summary>
     [JsonPropertyName("events")]
-    public List<RdapEvent> Events { get; set; } = new();
+    public List<RdapEvent> Events
+    {
+        get => _events;
+        set => _events = value ?? new List<RdapEvent>();
+    }
 
     /// <summary>Name, organisation, e-mail addresses and phone numbers read from <see cref="VcardArray"/>.</summary>
     [JsonIgnore]

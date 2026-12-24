@@ -15,6 +15,7 @@ using Org.BouncyCastle.X509;
 namespace DomainDetective {
     public partial class CertificateAnalysis {
         private bool _issuerRevocationUnknown;
+        private bool _chainRevoked;
 
         /// <summary>Whether the chain itself was accepted, whatever host it was used for.</summary>
         private bool ChainTrusted { get; set; }
@@ -23,6 +24,7 @@ namespace DomainDetective {
             IsValid = CertificateTrust.IsTrusted(errors, chain, out var revocationUnknown);
             RevocationStatusUnknown = revocationUnknown;
             ChainTrusted = CertificateTrust.IsTrusted(errors & ~SslPolicyErrors.RemoteCertificateNameMismatch, chain, out _);
+            _chainRevoked = CertificateTrust.IsRevoked(chain?.ChainStatus);
             _issuerRevocationUnknown = chain != null && CertificateTrust.IsIssuerRevocationUnknown(
                 chain.ChainElements.Cast<X509ChainElement>().Select(static element => element.ChainElementStatus));
         }

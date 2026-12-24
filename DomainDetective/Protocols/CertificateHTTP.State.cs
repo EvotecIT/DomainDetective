@@ -26,7 +26,7 @@ public partial class CertificateAnalysis {
         Subject = null;
         Url = string.Empty;
         IsValid = IsReachable = HostnameMatch = false;
-        RevocationStatusUnknown = _issuerRevocationUnknown = false;
+        RevocationStatusUnknown = _issuerRevocationUnknown = _chainRevoked = false;
         ChainValidationPerformed = HostnameValidationPerformed = ProvidedCertificateInspection = false;
         FailureReason = null;
         FailureKind = CertificateFailureKind.None;

@@ -323,6 +323,20 @@ internal sealed class MtaStsAreaModule : IAssessmentAreaModule {
     }
 }
 
+/// <summary>SMIMEA: the published records, also the ones that can't be read.</summary>
+internal sealed class SmimeaAreaModule : IAssessmentAreaModule {
+    public IReadOnlyList<HealthCheckType> Checks { get; } = new[] { HealthCheckType.SMIMEA };
+
+    public bool Describe(CheckAssessment check, int maxRows) {
+        SmimeaRecordInfo? smimea = check.Sources.OfType<SmimeaRecordInfo>().FirstOrDefault();
+        if (smimea == null) return false;
+        List(check, "Published records", smimea.Records.Select(static record => record.Record), maxRows);
+        Table(check, "What they mean", new[] { "Valid", "Usage", "Selector", "Matching" },
+            smimea.Records.Where(static record => record.Usage.Length > 0).Select(static record => (IReadOnlyList<string?>)new[] { YesNo(record.Valid), record.Usage, record.Selector, record.MatchingType }), maxRows);
+        return true;
+    }
+}
+
 /// <summary>TLS-RPT: whether TLS delivery failures are reported, and where.</summary>
 internal sealed class TlsRptAreaModule : IAssessmentAreaModule {
     public IReadOnlyList<HealthCheckType> Checks { get; } = new[] { HealthCheckType.TLSRPT };

@@ -16,7 +16,8 @@ public static class EvidenceConsoleView {
     public static IWidget Build(DmarcForensicReport report) {
         if (report == null) throw new ArgumentNullException(nameof(report));
         var failure = new Rows { Gap = 1 };
-        failure.Add(ViewParts.Finding(StatusKind.Fail, string.IsNullOrWhiteSpace(report.AuthFailure) ? "Authentication failed" : $"Failed: {report.AuthFailure}", string.Empty,
+        bool known = !string.IsNullOrWhiteSpace(report.AuthFailure);
+        failure.Add(ViewParts.Finding(known ? StatusKind.Fail : StatusKind.Info, known ? $"Failed: {report.AuthFailure}" : "The report does not say what failed", string.Empty,
             report.IdentityAlignment.Count == 0 ? string.Empty : $"Aligned with the From domain: {string.Join(", ", report.IdentityAlignment)}"));
         if (!string.IsNullOrWhiteSpace(report.DeliveryResult)) {
             failure.Add(TextBlock.Plain($"The receiver's decision: {report.DeliveryResult}"));

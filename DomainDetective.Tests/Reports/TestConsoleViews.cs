@@ -135,6 +135,8 @@ public class TestConsoleViews {
         string nothing = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", Summary = "No addresses to check" })!);
         Assert.Contains("No addresses to check", nothing);
         Assert.DoesNotContain("100/100", nothing);
+        string unauthorized = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", TotalChecked = 1, Summary = "0 of 1 addresses have a valid route origin" })!);
+        Assert.DoesNotContain("100/100", unauthorized);
         Assert.Null(ResultConsoleView.Build(new object()));
         Assert.Null(ResultConsoleView.Build("text"));
     }
@@ -151,6 +153,33 @@ public class TestConsoleViews {
         Assert.Contains("192.0.2.0/24", text);
         Assert.Contains("Example Networks", text);
         Assert.Matches(@"Email\s+abuse@example\.net", text);
+    }
+
+    [Fact]
+    public void Registry_AnswersWithNullListsAndAPlainBlockAreShown() {
+        const string network = """{"startAddress":"192.0.2.0","endAddress":"192.0.2.255","cidr":"192.0.2.0/24","entities":[null,{"handle":"ORG-1","roles":null,"status":null,"entities":null,"events":null}]}""";
+        const string server = """{"ldhName":"ns1.example.net","status":null,"events":null}""";
+
+        string text = Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapIpNetwork>(network, RdapJson.Options))!);
+        Assert.Contains("192.0.2.0/24", text);
+        Assert.Contains("ORG-1", text);
+        Assert.Contains("ORG-1", Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapIpNetwork>(network, RdapJson.Options)!.Entities![1])!));
+        Assert.Contains("ns1.example.net", Render(ResultConsoleView.Build(System.Text.Json.JsonSerializer.Deserialize<RdapNameserver>(server, RdapJson.Options))!));
+    }
+
+    [Theory]
+    [InlineData("3 1 1 abcd", "4 characters, expected 64")]
+    [InlineData("3 1 abcd", "3 fields, expected 4")]
+    [InlineData("bogus 1 1 abcd", "'bogus' is not numeric")]
+    public async Task Smimea_ShowsInvalidRecordsAsPublished(string record, string problem) {
+        var analysis = new SMIMEAAnalysis { Subject = "\"first last\"@example.com" };
+        await analysis.AnalyzeSMIMEARecords(new[] { new DnsClientX.DnsAnswer { DataRaw = record, Type = DnsClientX.DnsRecordType.SMIMEA } }, new InternalLogger());
+
+        string text = Render(ResultConsoleView.Build(Converters.Convert(analysis))!);
+
+        Assert.Contains(problem, text);
+        Assert.Contains(record, text, StringComparison.OrdinalIgnoreCase); // The DNS library writes the data in upper case.
+        Assert.DoesNotContain("100/100", text);
     }
 
     [Fact]
@@ -181,6 +210,8 @@ public class TestConsoleViews {
         Assert.Contains("Failed: dmarc", text);
         Assert.Contains("decision: reject", text);
         Assert.Matches(@"Sent by\s+192\.0\.2\.25", text);
+        string unknown = Render(ResultConsoleView.Build(new DmarcForensicReport { SourceIp = "192.0.2.25", HeaderFrom = "example.com" })!);
+        Assert.Contains("does not say what failed", unknown);
     }
 
     [Fact]

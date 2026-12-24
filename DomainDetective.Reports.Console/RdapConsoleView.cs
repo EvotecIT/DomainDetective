@@ -15,6 +15,9 @@ public static class RdapConsoleView {
         string range = $"{network.StartAddress} - {network.EndAddress}";
         string[] blocks = (network.Cidr0Cidrs ?? Array.Empty<RdapCidr0>())
             .Select(static block => $"{block.V4Prefix ?? block.V6Prefix}/{block.Length}").ToArray();
+        if (blocks.Length == 0 && !string.IsNullOrWhiteSpace(network.Cidr)) {
+            blocks = new[] { network.Cidr! };
+        }
         KeyValueList details = ViewParts.Details(("Name", network.Name), ("Range", range), ("Blocks", string.Join(", ", blocks)), ("Type", network.Type), ("Country", network.Country),
             ("Handle", network.Handle), ("Part of", network.ParentHandle), ("Registered", Date(network.Registered)), ("Last changed", Date(network.LastChanged)));
         return Resource(blocks.Length == 1 ? blocks[0] : range, "network", network.Registrant, network.AbuseContact, details, network.Entities);
@@ -85,7 +88,7 @@ public static class RdapConsoleView {
     }
 
     private static IEnumerable<RdapEntity> Flatten(IEnumerable<RdapEntity>? entities) =>
-        (entities ?? Enumerable.Empty<RdapEntity>()).SelectMany(static entity => new[] { entity }.Concat(Flatten(entity.Entities)));
+        (entities ?? Enumerable.Empty<RdapEntity>()).Where(static entity => entity != null).SelectMany(static entity => new[] { entity }.Concat(Flatten(entity.Entities)));
 
     private static IWidget Contact(RdapContact? contact) => contact == null
         ? TextBlock.Plain("The registry lists no contact.", ThemeToken.Muted)

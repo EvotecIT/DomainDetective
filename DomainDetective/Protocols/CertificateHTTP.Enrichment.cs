@@ -16,9 +16,7 @@ namespace DomainDetective {
             EnsureChainBuilt(Certificate!);
             PopulateKeyInfo();
             PopulateChainKeys(logger);
-            DaysToExpire = (int)(Certificate!.NotAfter - DateTime.Now).TotalDays;
-            DaysValid = (int)(Certificate!.NotAfter - Certificate!.NotBefore).TotalDays;
-            IsExpired = Certificate!.NotAfter < DateTime.Now;
+            SetValidity();
             PopulateSubjectAlternativeNames();
             var phases = new List<Task>();
             if (CaptureTlsDetails && (!_tlsDetailsReusable || TlsProtocol == System.Security.Authentication.SslProtocols.None)) {

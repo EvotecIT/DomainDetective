@@ -116,6 +116,16 @@ public class RPKIAnalysis : IHasAssessments {
                 });
             }
 
+            string? problem = state switch {
+                RpkiValidationState.InvalidOriginAsn => "the published authorization names another network",
+                RpkiValidationState.InvalidPrefixLength => "the prefix is longer than the published authorization allows",
+                RpkiValidationState.Invalid => "it contradicts the published authorization",
+                _ => null
+            };
+            if (problem != null) {
+                logger?.WriteErrorCode(RpkiCodes.InvalidRoute, "The route to {0} ({1}, AS{2}) is invalid: {3}.", ip, prefix, asn, problem);
+            }
+
             if (!string.IsNullOrWhiteSpace(prefix)) {
                 logger?.WriteInformationCode(RpkiCodes.PrefixCovered, $"IP {ip} covered by {prefix} (AS{asn}).");
                 if (valid) {

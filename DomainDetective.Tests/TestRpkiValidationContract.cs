@@ -30,6 +30,7 @@ public class TestRpkiValidationContract {
         Assert.Equal(expected, result.ValidationState);
         Assert.Equal(valid, result.Valid);
         Assert.Equal(valid, analysis.AllValid);
+        Assert.Equal(expected is RpkiValidationState.InvalidOriginAsn or RpkiValidationState.InvalidPrefixLength, analysis.Assessments.Exists(item => item.Severity == AssessmentSeverity.Error));
         handler.VerifyNoOutstandingExpectation();
     }
 

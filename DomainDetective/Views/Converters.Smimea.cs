@@ -23,6 +23,7 @@ public static partial class Converters
             HasInvalidRecords = total > 0 && valid < total,
             Records = (analysis.AnalysisResults ?? new List<SMIMEARecordAnalysis>()).Select(static r => new SmimeaRecordDetail {
                 Valid = r.ValidSMIMEARecord,
+                Record = r.SmimeaRecord,
                 Usage = r.CertificateUsage,
                 Selector = r.SelectorField,
                 MatchingType = r.MatchingTypeField,
@@ -83,6 +84,8 @@ public sealed class SmimeaRecordDetail
 {
     /// <summary>True when the record is well formed.</summary>
     public bool Valid { get; set; }
+    /// <summary>Record as published.</summary>
+    public string Record { get; set; } = string.Empty;
     /// <summary>How the certificate is to be used.</summary>
     public string Usage { get; set; } = string.Empty;
     /// <summary>Which part of the certificate the record covers.</summary>
