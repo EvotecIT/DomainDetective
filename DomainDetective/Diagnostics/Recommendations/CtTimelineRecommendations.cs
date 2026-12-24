@@ -28,13 +28,13 @@ internal sealed class CtTimelineRecommendations : IRecommendationProvider
             Title = "Find out who requested certificates from other issuers",
             Why = "A certificate from an authority you do not use lets its holder pose as your site until it expires. It can also be a forgotten service or a hosting provider that requests its own certificates.",
             How = "Look up each certificate by its serial number and ask who runs the name. If nobody requested it, ask the authority to revoke it and check who controls the DNS records and the web server. " +
-                "If it is legitimate, add its authority to the CAA record, or move the name to one you already allow.",
+                "If it is legitimate, add its authority to the CAA record, or to the list of expected issuers when you check against one. You can also move the name to an authority you already use.",
             Links = new[] { "https://www.rfc-editor.org/rfc/rfc8659" },
             Domain = RecommendationDomain.Tls,
             Tags = new[] { "tls", "certificates", "caa", "ct" },
             Impact = "Finds certificates that others may hold for your names.",
             Effort = RecommendationEffort.Low,
-            Verify = "Every valid certificate in certificate transparency comes from an authority in the CAA record."
+            Verify = "Every valid certificate in certificate transparency comes from an authority in the CAA record or in your list of expected issuers."
         };
     }
 

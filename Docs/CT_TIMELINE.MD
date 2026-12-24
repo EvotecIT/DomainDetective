@@ -37,9 +37,9 @@ Use this to spot unusual issuance patterns, potential mis-issuance, or rapid cer
 Every valid certificate is compared with the CAA policy that applies to its names, found the way an authority finds it: at the name itself, then at each parent. `UnexpectedCertificates` lists those whose issuer the policy does not allow, newest first.
 
 - Authorities apply CAA when they issue a certificate. One issued in the last 30 days is a warning; an older one can predate the policy, so it is only information.
-- Nothing is reported when there is no policy, when a record of it cannot be read, or when the CAA names of the issuer are not known.
+- Nothing is reported when there is no policy or when the CAA names of the issuer are not known.
 - Up to 200 names are looked up, for the newest certificates first. The search for policies also stops after three failed lookups.
-- When a lookup fails or the limit is reached, `CaaComparisonFailureReason` says so and the affected certificates are not listed.
+- When a lookup fails, a record of the policy cannot be read or the limit is reached, `CaaComparisonFailureReason` says so and the affected certificates are not listed.
 
 Fill `ExpectedIssuers` with the authorities you use (`DigiCert`, `digicert.com`) to list every other valid certificate. The CAA policy is not compared then:
 

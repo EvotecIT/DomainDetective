@@ -71,9 +71,11 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
 
         UnexpectedCertificates = found;
         CaaComparisonFailureReason = policies.FailureReason;
-        foreach (IGrouping<UnexpectedCertificateReason, UnexpectedCertificate> group in found.GroupBy(static certificate => certificate.Reason))
+        // An older certificate may predate the CAA policy, so it is reported apart from the recent ones.
+        foreach (var group in found.GroupBy(certificate => (certificate.Reason, Old: certificate.Reason == UnexpectedCertificateReason.NotAllowedByCaa
+            && !(certificate.IssuedUtc > now.AddDays(-RecentIssuanceDays)))))
         {
-            Assessments.Add(UnexpectedAssessment(group.Key, group.ToList(), Subject, now));
+            Assessments.Add(UnexpectedAssessment(group.Key.Reason, group.Key.Old, group.ToList(), Subject));
         }
 
         if (CaaComparisonFailureReason != null)
@@ -89,23 +91,21 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
         }
     }
 
-    private static Assessment UnexpectedAssessment(UnexpectedCertificateReason reason, List<UnexpectedCertificate> certificates, string? subject, DateTimeOffset now)
+    private static Assessment UnexpectedAssessment(UnexpectedCertificateReason reason, bool old, List<UnexpectedCertificate> certificates, string? subject)
     {
         bool caa = reason == UnexpectedCertificateReason.NotAllowedByCaa;
-        bool recent = certificates.Any(certificate => certificate.IssuedUtc > now.AddDays(-RecentIssuanceDays));
         string[] issuers = certificates.GroupBy(static certificate => certificate.Issuer)
             .Select(static group => $"{group.Key} ({string.Join(", ", group.Select(static certificate => certificate.Name).Distinct(StringComparer.OrdinalIgnoreCase).Take(3))})")
             .Take(5).ToArray();
         return new Assessment
         {
-            // An older certificate may predate the CAA policy, which only counts when a certificate is issued.
-            Severity = caa && !recent ? AssessmentSeverity.Info : AssessmentSeverity.Warning,
+            Severity = old ? AssessmentSeverity.Info : AssessmentSeverity.Warning,
             Category = "CT Timeline",
             Code = CtTimelineCodes.UnexpectedIssuer,
             Target = subject,
             Message = $"{certificates.Count} valid certificate{(certificates.Count == 1 ? " comes" : "s come")} from an issuer that is not "
                 + $"{(caa ? "allowed by the CAA policy" : "expected")}: {string.Join(", ", issuers)}."
-                + (caa ? " CAA applies when a certificate is issued, so an older certificate can be legitimate." : string.Empty)
+                + (old ? " CAA applies when a certificate is issued, so an older certificate can be legitimate." : string.Empty)
         };
     }
 
@@ -148,10 +148,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
         internal CaaPolicy(string name, CAAAnalysis records)
         {
             Name = name;
-            // A record that cannot be read makes it unclear what the policy allows, so it then allows everything here.
-            bool readable = !records.AnalysisResults.Any(static record => record.Invalid);
-            _restricted = readable && records.AnalysisResults.Any(static record => record.Tag == CAATagType.Issue);
-            _restrictedWildcard = readable && records.AnalysisResults.Any(static record => record.Tag is CAATagType.Issue or CAATagType.IssueWildcard);
+            _restricted = records.AnalysisResults.Any(static record => record.Tag == CAATagType.Issue);
+            _restrictedWildcard = records.AnalysisResults.Any(static record => record.Tag is CAATagType.Issue or CAATagType.IssueWildcard);
             _issuers = records.CanIssueCertificatesForDomain;
             _wildcardIssuers = records.CanIssueWildcardCertificatesForDomain;
         }
@@ -222,7 +220,15 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
                 {
                     var analysis = new CAAAnalysis { Subject = name };
                     await analysis.AnalyzeCAARecords(records, new InternalLogger(false)).ConfigureAwait(false);
-                    policy = new CaaPolicy(name, analysis);
+                    // An alias can lead to records of another name, which is then the one to change.
+                    string owner = string.IsNullOrWhiteSpace(analysis.DomainName) ? name : analysis.DomainName!.TrimEnd('.');
+                    policy = new CaaPolicy(owner, analysis);
+                    if (analysis.AnalysisResults.Any(static record => record.Invalid))
+                    {
+                        // It is not clear what such a policy allows.
+                        FailureReason ??= $"a CAA record of {owner} cannot be read.";
+                        policy = null;
+                    }
                 }
                 else
                 {

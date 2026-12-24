@@ -74,13 +74,28 @@ public class TestUnexpectedCertificates {
 
     [Theory]
     [InlineData("0 iodef \"mailto:security@example.com\"")]
-    [InlineData("0 issue \"not a name\"")]
     [InlineData(null)]
-    public async Task WithoutAReadableRestrictionNothingIsUnexpected(string? record) {
+    public async Task WithoutARestrictionNothingIsUnexpected(string? record) {
         var policy = record == null ? new Dictionary<string, string[]>() : new Dictionary<string, string[]> { ["example.com"] = new[] { record } };
         var analysis = await AnalyzeAsync(policy, Row(1, GoDaddy, "example.com", 3));
         Assert.Empty(analysis.UnexpectedCertificates);
         Assert.Null(analysis.CaaComparisonFailureReason);
+    }
+
+    [Fact]
+    public async Task APolicyThatCannotBeReadIsReportedAsNotCompared() {
+        var analysis = await AnalyzeAsync(new Dictionary<string, string[]> { ["example.com"] = new[] { "0 issue \"digicert.com\"", "0 issue \"not a name\"" } }, Row(1, GoDaddy, "example.com", 3));
+        Assert.Empty(analysis.UnexpectedCertificates);
+        Assert.Equal("a CAA record of example.com cannot be read.", analysis.CaaComparisonFailureReason);
+    }
+
+    [Fact]
+    public async Task OldAndRecentCertificatesAreReportedApartUnderTheNameThatHasThePolicy() {
+        var analysis = Create(Row(1, GoDaddy, "example.com", 3), Row(2, DigiCert, "example.com", 60));
+        analysis.CaaLookup = static (_, _) => Task.FromResult(Records("policy.example.net", "0 issue \"letsencrypt.org\""));
+        await analysis.AnalyzeAsync("example.com");
+        Assert.Equal(new[] { AssessmentSeverity.Warning, AssessmentSeverity.Info }, analysis.Assessments.Where(static item => item.Code == CtTimelineCodes.UnexpectedIssuer).Select(static item => item.Severity));
+        Assert.All(analysis.UnexpectedCertificates, static certificate => Assert.Equal("policy.example.net", certificate.PolicyName));
     }
 
     [Fact]
