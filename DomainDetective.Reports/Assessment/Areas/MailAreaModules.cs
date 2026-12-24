@@ -176,13 +176,15 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
         if (old > 0) check.Metrics.Add(Metric("Keys not rotated", N(old), MetricState.Warning));
         if (testing > 0) check.Metrics.Add(Metric("In testing mode", N(testing), MetricState.Warning, "t=y"));
 
-        Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes" },
+        Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes", "Fingerprint" },
             found.Select(static s => (IReadOnlyList<string?>)new[] {
                 s.Selector,
                 KeyLabel(s),
                 s.CreationDate.HasValue ? Day(s.CreationDate.Value) : null,
                 NullIfEmpty(s.Flags),
-                string.Join(", ", Notes(s))
+                string.Join(", ", Notes(s)),
+                // Shows that a key was replaced by another of the same type and length.
+                s.KeyFingerprint is { Length: > 16 } hash ? hash.Substring(0, 16) : s.KeyFingerprint
             }), maxRows);
         List(check, "Selectors checked without a record", selectors.Where(static s => !s.DkimRecordExists).Select(static s => s.Selector), maxRows);
         return true;

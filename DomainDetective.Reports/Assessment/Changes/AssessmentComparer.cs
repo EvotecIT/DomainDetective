@@ -120,6 +120,7 @@ public static class AssessmentComparer {
             AddFacts(change.Details, previous, current);
             AddEvidence(change.Details, previous, current);
         }
+        AddOutcome(change.Details, previous, current);
         if (change.Details.Count == 0) {
             return null;
         }
@@ -190,7 +191,7 @@ public static class AssessmentComparer {
         Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code), details);
 
         // Certificate logs return another part of their data each time, so a name that is new here may have existed all along.
-        bool sampled = current.Check == HealthCheckType.SUBDOMAINS;
+        bool sampled = IsSampled(current);
         foreach (IGrouping<CheckFinding, FindingTarget> group in added.GroupBy(static item => item.Finding)) {
             bool moved = Moved(group.Key, resolved, added);
             details.Add(Finding(ChangeKind.FindingAdded, group.Key, Join(group),
@@ -255,12 +256,17 @@ public static class AssessmentComparer {
         // Registries write host names in different cases; keys and policies are compared as they are.
         StringComparer comparer = current.Check is HealthCheckType.NS or HealthCheckType.DELEGATION or HealthCheckType.MX or HealthCheckType.RDAP
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        Dictionary<string, List<string>> before = EvidenceItems(previous);
-        Dictionary<string, List<string>> after = EvidenceItems(current);
-        // Evidence that is present on one side only comes with a metric or finding that says why.
-        foreach (string title in after.Keys.Where(before.ContainsKey)) {
-            List<string> added = Without(after[title], before[title], comparer);
-            List<string> removed = Without(before[title], after[title], comparer);
+        Dictionary<string, List<string>?> before = EvidenceItems(previous, current);
+        Dictionary<string, List<string>?> after = EvidenceItems(current, previous);
+        foreach (string title in after.Keys.Union(before.Keys)) {
+            // A list that only one result has was published or withdrawn; one that is null cannot be compared.
+            List<string>? old = before.TryGetValue(title, out List<string>? oldItems) ? oldItems : new List<string>();
+            List<string>? now = after.TryGetValue(title, out List<string>? nowItems) ? nowItems : new List<string>();
+            if (old == null || now == null) {
+                continue;
+            }
+            List<string> added = Without(now, old, comparer);
+            List<string> removed = Without(old, now, comparer);
             for (int i = 0; i < Math.Max(added.Count, removed.Count); i++) {
                 // A single replaced value reads better as "old → new" than as two lines.
                 bool replaced = added.Count == 1 && removed.Count == 1;
@@ -274,29 +280,58 @@ public static class AssessmentComparer {
         }
     }
 
-    /// <summary>Entries per evidence title. Evidence that moves by itself, or that was cut at the row limit, says nothing about a change.</summary>
-    private static Dictionary<string, List<string>> EvidenceItems(CheckAssessment check) {
-        var items = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var skipped = new HashSet<string>(StringComparer.Ordinal);
+    /// <summary>
+    /// Entries per evidence title. The entries are null for evidence that moves by itself or was cut at the row limit, because
+    /// it says nothing about a change. Tables are reduced to the columns both results have, as a later version can add one.
+    /// </summary>
+    private static Dictionary<string, List<string>?> EvidenceItems(CheckAssessment check, CheckAssessment other) {
+        var items = new Dictionary<string, List<string>?>(StringComparer.Ordinal);
         foreach (CheckEvidence evidence in check.Evidence) {
             if (evidence.Volatile || evidence.Omitted > 0 || LookupEvidence.Contains(evidence.Title)) {
-                skipped.Add(evidence.Title);
+                items[evidence.Title] = null;
                 continue;
             }
             if (!items.TryGetValue(evidence.Title, out List<string>? values)) {
                 items[evidence.Title] = values = new List<string>();
             }
-            values.AddRange(evidence.Kind switch {
+            values?.AddRange(evidence.Kind switch {
                 CheckEvidenceKind.Code => string.IsNullOrWhiteSpace(evidence.Text) ? Array.Empty<string>() : new[] { evidence.Text!.Trim() },
                 CheckEvidenceKind.List => evidence.Items,
-                _ => evidence.Rows.Select(static row => string.Join(" · ", row.Where(static cell => !string.IsNullOrWhiteSpace(cell))))
+                _ => Rows(evidence, other.Evidence.FirstOrDefault(match => match.Title == evidence.Title))
             });
-        }
-        foreach (string title in skipped) {
-            items.Remove(title);
         }
         return items;
     }
+
+    private static IEnumerable<string> Rows(CheckEvidence evidence, CheckEvidence? other) => evidence.Rows.Select(row => string.Join(" · ",
+        row.Where((cell, i) => !string.IsNullOrWhiteSpace(cell)
+            && (other == null || i >= evidence.Columns.Count || other.Columns.Count == 0 || other.Columns.Contains(evidence.Columns[i])))));
+
+    /// <summary>Some checks only count their problems, so a different outcome can be all there is to see.</summary>
+    private static void AddOutcome(List<ChangeDetail> details, CheckAssessment previous, CheckAssessment current) {
+        int step = Severity(current.Outcome) - Severity(previous.Outcome);
+        ChangeDirection direction = step > 0 ? ChangeDirection.Worse : ChangeDirection.Better;
+        // A problem that moved to another host, or that a sample happened to include, is already described.
+        if (step == 0 || IsSampled(current) || details.Any(detail => detail.Direction == direction)) {
+            return;
+        }
+        details.Add(new ChangeDetail {
+            Kind = ChangeKind.Metric,
+            Label = "Result",
+            Previous = previous.Outcome.ToString(),
+            Current = current.Outcome.ToString(),
+            Direction = direction,
+            Importance = step < 0 ? ChangeImportance.Low : current.Outcome == CheckOutcome.Error ? ChangeImportance.High : ChangeImportance.Medium
+        });
+    }
+
+    private static int Severity(CheckOutcome outcome) => outcome switch {
+        CheckOutcome.Error => 2,
+        CheckOutcome.Warning => 1,
+        _ => 0
+    };
+
+    private static bool IsSampled(CheckAssessment check) => check.Check == HealthCheckType.SUBDOMAINS;
 
     private static List<string> Without(List<string> items, List<string> other, StringComparer comparer) {
         var remaining = other.GroupBy(static item => item, comparer).ToDictionary(static group => group.Key, static group => group.Count(), comparer);

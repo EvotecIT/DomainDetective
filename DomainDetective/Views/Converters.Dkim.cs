@@ -37,6 +37,7 @@ public static partial class Converters
                 ValidRsaKeyLength = result.ValidRsaKeyLength,
                 ValidKeyLength = result.ValidKeyLength,
                 KeyLength = result.KeyLength,
+                KeyFingerprint = result.KeyFingerprint,
                 WeakKey = result.WeakKey,
                 KeyTypeExists = result.KeyTypeExists,
                 ValidKeyType = result.ValidKeyType,
@@ -114,6 +115,8 @@ public class DkimRecordInfo
     public bool ValidKeyLength { get; set; }
     /// <summary>Gets or sets the key length value.</summary>
     public int KeyLength { get; set; }
+    /// <summary>SHA-256 of the public key in hexadecimal, which tells one key from another.</summary>
+    public string? KeyFingerprint { get; set; }
     /// <summary>Gets or sets the weak key value.</summary>
     public bool WeakKey { get; set; }
     /// <summary>Gets or sets the key type exists value.</summary>

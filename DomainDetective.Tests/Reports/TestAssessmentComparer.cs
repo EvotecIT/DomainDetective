@@ -119,6 +119,42 @@ public class TestAssessmentComparer {
     }
 
     [Fact]
+    public void AWithdrawnPolicyIsReported() {
+        CheckAssessment before = Check(HealthCheckType.CAA);
+        before.Evidence.Add(List("Records", "0 issue \"ca.example.net\""));
+        Assert.Equal("Records: removed 0 issue \"ca.example.net\"", AssessmentComparer.CompareCheck(before, Check(HealthCheckType.CAA))!.Summary);
+    }
+
+    [Fact]
+    public void AReplacedDkimKeyIsReportedAndANewColumnIsNot() {
+        static CheckAssessment Dkim(string key, bool fingerprint = true) {
+            var analysis = new DkimAnalysis();
+            analysis.AnalyzeDkimRecords("s1", new[] { new DnsClientX.DnsAnswer { DataRaw = "v=DKIM1; k=ed25519; p=" + key, Type = DnsClientX.DnsRecordType.TXT } }, new InternalLogger()).GetAwaiter().GetResult();
+            CheckAssessment check = DomainAssessmentBuilder.Build(DomainDetective.Views.Converters.Convert(analysis)).Domains.SelectMany(static domain => domain.Checks).Single();
+            if (!fingerprint) {
+                CheckEvidence table = check.Evidence.Single(static evidence => evidence.Title == "Selectors");
+                table.Columns.Remove("Fingerprint");
+                table.Rows[0].RemoveAt(5);
+            }
+            return check;
+        }
+        string first = Convert.ToBase64String(Enumerable.Repeat((byte)1, 32).ToArray());
+        string second = Convert.ToBase64String(Enumerable.Repeat((byte)2, 32).ToArray());
+        Assert.Contains("Selectors: s1", AssessmentComparer.CompareCheck(Dkim(first), Dkim(second))!.Summary);
+        Assert.Null(AssessmentComparer.CompareCheck(Dkim(first, fingerprint: false), Dkim(first)));
+    }
+
+    [Fact]
+    public void AWorseResultWithoutFindingsIsReported() {
+        CheckAssessment before = Check(HealthCheckType.MAILLATENCY);
+        before.Outcome = CheckOutcome.Pass;
+        CheckAssessment after = Check(HealthCheckType.MAILLATENCY);
+        after.Outcome = CheckOutcome.Warning;
+        CheckChange change = AssessmentComparer.CompareCheck(before, after)!;
+        Assert.Equal((ChangeDirection.Worse, "Result: Pass → Warning"), (change.Direction, change.Summary));
+    }
+
+    [Fact]
     public void ChecksAndDomainsInOnlyOneResultAreListedApart() {
         DomainAssessmentReport before = Report(Check(HealthCheckType.SPF), Check(HealthCheckType.CAA));
         before.Domains.Add(new DomainAssessment { Domain = "old.example" });
