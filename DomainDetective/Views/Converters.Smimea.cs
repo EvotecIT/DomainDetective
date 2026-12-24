@@ -29,7 +29,7 @@ public static partial class Converters
                 MatchingType = r.MatchingTypeField,
                 CertificateData = r.CertificateAssociationData
             }).ToList(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

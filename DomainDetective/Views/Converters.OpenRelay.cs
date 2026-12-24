@@ -22,7 +22,7 @@ public static partial class Converters
             TotalChecked = total,
             OpenAllowed = allows,
             Results = analysis.ServerResults ?? new Dictionary<string, OpenRelayAnalysis.OpenRelayResult>(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

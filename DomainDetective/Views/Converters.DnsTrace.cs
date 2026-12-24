@@ -30,7 +30,7 @@ public static partial class Converters
             TraceQueriesFailed = analysis.TraceQueriesFailed,
             TotalSteps = analysis.TotalSteps,
             Queries = analysis.Queries ?? Array.Empty<DnsTraceQuery>(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

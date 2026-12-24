@@ -9,6 +9,7 @@ namespace DomainDetective {
             => EnsureReverseDnsAsync(domainName, cancellationToken);
 
         private async Task VerifyReverseDnsInternal(string domainName, CancellationToken cancellationToken) {
+            AssessmentCollector.StartRun(ReverseDnsAnalysis, cancellationToken);
             var mxRecords = await GetMxRecordsAsync(domainName, cancellationToken);
             var rdnsHosts = CertificateAnalysis.ExtractMxHosts(mxRecords);
             ReverseDnsAnalysis.Subject = domainName;

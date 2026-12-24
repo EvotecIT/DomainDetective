@@ -77,7 +77,7 @@ public static partial class Converters
             Area = AreaForKind(kind),
             Subject = analysis.Subject ?? string.Empty,
             Servers = servers,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

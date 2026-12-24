@@ -23,7 +23,7 @@ public static partial class Converters
             ValidCount = valid,
             AllValid = analysis.AllValid,
             Results = analysis.Results ?? new List<RPKIResult>(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

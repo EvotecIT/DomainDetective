@@ -90,6 +90,7 @@ public class ThreatFeedAnalysis : IHasAssessments {
 
     /// <summary>Queries all enabled threat feeds.</summary>
     public async Task Analyze(string ip, string? virusTotalApiKey, string? abuseIpDbApiKey, InternalLogger logger, CancellationToken ct = default) {
+        AssessmentCollector.StartRun(this, ct);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "THREATFEED", target: ip);
         Listings.Clear();
         FailureReason = null;

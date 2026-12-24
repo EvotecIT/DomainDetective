@@ -81,7 +81,7 @@ public static partial class Converters
             SelfSignedCertificateCount = selfSignedCertificateCount,
             CtSourceCounts = ctSourceCounts,
             Subdomains = subdomains,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

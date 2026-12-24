@@ -104,7 +104,7 @@ public static partial class Converters
             TopFailureTypes = AggregateFailureTypes(list),
             MxHosts = AggregateMxHosts(list),
             Snapshots = list,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

@@ -130,6 +130,18 @@ namespace DomainDetective {
             return response.Answers ?? Array.Empty<DnsAnswer>();
         }
 
+        /// <summary>
+        /// Queries a name for SPF, which limits void lookups: a name that does not exist, or an answer without any record.
+        /// An alias that leads nowhere is void too, but an alias to a name with other records is not.
+        /// </summary>
+        internal async Task<(DnsAnswer[] Answers, bool IsVoid)> QueryPolicyTermAsync(string name, DnsRecordType recordType,
+            bool includeAliasesInFilter = false, CancellationToken cancellationToken = default) {
+            var response = await QueryDNSResponse(name, recordType, string.Empty, includeAliasesInFilter, cancellationToken).ConfigureAwait(false);
+            EnsureConclusiveResponse(name, recordType, response);
+            DnsAnswer[] answers = response.Answers ?? Array.Empty<DnsAnswer>();
+            return (answers, answers.Length == 0 || response.Status == DnsResponseCode.NXDomain);
+        }
+
         /// <summary>Distinguishes conclusive DNS answers and negative responses from operational failures.</summary>
         internal static void EnsureConclusiveResponse(string name, DnsRecordType recordType, DnsResponse response) {
             if (!string.IsNullOrEmpty(response.Error)

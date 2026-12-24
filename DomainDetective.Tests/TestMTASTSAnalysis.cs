@@ -130,6 +130,11 @@ public class TestMTASTSAnalysis {
                 Assert.Equal("enforce", analysis.Mode);
                 Assert.Single(analysis.Mx);
                 Assert.Equal("mail.example.com", analysis.Mx[0]);
+
+                // The server answers once, so this run reads the cached policy.
+                await analysis.AnalyzePolicy("example.com", new InternalLogger());
+                Assert.True(analysis.PolicyValid);
+                Assert.Single(analysis.Assessments, item => item.Code == MtaStsCodes.HttpsAvailable);
             } finally {
                 listener.Stop();
                 await serverTask;

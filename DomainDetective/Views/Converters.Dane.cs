@@ -39,7 +39,7 @@ public static partial class Converters
             AuthenticationValidationPerformed = analysis.AuthenticationValidationPerformed,
             AllServicesAuthenticated = analysis.AllServicesAuthenticated,
             HasAuthenticationFailures = analysis.HasAuthenticationFailures,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

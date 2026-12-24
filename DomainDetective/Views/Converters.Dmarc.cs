@@ -61,7 +61,7 @@ public static partial class Converters
             DkimAligned = analysis.DkimAligned,
             IsPctValid = analysis.IsPctValid,
             OriginalPct = analysis.OriginalPct,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

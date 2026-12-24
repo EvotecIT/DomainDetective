@@ -27,7 +27,7 @@ public static partial class Converters
             ExpectedReplies = analysis.ExpectedReplies,
             Replies = analysis.Replies,
             AnswerVariationNote = analysis.AnswerVariationNote,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

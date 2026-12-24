@@ -120,7 +120,7 @@ public static partial class Converters
             MxRrsetComparisonIncomplete = analysis.MxRrsetComparisonIncomplete,
             TargetAddressConsistentAcrossNs = analysis.TargetAddressConsistentAcrossNs,
             TargetAddressComparisonIncomplete = analysis.TargetAddressComparisonIncomplete,
-            Assessments = analysis is IHasAssessments h ? h.Assessments : new List<Assessment>(),
+            Assessments = analysis is IHasAssessments h ? h.Assessments.ToArray() : Array.Empty<Assessment>(),
             Status = analysis.MxRecordExists && (analysis.CnameQueryFailed || analysis.AddressQueryFailed || analysis.MxRrsetComparisonIncomplete || analysis.TargetAddressComparisonIncomplete) && errCount == 0 ? "Incomplete" : status,
             WarningCount = warnCount,
             ErrorCount = errCount,

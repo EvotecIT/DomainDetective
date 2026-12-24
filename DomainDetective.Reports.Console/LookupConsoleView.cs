@@ -101,6 +101,9 @@ public static class LookupConsoleView {
         var lookups = new BarChart { Maximum = 10, Role = evaluation.LookupsExceeded ? ThemeToken.Fail : evaluation.DnsLookups >= 8 ? ThemeToken.Warn : ThemeToken.Pass };
         lookups.Add("DNS lookups of 10", evaluation.DnsLookups);
         var decided = new Rows(tree, lookups) { Gap = 1 };
+        if (evaluation.VoidLookupsExceeded) {
+            decided.Add(TextBlock.Plain("More than two lookups found nothing, which receivers treat as a permanent error."));
+        }
 
         var details = new KeyValueList();
         details.Value("Sender", evaluation.Sender);

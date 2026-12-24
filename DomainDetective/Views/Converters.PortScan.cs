@@ -25,7 +25,7 @@ public static partial class Converters
             OpenTcpCount = openTcp,
             OpenUdpCount = openUdp,
             Results = analysis.Results ?? new Dictionary<int, PortScanAnalysis.ScanResult>(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

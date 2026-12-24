@@ -29,7 +29,7 @@ public static partial class Converters {
             EndpointProbes = analysis.EndpointProbes.ToArray(),
             Checks = analysis.Checks.ToArray(),
             CategoryScores = analysis.CategoryScores.ToArray(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

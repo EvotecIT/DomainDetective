@@ -48,6 +48,9 @@
             ResultCheck.Expect("No null exists lookups", !view.HasNullLookups, view.HasNullLookups ? "Null lookups found" : "Yes", warnOnly: true),
             ResultCheck.Expect("Valid IP syntax", !view.InvalidIpSyntax, view.InvalidIpSyntax ? "Invalid addresses" : "Yes"),
             ResultCheck.Expect("No permanent error", !view.PermError, view.PermError ? "PermError" : "Yes"),
+            view.VoidLookupsInconclusive
+                ? ResultCheck.Fact("At most two void lookups", "Unknown: some names depend on the sender or could not be looked up")
+                : ResultCheck.Expect("At most two void lookups", !view.ExceedsVoidLookups, view.ExceedsVoidLookups ? string.Join(", ", view.VoidLookups) : "Yes", warnOnly: true),
             ResultCheck.Fact("Terminal all", FormatValue(view.AllMechanism, "Not found")),
             ResultCheck.Fact("Authorizes sending", FormatBool(view.EffectiveSpfSends)),
             ResultCheck.Fact("Redirect", FormatBool(view.HasRedirect, FormatValue(view.RedirectValue, "Present"))),
@@ -238,6 +241,7 @@
 
         if (view.Assessments.Any(static assessment => assessment.Severity == DomainDetective.AssessmentSeverity.Warning) ||
             view.ExceedsDnsLookups ||
+            view.ExceedsVoidLookups ||
             view.MultipleSpfRecords ||
             view.PermError) {
             return ResultCard.ResultStatus.Warning;

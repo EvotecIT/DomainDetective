@@ -55,7 +55,7 @@ public static partial class Converters
                 Pattern = series.Reason,
                 NextExpiry = series.NextExpiryUtc?.UtcDateTime
             }).ToList(),
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

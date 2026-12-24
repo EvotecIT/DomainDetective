@@ -71,7 +71,7 @@ namespace DomainDetective {
                 MismatchSummary = analysis.MismatchSummary,
                 Warnings = analysis.Warnings,
                 UsedLocalValidation = analysis.UsedLocalValidation,
-                Assessments = analysis.Assessments
+                Assessments = analysis.Assessments.ToArray()
             };
         }
 

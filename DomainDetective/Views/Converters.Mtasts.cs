@@ -35,7 +35,7 @@ public static partial class Converters
             MxPatterns = analysis.Mx?.ToArray() ?? System.Array.Empty<string>(),
             MxAligned = analysis.MxAligned,
             MissingMxFromPolicy = analysis.MissingMxFromPolicy?.ToArray() ?? System.Array.Empty<string>(),
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

@@ -26,7 +26,7 @@ public static partial class Converters
             Minimum = analysis.Minimum,
             NegativeCacheTtl = analysis.NegativeCacheTtl,
             RecordExists = analysis.RecordExists,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

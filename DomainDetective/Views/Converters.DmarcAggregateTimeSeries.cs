@@ -98,7 +98,7 @@ public static partial class Converters
             TopFailingDkimDomains = AggregateTop(list.SelectMany(s => s.TopFailingDkimDomains)),
             TopFailingSpfDomains = AggregateTop(list.SelectMany(s => s.TopFailingSpfDomains)),
             Snapshots = list,
-            Assessments = assessments,
+            Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

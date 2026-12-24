@@ -16,6 +16,8 @@
 - Permissions-Policy values such as `camera=()` are no longer reported as weak
 - WHOIS dates such as `05.07.2035` are read with the day first
 - Downloads of BIMI logos and certificates, MTA-STS policies, security.txt and robots.txt files are limited in size
+- Repeating a check on the same object reports only the findings of the latest run. Earlier warnings and errors used to stay in `Assessments` for about 30 checks, such as CAA, SOA, MX, TLS-RPT and open relay. Views and `FilterAnalyses` snapshots taken earlier keep theirs
+- A failed WHOIS query is recorded in `Assessments`, and security.txt fields no longer carry over from an earlier file
 
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade
@@ -71,6 +73,9 @@
 - Report examples no longer use the unsupported `Detailed` scope
 
 ### Fixes
+- SPF checks count names that resolve to nothing and warn above the limit of two, where receivers stop with a permanent error. The host evaluation returns that error too
+- BIMI logos are checked against the SVG Tiny PS profile that mailbox providers require. The check no longer insists on 64 by 64 pixels, only on a square logo
+- RDAP reports an expired domain registration as an error instead of leaving it out
 - Assessments no longer leak between checks that run in parallel: each `AssessmentCollector` now records only events from its own execution flow (previously, for example, HTTP header warnings appeared under MX)
 - Wildcard DNS results now name the analyzed domain, so they appear in reports
 

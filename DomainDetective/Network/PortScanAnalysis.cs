@@ -100,9 +100,12 @@ public class PortScanAnalysis : IHasAssessments
     /// <summary>Performs a scan against the host.</summary>
     public async Task Scan(string host, IEnumerable<int>? ports, InternalLogger? logger = null, CancellationToken cancellationToken = default, bool showProgress = true)
     {
+        // Awaited so that callers keep getting TaskCanceledException.
+        if (cancellationToken.IsCancellationRequested) { await Task.FromCanceled(cancellationToken).ConfigureAwait(false); }
         Subject = host;
         Results.Clear();
         var list = ports ?? PortScanProfileDefinition.DefaultPorts;
+        AssessmentCollector.StartRun(this, cancellationToken);
         using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "PORTSCAN", target: host) : null;
         using var semaphore = new SemaphoreSlim(MaxConcurrency);
         var total = list.Count();

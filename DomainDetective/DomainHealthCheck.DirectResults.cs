@@ -18,7 +18,8 @@ public partial class DomainHealthCheck {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
             PrepareDirectRetry(check);
-            var pending = operation();
+            Task pending;
+            using (AssessmentCollector.BeginRun()) { pending = operation(); }
             // Callers that share an in-flight operation must keep sharing one task instance.
             return pending.IsCompleted ? RetainQueryFailureAsync(check, pending, ownerDomain)
                 : _retainedDirectChecks.GetValue(pending, task => RetainQueryFailureAsync(check, task, ownerDomain));
@@ -30,6 +31,7 @@ public partial class DomainHealthCheck {
             await _verificationAdmission.WaitAsync(cancellationToken).ConfigureAwait(false);
             _ownsVerification.Value = true;
             try {
+                using var run = AssessmentCollector.BeginRun();
                 var version = PrepareDirectRetry(check);
                 try {
                     await operation().ConfigureAwait(false);
@@ -50,7 +52,7 @@ public partial class DomainHealthCheck {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
             PrepareDirectRetry(check);
-            return operation();
+            using (AssessmentCollector.BeginRun()) { return operation(); }
         }
         var owners = ownerDomains?.ToArray();
         return CompleteAsync();
@@ -59,6 +61,7 @@ public partial class DomainHealthCheck {
             await _verificationAdmission.WaitAsync(cancellationToken).ConfigureAwait(false);
             _ownsVerification.Value = true;
             try {
+                using var run = AssessmentCollector.BeginRun();
                 var version = PrepareDirectRetry(check);
                 var result = await operation().ConfigureAwait(false);
                 CompleteDirectResult(check, version, ownerDomain, owners);

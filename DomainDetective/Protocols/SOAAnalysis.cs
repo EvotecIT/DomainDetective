@@ -45,6 +45,7 @@ namespace DomainDetective {
         /// Reads SOA records and populates analysis properties.
         /// </summary>
         public async Task AnalyzeSoaRecords(IEnumerable<DnsAnswer> dnsResults, InternalLogger logger, IEnumerable<DnsAnswer>? nsResults = null) {
+            AssessmentCollector.StartRun(this);
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "SOA") : null;
             await Task.Yield();
 

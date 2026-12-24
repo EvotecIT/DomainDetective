@@ -83,15 +83,15 @@ internal sealed class BimiRecommendations : IRecommendationProvider {
 
         map[BimiCodes.SvgMissingAttributes] = new RecommendationAdvice {
             Code = BimiCodes.SvgMissingAttributes,
-            Title = "BIMI SVG missing required attributes",
-            Why = "Missing width/height/viewBox can cause incorrect rendering or rejection.",
-            How = "Provide explicit width/height and a square viewBox; ensure 1:1 scaling.",
+            Title = "Give the BIMI logo a shape",
+            Why = "Without a viewBox or a width and height, mail clients can't tell how to scale the logo.",
+            How = "Add a square viewBox, for example 0 0 100 100.",
             Links = new [] { "https://bimigroup.org/" },
             Domain = RecommendationDomain.Branding,
             Tags = new [] { "bimi", "svg" },
             Impact = "Logo may render incorrectly or be rejected.",
             Effort = RecommendationEffort.Low,
-            Verify = "Open SVG and confirm width/height/viewBox present and square."
+            Verify = "Open the SVG and confirm that the viewBox is square."
         };
 
         map[BimiCodes.SvgWrongDimensions] = new RecommendationAdvice {
@@ -105,6 +105,32 @@ internal sealed class BimiRecommendations : IRecommendationProvider {
             Impact = "Inconsistent rendering across clients.",
             Effort = RecommendationEffort.Low,
             Verify = "Validate width == height and viewBox square."
+        };
+
+        map[BimiCodes.SvgWrongViewBox] = new RecommendationAdvice {
+            Code = BimiCodes.SvgWrongViewBox,
+            Title = "BIMI SVG viewBox should be square",
+            Why = "Mail clients show the logo in a square or a circle, so other shapes are cropped or shrunk.",
+            How = "Use a viewBox with equal width and height, for example 0 0 100 100, and center the logo in it.",
+            Links = new [] { "https://bimigroup.org/creating-bimi-svg-logo-files/" },
+            Domain = RecommendationDomain.Branding,
+            Tags = new [] { "bimi", "svg" },
+            Impact = "The logo looks different across mail clients.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Confirm that the last two numbers of the viewBox are equal."
+        };
+
+        map[BimiCodes.SvgProfile] = new RecommendationAdvice {
+            Code = BimiCodes.SvgProfile,
+            Title = "Convert the BIMI logo to SVG Tiny PS",
+            Why = "Mailbox providers show only logos that follow the SVG Tiny Portable/Secure profile.",
+            How = "Set version to 1.2 and baseProfile to tiny-ps, add a title, and remove scripts, animations, embedded images and external links.",
+            Links = new [] { "https://bimigroup.org/creating-bimi-svg-logo-files/", "https://datatracker.ietf.org/doc/html/draft-svg-tiny-ps-abrotman" },
+            Domain = RecommendationDomain.Branding,
+            Tags = new [] { "bimi", "svg" },
+            Impact = "The logo is not displayed.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "Run the check again and confirm that no profile problems are listed."
         };
 
         map[BimiCodes.SvgValid] = new RecommendationAdvice {

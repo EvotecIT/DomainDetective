@@ -29,7 +29,7 @@ public static partial class Converters
             MtastsTxtTtls = analysis.MtastsTxtTtls,
             TlsRptTxtTtls = analysis.TlsRptTxtTtls,
             DkimTxtTtls = analysis.DkimTxtTtls,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = analysis.UniformityIncomplete && errCount == 0 ? "Incomplete" : status,
             WarningCount = warnCount,
             ErrorCount = errCount,

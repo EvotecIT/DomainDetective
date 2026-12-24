@@ -25,7 +25,7 @@ public static partial class Converters
             SupportedResponseTypes = analysis.ResponseTypesSupported,
             DiscoverySucceeded = analysis.DiscoverySucceeded,
             GetUserRealmSucceeded = analysis.GetUserRealmSucceeded,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,

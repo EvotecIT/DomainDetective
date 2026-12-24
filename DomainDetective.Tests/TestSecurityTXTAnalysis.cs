@@ -359,6 +359,36 @@ namespace DomainDetective.Tests {
             return PortHelper.GetFreePort();
         }
 
+        [Fact]
+        public async Task RepeatedCheckReadsEachFileOnItsOwn() {
+            var expires = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddTHH:mm:ssZ");
+            var suffix = Guid.NewGuid().ToString("N");
+            var complete = $"complete-{suffix}.example";
+            var analysis = new SecurityTXTAnalysis {
+                HttpHandlerFactory = () => new FileHandler(host => host == complete
+                    ? $"Contact: mailto:admin@example.com\nExpires: {expires}" : $"Expires: {expires}")
+            };
+            for (var run = 0; run < 2; run++) {
+                // The second run reads the cached file.
+                await analysis.AnalyzeSecurityTxtRecord(complete, new InternalLogger());
+                Assert.True(analysis.RecordValid);
+                Assert.Equal("admin@example.com", Assert.Single(analysis.ContactEmail));
+                Assert.Single(analysis.Assessments, item => item.Code == SecurityTxtCodes.RecordPresent);
+            }
+
+            await analysis.AnalyzeSecurityTxtRecord($"incomplete-{suffix}.example", new InternalLogger());
+            Assert.Empty(analysis.ContactEmail);
+            Assert.False(analysis.RecordValid);
+        }
+
+        private sealed class FileHandler(Func<string, string> content) : HttpMessageHandler {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+                    RequestMessage = request,
+                    Content = new StringContent(content(request.RequestUri!.Host), Encoding.UTF8, "text/plain")
+                });
+        }
+
         private static HttpListener StartListener(out string prefix) {
             Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
             while (true) {

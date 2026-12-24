@@ -125,6 +125,7 @@ public partial class DomainHealthCheck {
             bool useDefaultChecksWhenEmpty = true) {
             await _verificationAdmission.WaitAsync(cancellationToken).ConfigureAwait(false);
             _ownsVerification.Value = true;
+            using var run = AssessmentCollector.BeginRun();
             try {
                 VerificationCompleted = false;
                 VerificationError = null;
@@ -479,6 +480,7 @@ public partial class DomainHealthCheck {
                            spf.StartsCorrectly &&
                            !spf.PermError &&
                            !spf.ExceedsDnsLookups &&
+                           !spf.ExceedsVoidLookups &&
                            !spf.MultipleSpfRecords;
 
             var dmarcValid = dmarc != null &&
@@ -788,7 +790,19 @@ public partial class DomainHealthCheck {
                 ? (T)(object)certificate.CloneForSnapshot() : analysis is NSAnalysis ns
                 ? (T)(object)ns.CloneForSnapshot() : analysis is HttpAnalysis http
                 ? (T)(object)http.CloneForSnapshot() : analysis is DnsResolverAssessmentAnalysis resolvers
-                ? (T)(object)resolvers.CloneForSnapshot() : (T)_cloneObject(analysis);
+                ? (T)(object)resolvers.CloneForSnapshot() : CloneWithOwnFindings(analysis);
+        }
+
+        // A later run clears the findings of the source, which the copy must keep.
+        private static T CloneWithOwnFindings<T>(T analysis) where T : class {
+            var clone = (T)_cloneObject(analysis);
+            if (clone is not IHasAssessments { Assessments: not null } source) { return clone; }
+            FieldInfo? field = null;
+            for (var type = clone.GetType(); type != null && field == null; type = type.BaseType) {
+                field = type.GetField("<" + nameof(IHasAssessments.Assessments) + ">k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            }
+            field?.SetValue(clone, source.Assessments.Select(item => item.CloneForSnapshot()).ToList());
+            return clone;
         }
 
         private static Func<object, object> CreateCloneDelegate() {

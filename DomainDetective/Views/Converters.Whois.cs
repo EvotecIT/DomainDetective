@@ -31,7 +31,7 @@ public static partial class Converters
             RegistrarLocked = analysis.RegistrarLocked,
             PrivacyProtected = analysis.PrivacyProtected,
             NameServers = analysis.NameServers,
-            Assessments = analysis.Assessments,
+            Assessments = analysis.Assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
