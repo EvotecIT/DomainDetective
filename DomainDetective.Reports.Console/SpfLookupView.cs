@@ -34,9 +34,9 @@ internal static class SpfLookupView {
             Maximum = Limit, Role = total > Limit ? ThemeToken.Fail : total >= Limit - 2 ? ThemeToken.Warn : ThemeToken.Pass
         };
         used.Add("Used", total);
-        List<Term> terms = Terms(spf.Mechanisms);
+        List<Term>? terms = Terms(spf.Mechanisms, total);
         // The analysis stops counting at a loop or a broken include. Its total stands; a tree that disagrees would mislead.
-        if (terms.Count == 0 || terms.Sum(static t => t.Lookups) != total) {
+        if (terms == null || terms.Count == 0 || terms.Sum(static t => t.Lookups) != total) {
             return used;
         }
         var tree = new Tree { CompactGuides = true };
@@ -54,10 +54,18 @@ internal static class SpfLookupView {
     }
 
     /// <summary>Rebuilds the include tree from the flat list of terms and the path each was found on.</summary>
-    internal static List<Term> Terms(IReadOnlyList<SpfPartAnalysis> parts) => Terms(parts, Array.Empty<string>());
+    /// <returns>The terms, or null once there are more than <paramref name="limit"/>, before a hostile record can grow the tree.</returns>
+    internal static List<Term>? Terms(IReadOnlyList<SpfPartAnalysis> parts, int limit) {
+        ILookup<string, SpfPartAnalysis> records = parts.ToLookup(static part => Key(part.Chain), StringComparer.OrdinalIgnoreCase);
+        int left = limit;
+        List<Term> terms = Terms(records, Array.Empty<string>(), ref left);
+        return left < 0 ? null : terms;
+    }
 
-    private static List<Term> Terms(IReadOnlyList<SpfPartAnalysis> parts, IReadOnlyList<string> path) {
-        List<SpfPartAnalysis> record = parts.Where(p => p.Chain.SequenceEqual(path, StringComparer.OrdinalIgnoreCase)).ToList();
+    private static string Key(IEnumerable<string> path) => string.Join("\n", path);
+
+    private static List<Term> Terms(ILookup<string, SpfPartAnalysis> records, IReadOnlyList<string> path, ref int left) {
+        List<SpfPartAnalysis> record = records[Key(path)].ToList();
         bool hasAll = record.Any(static p => p.Type == "all");
         var terms = new List<Term>();
         bool reachedAll = false;
@@ -72,9 +80,12 @@ internal static class SpfLookupView {
             if (!counts) {
                 continue;
             }
+            if (--left < 0) {
+                break;
+            }
             var term = new Term(part.Type == "include" ? part.Value : part.Value.Length == 0 ? part.Type : part.Type + ":" + part.Value);
             if (part.Type is "include" or "redirect" && part.Value.Length > 0 && !path.Contains(part.Value, StringComparer.OrdinalIgnoreCase)) {
-                term.Children.AddRange(Terms(parts, path.Concat(new[] { part.Value }).ToArray()));
+                term.Children.AddRange(Terms(records, path.Concat(new[] { part.Value }).ToArray(), ref left));
             }
             terms.Add(term);
         }

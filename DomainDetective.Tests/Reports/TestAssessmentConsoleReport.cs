@@ -97,10 +97,11 @@ namespace DomainDetective.Tests.Reports {
                 ["d.example"] = "v=spf1 ip4:192.0.2.2 -all"
             });
 
-            List<SpfLookupView.Term> terms = SpfLookupView.Terms(spf.Mechanisms);
+            List<SpfLookupView.Term> terms = SpfLookupView.Terms(spf.Mechanisms, spf.DnsLookupsCount)!;
 
             Assert.Equal(new[] { ("a.example", 3), ("mx", 1), ("b.example", 2) }, terms.Select(t => (t.Label, t.Lookups)));
             Assert.Equal(spf.DnsLookupsCount, terms.Sum(t => t.Lookups));
+            Assert.Null(SpfLookupView.Terms(spf.Mechanisms, spf.DnsLookupsCount - 1));
         }
 
         [Fact]
@@ -118,10 +119,10 @@ namespace DomainDetective.Tests.Reports {
         [Fact]
         public void Certificates_ShowTheEarliestExpiryPerHostSoonestFirst() {
             DomainAssessmentReport report = DomainAssessmentBuilder.Build(new object[] {
-                new CertificateInfo { Check = HealthCheckType.CERT, Area = AnalysisArea.Web, Subject = "example.org", Url = "https://www.example.org/", IsReachable = true, DaysToExpire = 60 },
+                new CertificateInfo { Check = HealthCheckType.CERT, Area = AnalysisArea.Web, Subject = "example.org", Url = "https://www.example.org/", ValidTo = DateTime.UtcNow, DaysToExpire = 60 },
                 new WebsiteInfo {
                     Check = HealthCheckType.WEBSITE, Area = AnalysisArea.Web, Subject = "example.org", Assessments = Array.Empty<Assessment>(),
-                    Certificate = new CertificateInfo { Url = "https://shop.example.org/", IsReachable = true, DaysToExpire = 20 }
+                    Certificate = new CertificateInfo { Url = "https://shop.example.org/", ValidTo = DateTime.UtcNow, DaysToExpire = 20 }
                 },
                 new MailTlsInfo {
                     Check = HealthCheckType.SMTPTLS, Area = AnalysisArea.Mail, Subject = "example.org", Assessments = Array.Empty<Assessment>(),

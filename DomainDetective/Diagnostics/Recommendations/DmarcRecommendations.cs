@@ -139,18 +139,18 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
             Code = DmarcCodes.ReportingIntervalInvalid,
             Title = "Invalid DMARC reporting interval",
             Why = "Non-numeric or out-of-range 'ri' values may be ignored by receivers.",
-            How = "Set 'ri' to a positive integer (seconds). Common values are 86400 (24h).",
-            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7489#section-6.3" },
+            How = "Remove 'ri'. RFC 9989 retired it, and receivers send aggregate reports daily without it.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989" },
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc", "reporting" }
         };
 
         map[DmarcCodes.ReportingIntervalZeroOrNegative] = new RecommendationAdvice {
             Code = DmarcCodes.ReportingIntervalZeroOrNegative,
-            Title = "DMARC reporting interval must be positive",
+            Title = "DMARC reporting interval is not positive",
             Why = "Zero or negative intervals are invalid and may disable reporting.",
-            How = "Use a positive 'ri' value, e.g., 86400 (24h).",
-            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7489#section-6.3" },
+            How = "Remove 'ri'. RFC 9989 retired it, and receivers send aggregate reports daily without it.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989" },
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc" }
         };
@@ -169,7 +169,7 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
             Code = DmarcCodes.TagDeprecated,
             Title = "Deprecated/unknown DMARC tag",
             Why = "Unsupported tags may be ignored and cause confusion or misconfiguration.",
-            How = "Remove deprecated tags and keep only current tags (v, p, sp, np, adkim, aspf, rua, ruf, fo, psd, t). pct, rf and ri are obsolete.",
+            How = "Remove deprecated tags and keep only current tags (v, p, sp, np, adkim, aspf, rua, ruf, fo, psd, t). pct, rf and ri are obsolete. Review the policy before removing pct: without it the policy applies to all mail. t=y only replaces pct=0, not a percentage in between.",
             Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989" },
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc" }
