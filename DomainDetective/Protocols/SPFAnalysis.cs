@@ -392,7 +392,10 @@ namespace DomainDetective {
 
             // policy strength advisory for 'all'
             if (string.IsNullOrWhiteSpace(AllMechanism)) {
-                logger?.WriteWarningCode(SpfCodes.AllMissing, "No terminal '-all' mechanism present; consider adding '-all'.");
+                // The redirect target supplies the final policy, and an added 'all' would make receivers ignore it.
+                if (SpfRecordExists && !HasRedirect) {
+                    logger?.WriteWarningCode(SpfCodes.AllMissing, "No terminal '-all' mechanism present; consider adding '-all'.");
+                }
             } else if (!AllMechanism!.Equals("-all", StringComparison.OrdinalIgnoreCase)) {
                 logger?.WriteWarningCode(SpfCodes.AllSoft, $"SPF's first all mechanism is '{AllMechanism}'. Consider '-all' once senders are validated.");
             }

@@ -121,8 +121,14 @@ internal sealed class SearchDomainCommand : AsyncCommand<SearchDomainSettings>
             {
                 await foreach (var r in results)
                 {
-                    var color = r.Available ? "green" : "red";
-                    AnsiConsole.MarkupLine($"[{color}]{r.Domain} - {(r.Available ? "available" : "taken")}[/]");
+                    var (color, state) = r switch
+                    {
+                        { IsConclusive: false } => ("yellow", "unknown"),
+                        { Available: true } => ("green", "available"),
+                        _ => ("red", "taken")
+                    };
+                    var reason = r.InconclusiveReason == null ? string.Empty : $" ({r.InconclusiveReason})";
+                    AnsiConsole.MarkupLine($"[{color}]{Markup.Escape($"{r.Domain} - {state}{reason}")}[/]");
                 }
                 break;
             }

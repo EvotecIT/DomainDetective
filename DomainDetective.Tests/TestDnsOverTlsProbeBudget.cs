@@ -214,12 +214,13 @@ public class TestDnsOverTlsProbeBudget {
         using var caller = new CancellationTokenSource();
         var analysis = new DnsOverTlsAnalysis {
             DnsConfiguration = new DnsConfiguration { QueryDnsOverride = (_, _) => callback.Task },
-            AnalysisTimeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromMilliseconds(100)
+            AnalysisTimeout = cancelCaller ? TimeSpan.FromMinutes(1) : TimeSpan.FromMilliseconds(100)
         };
         Task run = analysis.Analyze("example.test", new InternalLogger(), caller.Token);
         try {
             if (cancelCaller) caller.Cancel();
-            Assert.Same(run, await Task.WhenAny(run, Task.Delay(1500)));
+            // Only a hang reaches this limit; a busy machine can take seconds to schedule the timers.
+            Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(30))));
             if (cancelCaller) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
             else { await run; Assert.False(analysis.CoverageComplete); Assert.NotEmpty(analysis.DiscoveryErrors); }
         } finally {

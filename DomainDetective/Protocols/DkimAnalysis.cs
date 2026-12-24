@@ -3,6 +3,7 @@ using DomainDetective.Definitions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Helpers;
@@ -347,17 +348,20 @@ namespace DomainDetective {
             var found = new List<string>();
             var selectors = DKIMSelectors.GuessSelectors().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var results = new DnsAnswer[selectors.Length][];
+            var failures = new DnsQueryFailureException?[selectors.Length];
             using var concurrency = new SemaphoreSlim(Math.Max(1, SelectorQueryConcurrency));
             var queries = selectors.Select(async (selector, index) => {
                 logger.WriteVerbose("Trying DKIM selector '{0}'", selector);
                 await concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try {
-                    results[index] = await dnsConfiguration.QueryDNS(
+                    results[index] = await dnsConfiguration.QueryPolicyDNS(
                         $"{selector}._domainkey.{domainName}",
                         DnsRecordType.TXT,
                         "DKIM1",
                         includeAliasesInFilter: true,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
+                } catch (DnsQueryFailureException ex) {
+                    failures[index] = ex;
                 } finally {
                     concurrency.Release();
                 }
@@ -375,7 +379,14 @@ namespace DomainDetective {
                 }
             }
 
-            if (found.Count == 0) {
+            var failed = failures.Where(static failure => failure != null).ToArray();
+            if (found.Count == 0 && failed.Length > 0) {
+                logger.WriteWarningCode(DkimCodes.QueryFailed, "DKIM DNS queries failed for {0} of {1} built-in selectors on {2}: {3}",
+                    failed.Length, selectors.Length, domainName, failed[0]!.Message);
+                if (failed.Length == selectors.Length) {
+                    ExceptionDispatchInfo.Capture(failed[0]!).Throw();
+                }
+            } else if (found.Count == 0) {
                 logger.WriteVerbose("No DKIM records found in built-in selector list.");
             } else {
                 logger.WriteVerbose("Auto-detection discovered {0} selector(s): {1}", found.Count, string.Join(", ", found));

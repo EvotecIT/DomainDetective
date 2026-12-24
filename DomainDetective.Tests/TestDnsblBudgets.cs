@@ -124,7 +124,8 @@ public class TestDnsblBudgets {
 
     [Fact]
     public async Task Ipv6ListingSurvivesTheOtherFamilyUsingTheWholeDeadline() {
-        var analysis = new DNSBLAnalysis { ProviderTimeout = TimeSpan.FromMilliseconds(50) };
+        // Long enough that a busy machine cannot delay the immediate IPv6 answer past the deadline.
+        var analysis = new DNSBLAnalysis { ProviderTimeout = TimeSpan.FromSeconds(1) };
         analysis.ClearDNSBL();
         analysis.AddDNSBL("provider.example.test");
         var pending = new TaskCompletionSource<IEnumerable<DnsResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -36,6 +36,11 @@ namespace DomainDetective {
         public string Url { get; set; } = string.Empty;
         /// <summary>Gets or sets a value indicating whether the certificate chain is valid.</summary>
         public bool IsValid { get; set; }
+        /// <summary>
+        /// Gets whether revocation could not be checked, for example because the CRL or OCSP server did not answer.
+        /// The certificate can still be valid.
+        /// </summary>
+        public bool RevocationStatusUnknown { get; private set; }
         /// <summary>Gets whether the most recent operation evaluated system chain trust.</summary>
         public bool ChainValidationPerformed { get; set; }
         /// <summary>Gets whether the most recent operation evaluated a requested hostname.</summary>
@@ -328,7 +333,7 @@ namespace DomainDetective {
                     }
                     RecordChainSource(ChainSourceTlsHandshake);
                     IsSelfSigned = IsSelfSignedCertificate(Certificate);
-                    IsValid = policyErrors == SslPolicyErrors.None;
+                    SetTrust(policyErrors, chain);
                     ChainValidationPerformed = true;
                     HostnameValidationPerformed = true;
                     HostnameMatch = (policyErrors & SslPolicyErrors.RemoteCertificateNameMismatch) == 0;
@@ -443,8 +448,8 @@ namespace DomainDetective {
                                 using var ssl = new SslStream(tcp.GetStream(), false, (sender, certificate, chain, errors) => {
                                     HostnameMatch = (errors & SslPolicyErrors.RemoteCertificateNameMismatch) == 0;
                                     HostnameValidationPerformed = ChainValidationPerformed = true;
-                                    IsValid = errors == SslPolicyErrors.None;
-                                    return errors == SslPolicyErrors.None;
+                                    SetTrust(errors, chain);
+                                    return IsValid;
                                 });
                                 await ssl.AuthenticateAsClientAsync(uri.IdnHost, null, SslProtocols.None, !SkipRevocation).WaitWithCancellation(timeoutCts.Token);
                                 CaptureTlsNegotiation(ssl);
@@ -501,7 +506,7 @@ namespace DomainDetective {
                 (sender, certificate, chain, errors) =>
                 {
                     HostnameMatch = (errors & SslPolicyErrors.RemoteCertificateNameMismatch) == 0;
-                    IsValid = errors == SslPolicyErrors.None;
+                    SetTrust(errors, chain);
                     ChainValidationPerformed = true;
                     HostnameValidationPerformed = true;
                     return true;

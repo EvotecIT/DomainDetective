@@ -18,7 +18,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
-            var nsRecords = await DnsConfiguration.QueryDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
+            var nsRecords = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
             var servers = nsRecords.Select(r => r.Data.Trim('.'));
             await ZoneTransferAnalysis.AnalyzeServers(domainName, servers, _logger, cancellationToken);
         }

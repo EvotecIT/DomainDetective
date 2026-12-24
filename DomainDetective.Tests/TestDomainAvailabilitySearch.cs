@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 
 namespace DomainDetective.Tests;
@@ -101,4 +103,37 @@ public class TestDomainAvailabilitySearch
         Assert.Contains(results, r => r.Domain == "example.net" && !r.Available);
     }
 
+    [Fact]
+    public async Task OnlyAResponsibleRegistryCanDeclareADomainAvailable()
+    {
+        var bootstrap = new RdapBootstrap();
+        bootstrap.Load(RdapBootstrapRegistry.Dns, """{ "services": [ [ [ "com", "net", "org" ], [ "https://rdap.registry.example/" ] ] ] }""");
+        var handler = new HttpStubMessageHandler((request, _) => request.RequestUri!.AbsolutePath switch
+        {
+            "/domain/example.net" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{ "ldhName": "example.net" }""") },
+            "/domain/example.org" => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        });
+        var search = new DomainAvailabilitySearch
+        {
+            Tlds = new[] { "com", "net", "org", "de" },
+            Rdap = new RdapClient(new RdapClientOptions
+            {
+                HttpClient = new HttpClient(handler),
+                Bootstrap = bootstrap,
+                RateLimiter = new RdapRateLimiter(minimumInterval: TimeSpan.Zero)
+            })
+        };
+
+        var results = new Dictionary<string, (bool Available, bool Conclusive)>();
+        await foreach (var result in search.CheckTldsAsync("example"))
+        {
+            results.Add(result.Domain, (result.Available, result.IsConclusive));
+        }
+
+        Assert.Equal((true, true), results["example.com"]);
+        Assert.Equal((false, true), results["example.net"]);
+        Assert.Equal((false, false), results["example.org"]);
+        Assert.Equal((false, false), results["example.de"]);
+    }
 }

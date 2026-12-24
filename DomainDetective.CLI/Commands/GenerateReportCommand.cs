@@ -162,7 +162,12 @@ internal sealed class GenerateReportCommand : AsyncCommand<GenerateReportCommand
                     if (settings.IncludeDnsPropagation) {
                         reportChecks.Add(HealthCheckType.DNSPROPAGATION);
                     }
-                    await healthCheck.Verify(settings.Domain, reportChecks.ToArray(), cancellationToken: cancellationToken);
+                    try {
+                        await healthCheck.Verify(settings.Domain, reportChecks.ToArray(), cancellationToken: cancellationToken);
+                    } catch (DnsQueryFailureException ex) {
+                        // The report keeps the completed checks and lists the failed ones.
+                        AnsiConsole.MarkupLine($"[yellow]Scan incomplete: {Markup.Escape(ex.Message)}[/]");
+                    }
                     analyzeTask.Value = 100;
                     
                     // Step 2: Generate report + artifacts

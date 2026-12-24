@@ -31,6 +31,9 @@ namespace DomainDetective.PowerShell {
             };
         }
 
+        private static bool NotAssessed(DomainSummary summary, HealthCheckType check) =>
+            summary.AssessedChecks != null && !summary.AssessedChecks.Contains(check);
+
         private static string SpfStatus(DomainSummary summary, bool symbols) {
             if (summary.SpfDnsQueryFailed && !summary.HasSpfRecord)
                 return symbols ? "⚠ Query failed" : "Query failed";
@@ -188,7 +191,11 @@ namespace DomainDetective.PowerShell {
                 };
                 hc.ConfigureExecution();
                 
-                await hc.Verify(domain, checks);
+                try {
+                    await hc.Verify(domain, checks);
+                } catch (DnsQueryFailureException ex) {
+                    WriteWarning($"Scan incomplete for {domain}: {ex.Message}");
+                }
                 
                 if (runHttp) {
                     await hc.VerifyPlainHttp(domain);
@@ -208,8 +215,8 @@ namespace DomainDetective.PowerShell {
                     Host.UI.WriteLine("");
                     Host.UI.WriteLine($"SPF: {SpfStatus(summary, symbols: true)}");
                     Host.UI.WriteLine($"DMARC: {DmarcStatus(summary, symbols: true)}");
-                    Host.UI.WriteLine($"DKIM: {(summary.HasDkimRecord ? (summary.DkimValid ? "✓ Valid" : "⚠ Invalid") : "✗ Missing")}");
-                    Host.UI.WriteLine($"MX: {(summary.HasMxRecord ? "✓ Present" : "✗ Missing")}");
+                    Host.UI.WriteLine($"DKIM: {(NotAssessed(summary, HealthCheckType.DKIM) ? "⚠ Not verified" : summary.HasDkimRecord ? (summary.DkimValid ? "✓ Valid" : "⚠ Invalid") : "✗ Missing")}");
+                    Host.UI.WriteLine($"MX: {(NotAssessed(summary, HealthCheckType.MX) ? "⚠ Not verified" : summary.HasMxRecord ? "✓ Present" : "✗ Missing")}");
                     Host.UI.WriteLine($"DNSSEC: {(summary.DnsSecValid ? "✓ Valid" : "✗ Not enabled")}");
                     
                     if (summary.ExpiresSoon) {
@@ -235,7 +242,7 @@ namespace DomainDetective.PowerShell {
                     Host.UI.WriteLine("Quick Summary:");
                     Host.UI.WriteLine($"  SPF: {SpfStatus(summary, symbols: false)}");
                     Host.UI.WriteLine($"  DMARC: {DmarcStatus(summary, symbols: false)}");
-                    Host.UI.WriteLine($"  DKIM: {(summary.HasDkimRecord ? (summary.DkimValid ? "Valid" : "Invalid") : "Missing")}");
+                    Host.UI.WriteLine($"  DKIM: {(NotAssessed(summary, HealthCheckType.DKIM) ? "Not verified" : summary.HasDkimRecord ? (summary.DkimValid ? "Valid" : "Invalid") : "Missing")}");
                     Host.UI.WriteLine($"  DNSSEC: {(summary.DnsSecValid ? "Valid" : "Not enabled")}");
                     
                     if (summary.Hints?.Count > 0) {

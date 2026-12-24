@@ -214,6 +214,8 @@ namespace DomainDetective {
         public bool Expired { get; set; }
         /// <summary>Gets or sets the chain complete value.</summary>
         public bool ChainComplete { get; set; }
+        /// <summary>True when the revocation status of a certificate in the chain could not be established.</summary>
+        public bool RevocationStatusUnknown { get; set; }
         /// <summary>Gets or sets the is reachable value.</summary>
         public bool IsReachable { get; set; }
         /// <summary>Best-effort reason captured when the live probe failed to complete successfully.</summary>

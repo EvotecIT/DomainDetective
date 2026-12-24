@@ -2,6 +2,7 @@ using DnsClientX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -80,13 +81,13 @@ namespace DomainDetective {
             var queries = normalizedSelectors.Select(async (selector, index) => {
                 await concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try {
-                    results[index] = await DnsConfiguration.QueryDNS(
+                    results[index] = await DnsConfiguration.QueryPolicyDNS(
                         name: DkimDnsName.Lookup(domainName, selector),
                         recordType: DnsRecordType.TXT,
                         filter: explicitSelectors.Contains(selector) ? string.Empty : "DKIM1",
                         includeAliasesInFilter: true,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
-                } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException)) {
+                } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (ex is DnsQueryFailureException || ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException)) {
                     errors[index] = ex;
                 } finally {
                     concurrency.Release();
@@ -105,6 +106,10 @@ namespace DomainDetective {
                     // Treat network timeouts as transient in tests/CI: record no results and continue.
                     _logger.WriteWarningCode(DkimCodes.QueryFailed, "DKIM DNS query failed for selector {0} on {1}: {2}", trimmedSelector, domainName, errors[index]!.Message);
                 }
+            }
+            // With no selector answered, "no DKIM record" would be a guess rather than a finding.
+            if (errors.Length > 0 && errors.All(static error => error is DnsQueryFailureException)) {
+                ExceptionDispatchInfo.Capture(errors[0]!).Throw();
             }
         }
 

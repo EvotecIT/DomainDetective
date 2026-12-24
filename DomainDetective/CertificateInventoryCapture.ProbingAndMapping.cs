@@ -323,7 +323,7 @@ public sealed partial class CertificateInventoryCapture {
         }
     }
 
-    private static CertificateInventoryEntry ToInventoryEntry(FtpTlsEndpointTarget target, FtpTlsResult result) {
+    internal static CertificateInventoryEntry ToInventoryEntry(FtpTlsEndpointTarget target, FtpTlsResult result) {
         X509Certificate2? certificate = result.Certificate;
         var mailResult = new MailTlsAnalysis.TlsResult {
             Connection = new MailTransportConnectionEvidence {
@@ -458,7 +458,7 @@ public sealed partial class CertificateInventoryCapture {
             : (result.CertificateNotAfter.HasValue ? new DateTimeOffset(result.CertificateNotAfter.Value.ToUniversalTime()) : (DateTimeOffset?)null);
         var isReachable = result.StartTlsAdvertised || certificate != null;
         var valid = certificate != null && result.CertificateValid && !result.IsExpired;
-        var chainComplete = certificate != null && result.ChainValid && chain.Count > 1;
+        var chainComplete = certificate != null && !result.ChainErrors.Any(CertificateTrust.HasOtherProblem) && chain.Count > 1;
         var failureKind = result.FailureKind != CertificateFailureKind.None
             ? result.FailureKind
             : CertificateFailureClassifier.ClassifyFailureReason(result.FailureReason);
@@ -497,6 +497,7 @@ public sealed partial class CertificateInventoryCapture {
             Valid = valid,
             Expired = result.IsExpired,
             ChainComplete = chainComplete,
+            RevocationStatusUnknown = result.ChainErrors.Any(CertificateTrust.IsRevocationUnknown),
             IsReachable = isReachable,
             FailureReason = result.FailureReason,
             FailureKind = failureKind,
