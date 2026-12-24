@@ -8,6 +8,7 @@
 - Trusted certificates stay valid when revocation cannot be checked (`RevocationStatusUnknown`); revoked certificates are invalid. The certificate inventory records the unknown status and lists it as a low risk reason
 - Sitemap and agent readiness checks parse pages in linear time
 - crt.sh timeouts and refused connections are transient again
+- `VerifyOpenRelay` keeps the result of every mail host in `ServerResults`. Only the last host was kept, so summaries missed an open relay on an earlier one
 - A zone transfer check that times out is reported as not verified instead of refused (`UnverifiedServers`, `TransferAllowed`)
 - `IPNeighborResult.RPKIValid` is true only when RPKI confirms the origin; the new `RpkiState` tells invalid, uncovered and failed lookups apart
 - MTA-STS wildcards such as `*.example.com` match exactly one label

@@ -54,10 +54,7 @@ namespace DomainDetective {
             ValidatePort(port);
             var mxRecords = await GetMxRecordsAsync(domainName, cancellationToken);
             IEnumerable<string> hosts = CertificateAnalysis.ExtractMxHosts(mxRecords);
-            foreach (string host in hosts) {
-                cancellationToken.ThrowIfCancellationRequested();
-                await OpenRelayAnalysis.AnalyzeServer(host, port, _logger, cancellationToken);
-            }
+            await OpenRelayAnalysis.AnalyzeServers(hosts, new[] { port }, _logger, cancellationToken);
         }
 
         /// <summary>
