@@ -89,7 +89,7 @@ public class TestAssessmentComparer {
 
     [Fact]
     public void HostsThatAnswerInAnotherOrderAreNotAChange() {
-        static CheckFinding On(string message, string target) => new() { Code = "NS.Name", Message = message, Target = target, Severity = AssessmentSeverity.Warning };
+        static CheckFinding On(string message, string target) => new() { Code = "NS.CHAOS.Hostname.Exposed", Message = message, Target = target, Severity = AssessmentSeverity.Warning };
         CheckAssessment before = Check(HealthCheckType.NS);
         before.Findings.AddRange(new[] { On("Name exposed: a1", "ns1, ns2"), On("Name exposed: a2", "ns3") });
         CheckAssessment after = Check(HealthCheckType.NS);
@@ -213,16 +213,6 @@ public class TestAssessmentComparer {
         Assert.Contains("2371 13 2 AA → 4242 13 2 BB", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("4242 13 2 BB"))!.Summary);
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("2371 13 2 aa")));
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null)));
-    }
-
-    [Fact]
-    public void AnotherInstanceOfTheSameNameServerIsNotAChange() {
-        static CheckAssessment With(string instance) {
-            CheckAssessment check = Check(HealthCheckType.NS);
-            check.Findings.Add(Finding("NS.CHAOS.Hostname.Exposed", "CHAOS hostname.bind exposed: " + instance));
-            return check;
-        }
-        Assert.Null(AssessmentComparer.CompareCheck(With("waw05"), With("waw06")));
     }
 
     [Theory]
