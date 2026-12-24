@@ -12,7 +12,8 @@
       "DomainDetective.Benchmarks\\DomainDetective.Benchmarks.csproj",
       "DomainDetective.Reports.Html\\DomainDetective.Reports.Html.csproj",
       "DomainDetective.Reports.Office\\DomainDetective.Reports.Office.csproj",
-      "DomainDetective.Reports.Markdown\\DomainDetective.Reports.Markdown.csproj"
+      "DomainDetective.Reports.Markdown\\DomainDetective.Reports.Markdown.csproj",
+      "DomainDetective.Reports.Console\\DomainDetective.Reports.Console.csproj"
     ]
   }
 }

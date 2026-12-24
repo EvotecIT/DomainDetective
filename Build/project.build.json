@@ -7,6 +7,7 @@
     "DomainDetective.CtSql": "1.0.X",
     "DomainDetective.Pgp": "1.0.X",
     "DomainDetective.Reports": "1.0.X",
+    "DomainDetective.Reports.Console": "1.0.X",
     "DomainDetective.Reports.Html": "1.0.X",
     "DomainDetective.Reports.Markdown": "1.0.X",
     "DomainDetective.Reports.Office": "1.0.X",
