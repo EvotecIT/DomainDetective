@@ -2556,7 +2556,7 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = ctFirstSeen,
                         LastSeenUtc = ctLastSeen,
                         CtSources = new[] { "native-ct" },
@@ -2569,11 +2569,11 @@ public class TestCertificateInventoryCapture {
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = ctFirstSeen,
                         LastSeenUtc = ctLastSeen,
                         LatestCertificateCtEntryTimestampUtc = ctEntryTimestamp,
-                        LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                        LatestCertificateSubject = "CN=portal.contoso.com",
                         LatestCertificateIssuer = "CN=Amazon RSA 2048 M03, O=Amazon, C=US",
                         LatestCertificateSerialNumber = "0C43361CBC44B340CDC357EEBB806963",
                         LatestCertificateNotBeforeUtc = notBefore,
@@ -2626,12 +2626,12 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "contoso.com" }, options, cancellationToken: CancellationToken.None);
         var endpoint = Assert.Single(result.Snapshot.Entries);
-        Assert.Equal("airtoxics.eurofins.com", endpoint.Host);
+        Assert.Equal("portal.contoso.com", endpoint.Host);
         Assert.False(endpoint.IsReachable);
         Assert.True(endpoint.PresentInCtLogs);
-        Assert.Equal("CN=airtoxics.eurofins.com", endpoint.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com", endpoint.CertificateSubject);
         Assert.Equal("CN=Amazon RSA 2048 M03, O=Amazon, C=US", endpoint.CertificateIssuer);
         Assert.Equal("0C43361CBC44B340CDC357EEBB806963", endpoint.CertificateSerialNumber);
         Assert.Equal(notBefore, endpoint.NotBeforeUtc);
@@ -2655,7 +2655,7 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = nativeCtFirstSeen,
                         LastSeenUtc = nativeCtLastSeen,
                         CtSources = new[] { "native-ct" },
@@ -2667,14 +2667,14 @@ public class TestCertificateInventoryCapture {
             },
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 string target = Assert.Single(domains);
-                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase)
+                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "portal.contoso.com", StringComparison.OrdinalIgnoreCase)
                     ? new[] {
                         new SubdomainDiscoveryEntry {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             FirstSeenUtc = passiveCtEntryTimestamp,
                             LastSeenUtc = passiveCtEntryTimestamp,
                             LatestCertificateCtEntryTimestampUtc = passiveCtEntryTimestamp,
-                            LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                            LatestCertificateSubject = "CN=portal.contoso.com",
                             LatestCertificateIssuer = "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
                             LatestCertificateSerialNumber = "0CE4A3C00C1DD4890B9EBA4223FE917F",
                             LatestCertificateNotBeforeUtc = notBefore,
@@ -2729,12 +2729,12 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "contoso.com" }, options, cancellationToken: CancellationToken.None);
         var endpoint = Assert.Single(result.Snapshot.Entries);
-        Assert.Equal("airtoxics.eurofins.com", endpoint.Host);
+        Assert.Equal("portal.contoso.com", endpoint.Host);
         Assert.False(endpoint.IsReachable);
         Assert.True(endpoint.PresentInCtLogs);
-        Assert.Equal("CN=airtoxics.eurofins.com", endpoint.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com", endpoint.CertificateSubject);
         Assert.Equal("CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB", endpoint.CertificateIssuer);
         Assert.Equal("0CE4A3C00C1DD4890B9EBA4223FE917F", endpoint.CertificateSerialNumber);
         Assert.Equal(notBefore, endpoint.NotBeforeUtc);
@@ -2844,7 +2844,7 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = nativeCtFirstSeen,
                         LastSeenUtc = nativeCtLastSeen,
                         CtSources = new[] { "native-ct" },
@@ -2856,14 +2856,14 @@ public class TestCertificateInventoryCapture {
             },
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 string target = Assert.Single(domains);
-                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase)
+                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "portal.contoso.com", StringComparison.OrdinalIgnoreCase)
                     ? new[] {
                         new SubdomainDiscoveryEntry {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             FirstSeenUtc = passiveCtFirstSeen,
                             LastSeenUtc = passiveCtLastSeen,
                             LatestCertificateCtEntryTimestampUtc = ctEntryTimestamp,
-                            LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                            LatestCertificateSubject = "CN=portal.contoso.com",
                             LatestCertificateIssuer = "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
                             LatestCertificateSerialNumber = "0CE4A3C00C1DD4890B9EBA4223FE917F",
                             LatestCertificateNotBeforeUtc = notBefore,
@@ -2918,12 +2918,12 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "contoso.com" }, options, cancellationToken: CancellationToken.None);
         var endpoint = Assert.Single(result.Snapshot.Entries);
-        Assert.Equal("airtoxics.eurofins.com", endpoint.Host);
+        Assert.Equal("portal.contoso.com", endpoint.Host);
         Assert.False(endpoint.IsReachable);
         Assert.True(endpoint.PresentInCtLogs);
-        Assert.Equal("CN=airtoxics.eurofins.com", endpoint.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com", endpoint.CertificateSubject);
         Assert.Equal("CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB", endpoint.CertificateIssuer);
         Assert.Equal("0CE4A3C00C1DD4890B9EBA4223FE917F", endpoint.CertificateSerialNumber);
         Assert.Equal(notBefore, endpoint.NotBeforeUtc);
@@ -3156,7 +3156,7 @@ public class TestCertificateInventoryCapture {
     [Fact]
     public void BuildWildcardCandidateHost_DoesNotBroadenRegistrableRootsToTopLevelWildcards() {
         Assert.Equal("abclabs.com", CertificateInventoryCapture.BuildWildcardCandidateHost("abclabs.com"));
-        Assert.Equal("eurofins.pl", CertificateInventoryCapture.BuildWildcardCandidateHost("eurofins.pl"));
+        Assert.Equal("contoso.pl", CertificateInventoryCapture.BuildWildcardCandidateHost("contoso.pl"));
         Assert.Equal("*.example.com", CertificateInventoryCapture.BuildWildcardCandidateHost("mail.example.com"));
         Assert.Equal("*.emmasguesthouse.co.za", CertificateInventoryCapture.BuildWildcardCandidateHost("mail.emmasguesthouse.co.za"));
     }
@@ -3314,7 +3314,7 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = ctFirstSeen,
                         LastSeenUtc = ctLastSeen,
                         CtSources = new[] { "native-ct" },
@@ -3368,9 +3368,9 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "contoso.com" }, options, cancellationToken: CancellationToken.None);
         var endpoint = Assert.Single(result.Snapshot.Entries);
-        Assert.Equal("airtoxics.eurofins.com", endpoint.Host);
+        Assert.Equal("portal.contoso.com", endpoint.Host);
         Assert.False(endpoint.IsReachable);
         Assert.True(endpoint.PresentInCtLogs);
         Assert.Null(endpoint.CertificateSubject);
@@ -3394,11 +3394,11 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = olderCtEntryTimestamp,
                         LastSeenUtc = newerCtEntryTimestamp,
                         LatestCertificateCtEntryTimestampUtc = newerCtEntryTimestamp,
-                        LatestCertificateSubject = "CN=airtoxics.eurofins.com-new",
+                        LatestCertificateSubject = "CN=portal.contoso.com-new",
                         LatestCertificateIssuer = "CN=New Issuer",
                         LatestCertificateSerialNumber = "NEW123",
                         LatestCertificateNotBeforeUtc = newerNotBefore,
@@ -3436,20 +3436,20 @@ public class TestCertificateInventoryCapture {
             RecentSnapshotLookupOverride = (options, now, logger) => {
                 IReadOnlyList<CertificateInventoryEntry> existing = new[] {
                     new CertificateInventoryEntry {
-                        Host = "airtoxics.eurofins.com",
-                        ResolvedHost = "airtoxics.eurofins.com",
-                        Url = "https://airtoxics.eurofins.com/",
+                        Host = "portal.contoso.com",
+                        ResolvedHost = "portal.contoso.com",
+                        Url = "https://portal.contoso.com/",
                         Scheme = "https",
                         Port = 443,
                         Service = "HTTPS",
-                        CertificateSubject = "CN=airtoxics.eurofins.com-old",
+                        CertificateSubject = "CN=portal.contoso.com-old",
                         CertificateIssuer = "CN=Old Issuer",
                         CertificateSerialNumber = "OLD123",
                         NotBeforeUtc = olderNotBefore,
                         NotAfterUtc = olderNotAfter,
                         PresentInCtLogs = true,
                         CtLatestCertificateEntryTimestampUtc = olderCtEntryTimestamp,
-                        CtLatestCertificateSubject = "CN=airtoxics.eurofins.com-old",
+                        CtLatestCertificateSubject = "CN=portal.contoso.com-old",
                         CtLatestCertificateIssuer = "CN=Old Issuer",
                         CtLatestCertificateSerialNumber = "OLD123",
                         CtLatestCertificateNotBeforeUtc = olderNotBefore,
@@ -3458,7 +3458,7 @@ public class TestCertificateInventoryCapture {
                     }
                 };
                 return existing.ToDictionary(
-                    static entry => "airtoxics.eurofins.com|443|HTTPS",
+                    static entry => "portal.contoso.com|443|HTTPS",
                     static entry => entry,
                     StringComparer.OrdinalIgnoreCase);
             }
@@ -3479,19 +3479,19 @@ public class TestCertificateInventoryCapture {
             ReuseRecentSnapshotEntries = true,
             RecentSnapshotTtl = TimeSpan.FromDays(365),
             BackfillMissingCtCertificateMetadata = true,
-            CtDiscoveryDomains = { "eurofins.com" },
+            CtDiscoveryDomains = { "contoso.com" },
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "airtoxics.eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "portal.contoso.com" }, options, cancellationToken: CancellationToken.None);
         var endpoint = Assert.Single(result.Snapshot.Entries);
         Assert.Equal(newerCtEntryTimestamp, endpoint.CtLatestCertificateEntryTimestampUtc);
-        Assert.Equal("CN=airtoxics.eurofins.com-new", endpoint.CtLatestCertificateSubject);
+        Assert.Equal("CN=portal.contoso.com-new", endpoint.CtLatestCertificateSubject);
         Assert.Equal("CN=New Issuer", endpoint.CtLatestCertificateIssuer);
         Assert.Equal("NEW123", endpoint.CtLatestCertificateSerialNumber);
         Assert.Equal(newerNotBefore, endpoint.CtLatestCertificateNotBeforeUtc);
         Assert.Equal(newerNotAfter, endpoint.CtLatestCertificateNotAfterUtc);
-        Assert.Equal("CN=airtoxics.eurofins.com-new", endpoint.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com-new", endpoint.CertificateSubject);
         Assert.Equal("CN=New Issuer", endpoint.CertificateIssuer);
         Assert.Equal("NEW123", endpoint.CertificateSerialNumber);
         Assert.Equal(newerNotBefore, endpoint.NotBeforeUtc);
@@ -3508,16 +3508,16 @@ public class TestCertificateInventoryCapture {
         var olderNotAfter = new DateTimeOffset(2023, 8, 11, 23, 59, 59, TimeSpan.Zero);
 
         var entry = new CertificateInventoryEntry {
-            Host = "airtoxics.eurofins.com",
-            Url = "https://airtoxics.eurofins.com/",
-            CertificateSubject = "CN=airtoxics.eurofins.com-old",
+            Host = "portal.contoso.com",
+            Url = "https://portal.contoso.com/",
+            CertificateSubject = "CN=portal.contoso.com-old",
             CertificateIssuer = "CN=Old Issuer",
             CertificateSerialNumber = "OLD123",
             NotBeforeUtc = olderNotBefore,
             NotAfterUtc = olderNotAfter,
             PresentInCtLogs = true,
             CtLatestCertificateEntryTimestampUtc = olderCtEntryTimestamp,
-            CtLatestCertificateSubject = "CN=airtoxics.eurofins.com-old",
+            CtLatestCertificateSubject = "CN=portal.contoso.com-old",
             CtLatestCertificateIssuer = "CN=Old Issuer",
             CtLatestCertificateSerialNumber = "OLD123",
             CtLatestCertificateNotBeforeUtc = olderNotBefore,
@@ -3525,8 +3525,8 @@ public class TestCertificateInventoryCapture {
             CertificateChainSource = "ct-log"
         };
         var discoveredEntries = new Dictionary<string, SubdomainDiscoveryEntry>(StringComparer.OrdinalIgnoreCase) {
-            ["airtoxics.eurofins.com"] = new SubdomainDiscoveryEntry {
-                Name = "airtoxics.eurofins.com",
+            ["portal.contoso.com"] = new SubdomainDiscoveryEntry {
+                Name = "portal.contoso.com",
                 LatestCertificateCtEntryTimestampUtc = newerCtEntryTimestamp,
                 CtSources = new[] { "native-ct" },
                 CertificateObservationCount = 1
@@ -3536,7 +3536,7 @@ public class TestCertificateInventoryCapture {
         InvokeCtMetadataEnrichment(entry, discoveredEntries);
 
         Assert.Equal(newerCtEntryTimestamp, entry.CtLatestCertificateEntryTimestampUtc);
-        Assert.Equal("CN=airtoxics.eurofins.com-old", entry.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com-old", entry.CertificateSubject);
         Assert.Equal("CN=Old Issuer", entry.CertificateIssuer);
         Assert.Equal("OLD123", entry.CertificateSerialNumber);
         Assert.Equal(olderNotBefore, entry.NotBeforeUtc);
@@ -3553,9 +3553,9 @@ public class TestCertificateInventoryCapture {
         var olderNotAfter = new DateTimeOffset(2023, 8, 11, 23, 59, 59, TimeSpan.Zero);
 
         var entry = new CertificateInventoryEntry {
-            Host = "airtoxics.eurofins.com",
-            Url = "https://airtoxics.eurofins.com/",
-            CertificateSubject = "CN=airtoxics.eurofins.com-old",
+            Host = "portal.contoso.com",
+            Url = "https://portal.contoso.com/",
+            CertificateSubject = "CN=portal.contoso.com-old",
             CertificateIssuer = "CN=Old Issuer",
             CertificateSerialNumber = "OLD123",
             NotBeforeUtc = olderNotBefore,
@@ -3564,7 +3564,7 @@ public class TestCertificateInventoryCapture {
             Expired = true,
             PresentInCtLogs = true,
             CtLatestCertificateEntryTimestampUtc = olderCtEntryTimestamp,
-            CtLatestCertificateSubject = "CN=airtoxics.eurofins.com-old",
+            CtLatestCertificateSubject = "CN=portal.contoso.com-old",
             CtLatestCertificateIssuer = "CN=Old Issuer",
             CtLatestCertificateSerialNumber = "OLD123",
             CtLatestCertificateNotBeforeUtc = olderNotBefore,
@@ -3572,10 +3572,10 @@ public class TestCertificateInventoryCapture {
             CertificateChainSource = "ct-log"
         };
         var discoveredEntries = new Dictionary<string, SubdomainDiscoveryEntry>(StringComparer.OrdinalIgnoreCase) {
-            ["airtoxics.eurofins.com"] = new SubdomainDiscoveryEntry {
-                Name = "airtoxics.eurofins.com",
+            ["portal.contoso.com"] = new SubdomainDiscoveryEntry {
+                Name = "portal.contoso.com",
                 LatestCertificateCtEntryTimestampUtc = newerCtEntryTimestamp,
-                LatestCertificateSubject = "CN=airtoxics.eurofins.com-new",
+                LatestCertificateSubject = "CN=portal.contoso.com-new",
                 LatestCertificateIssuer = "CN=New Issuer",
                 LatestCertificateSerialNumber = "NEW123",
                 LatestCertificateNotBeforeUtc = new DateTimeOffset(2024, 8, 1, 0, 0, 0, TimeSpan.Zero),
@@ -3587,7 +3587,7 @@ public class TestCertificateInventoryCapture {
         InvokeCtMetadataEnrichment(entry, discoveredEntries);
 
         Assert.Equal(newerCtEntryTimestamp, entry.CtLatestCertificateEntryTimestampUtc);
-        Assert.Equal("CN=airtoxics.eurofins.com-old", entry.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com-old", entry.CertificateSubject);
         Assert.Equal("CN=Old Issuer", entry.CertificateIssuer);
         Assert.Equal("OLD123", entry.CertificateSerialNumber);
         Assert.Equal(olderNotBefore, entry.NotBeforeUtc);
@@ -3604,15 +3604,15 @@ public class TestCertificateInventoryCapture {
         var olderNotAfter = new DateTimeOffset(2023, 8, 11, 23, 59, 59, TimeSpan.Zero);
 
         var entry = new CertificateInventoryEntry {
-            Host = "airtoxics.eurofins.com",
-            Url = "https://airtoxics.eurofins.com/",
-            CertificateSubject = "CN=airtoxics.eurofins.com-old",
+            Host = "portal.contoso.com",
+            Url = "https://portal.contoso.com/",
+            CertificateSubject = "CN=portal.contoso.com-old",
             CertificateIssuer = "CN=Old Issuer",
             CertificateSerialNumber = "OLD123",
             NotBeforeUtc = olderNotBefore,
             NotAfterUtc = olderNotAfter,
             PresentInCtLogs = true,
-            CtLatestCertificateSubject = "CN=airtoxics.eurofins.com-old",
+            CtLatestCertificateSubject = "CN=portal.contoso.com-old",
             CtLatestCertificateIssuer = "CN=Old Issuer",
             CtLatestCertificateSerialNumber = "OLD123",
             CtLatestCertificateNotBeforeUtc = olderNotBefore,
@@ -3620,8 +3620,8 @@ public class TestCertificateInventoryCapture {
             CertificateChainSource = "ct-log"
         };
         var discoveredEntries = new Dictionary<string, SubdomainDiscoveryEntry>(StringComparer.OrdinalIgnoreCase) {
-            ["airtoxics.eurofins.com"] = new SubdomainDiscoveryEntry {
-                Name = "airtoxics.eurofins.com",
+            ["portal.contoso.com"] = new SubdomainDiscoveryEntry {
+                Name = "portal.contoso.com",
                 CtSources = new[] { "native-ct" },
                 CertificateObservationCount = 1
             }
@@ -3630,8 +3630,8 @@ public class TestCertificateInventoryCapture {
         InvokeCtMetadataEnrichment(entry, discoveredEntries);
 
         Assert.Null(entry.CtLatestCertificateEntryTimestampUtc);
-        Assert.Equal("CN=airtoxics.eurofins.com-old", entry.CtLatestCertificateSubject);
-        Assert.Equal("CN=airtoxics.eurofins.com-old", entry.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com-old", entry.CtLatestCertificateSubject);
+        Assert.Equal("CN=portal.contoso.com-old", entry.CertificateSubject);
         Assert.Equal("CN=Old Issuer", entry.CertificateIssuer);
         Assert.Equal("OLD123", entry.CertificateSerialNumber);
         Assert.Equal(olderNotBefore, entry.NotBeforeUtc);
@@ -3647,18 +3647,18 @@ public class TestCertificateInventoryCapture {
         var notAfter = new DateTimeOffset(2025, 8, 1, 0, 0, 0, TimeSpan.Zero);
 
         var entry = new CertificateInventoryEntry {
-            Host = "airtoxics.eurofins.com",
-            Url = "https://airtoxics.eurofins.com/",
+            Host = "portal.contoso.com",
+            Url = "https://portal.contoso.com/",
             PresentInCtLogs = true,
             CertificateChainSource = "ct-log"
         };
         var discoveredEntries = new Dictionary<string, SubdomainDiscoveryEntry>(StringComparer.OrdinalIgnoreCase) {
-            ["airtoxics.eurofins.com"] = new SubdomainDiscoveryEntry {
-                Name = "airtoxics.eurofins.com",
+            ["portal.contoso.com"] = new SubdomainDiscoveryEntry {
+                Name = "portal.contoso.com",
                 LatestCertificateCtEntryTimestampUtc = ctEntryTimestamp,
                 LatestCertificateThumbprint = "AA11BB22CC33DD44EE55FF6677889900AA11BB22",
-                LatestCertificateSubjectAlternativeNames = new[] { "airtoxics.eurofins.com", "www.airtoxics.eurofins.com" },
-                LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                LatestCertificateSubjectAlternativeNames = new[] { "portal.contoso.com", "www.portal.contoso.com" },
+                LatestCertificateSubject = "CN=portal.contoso.com",
                 LatestCertificateIssuer = "CN=CT Issuer",
                 LatestCertificateSerialNumber = "CT-12345",
                 LatestCertificateNotBeforeUtc = notBefore,
@@ -3678,13 +3678,13 @@ public class TestCertificateInventoryCapture {
         InvokeCtMetadataEnrichment(entry, discoveredEntries);
 
         Assert.Equal("AA11BB22CC33DD44EE55FF6677889900AA11BB22", entry.CertificateThumbprint);
-        Assert.Equal("CN=airtoxics.eurofins.com", entry.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com", entry.CertificateSubject);
         Assert.Equal("CN=CT Issuer", entry.CertificateIssuer);
         Assert.Equal("CT-12345", entry.CertificateSerialNumber);
         Assert.Equal(notBefore, entry.NotBeforeUtc);
         Assert.Equal(notAfter, entry.NotAfterUtc);
         Assert.Equal(
-            new[] { "airtoxics.eurofins.com", "www.airtoxics.eurofins.com" },
+            new[] { "portal.contoso.com", "www.portal.contoso.com" },
             entry.SubjectAlternativeNames);
         Assert.True(entry.IsSelfSigned);
         Assert.True(entry.WeakKey);
@@ -3704,14 +3704,14 @@ public class TestCertificateInventoryCapture {
         var capture = new CertificateInventoryCapture {
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 string target = Assert.Single(domains);
-                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase)
+                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "portal.contoso.com", StringComparison.OrdinalIgnoreCase)
                     ? new[] {
                         new SubdomainDiscoveryEntry {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             FirstSeenUtc = ctEntryTimestamp,
                             LastSeenUtc = ctEntryTimestamp,
                             LatestCertificateCtEntryTimestampUtc = ctEntryTimestamp,
-                            LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                            LatestCertificateSubject = "CN=portal.contoso.com",
                             LatestCertificateIssuer = "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
                             LatestCertificateSerialNumber = "0CE4A3C00C1DD4890B9EBA4223FE917F",
                             LatestCertificateNotBeforeUtc = notBefore,
@@ -3766,12 +3766,12 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "airtoxics.eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "portal.contoso.com" }, options, cancellationToken: CancellationToken.None);
         var endpoint = Assert.Single(result.Snapshot.Entries);
-        Assert.Equal("airtoxics.eurofins.com", endpoint.Host);
+        Assert.Equal("portal.contoso.com", endpoint.Host);
         Assert.False(endpoint.IsReachable);
         Assert.True(endpoint.PresentInCtLogs);
-        Assert.Equal("CN=airtoxics.eurofins.com", endpoint.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com", endpoint.CertificateSubject);
         Assert.Equal("CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB", endpoint.CertificateIssuer);
         Assert.Equal("0CE4A3C00C1DD4890B9EBA4223FE917F", endpoint.CertificateSerialNumber);
         Assert.Equal(notBefore, endpoint.NotBeforeUtc);
@@ -3792,14 +3792,14 @@ public class TestCertificateInventoryCapture {
         var capture = new CertificateInventoryCapture {
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 string target = Assert.Single(domains);
-                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase)
+                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "portal.contoso.com", StringComparison.OrdinalIgnoreCase)
                     ? new[] {
                         new SubdomainDiscoveryEntry {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             FirstSeenUtc = ctEntryTimestamp,
                             LastSeenUtc = ctEntryTimestamp,
                             LatestCertificateCtEntryTimestampUtc = ctEntryTimestamp,
-                            LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                            LatestCertificateSubject = "CN=portal.contoso.com",
                             LatestCertificateIssuer = "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
                             LatestCertificateSerialNumber = "0CE4A3C00C1DD4890B9EBA4223FE917F",
                             LatestCertificateNotBeforeUtc = notBefore,
@@ -3854,13 +3854,13 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "airtoxics.eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "portal.contoso.com" }, options, cancellationToken: CancellationToken.None);
 
         Assert.Equal(1, result.CtDiscoveredSubdomainCount);
-        Assert.Contains("airtoxics.eurofins.com", result.CtDiscoveredSubdomains, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("portal.contoso.com", result.CtDiscoveredSubdomains, StringComparer.OrdinalIgnoreCase);
         var discovered = Assert.Single(result.CtDiscoveredSubdomainEntries);
-        Assert.Equal("airtoxics.eurofins.com", discovered.Name);
-        Assert.Equal("CN=airtoxics.eurofins.com", discovered.LatestCertificateSubject);
+        Assert.Equal("portal.contoso.com", discovered.Name);
+        Assert.Equal("CN=portal.contoso.com", discovered.LatestCertificateSubject);
         } finally {
             PassiveCtSourceClient.ResetSharedStateForTesting();
         }
@@ -3880,7 +3880,7 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = ctFirstSeen,
                         LastSeenUtc = ctLastSeen,
                         CtSources = new[] { "native-ct" },
@@ -3893,15 +3893,15 @@ public class TestCertificateInventoryCapture {
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 string target = Assert.Single(domains);
                 passiveQueries.Add(target);
-                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "eurofins.com", StringComparison.OrdinalIgnoreCase)
+                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "contoso.com", StringComparison.OrdinalIgnoreCase)
                     ? new[] {
                         new SubdomainDiscoveryEntry {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             FirstSeenUtc = passiveCtEntryTimestamp,
                             LastSeenUtc = passiveCtEntryTimestamp,
                             LatestCertificateCtEntryTimestampUtc = passiveCtEntryTimestamp,
                             LatestCertificateThumbprint = thumbprint,
-                            LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                            LatestCertificateSubject = "CN=portal.contoso.com",
                             LatestCertificateIssuer = "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
                             LatestCertificateSerialNumber = "0CE4A3C00C1DD4890B9EBA4223FE917F",
                             LatestCertificateNotBeforeUtc = notBefore,
@@ -3960,20 +3960,20 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "eurofins.com", "airtoxics.eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "contoso.com", "portal.contoso.com" }, options, cancellationToken: CancellationToken.None);
 
-        Assert.Equal(new[] { "eurofins.com" }, passiveQueries);
+        Assert.Equal(new[] { "contoso.com" }, passiveQueries);
         Assert.Equal(1, result.CtDiscoveredSubdomainCount);
         Assert.Equal(0, result.CtPromotedHttpsCount);
         Assert.Equal(1, result.CtSkippedHttpsPromotionCount);
         Assert.Equal(0, result.CtSkippedUnresolvedHttpsPromotionCount);
         Assert.Equal(0, result.CtSkippedLowConfidenceHttpsPromotionCount);
         Assert.Equal(1, result.CtSkippedDuplicateHttpsPromotionCount);
-        var endpoint = Assert.Single(result.Snapshot.Entries, entry => entry.Host.Equals("airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase));
+        var endpoint = Assert.Single(result.Snapshot.Entries, entry => entry.Host.Equals("portal.contoso.com", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("ct-discovery", endpoint.TargetOrigins, StringComparer.OrdinalIgnoreCase);
         Assert.Contains("seed-exact-host", endpoint.TargetOrigins, StringComparer.OrdinalIgnoreCase);
         Assert.Equal("live-probe", endpoint.CaptureDisposition);
-        Assert.Equal("CN=airtoxics.eurofins.com", endpoint.CertificateSubject);
+        Assert.Equal("CN=portal.contoso.com", endpoint.CertificateSubject);
         Assert.Equal(passiveCtEntryTimestamp, endpoint.CtLatestCertificateEntryTimestampUtc);
     }
 
@@ -3991,11 +3991,11 @@ public class TestCertificateInventoryCapture {
             CtSubdomainEntryDiscoveryOverride = (domains, options, logger, cancellationToken) => {
                 IReadOnlyList<SubdomainDiscoveryEntry> discovered = new[] {
                     new SubdomainDiscoveryEntry {
-                        Name = "airtoxics.eurofins.com",
+                        Name = "portal.contoso.com",
                         FirstSeenUtc = ctFirstSeen,
                         LastSeenUtc = ctLastSeen,
                         LatestCertificateCtEntryTimestampUtc = passiveCtEntryTimestamp,
-                        LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                        LatestCertificateSubject = "CN=portal.contoso.com",
                         LatestCertificateIssuer = "CN=Identity Only Issuer",
                         LatestCertificateSerialNumber = "IDENTITY-ONLY-123",
                         LatestCertificateNotBeforeUtc = notBefore,
@@ -4010,15 +4010,15 @@ public class TestCertificateInventoryCapture {
             CtPassiveMetadataBackfillOverride = (domains, options, logger, cancellationToken) => {
                 string target = Assert.Single(domains);
                 passiveQueries.Add(target);
-                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase)
+                IReadOnlyList<SubdomainDiscoveryEntry> discovered = string.Equals(target, "portal.contoso.com", StringComparison.OrdinalIgnoreCase)
                     ? new[] {
                         new SubdomainDiscoveryEntry {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             FirstSeenUtc = passiveCtEntryTimestamp,
                             LastSeenUtc = passiveCtEntryTimestamp,
                             LatestCertificateCtEntryTimestampUtc = passiveCtEntryTimestamp,
                             LatestCertificateThumbprint = thumbprint,
-                            LatestCertificateSubject = "CN=airtoxics.eurofins.com",
+                            LatestCertificateSubject = "CN=portal.contoso.com",
                             LatestCertificateIssuer = "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
                             LatestCertificateSerialNumber = "0CE4A3C00C1DD4890B9EBA4223FE917F",
                             LatestCertificateNotBeforeUtc = notBefore,
@@ -4077,13 +4077,13 @@ public class TestCertificateInventoryCapture {
             PersistSnapshot = false
         };
 
-        var result = await capture.CaptureAsync(new[] { "eurofins.com", "airtoxics.eurofins.com" }, options, cancellationToken: CancellationToken.None);
+        var result = await capture.CaptureAsync(new[] { "contoso.com", "portal.contoso.com" }, options, cancellationToken: CancellationToken.None);
 
-        Assert.Equal(new[] { "eurofins.com", "airtoxics.eurofins.com" }, passiveQueries);
-        var discovered = Assert.Single(result.CtDiscoveredSubdomainEntries, entry => entry.Name.Equals("airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(new[] { "contoso.com", "portal.contoso.com" }, passiveQueries);
+        var discovered = Assert.Single(result.CtDiscoveredSubdomainEntries, entry => entry.Name.Equals("portal.contoso.com", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(thumbprint, discovered.LatestCertificateThumbprint);
         Assert.Equal(CertificateAuthenticationProfileClassifier.ServerAuthOnly, discovered.LatestCertificateAuthenticationProfile);
-        var endpoint = Assert.Single(result.Snapshot.Entries, entry => entry.Host.Equals("airtoxics.eurofins.com", StringComparison.OrdinalIgnoreCase));
+        var endpoint = Assert.Single(result.Snapshot.Entries, entry => entry.Host.Equals("portal.contoso.com", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(thumbprint, endpoint.CertificateThumbprint);
         Assert.Equal(CertificateAuthenticationProfileClassifier.ServerAuthOnly, endpoint.AuthenticationProfile);
     }
@@ -4161,8 +4161,8 @@ public class TestCertificateInventoryCapture {
     }
 
     [IntegrationFact]
-    public async Task CaptureAsync_CtEvidenceRefreshProfile_HydratesEurofinsExactHostFromLivePassiveCtSources() {
-        const string hostName = "eurofins.com";
+    public async Task CaptureAsync_CtEvidenceRefreshProfile_HydratesExactHostFromLivePassiveCtSources() {
+        const string hostName = "evotec.xyz";
         PassiveCtSourceClient.ResetSharedStateForTesting();
 
         var capture = new CertificateInventoryCapture {
@@ -4214,7 +4214,7 @@ public class TestCertificateInventoryCapture {
             result.PassiveCtDiagnosticEntries.Select(diagnostic =>
                 $"{diagnostic.QueryKind}:{diagnostic.SourceName}:{diagnostic.State}:{diagnostic.Failure}"));
         Assert.False(endpoint.IsReachable);
-        Assert.True(endpoint.PresentInCtLogs, "Expected live passive CT metadata for eurofins.com." + Environment.NewLine + diagnostics);
+        Assert.True(endpoint.PresentInCtLogs, "Expected live passive CT metadata for evotec.xyz." + Environment.NewLine + diagnostics);
         Assert.False(string.IsNullOrWhiteSpace(endpoint.CertificateThumbprint), diagnostics);
         Assert.False(string.IsNullOrWhiteSpace(endpoint.CertificateSubject), diagnostics);
         Assert.False(string.IsNullOrWhiteSpace(endpoint.CertificateIssuer), diagnostics);
@@ -4242,8 +4242,8 @@ public class TestCertificateInventoryCapture {
     }
 
     [IntegrationFact]
-    public async Task CaptureAsync_CtDiscoveryOnlyProfile_DiscoversEurofinsSubdomainsFromLivePassiveCtSources() {
-        const string domainName = "eurofins.com";
+    public async Task CaptureAsync_CtDiscoveryOnlyProfile_DiscoversSubdomainsFromLivePassiveCtSources() {
+        const string domainName = "evotec.xyz";
         PassiveCtSourceClient.ResetSharedStateForTesting();
 
         var capture = new CertificateInventoryCapture();
@@ -4432,17 +4432,17 @@ public class TestCertificateInventoryCapture {
             IncludePop3Tls = false,
             PersistSnapshot = false
         };
-        options.CtDiscoveryDomains.Add("eurofins.com");
+        options.CtDiscoveryDomains.Add("contoso.com");
 
         await capture.CaptureAsync(
-            new[] { "eurofins.com", "airtoxics.eurofins.com" },
+            new[] { "contoso.com", "portal.contoso.com" },
             options,
             cancellationToken: CancellationToken.None);
 
-        Assert.Equal(new[] { "eurofins.com" }, ctDiscoveryDomains);
+        Assert.Equal(new[] { "contoso.com" }, ctDiscoveryDomains);
         Assert.NotNull(httpsProbeTargets);
-        Assert.Contains("https://eurofins.com/", httpsProbeTargets!, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("https://airtoxics.eurofins.com/", httpsProbeTargets!, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("https://contoso.com/", httpsProbeTargets!, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("https://portal.contoso.com/", httpsProbeTargets!, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -5249,7 +5249,7 @@ public class TestCertificateInventoryCapture {
             };
 
             CertificateInventoryCaptureResult result = await capture.CaptureAsync(
-                new[] { "airtoxics.eurofins.com" },
+                new[] { "portal.contoso.com" },
                 options,
                 logger,
                 CancellationToken.None);
@@ -5296,7 +5296,7 @@ public class TestCertificateInventoryCapture {
             BackfillMissingCtCertificateMetadata = true,
             PersistSnapshot = false
         };
-        options.ExactHostSeedCtMetadataSuppressedHosts.Add("airtoxics.eurofins.com");
+        options.ExactHostSeedCtMetadataSuppressedHosts.Add("portal.contoso.com");
 
         var logger = new InternalLogger(false);
         logger.OnVerboseMessage += (_, args) =>
@@ -5308,7 +5308,7 @@ public class TestCertificateInventoryCapture {
         };
 
         CertificateInventoryCaptureResult result = await capture.CaptureAsync(
-            new[] { "airtoxics.eurofins.com" },
+            new[] { "portal.contoso.com" },
             options,
             logger,
             CancellationToken.None);
@@ -5431,7 +5431,7 @@ public class TestCertificateInventoryCapture {
             CtPassiveMetadataBackfillOverride = (requestedHosts, _, _, _) =>
             {
                 if (requestedHosts.Count == 1 &&
-                    string.Equals(requestedHosts[0], "eurofins.com", StringComparison.OrdinalIgnoreCase))
+                    string.Equals(requestedHosts[0], "contoso.com", StringComparison.OrdinalIgnoreCase))
                 {
                     return Task.FromResult<IReadOnlyList<SubdomainDiscoveryEntry>>(Array.Empty<SubdomainDiscoveryEntry>());
                 }
@@ -5451,7 +5451,7 @@ public class TestCertificateInventoryCapture {
             EnablePassiveCtMetadataFallback = true,
             BackfillMissingCtCertificateMetadata = true
         };
-        options.ExactHostSeedCtMetadataSuppressedHosts.Add("airtoxics.eurofins.com");
+        options.ExactHostSeedCtMetadataSuppressedHosts.Add("portal.contoso.com");
 
         var logger = new InternalLogger(false);
         logger.OnVerboseMessage += (_, args) =>
@@ -5467,12 +5467,12 @@ public class TestCertificateInventoryCapture {
                 capture,
                 new object[]
                 {
-                    new[] { "eurofins.com" },
+                    new[] { "contoso.com" },
                     new[]
                     {
                         new SubdomainDiscoveryEntry
                         {
-                            Name = "airtoxics.eurofins.com",
+                            Name = "portal.contoso.com",
                             ResolutionStatus = SubdomainResolutionStatus.Unknown
                         }
                     },
@@ -5486,7 +5486,7 @@ public class TestCertificateInventoryCapture {
         IReadOnlyList<SubdomainDiscoveryEntry> result = await task;
 
         Assert.Single(result);
-        Assert.Equal("airtoxics.eurofins.com", result[0].Name);
+        Assert.Equal("portal.contoso.com", result[0].Name);
         Assert.DoesNotContain(
             verboseMessages,
             message => message.Contains("CT metadata backfill: querying exact passive CT metadata", StringComparison.OrdinalIgnoreCase));
