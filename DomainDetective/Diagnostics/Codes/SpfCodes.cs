@@ -3,6 +3,7 @@ namespace DomainDetective;
 internal static class SpfCodes {
     public const string TxtChunkTooLong = "SPF.TxtChunk.TooLong";
     public const string LookupsExceeded = "SPF.Lookups.Exceeded";
+    public const string VoidLookupsExceeded = "SPF.VoidLookups.Exceeded";
     public const string MacroPercentInvalid = "SPF.Macro.PercentInvalid";
     public const string MacroSyntaxInvalid = "SPF.Macro.SyntaxInvalid";
     public const string FlattenedLengthExceeds512 = "SPF.Flattened.LengthExceeds512";

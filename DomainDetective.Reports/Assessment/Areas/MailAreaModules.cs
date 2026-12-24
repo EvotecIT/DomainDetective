@@ -39,7 +39,8 @@ internal sealed class SpfAreaModule : IAssessmentAreaModule {
             Fact(check, "Sending services", string.Join(", ", spf.ProviderCounts.OrderByDescending(static p => p.Value).Select(static p => p.Value > 1 ? $"{p.Key} ({N(p.Value)})" : p.Key)));
         }
         if (spf.HasPtrType) Fact(check, "Uses ptr", "Yes — deprecated and slow");
-        if (spf.HasNullLookups) Fact(check, "Void lookups", "Yes — an include or a name resolves to nothing");
+        if (spf.HasNullLookups) Fact(check, "Mechanism without a name", "Yes");
+        List(check, "Names that resolve to nothing", spf.VoidLookups, maxRows);
         if (spf.CycleDetected) Fact(check, "Include loop", spf.CyclePath ?? "Yes");
         if (spf.UnknownMechanisms.Count > 0) Fact(check, "Unknown mechanisms", string.Join(", ", spf.UnknownMechanisms));
 

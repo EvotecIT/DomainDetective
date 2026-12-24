@@ -14,7 +14,7 @@ namespace DomainDetective.Tests {
             using var cert = CreateSelfSigned();
             var server = new TcpListenerFixture((l, t) => RunServer(l, cert, path =>
                 path.EndsWith(".svg")
-                    ? ("image/svg+xml", Encoding.UTF8.GetBytes("<svg width='64' height='64' viewBox='0 0 64 64'></svg>"))
+                    ? ("image/svg+xml", Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>"))
                     : ("application/pkix-cert", vmc.Export(X509ContentType.Cert)), t));
             await server.InitializeAsync();
             var prefix = $"https://localhost:{server.Port}/";

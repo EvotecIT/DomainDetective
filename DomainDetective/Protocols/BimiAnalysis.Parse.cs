@@ -22,6 +22,7 @@ namespace DomainDetective {
             DimensionsValid = false;
             ViewBoxValid = false;
             SvgAttributesPresent = false;
+            SvgProfileProblems = Array.Empty<string>();
             ValidVmc = false;
             VmcSignedByKnownRoot = false;
             VmcContainsLogo = false;

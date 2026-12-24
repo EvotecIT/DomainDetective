@@ -1,0 +1,52 @@
+using System;
+using System.Net;
+using System.Threading.Tasks;
+using DnsClientX;
+using Xunit;
+
+namespace DomainDetective.Tests;
+
+public class TestSpfVoidLookups {
+    [Theory]
+    [InlineData("v=spf1 a:gone1.test mx:gone2.test -all", 2, false)]
+    [InlineData("v=spf1 a:gone1.test mx:gone2.test exists:gone3.test -all", 3, true)]
+    [InlineData("v=spf1 a:gone1.test mx:gone2.test include:partner.test -all", 3, true)]
+    [InlineData("v=spf1 a:live.test a:ipv6.test exists:%{i}.gone.test ptr a:broken.test -all", 0, false)]
+    [InlineData("v=spf1 a:live.test -all a:gone1.test a:gone2.test a:gone3.test", 0, false)]
+    public async Task NamesWithoutAnswersCountTowardTheLimit(string record, int count, bool exceeded) {
+        using var health = CreateHealthCheck();
+
+        await health.CheckSPF(record);
+
+        Assert.Equal(count, health.SpfAnalysis.VoidLookups.Count);
+        Assert.Equal(exceeded, health.SpfAnalysis.ExceedsVoidLookups);
+        Assert.Equal(exceeded, health.SpfAnalysis.Assessments.Exists(item => item.Code == SpfCodes.VoidLookupsExceeded && item.Message.Contains("gone1.test")));
+    }
+
+    [Theory]
+    [InlineData("v=spf1 a:gone1.test a:gone2.test ip4:192.0.2.1 -all", "pass", false)]
+    [InlineData("v=spf1 a:gone1.test a:gone2.test mx:gone3.test ip4:192.0.2.1 -all", "permerror", true)]
+    public async Task ReceiversStopAfterTwoLookupsThatFindNothing(string record, string verdict, bool exceeded) {
+        using var health = CreateHealthCheck();
+        await health.CheckSPF(record);
+
+        var evaluation = await health.SpfAnalysis.EvaluateHostAsync("sender.test", IPAddress.Parse("192.0.2.1"), "user@sender.test", "mail.sender.test");
+
+        Assert.Equal(verdict, evaluation.Verdict);
+        Assert.Equal(exceeded, evaluation.VoidLookupsExceeded);
+    }
+
+    private static DomainHealthCheck CreateHealthCheck() {
+        var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsOverride = (name, type) => (name, type) switch {
+            ("live.test", DnsRecordType.A) => Answer(type, "192.0.2.80"),
+            ("ipv6.test", DnsRecordType.AAAA) => Answer(type, "2001:db8::80"),
+            ("partner.test", DnsRecordType.TXT) => Answer(type, "v=spf1 a:gone4.test -all"),
+            ("broken.test", _) => throw new TimeoutException(),
+            _ => Task.FromResult(Array.Empty<DnsAnswer>())
+        };
+        return health;
+    }
+
+    private static Task<DnsAnswer[]> Answer(DnsRecordType type, string data) => Task.FromResult(new[] { new DnsAnswer { Type = type, DataRaw = data } });
+}

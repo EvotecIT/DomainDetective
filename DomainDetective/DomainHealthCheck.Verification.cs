@@ -479,6 +479,7 @@ public partial class DomainHealthCheck {
                            spf.StartsCorrectly &&
                            !spf.PermError &&
                            !spf.ExceedsDnsLookups &&
+                           !spf.ExceedsVoidLookups &&
                            !spf.MultipleSpfRecords;
 
             var dmarcValid = dmarc != null &&

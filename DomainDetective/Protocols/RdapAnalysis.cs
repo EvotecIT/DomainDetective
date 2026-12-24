@@ -244,7 +244,12 @@ public class RdapAnalysis : IHasAssessments
             if (!string.IsNullOrWhiteSpace(ExpiryDate) && DateTimeOffset.TryParse(ExpiryDate, out var exp))
             {
                 var delta = exp - DateTimeOffset.UtcNow;
-                if (delta > TimeSpan.Zero && delta <= TimeSpan.FromDays(30))
+                if (delta <= TimeSpan.Zero)
+                {
+                    using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
+                    logger?.WriteErrorCode(RdapCodes.Expired, "The domain registration expired on {0:u}", exp);
+                }
+                else if (delta <= TimeSpan.FromDays(30))
                 {
                     using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: DomainName) : null;
                     logger?.WriteWarningCode(RdapCodes.ExpirySoon, "Domain expires in {0} days (on {1:u})", Math.Ceiling(delta.TotalDays), exp);

@@ -26,8 +26,6 @@ namespace DomainDetective {
 public partial class BimiAnalysis : IHasAssessments {
         // Logos may use 32 KB; the larger bound still lets the analysis report the size of an oversized one.
         private const int MaxDownloadBytes = 1024 * 1024;
-        private const int SvgRequiredDimension = 64;
-        private const string SvgRequiredViewBox = "0 0 64 64";
         /// <summary>Gets or sets the subject value.</summary>
         public string? Subject { get; set; }
         /// <summary>Gets the concatenated BIMI record text.</summary>
@@ -56,11 +54,13 @@ public partial class BimiAnalysis : IHasAssessments {
         public string? SvgInvalidReason { get; private set; }
         /// <summary>Gets a value indicating whether the SVG size is within limits.</summary>
         public bool SvgSizeValid { get; private set; }
-        /// <summary>Gets a value indicating whether the SVG width and height are correct.</summary>
+        /// <summary>What keeps the logo from following the SVG Tiny Portable/Secure profile that BIMI requires.</summary>
+        public IReadOnlyList<string> SvgProfileProblems { get; private set; } = Array.Empty<string>();
+        /// <summary>Gets a value indicating whether the SVG width and height are equal, or not given.</summary>
         public bool DimensionsValid { get; private set; }
-        /// <summary>Gets a value indicating whether the SVG viewBox is valid.</summary>
+        /// <summary>Gets a value indicating whether the SVG viewBox is square, or not given.</summary>
         public bool ViewBoxValid { get; private set; }
-        /// <summary>Gets a value indicating whether required SVG attributes are present.</summary>
+        /// <summary>Gets a value indicating whether the SVG gives its shape, as a viewBox or as width and height.</summary>
         public bool SvgAttributesPresent { get; private set; }
         /// <summary>Gets a value indicating whether the downloaded VMC is valid.</summary>
         public bool ValidVmc { get; private set; }
@@ -332,32 +332,47 @@ public partial class BimiAnalysis : IHasAssessments {
                     SvgInvalidReason ??= "Malformed SVG";
                     return false;
                 }
-                var widthAttr = root.Attribute("width");
-                var heightAttr = root.Attribute("height");
-                var viewBoxAttr = root.Attribute("viewBox");
-                SvgAttributesPresent = widthAttr != null && heightAttr != null && viewBoxAttr != null;
-                if (!SvgAttributesPresent) {
-                    logger.WriteWarningCode(BimiCodes.SvgMissingAttributes, "BIMI SVG missing width, height or viewBox");
+                CheckSvgShape(root, logger);
+                SvgProfileProblems = BimiSvgProfile.FindProblems(doc);
+                if (SvgProfileProblems.Count > 0) {
+                    SvgInvalidReason ??= SvgProfileProblems[0];
+                    logger.WriteWarningCode(BimiCodes.SvgProfile, "BIMI logo does not follow the SVG Tiny PS profile: {0}", string.Join("; ", SvgProfileProblems));
                 }
 
-                var widthStr = widthAttr?.Value;
-                var heightStr = heightAttr?.Value;
-                DimensionsValid = int.TryParse(widthStr, out var w) && int.TryParse(heightStr, out var h) && w == SvgRequiredDimension && h == SvgRequiredDimension;
-                if (!DimensionsValid) {
-                    logger.WriteWarningCode(BimiCodes.SvgWrongDimensions, $"BIMI SVG width and height must be {SvgRequiredDimension}x{SvgRequiredDimension}");
-                }
-
-                var viewBox = viewBoxAttr?.Value;
-                ViewBoxValid = viewBox == SvgRequiredViewBox;
-                if (!ViewBoxValid) {
-                    logger.WriteWarningCode(BimiCodes.SvgWrongViewBox, $"BIMI SVG viewBox must be '{SvgRequiredViewBox}'");
-                }
-
-                return isSvg && SvgSizeValid;
+                return SvgSizeValid && SvgProfileProblems.Count == 0;
             } catch {
                 SvgInvalidReason ??= "Malformed SVG";
                 return false;
             }
+        }
+
+        /// <summary>Checks that the logo is square. The profile sets no pixel size, and either way of giving the shape will do.</summary>
+        private void CheckSvgShape(XElement root, InternalLogger logger) {
+            double? width = ParseLength(root.Attribute("width")?.Value);
+            double? height = ParseLength(root.Attribute("height")?.Value);
+            string? viewBox = root.Attribute("viewBox")?.Value;
+            SvgAttributesPresent = viewBox != null || width != null && height != null;
+            if (!SvgAttributesPresent) {
+                logger.WriteWarningCode(BimiCodes.SvgMissingAttributes, "BIMI SVG has neither a viewBox nor a width and height");
+            }
+            DimensionsValid = width == null || height == null || width == height;
+            if (!DimensionsValid) {
+                logger.WriteWarningCode(BimiCodes.SvgWrongDimensions, "BIMI SVG width and height should be equal, so the logo is square");
+            }
+            string[] box = (viewBox ?? string.Empty).Split(new[] { ' ', ',', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            ViewBoxValid = viewBox == null || box.Length == 4 && ParseLength(box[2]) is { } boxWidth && boxWidth == ParseLength(box[3]);
+            if (!ViewBoxValid) {
+                logger.WriteWarningCode(BimiCodes.SvgWrongViewBox, "BIMI SVG viewBox should be square");
+            }
+        }
+
+        /// <summary>Reads a length such as 400 or 400px. Relative lengths say nothing about the shape and give null.</summary>
+        private static double? ParseLength(string? value) {
+            string number = (value ?? string.Empty).Trim();
+            if (number.EndsWith("px", StringComparison.OrdinalIgnoreCase)) {
+                number = number.Substring(0, number.Length - 2);
+            }
+            return double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double length) && length > 0 ? length : null;
         }
 
         private static bool CertificateHasLogo(X509Certificate2 cert) {

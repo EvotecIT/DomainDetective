@@ -120,6 +120,7 @@ namespace DomainDetective {
                     var domain = token.Substring("exists:".Length);
                     if (domain != string.Empty) {
                         DnsLookups.Add(domain);
+                        AddAddressTerm(token, null);
                     }
                     dnsLookups++;
                 } else if (IsDnsLookupMechanism(token)) {
@@ -127,6 +128,7 @@ namespace DomainDetective {
                     if (domain != string.Empty) {
                         DnsLookups.Add(domain);
                     }
+                    AddAddressTerm(token, path.Count > 0 ? path[path.Count - 1] : Subject);
                     dnsLookups++;
                 }
             }
@@ -143,6 +145,9 @@ namespace DomainDetective {
                     domain,
                     DnsRecordType.TXT,
                     includeAliasesInFilter: true);
+                if (!answers.Any(static answer => answer.Type == DnsRecordType.TXT)) {
+                    VoidLookups.Add(domain);
+                }
                 var records = answers
                     .Where(answer => answer.Type == DnsRecordType.TXT)
                     .Select(answer => answer.TxtConcatenatedData)

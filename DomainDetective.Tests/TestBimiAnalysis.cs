@@ -16,7 +16,7 @@ namespace DomainDetective.Tests {
         [Fact]
         public async Task ParseBimiRecord() {
             using var cert = CreateSelfSigned();
-            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg width='64' height='64' viewBox='0 0 64 64'></svg>")), t));
+            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>")), t));
             await server.InitializeAsync();
             var prefix = $"https://localhost:{server.Port}/";
 
@@ -163,9 +163,9 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
-        public async Task SvgMissingViewBoxProducesWarning() {
+        public async Task SvgThatIsNotSquareProducesWarning() {
             using var cert = CreateSelfSigned();
-            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg width='64' height='64'></svg>")), t));
+            var server = new TcpListenerFixture((l, t) => RunServer(l, cert, _ => ("image/svg+xml", Encoding.UTF8.GetBytes("<svg viewBox='0 0 64 32'></svg>")), t));
             await server.InitializeAsync();
             var prefix = $"https://localhost:{server.Port}/";
 
@@ -293,7 +293,7 @@ namespace DomainDetective.Tests {
                 return resp;
             });
             mock.When("https://example.com/logo2.svg")
-                .Respond("image/svg+xml", "<svg width='64' height='64' viewBox='0 0 64 64'></svg>");
+                .Respond("image/svg+xml", "<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>");
 
             var answers = new List<DnsAnswer> {
                 new DnsAnswer {
@@ -309,6 +309,32 @@ namespace DomainDetective.Tests {
 
             Assert.True(analysis.SvgFetched);
             Assert.True(analysis.SvgValid);
+        }
+
+        [Theory]
+        [InlineData("version='1.2' baseProfile='tiny-ps' width='400px' height='400px'", "<title>Example</title>", null)]
+        [InlineData("version='1.1' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title>", "version")]
+        [InlineData("version='1.2' viewBox='0 0 100 100'", "<title>Example</title>", "baseProfile")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title> </title>", "title")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100' x='0'", "<title>Example</title>", "x and y")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><g><script/></g>", "not allowed: script")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><use href='https://example.net/a.svg'/>", "outside the file")]
+        [InlineData("version='1.2' baseProfile='tiny-ps' viewBox='0 0 100 100'", "<title>Example</title><use href='#shape'/>", null)]
+        public async Task LogoHasToFollowTheTinyPsProfile(string attributes, string content, string? problem) {
+            var mock = new MockHttpMessageHandler();
+            mock.When("https://example.com/logo.svg").Respond("image/svg+xml", $"<svg xmlns='http://www.w3.org/2000/svg' {attributes}>{content}</svg>");
+            var answers = new List<DnsAnswer> { new DnsAnswer { DataRaw = "v=BIMI1; l=https://example.com/logo.svg", Type = DnsRecordType.TXT } };
+            var analysis = new BimiAnalysis { HttpHandlerFactory = () => mock };
+
+            await analysis.AnalyzeBimiRecords(answers, new InternalLogger());
+
+            Assert.True(analysis.SvgAttributesPresent && analysis.DimensionsValid && analysis.ViewBoxValid);
+            Assert.Equal(problem == null, analysis.SvgValid);
+            if (problem == null) {
+                Assert.Empty(analysis.SvgProfileProblems);
+            } else {
+                Assert.Contains(problem, Assert.Single(analysis.SvgProfileProblems));
+            }
         }
 
         [Fact]

@@ -238,6 +238,7 @@
 
         if (view.Assessments.Any(static assessment => assessment.Severity == DomainDetective.AssessmentSeverity.Warning) ||
             view.ExceedsDnsLookups ||
+            view.ExceedsVoidLookups ||
             view.MultipleSpfRecords ||
             view.PermError) {
             return ResultCard.ResultStatus.Warning;
