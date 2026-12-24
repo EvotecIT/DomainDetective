@@ -53,6 +53,25 @@ public class TestUnexpectedCertificates {
         Assert.Empty(wildcard.Allowed);
     }
 
+    [Fact]
+    public async Task AStricterPolicyBelowTheDomainAppliesToEveryName() {
+        string names = string.Join("\\n", Enumerable.Range(1, 12).Select(static i => $"n{i}.example.com"));
+        var analysis = Create(Row(1, DigiCert, "n1.example.com", 3).Replace("\"name_value\": \"n1.example.com\"", $"\"name_value\": \"{names}\""));
+        analysis.CaaLookup = (name, _) => Task.FromResult(name switch {
+            "example.com" => Records(name, "0 issue \"digicert.com\""),
+            "n12.example.com" => Records(name, "0 issue \"letsencrypt.org\""),
+            _ => Array.Empty<DnsAnswer>()
+        });
+        await analysis.AnalyzeAsync("EXAMPLE.com");
+        Assert.Equal(("n12.example.com", "n12.example.com"), Assert.Single(analysis.UnexpectedCertificates.Select(static certificate => (certificate.Name, certificate.PolicyName))));
+    }
+
+    [Fact]
+    public async Task CertificatesBeyondTheLookupLimitAreReportedAsNotCompared() {
+        var analysis = await AnalyzeAsync(new Dictionary<string, string[]>(), Enumerable.Range(1, 205).Select(static i => Row(i, DigiCert, $"n{i}.example.com", 3)).ToArray());
+        Assert.Contains("200 names", analysis.CaaComparisonFailureReason);
+    }
+
     [Theory]
     [InlineData("0 iodef \"mailto:security@example.com\"")]
     [InlineData("0 issue \"not a name\"")]

@@ -11,8 +11,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
 {
     // Certificates issued this recently are unlikely to be older than the CAA policy.
     private const int RecentIssuanceDays = 30;
-    private const int MaxNamesPerCertificate = 10;
     private const int MaxPolicyLookups = 200;
+    private const int MaxFailedLookups = 3;
 
     /// <summary>
     /// Issuers this domain is supposed to use, by authority ("DigiCert"), organization or CAA name ("digicert.com"). When
@@ -35,7 +35,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
     private async Task FindUnexpectedCertificatesAsync(IEnumerable<CtCertificateAggregate> certificates, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var found = new List<UnexpectedCertificate>();
-        var policies = new CaaPolicies(CaaLookup, Subject!);
+        var policies = new CaaPolicies(CaaLookup);
         foreach (CtCertificateAggregate certificate in certificates
             .Where(static certificate => certificate.ValidityStatus is CtCertificateValidityStatus.Active or CtCertificateValidityStatus.NotYetValid && certificate.IssuerName.Length > 0)
             .OrderByDescending(static certificate => certificate.EntryTimestampUtc ?? certificate.NotBeforeUtc))
@@ -53,17 +53,9 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
                 continue;
             }
 
-            // Most certificates fit the policy of the domain itself. Only the others need a lookup of each name, because a
-            // name below the domain can have a policy of its own.
-            foreach (string name in NamesUnderDomain(certificate).Take(MaxNamesPerCertificate))
+            foreach (string name in NamesUnderDomain(certificate))
             {
-                CaaPolicy? policy = await policies.ForDomainAsync(cancellationToken).ConfigureAwait(false);
-                if (policy == null || policy.Allows(name, identities))
-                {
-                    continue;
-                }
-
-                policy = await policies.ForNameAsync(name, cancellationToken).ConfigureAwait(false);
+                CaaPolicy? policy = await policies.ForNameAsync(name, cancellationToken).ConfigureAwait(false);
                 if (policy != null && !policy.Allows(name, identities))
                 {
                     found.Add(Describe(certificate, issuer, UnexpectedCertificateReason.NotAllowedByCaa, name, policy.AllowedFor(name), policy.Name));
@@ -137,7 +129,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
     private IEnumerable<string> NamesUnderDomain(CtCertificateAggregate certificate) =>
         new[] { certificate.CommonName }.Concat(certificate.Names)
             .Select(static name => name.Trim().TrimEnd('.').ToLowerInvariant())
-            .Where(name => name == Subject || name.EndsWith("." + Subject, StringComparison.OrdinalIgnoreCase))
+            .Where(name => string.Equals(name, Subject, StringComparison.OrdinalIgnoreCase) || name.EndsWith("." + Subject, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.Ordinal);
 
     /// <summary>The CAA records that apply to a name, wherever they are published.</summary>
@@ -175,19 +167,16 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
     {
         private static readonly CaaPolicy Unrestricted = new(string.Empty, new CAAAnalysis());
         private readonly Func<string, CancellationToken, Task<DnsAnswer[]>>? _lookup;
-        private readonly string _domain;
         private readonly Dictionary<string, CaaPolicy?> _known = new(StringComparer.OrdinalIgnoreCase);
         private int _lookups;
+        private int _failures;
 
-        internal CaaPolicies(Func<string, CancellationToken, Task<DnsAnswer[]>>? lookup, string domain)
+        internal CaaPolicies(Func<string, CancellationToken, Task<DnsAnswer[]>>? lookup)
         {
             _lookup = lookup;
-            _domain = domain;
         }
 
         internal string? FailureReason { get; private set; }
-
-        internal Task<CaaPolicy?> ForDomainAsync(CancellationToken cancellationToken) => ForNameAsync(_domain, cancellationToken);
 
         /// <summary>Returns null when the policy is not known.</summary>
         internal async Task<CaaPolicy?> ForNameAsync(string name, CancellationToken cancellationToken)
@@ -205,6 +194,12 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
             if (_known.TryGetValue(name, out CaaPolicy? known))
             {
                 return known;
+            }
+
+            // Servers that do not answer would otherwise cost a timeout for every name.
+            if (_failures >= MaxFailedLookups)
+            {
+                return null;
             }
 
             CaaPolicy? policy;
@@ -232,6 +227,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 FailureReason ??= ex.Message;
+                _failures++;
                 policy = null;
             }
 

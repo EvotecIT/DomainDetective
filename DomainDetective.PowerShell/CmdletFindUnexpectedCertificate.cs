@@ -36,7 +36,7 @@ namespace DomainDetective.PowerShell {
         /// <summary>Executes the cmdlet operation.</summary>
         protected override async Task ProcessRecordAsync() {
             async Task ProcessDomainAsync(string domain) {
-                var healthCheck = new DomainHealthCheck(DnsClientX.DnsEndpoint.System, new InternalLogger(false));
+                using var healthCheck = new DomainHealthCheck(DnsClientX.DnsEndpoint.System, new InternalLogger(false));
                 ApplyExecutionOptions(healthCheck);
                 CertificateTransparencyTimelineAnalysis analysis = healthCheck.CtTimelineAnalysis;
                 analysis.ExpectedIssuers.AddRange(ExpectedIssuer);

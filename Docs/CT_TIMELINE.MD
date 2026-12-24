@@ -38,8 +38,8 @@ Every valid certificate is compared with the CAA policy that applies to its name
 
 - Authorities apply CAA when they issue a certificate. One issued in the last 30 days is a warning; an older one can predate the policy, so it is only information.
 - Nothing is reported when there is no policy, when a record of it cannot be read, or when the CAA names of the issuer are not known.
-- A policy that is only published below the domain, and is stricter than the domain's own, is not looked for.
-- When a lookup fails, `CaaComparisonFailureReason` says so and the certificate is not listed.
+- Up to 200 names are looked up, for the newest certificates first. The search for policies also stops after three failed lookups.
+- When a lookup fails or the limit is reached, `CaaComparisonFailureReason` says so and the affected certificates are not listed.
 
 Fill `ExpectedIssuers` with the authorities you use (`DigiCert`, `digicert.com`) to list every other valid certificate, with or without CAA:
 
