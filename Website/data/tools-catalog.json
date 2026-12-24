@@ -1,6 +1,6 @@
 {
-  "count": 27,
-  "browserCount": 16,
+  "count": 28,
+  "browserCount": 17,
   "partialCount": 4,
   "localCount": 7,
   "categories": [
@@ -546,6 +546,29 @@
           "localReason": "It searches public Certificate Transparency logs. The free public search services are too slow and unreliable to call from a web page, so this check stays local."
         }
       ]
+    },
+    {
+      "slug": "network",
+      "name": "Network",
+      "summary": "IPv4 and IPv6 subnets, calculated in your browser.",
+      "icon": "wifi",
+      "count": 1,
+      "tools": [
+        {
+          "slug": "subnet-calculator",
+          "name": "Subnet Calculator",
+          "description": "Calculate, split and merge IPv4 and IPv6 subnets, and check whether an address is inside one",
+          "category": "network",
+          "categoryName": "Network",
+          "support": "browser",
+          "supportLabel": "Runs in your browser",
+          "placeholder": "192.168.1.0/24",
+          "cli": "",
+          "powershell": "Get-DDNetworkSubnet -Subnet '192.168.1.0/24'\nSplit-DDNetworkSubnet -Subnet '192.168.1.0/24' -PrefixLength 26\nMerge-DDNetworkSubnet -Subnet '192.0.2.0/25', '192.0.2.128/25'",
+          "csharp": "var subnet = DomainDetective.Network.IpSubnetCalculator.Describe(\"192.168.1.0/24\");",
+          "examples": []
+        }
+      ]
     }
   ],
   "tools": [
@@ -1010,6 +1033,20 @@
       "csharp": "var capture = new CertificateInventoryCapture();\nvar options = new CertificateInventoryCaptureOptions { IncludeCtDiscoveredSubdomains = true };\nawait capture.CaptureAsync(new[] { \"example.com\" }, options);",
       "examples": [],
       "localReason": "It searches public Certificate Transparency logs. The free public search services are too slow and unreliable to call from a web page, so this check stays local."
+    },
+    {
+      "slug": "subnet-calculator",
+      "name": "Subnet Calculator",
+      "description": "Calculate, split and merge IPv4 and IPv6 subnets, and check whether an address is inside one",
+      "category": "network",
+      "categoryName": "Network",
+      "support": "browser",
+      "supportLabel": "Runs in your browser",
+      "placeholder": "192.168.1.0/24",
+      "cli": "",
+      "powershell": "Get-DDNetworkSubnet -Subnet '192.168.1.0/24'\nSplit-DDNetworkSubnet -Subnet '192.168.1.0/24' -PrefixLength 26\nMerge-DDNetworkSubnet -Subnet '192.0.2.0/25', '192.0.2.128/25'",
+      "csharp": "var subnet = DomainDetective.Network.IpSubnetCalculator.Describe(\"192.168.1.0/24\");",
+      "examples": []
     }
   ]
 }

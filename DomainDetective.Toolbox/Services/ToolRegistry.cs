@@ -342,6 +342,19 @@ public sealed class ToolRegistry {
             CliExample = "domaindetective cert-inventory-capture 'example.com' --include-ct-subdomains",
             PowerShellExample = "Invoke-DDCertificateInventory -DomainName 'example.com' -IncludeCtSubdomains",
             CSharpExample = "var capture = new CertificateInventoryCapture();\nvar options = new CertificateInventoryCaptureOptions { IncludeCtDiscoveredSubdomains = true };\nawait capture.CaptureAsync(new[] { \"example.com\" }, options);"
+        },
+
+        // Network
+        new ToolDefinition {
+            Name = "Subnet Calculator",
+            Slug = "subnet-calculator",
+            Description = "Calculate, split and merge IPv4 and IPv6 subnets, and check whether an address is inside one",
+            Category = ToolCategory.Network,
+            Icon = "wifi",
+            InputPlaceholder = "192.168.1.0/24",
+            BrowserCompatible = true,
+            PowerShellExample = "Get-DDNetworkSubnet -Subnet '192.168.1.0/24'\nSplit-DDNetworkSubnet -Subnet '192.168.1.0/24' -PrefixLength 26\nMerge-DDNetworkSubnet -Subnet '192.0.2.0/25', '192.0.2.128/25'",
+            CSharpExample = "var subnet = DomainDetective.Network.IpSubnetCalculator.Describe(\"192.168.1.0/24\");"
         }
     };
 
@@ -435,7 +448,7 @@ public sealed class ToolRegistry {
         ToolCategory.Registration => "Registrar, owner and expiry through RDAP and WHOIS.",
         ToolCategory.ThreatIntel => "Blocklist listings and dangling records open to takeover.",
         ToolCategory.Subdomain => "Subdomains revealed by Certificate Transparency logs.",
-        ToolCategory.Network => "Reachability and exposure of the hosts behind the domain.",
+        ToolCategory.Network => "IPv4 and IPv6 subnets, calculated in your browser.",
         _ => string.Empty
     };
 

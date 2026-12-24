@@ -20,6 +20,14 @@ public static class ToolCapabilityPresentation {
                 new[] { "Explicit DNS key acquisition through CLI, PowerShell, or C#", "Batch files and HTML, Word, Excel, or Markdown exports" });
         }
 
+        if (tool.Slug == "subnet-calculator") {
+            return new ToolCapabilityInfo(
+                "Local browser calculation",
+                "Subnets are calculated in your browser without DNS queries or uploads.",
+                new[] { "IPv4 and IPv6 masks, usable addresses, size and scope", "Splitting and address checks", "Merging subnets and ranges into the shortest list" },
+                new[] { "Complete lists for very large splits", "Checks of many addresses against many subnets" });
+        }
+
         if (deploymentMode == ToolsDeploymentMode.HostedOnline) {
             return new ToolCapabilityInfo(
                 "Online coverage",

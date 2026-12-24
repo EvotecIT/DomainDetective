@@ -1,0 +1,154 @@
+@using System.Globalization
+@using DomainDetective.Network
+
+<div class="subnet-calculator">
+    <form id="subnet-form" @onsubmit="Calculate" @onsubmit:preventDefault>
+        <label for="subnet-text">Subnet or address (IPv4 or IPv6)</label>
+        <input id="subnet-text" type="text" @bind="_subnetText" placeholder="192.168.1.77/26" autocomplete="off" spellcheck="false" />
+        <label for="subnet-split">Split into prefix length (optional)</label>
+        <input id="subnet-split" type="text" inputmode="numeric" @bind="_splitText" placeholder="28" autocomplete="off" />
+        <label for="subnet-address">Is this address or subnet inside? (optional)</label>
+        <input id="subnet-address" type="text" @bind="_addressText" placeholder="192.168.1.100" autocomplete="off" spellcheck="false" />
+        <div class="tool-input-actions">
+            <button type="submit" class="tool-run-btn">Calculate</button>
+        </div>
+    </form>
+    @if (_error is not null) { <p id="subnet-error" role="alert" class="subnet-error">@_error</p> }
+
+    @if (_info is not null) {
+        <ResultCard Title="@_info.Subnet">
+            <ResultTable Columns="@(new[] { "Property", "Value" })">
+                <tr><td>Type</td><td>@_info.AddressFamily, @DescribeScope(_info.Scope)</td></tr>
+                <tr><td>Network address</td><td>@_info.NetworkAddress</td></tr>
+                @if (_info.SubnetMask is not null) {
+                    <tr><td>Subnet mask</td><td>@_info.SubnetMask</td></tr>
+                    <tr><td>Wildcard mask</td><td>@_info.WildcardMask</td></tr>
+                }
+                <tr><td>Usable addresses</td><td>@_info.FirstUsableAddress to @_info.LastUsableAddress</td></tr>
+                @if (_info.BroadcastAddress is not null) {
+                    <tr><td>Broadcast address</td><td>@_info.BroadcastAddress</td></tr>
+                } else {
+                    <tr><td>Last address</td><td>@_info.LastAddress</td></tr>
+                }
+                <tr><td>Number of addresses</td><td>@Format(_info.AddressCount) (@Format(_info.UsableAddressCount) usable)</td></tr>
+            </ResultTable>
+        </ResultCard>
+    }
+    @if (_match is not null && _info is not null) {
+        <ResultCard Title="Address check">
+            <p id="subnet-match">@_match.Address is @(_match.IsInside ? "inside" : "not inside") @_info.Subnet.</p>
+        </ResultCard>
+    }
+    @if (_parts.Count > 0) {
+        <ResultCard Title="@($"{Format(_partCount)} subnets")">
+            <ResultTable Columns="@(new[] { "Subnet", "First usable", "Last usable" })">
+                @foreach (var part in _parts) {
+                    <tr @key="part.Subnet"><td>@part.Subnet</td><td>@part.FirstUsableAddress</td><td>@part.LastUsableAddress</td></tr>
+                }
+            </ResultTable>
+            @if (_partCount > _parts.Count) { <p>Showing the first @_parts.Count. PowerShell can list all of them.</p> }
+        </ResultCard>
+    }
+
+    <h2>Merge subnets</h2>
+    <p>Get the shortest list that covers exactly the same addresses, for example for an SPF record or a firewall rule.</p>
+    <form id="merge-form" @onsubmit="Merge" @onsubmit:preventDefault>
+        <label for="merge-text">Subnets, addresses or ranges, one per line</label>
+        <textarea id="merge-text" rows="6" maxlength="1048576" @bind="_mergeText" spellcheck="false" placeholder="@MergePlaceholder"></textarea>
+        <div class="tool-input-actions">
+            <button type="submit" class="tool-run-btn">Merge</button>
+        </div>
+    </form>
+    @if (_mergeError is not null) { <p id="merge-error" role="alert" class="subnet-error">@_mergeError</p> }
+    @if (_merged is not null) {
+        <ResultCard Title="@($"{_mergedFrom} entries merged into {_mergedCount}")">
+            <label for="merge-result">Merged subnets (select and copy)</label>
+            <textarea id="merge-result" rows="8" readonly value="@_merged"></textarea>
+        </ResultCard>
+    }
+</div>
+
+@code {
+    private const int MaxRows = 256;
+    private const string MergePlaceholder = "192.0.2.0/25\n192.0.2.128/25\n198.51.100.10 - 198.51.100.20";
+
+    private string _subnetText = string.Empty;
+    private string _splitText = string.Empty;
+    private string _addressText = string.Empty;
+    private string? _error;
+    private IpSubnetInfo? _info;
+    private IpSubnetMatch? _match;
+    private IReadOnlyList<IpSubnetInfo> _parts = Array.Empty<IpSubnetInfo>();
+    private System.Numerics.BigInteger _partCount;
+
+    private string _mergeText = string.Empty;
+    private string? _mergeError;
+    private string? _merged;
+    private int _mergedFrom;
+    private int _mergedCount;
+
+    private void Calculate() {
+        _error = null;
+        _info = null;
+        _match = null;
+        _parts = Array.Empty<IpSubnetInfo>();
+
+        if (!IpSubnetCalculator.TryParse(_subnetText, out var subnet)) {
+            _error = "Enter a subnet such as 192.168.1.0/24, 10.0.0.0 255.255.0.0 or 2001:db8::/48.";
+            return;
+        }
+        _info = IpSubnetCalculator.Describe(subnet);
+
+        if (!string.IsNullOrWhiteSpace(_addressText)) {
+            if (!IpSubnetCalculator.TryParse(_addressText, out var address)) {
+                _error = $"'{_addressText.Trim()}' is not a valid address or subnet.";
+                return;
+            }
+            _match = IpSubnetCalculator.Match(address, new[] { subnet });
+        }
+
+        if (!string.IsNullOrWhiteSpace(_splitText)) {
+            var bits = _info.AddressFamily == "IPv6" ? 128 : 32;
+            if (!int.TryParse(_splitText.Trim().TrimStart('/'), NumberStyles.None, CultureInfo.InvariantCulture, out var prefix) ||
+                prefix < subnet.PrefixLength || prefix > bits) {
+                _error = $"To split {_info.Subnet}, enter a prefix length from {subnet.PrefixLength} to {bits}.";
+                return;
+            }
+            _partCount = IpSubnetCalculator.CountSubnets(subnet, prefix);
+            _parts = IpSubnetCalculator.Split(subnet, prefix).Take(MaxRows).Select(part => IpSubnetCalculator.Describe(part)).ToList();
+        }
+    }
+
+    private void Merge() {
+        _mergeError = null;
+        _merged = null;
+        var entries = _mergeText.Split(new[] { '\n', '\r', ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (entries.Length == 0) {
+            _mergeError = "Enter at least one subnet.";
+            return;
+        }
+        try {
+            var merged = IpSubnetCalculator.Merge(entries);
+            _mergedFrom = entries.Length;
+            _mergedCount = merged.Count;
+            _merged = string.Join("\n", merged);
+        } catch (FormatException exception) {
+            _mergeError = exception.Message;
+        }
+    }
+
+    private static string Format(System.Numerics.BigInteger value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static string DescribeScope(IpAddressVisibility? scope) => scope switch {
+        IpAddressVisibility.Public => "public",
+        IpAddressVisibility.Private => "private",
+        IpAddressVisibility.Loopback => "loopback",
+        IpAddressVisibility.LinkLocal => "link-local",
+        IpAddressVisibility.Multicast => "multicast",
+        IpAddressVisibility.Documentation => "reserved for documentation",
+        IpAddressVisibility.UniqueLocalV6 => "unique local (private)",
+        IpAddressVisibility.Shared => "shared address space (carrier NAT)",
+        IpAddressVisibility.Reserved => "reserved",
+        _ => "spans several scopes"
+    };
+}
