@@ -105,8 +105,11 @@ namespace DomainDetective {
             }
         }
 
+        private bool _permissionsPolicyMissesValue;
+
         private void ParsePermissionsPolicy(string headerValue) {
             PermissionsPolicyPresent = false;
+            _permissionsPolicyMissesValue = false;
             PermissionsPolicy.Clear();
             if (string.IsNullOrEmpty(headerValue)) {
                 return;
@@ -123,6 +126,7 @@ namespace DomainDetective {
 
                 var feature = trimmed.Substring(0, eqIndex).Trim();
                 var value = trimmed.Substring(eqIndex + 1).Trim();
+                _permissionsPolicyMissesValue |= value.Length == 0;
                 if (value.StartsWith("(") && value.EndsWith(")")) {
                     value = value.Substring(1, value.Length - 2);
                 }

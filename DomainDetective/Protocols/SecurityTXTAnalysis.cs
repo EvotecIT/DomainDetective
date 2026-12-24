@@ -143,7 +143,7 @@ public class SecurityTXTAnalysis : IHasAssessments {
                 if (HttpHandlerFactory == null) {
                     using var response = await _client.GetAsync(url, cancellationToken).ConfigureAwait(false);
                     if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "text/plain") {
-                        var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var content = await Helpers.BoundedHttpContentReader.ReadTextAsync(response.Content, MaxDownloadBytes, _client.Timeout, cancellationToken).ConfigureAwait(false);
                         return new DownloadResult(content, response.RequestMessage?.RequestUri?.AbsoluteUri ?? url);
                     }
                     return null;
@@ -172,7 +172,7 @@ public class SecurityTXTAnalysis : IHasAssessments {
                         return null;
                     }
 
-                    var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var content = await Helpers.BoundedHttpContentReader.ReadTextAsync(response.Content, MaxDownloadBytes, _client.Timeout, cancellationToken).ConfigureAwait(false);
                     return new DownloadResult(content, currentUri.AbsoluteUri);
                 }
 

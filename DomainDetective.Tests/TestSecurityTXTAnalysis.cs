@@ -285,6 +285,22 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public async Task OversizedBufferedFileIsNotParsed() {
+            SecurityTXTAnalysis.ClearCache();
+            var analysis = new SecurityTXTAnalysis {
+                HttpHandlerFactory = () => new HttpStubMessageHandler((_, _) => {
+                    var content = new StringContent("Contact: mailto:security@example.com\n" + new string('#', 300 * 1024), Encoding.UTF8, "text/plain");
+                    content.LoadIntoBufferAsync().GetAwaiter().GetResult();
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+                })
+            };
+
+            await analysis.AnalyzeSecurityTxtRecord("example.com", new InternalLogger());
+
+            Assert.False(analysis.RecordPresent);
+        }
+
+        [Fact]
         public async Task SignedSecurityTxtWarnsWhenPgpVerificationIsUnavailable() {
             using var listener = StartListener(out var prefix);
             var expires = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddTHH:mm:ssZ");

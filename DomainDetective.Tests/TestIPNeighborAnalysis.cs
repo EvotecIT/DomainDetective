@@ -45,6 +45,30 @@ namespace DomainDetective.Tests {
             Assert.Equal(valid, result.RPKIValid);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CancellationReachesTheCaller(bool mx) {
+            using var cancellation = new System.Threading.CancellationTokenSource();
+            using var client = new System.Net.Http.HttpClient(new HttpStubMessageHandler((_, _) => {
+                cancellation.Cancel();
+                throw new System.OperationCanceledException(cancellation.Token);
+            }));
+            var analysis = new IPNeighborAnalysis {
+                HttpClient = client,
+                QueryDnsOverride = (_, type) => Task.FromResult(type switch {
+                    DnsRecordType.A => new[] { new DnsAnswer { DataRaw = "192.0.2.1", Type = type } },
+                    DnsRecordType.MX => new[] { new DnsAnswer { DataRaw = "10 mail.example.com", Type = type } },
+                    _ => System.Array.Empty<DnsAnswer>()
+                }),
+                PassiveDnsLookupOverride = _ => Task.FromResult(new List<string>())
+            };
+
+            await Assert.ThrowsAnyAsync<System.OperationCanceledException>(() => mx
+                ? analysis.AnalyzeMx("example.com", new InternalLogger(), cancellation.Token)
+                : analysis.Analyze("example.com", new InternalLogger(), cancellation.Token));
+        }
+
         [Fact]
         public async Task CollectsErrors() {
             var analysis = new IPNeighborAnalysis {

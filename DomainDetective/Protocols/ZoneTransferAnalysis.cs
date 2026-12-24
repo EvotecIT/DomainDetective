@@ -38,7 +38,8 @@ public class ZoneTransferAnalysis : IHasAssessments {
         Subject = domain;
         ServerResults = new();
         UnverifiedServers = new();
-        foreach (string server in nameServers.Where(value => !string.IsNullOrWhiteSpace(value))) {
+        Assessments.Clear();
+        foreach (string server in nameServers.Where(value => !string.IsNullOrWhiteSpace(value)).Distinct()) {
             cancellationToken.ThrowIfCancellationRequested();
             string nameServer = server.Trim().TrimEnd('.');
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "AXFR", target: nameServer);

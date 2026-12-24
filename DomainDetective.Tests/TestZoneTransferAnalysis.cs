@@ -146,7 +146,8 @@ namespace DomainDetective.Tests {
             try {
                 string server = "127.0.0.1:" + ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
                 var analysis = new ZoneTransferAnalysis { Timeout = System.TimeSpan.FromMilliseconds(300) };
-                await analysis.AnalyzeServers("example.com", new[] { server }, new InternalLogger());
+                await analysis.AnalyzeServers("example.com", new[] { server, server }, new InternalLogger());
+                await analysis.AnalyzeServers("example.com", new[] { server, server }, new InternalLogger());
 
                 Assert.Equal(server, Assert.Single(analysis.UnverifiedServers));
                 Assert.Null(analysis.TransferAllowed);

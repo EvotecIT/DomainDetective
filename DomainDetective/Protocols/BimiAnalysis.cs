@@ -204,7 +204,7 @@ public partial class BimiAnalysis : IHasAssessments {
                     return (null, 0);
                 }
 
-                var bytes = await response.Content.ReadAsByteArrayAsync();
+                var bytes = await Helpers.BoundedHttpContentReader.ReadAsync(response.Content, MaxDownloadBytes, cancellationToken);
                 if (url.EndsWith(".svgz", StringComparison.OrdinalIgnoreCase)) {
                     var text = await DecompressIndicatorAsync(bytes);
                     return (text, System.Text.Encoding.UTF8.GetByteCount(text));
@@ -251,7 +251,7 @@ public partial class BimiAnalysis : IHasAssessments {
                     return (false, false, false);
                 }
 
-                var bytes = await response.Content.ReadAsByteArrayAsync();
+                var bytes = await Helpers.BoundedHttpContentReader.ReadAsync(response.Content, MaxDownloadBytes, cancellationToken);
                 X509Certificate2 cert;
                 try {
                     cert = CertificateLoaderCompat.LoadCertificate(bytes);

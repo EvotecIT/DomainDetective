@@ -529,6 +529,33 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public async Task PermissionsPolicyDirectiveWithoutValueIsWeak() {
+            Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
+            using var listener = new HttpListener();
+            var port = GetFreePort();
+            var prefix = $"http://localhost:{port}/";
+            listener.Prefixes.Add(prefix);
+            listener.Start();
+            PortHelper.ReleasePort(port);
+            var serverTask = Task.Run(async () => {
+                var ctx = await listener.GetContextAsync();
+                ctx.Response.StatusCode = 200;
+                ctx.Response.Headers.Add("Permissions-Policy", "camera=");
+                ctx.Response.Close();
+            });
+
+            try {
+                var analysis = new HttpAnalysis();
+                await analysis.AnalyzeUrl(prefix, false, new InternalLogger(), collectHeaders: true);
+                Assert.Contains(analysis.Assessments, a => a.Code == HttpCodes.PermissionsPolicyWeak);
+                Assert.DoesNotContain(analysis.Assessments, a => a.Code == HttpCodes.PermissionsPolicyPresent);
+            } finally {
+                listener.Stop();
+                await serverTask;
+            }
+        }
+
+        [Fact]
         public async Task ParsesOriginAgentClusterDisabled() {
             Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
             using var listener = new HttpListener();

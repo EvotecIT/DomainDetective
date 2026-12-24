@@ -318,7 +318,7 @@ internal sealed class HttpRecommendations : IRecommendationProvider {
             Code = HttpCodes.PermissionsPolicyPresent,
             Title = "Permissions-Policy present",
             Why = "Restricts access to powerful features by origin/context.",
-            How = "Maintain explicit allow-lists per feature; avoid '*' or empty lists.",
+            How = "Maintain explicit allow-lists per feature; avoid '*'. An empty allow-list such as camera=() blocks the feature.",
             Domain = RecommendationDomain.Http,
             Tags = new [] { "permissions-policy" },
             Effort = RecommendationEffort.Low,

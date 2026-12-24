@@ -165,6 +165,10 @@ public class IPNeighborAnalysis : IHasAssessments
                     logger?.WriteWarningCode(IpNeighborCodes.ExcessiveCoHosts, "{0} co-hosted domains observed on {1}", list.Count, ipStr);
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 lock (Errors)
@@ -222,6 +226,10 @@ public class IPNeighborAnalysis : IHasAssessments
                         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "IPNeighbor", target: ipStr);
                         logger.WriteWarningCode(IpNeighborCodes.MailOnSharedIp, "MX IP {0} hosts {1} domains", ipStr, list.Count);
                     }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

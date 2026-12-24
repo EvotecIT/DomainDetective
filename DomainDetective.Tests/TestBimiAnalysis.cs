@@ -332,9 +332,10 @@ namespace DomainDetective.Tests {
         }
 
         [Theory]
-        [InlineData("https://example.com/logo.svg", false)]
-        [InlineData("https://example.com/logo.svgz", true)]
-        public async Task OversizedIndicatorIsNotLoaded(string url, bool compressed) {
+        [InlineData("https://example.com/logo.svg", false, false)]
+        [InlineData("https://example.com/logo.svg", false, true)]
+        [InlineData("https://example.com/logo.svgz", true, false)]
+        public async Task OversizedIndicatorIsNotLoaded(string url, bool compressed, bool buffered) {
             byte[] body = Encoding.ASCII.GetBytes("<svg>" + new string(' ', 2 * 1024 * 1024) + "</svg>");
             if (compressed) {
                 using var output = new MemoryStream();
@@ -347,6 +348,9 @@ namespace DomainDetective.Tests {
                 HttpHandlerFactory = () => new HttpStubMessageHandler((_, _) => {
                     var content = new ByteArrayContent(body);
                     content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/svg+xml");
+                    if (buffered) {
+                        content.LoadIntoBufferAsync().GetAwaiter().GetResult();
+                    }
                     return new HttpResponseMessage { Content = content };
                 })
             };
