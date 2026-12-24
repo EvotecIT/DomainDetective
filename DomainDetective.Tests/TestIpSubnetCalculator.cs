@@ -58,6 +58,7 @@ public class TestIpSubnetCalculator {
     [InlineData("example.com")]
     [InlineData("")]
     [InlineData(null)]
+    [InlineData("192.0.2.1]")]
     public void RejectsAmbiguousOrInvalidText(string? text) => Assert.False(IpSubnetCalculator.TryParse(text, out _));
 
     [Fact]
@@ -127,6 +128,11 @@ public class TestIpSubnetCalculator {
     [InlineData("10.1.2.3", "::/0", false)]
     public void IPv4MappedAddressesMatchIPv6Subnets(string address, string subnet, bool expected) =>
         Assert.Equal(expected, IpSubnetCalculator.Parse(subnet).Contains(IpSubnetCalculator.Parse(address)));
+
+    [Theory]
+    [InlineData("[::ffff:192.0.2.1]", "192.0.2.1/32")]
+    [InlineData("[2001:db8::1]", "2001:db8::1/128")]
+    public void AcceptsAddressesInBrackets(string text, string expected) => Assert.Equal(expected, IpSubnetCalculator.Parse(text).ToString());
 
     [Fact]
     public void IPv4MappedInputKeepsMatchingAcrossFamilies() {

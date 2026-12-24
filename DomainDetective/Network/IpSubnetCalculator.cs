@@ -232,8 +232,8 @@ public static class IpSubnetCalculator {
     // IPAddress.Parse reads "10.1" as 10.0.0.1 and "010.0.0.1" as octal, which would silently give the wrong subnet.
     private static bool TryParseAddress(string text, out IPAddress? address) {
         address = null;
-        // An IPv6 address can end in a dotted IPv4 address, and a zone such as %eth0.1 can follow it.
-        string dotted = text.Split('%')[0];
+        // An IPv6 address can end in a dotted IPv4 address. A zone such as %eth0.1 or a closing bracket can follow it.
+        string dotted = text.Split('%', ']')[0];
         dotted = dotted.Substring(dotted.LastIndexOf(':') + 1);
         if (text.IndexOf(':') < 0 || dotted.IndexOf('.') >= 0) {
             string[] octets = dotted.Split('.');
