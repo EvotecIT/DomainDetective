@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -8,6 +9,7 @@ namespace DomainDetective;
 
 public partial class DomainHealthCheck {
     private readonly AsyncLocal<bool> _ownsVerification = new();
+    private readonly ConditionalWeakTable<Task, Task> _retainedDirectChecks = new();
 
     // Public per-check calls can retry a failed full-run owner. Their successful
     // result must replace that owner's failure without clearing another check.
@@ -16,9 +18,10 @@ public partial class DomainHealthCheck {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
             PrepareDirectRetry(check);
-            // Other checks return their shared in-flight task, which must stay the same instance for every caller.
-            return Views.OverviewQueryFailures.Covers(check)
-                ? RetainQueryFailureAsync(check, operation, ownerDomain) : operation();
+            var pending = operation();
+            // Callers that share an in-flight operation must keep sharing one task instance.
+            return pending.IsCompleted ? RetainQueryFailureAsync(check, pending, ownerDomain)
+                : _retainedDirectChecks.GetValue(pending, task => RetainQueryFailureAsync(check, task, ownerDomain));
         }
         var owners = ownerDomains?.ToArray();
         return CompleteAsync();
@@ -70,9 +73,9 @@ public partial class DomainHealthCheck {
     // Without a Verify run there is no stored result to repair, but a caller that handles the
     // exception and converts this instance must still be able to tell a failed lookup from absence.
     // Only an answer replaces the earlier failure; a cancelled retry leaves it in place.
-    private async Task RetainQueryFailureAsync(HealthCheckType check, Func<Task> operation, string? domain) {
+    private async Task RetainQueryFailureAsync(HealthCheckType check, Task operation, string? domain) {
         try {
-            await operation().ConfigureAwait(false);
+            await operation.ConfigureAwait(false);
             ReplaceRetainedFailure(check, null);
         } catch (DnsQueryFailureException exception) {
             ReplaceRetainedFailure(check, new Assessment {

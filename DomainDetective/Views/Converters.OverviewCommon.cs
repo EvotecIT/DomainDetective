@@ -24,9 +24,6 @@ internal sealed class OverviewQueryFailures {
             .Select(static assessment => assessment.Category!), StringComparer.Ordinal);
     }
 
-    /// <summary>Whether the overviews can show a failed lookup of this check.</summary>
-    internal static bool Covers(HealthCheckType check) => _checksByKey.ContainsValue(check);
-
     internal bool Contains(HealthCheckType check) => _failed.Contains(check.ToString());
 
     /// <summary>Drops the empty evidence of a check whose lookup failed.</summary>

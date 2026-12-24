@@ -101,9 +101,9 @@ namespace DomainDetective {
         /// <param name="domainName">Domain to verify.</param>
         /// <param name="cancellationToken">Token to cancel the operation.</param>
         public Task VerifyMTASTSBootstrap(string domainName, CancellationToken cancellationToken = default) {
-            Task Operation() => VerifyMTASTSBootstrapCore(domainName, cancellationToken);
+            var operation = VerifyMTASTSBootstrapCore(domainName, cancellationToken);
             // The DNS record alone cannot replace the MTA-STS result of a full run.
-            return VerificationDomain == null ? RetainQueryFailureAsync(HealthCheckType.MTASTS, Operation, domainName) : Operation();
+            return VerificationDomain == null ? RetainQueryFailureAsync(HealthCheckType.MTASTS, operation, domainName) : operation;
         }
 
         private async Task VerifyMTASTSBootstrapCore(string domainName, CancellationToken cancellationToken) {

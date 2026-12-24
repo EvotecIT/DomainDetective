@@ -173,6 +173,20 @@ public class TestDnsFailureIsNotAbsence {
     }
 
     [Fact]
+    public async Task SharedDirectCheckRetainsItsFailure() {
+        using var health = new DomainHealthCheck();
+        var answer = new TaskCompletionSource<DnsResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => answer.Task;
+
+        var first = health.VerifySMTPTLS("fixture.example");
+        Assert.Same(first, health.VerifySMTPTLS("fixture.example"));
+        answer.SetResult(new DnsResponse { Status = DnsResponseCode.ServerFailure, Answers = Array.Empty<DnsAnswer>() });
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => first);
+
+        Assert.Equal("SMTPTLS", Assert.Single(health.Assessments).Category);
+    }
+
+    [Fact]
     public async Task LateDirectFailureDoesNotReplaceANewerRun() {
         using var health = new DomainHealthCheck();
         health.ExecutionOptions.EnableSharedMxCache = false;
@@ -203,5 +217,6 @@ public class TestDnsFailureIsNotAbsence {
             Status = DnsResponseCode.ServerFailure, Answers = Array.Empty<DnsAnswer>()
         });
         await Assert.ThrowsAsync<DnsQueryFailureException>(() => health.VerifySMIMEA("user@fixture.example"));
+        Assert.IsType<CheckFailureInfo>(Assert.Single(Converters.ConvertChecks(health, new[] { HealthCheckType.SMIMEA })));
     }
 }
