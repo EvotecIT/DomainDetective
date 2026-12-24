@@ -32,7 +32,7 @@ public static partial class Converters
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = $"valid {valid}/{total}",
+            Summary = total == 0 ? "No SMIMEA record is published" : $"{valid} of {total} records are valid",
             Recommendations = recs,
             Positives = positives,
             References = new[] { "https://www.rfc-editor.org/rfc/rfc8162" },

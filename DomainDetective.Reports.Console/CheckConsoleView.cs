@@ -25,8 +25,8 @@ public static class CheckConsoleView {
         }
         var page = new Rows { Gap = 1 };
         foreach (CheckAssessment check in domain.Checks) {
-            page.Add(new HeaderBar(title ?? domain.Domain) { Subtitle = check.Title, Detail = check.Score is int score ? $"{score}/100" : null });
-            page.Add(Body(check));
+            page.Add(new HeaderBar(title ?? domain.Domain) { Subtitle = check.Title });
+            page.Add(new Panel(Body(check), Markup.Escape(check.Title)) { HeaderRight = Score(check) });
         }
         return page;
     }

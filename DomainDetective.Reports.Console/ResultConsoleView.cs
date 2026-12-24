@@ -28,6 +28,7 @@ public static class ResultConsoleView {
         RdapNameserver server => RdapConsoleView.Build(server),
         DmarcForensicReport failure => EvidenceConsoleView.Build(failure),
         SmimeCertificateAnalysis certificate => EvidenceConsoleView.Build(certificate),
+        CertificateInfo { ProvidedCertificateInspection: true } file => EvidenceConsoleView.Build(file),
         null => null,
         _ => MessageEvidenceReport.TryCreate(result) is { } message ? MessageConsoleView.Build(message) : CheckConsoleView.Build(result)
     };

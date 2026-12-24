@@ -61,6 +61,7 @@ namespace DomainDetective {
             }
             cancellationToken.ThrowIfCancellationRequested();
             AnalysisComplete = !_ctLookupIncomplete;
+            RecordCertificateProblems(null);
         }
 
         private void EnsureChainBuilt(X509Certificate2 certificate) {

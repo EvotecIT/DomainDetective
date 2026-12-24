@@ -31,6 +31,7 @@ namespace DomainDetective {
                     FailureReason = "Certificate analysis budget exhausted.";
                 }
             }
+            RecordCertificateProblems(Uri.TryCreate(url, UriKind.Absolute, out var address) ? address.Host : null);
         }
 
     }

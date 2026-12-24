@@ -30,10 +30,11 @@ internal static class SecurityReportView {
         if (browse && AssessmentConsoleBrowser.IsAvailable) {
             AssessmentConsoleBrowser.Run(report, cancellationToken: cancellationToken);
         } else if (report.Domains.Count > 0) {
-            Terminal.Write(AssessmentConsoleReport.Build(report));
+            var page = new Rows { Gap = 1 }.Add(AssessmentConsoleReport.Build(report));
             if (details) {
-                Terminal.Write(CheckConsoleView.Details(report));
+                page.Add(CheckConsoleView.Details(report));
             }
+            Terminal.Write(page);
         }
     }
 

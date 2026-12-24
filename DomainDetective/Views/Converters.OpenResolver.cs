@@ -27,7 +27,9 @@ public static partial class Converters
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = $"open {openCount}/{total}, failed {failedCount}",
+            Summary = total == 0 ? "No servers were checked"
+                : openCount > 0 ? $"{openCount} of {total} servers answer recursive queries from anyone"
+                : failedCount > 0 ? $"{failedCount} of {total} servers could not be checked" : "No open resolvers found",
             Recommendations = recs,
             Positives = positives,
             References = new [] { "https://www.us-cert.gov/ncas/alerts/TA13-088A" },

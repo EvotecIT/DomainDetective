@@ -351,6 +351,11 @@ public static class DomainAssessmentBuilder {
             check.Scored = false;
             check.Summary = AssessmentReportWording.NoTlsRptRecord;
         }
+        if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0
+            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().Any()
+            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().All(static v => v.NumberOfRecords == 0)) {
+            check.Scored = false;
+        }
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.
         // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage.

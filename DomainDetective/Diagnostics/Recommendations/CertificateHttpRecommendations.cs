@@ -26,6 +26,50 @@ internal sealed class CertificateHttpRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Low,
             Verify = "Retry with curl -v --tlsv1.2 and verify successful HTTP 200 over TLS."
         };
+        map[CertificateHttpCodes.Expired] = new RecommendationAdvice {
+            Code = CertificateHttpCodes.Expired,
+            Title = "Replace the expired certificate",
+            Why = "Clients reject a certificate after its end date.",
+            How = "Renew the certificate and install it on every server that uses it. Automate renewal so it happens well before the end date.",
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "https", "certificate" },
+            Impact = "Browsers show a full-page warning and other clients refuse to connect.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that the new end date is shown."
+        };
+        map[CertificateHttpCodes.HostnameMismatch] = new RecommendationAdvice {
+            Code = CertificateHttpCodes.HostnameMismatch,
+            Title = "Use a certificate that covers this host name",
+            Why = "Clients accept a certificate only for the names it lists.",
+            How = "Issue a certificate with this host name in its subject alternative names, or correct the server name configuration that selects the certificate.",
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "https", "certificate" },
+            Impact = "Browsers show a full-page warning and other clients refuse to connect.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that the host name matches."
+        };
+        map[CertificateHttpCodes.Revoked] = new RecommendationAdvice {
+            Code = CertificateHttpCodes.Revoked,
+            Title = "Replace the revoked certificate",
+            Why = "The certificate authority withdrew this certificate before its end date.",
+            How = "Find out why it was revoked, create a new private key and install a newly issued certificate.",
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "https", "certificate" },
+            Impact = "Clients that check revocation refuse to connect.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run the check again and confirm that the certificate is no longer revoked."
+        };
+        map[CertificateHttpCodes.Untrusted] = new RecommendationAdvice {
+            Code = CertificateHttpCodes.Untrusted,
+            Title = "Serve a certificate chain that clients trust",
+            Why = "Clients accept a certificate only when its chain leads to an authority they trust.",
+            How = "Install the full chain, including the intermediate certificates, from a publicly trusted authority. A private authority must be installed on every client.",
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "https", "certificate" },
+            Impact = "Browsers show a full-page warning and other clients refuse to connect.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run openssl s_client -showcerts and confirm that the chain verifies."
+        };
 
         // Positive signals (informational)
         map[CertificateHttpCodes.ChainValid] = new RecommendationAdvice {

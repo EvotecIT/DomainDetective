@@ -27,7 +27,7 @@ public static partial class Converters
             Status = status,
             WarningCount = warnCount,
             ErrorCount = errCount,
-            Summary = $"valid {valid}/{total}",
+            Summary = total == 0 ? "No addresses to check" : $"{valid} of {total} addresses have a valid route origin",
             Recommendations = recs,
             Positives = positives,
             References = BuildReferences(System.Array.Empty<StandardReference>(), recs),

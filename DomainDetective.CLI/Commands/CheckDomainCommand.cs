@@ -29,10 +29,7 @@ internal sealed class CheckDomainCommand {
             var certificate = new CertificateAnalysis { SkipRevocation = settings.SkipRevocation };
             await certificate.AnalyzeCertificate(CertificateLoaderCompat.LoadCertificateFromFile(settings.Cert.FullName));
             Write(certificate, () => {
-                var view = DomainDetective.Views.Converters.Convert(certificate);
-                // A certificate from a file has no host to file it under.
-                view.Subject ??= "certificate";
-                SecurityReportView.WriteCheck(view, settings.Cert.Name);
+                Terminal.Write(EvidenceConsoleView.Build(DomainDetective.Views.Converters.Convert(certificate), settings.Cert.Name));
                 CliHelpers.ShowCertificateChainTable("Certificate chain", certificate);
             }, settings);
             return ExitCode.Success;

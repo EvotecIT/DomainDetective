@@ -74,9 +74,9 @@ public class TestLegacyCompletionEvidence {
         var runs = new[] { new DomainHealthCheckRun("fixture.example", health, null) };
         CommandUtilities.WriteBatchResults(runs, new[] { HealthCheckType.SPF }, true, false, true, false, false, false, false);
         _output.WriteLine(output.Results + output.Messages);
-        Assert.Contains("PLAIN HTTP", output.Results);
-        Assert.Contains("StatusCode", output.Results);
-        Assert.Contains("TAKEOVER", output.Results + output.Messages);
+        Assert.Contains("http://fixture.example", output.Results);
+        Assert.Contains("200", output.Results);
+        Assert.Contains("Takeover risk", output.Results + output.Messages);
         Assert.Contains("Incomplete", output.Messages);
     }
 

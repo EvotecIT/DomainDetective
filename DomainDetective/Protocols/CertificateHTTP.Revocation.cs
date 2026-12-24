@@ -16,9 +16,13 @@ namespace DomainDetective {
     public partial class CertificateAnalysis {
         private bool _issuerRevocationUnknown;
 
+        /// <summary>Whether the chain itself was accepted, whatever host it was used for.</summary>
+        private bool ChainTrusted { get; set; }
+
         private void SetTrust(SslPolicyErrors errors, X509Chain? chain) {
             IsValid = CertificateTrust.IsTrusted(errors, chain, out var revocationUnknown);
             RevocationStatusUnknown = revocationUnknown;
+            ChainTrusted = CertificateTrust.IsTrusted(errors & ~SslPolicyErrors.RemoteCertificateNameMismatch, chain, out _);
             _issuerRevocationUnknown = chain != null && CertificateTrust.IsIssuerRevocationUnknown(
                 chain.ChainElements.Cast<X509ChainElement>().Select(static element => element.ChainElementStatus));
         }
