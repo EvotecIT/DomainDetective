@@ -17,7 +17,7 @@ public static partial class Program
 
         await foreach (var result in search.CheckTldsAsync("evotec"))
         {
-            var state = result.Available ? "available" : "taken";
+            var state = !result.IsConclusive ? "unknown" : result.Available ? "available" : "taken";
             Console.WriteLine($"{result.Domain} - {state}");
         }
     }

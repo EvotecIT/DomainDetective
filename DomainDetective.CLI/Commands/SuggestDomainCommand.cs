@@ -29,6 +29,10 @@ internal sealed class SuggestDomainCommand : AsyncCommand<SuggestDomainSettings>
             {
                 AnsiConsole.MarkupLine($"[green]{result.Domain}[/]");
             }
+            else if (!result.IsConclusive)
+            {
+                Console.Error.WriteLine($"{result.Domain} could not be checked: {result.InconclusiveReason}");
+            }
         }
 
         return 0;

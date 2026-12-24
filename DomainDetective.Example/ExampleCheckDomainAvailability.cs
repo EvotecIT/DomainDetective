@@ -12,8 +12,7 @@ public static partial class Program
     {
         var search = new DomainAvailabilitySearch();
         var result = await search.CheckAsync("example.com");
-        Console.WriteLine(result.Available
-            ? $"{result.Domain} is available"
-            : $"{result.Domain} is taken");
+        var state = !result.IsConclusive ? "unknown" : result.Available ? "available" : "taken";
+        Console.WriteLine($"{result.Domain} is {state}");
     }
 }

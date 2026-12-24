@@ -113,7 +113,7 @@ namespace DomainDetective {
                 return await QueryDnsOverride(name, type).WaitWithCancellation(cancellationToken);
             }
 
-            return await DnsConfiguration.QueryDNS(name, type, cancellationToken: cancellationToken);
+            return await DnsConfiguration.QueryPolicyDNS(name, type, cancellationToken: cancellationToken);
         }
 
         /// <summary>Analyzes mx records.</summary>

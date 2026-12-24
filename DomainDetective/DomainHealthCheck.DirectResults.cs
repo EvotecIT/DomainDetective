@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -8,6 +9,7 @@ namespace DomainDetective;
 
 public partial class DomainHealthCheck {
     private readonly AsyncLocal<bool> _ownsVerification = new();
+    private readonly ConditionalWeakTable<Task, Task> _retainedDirectChecks = new();
 
     // Public per-check calls can retry a failed full-run owner. Their successful
     // result must replace that owner's failure without clearing another check.
@@ -16,7 +18,10 @@ public partial class DomainHealthCheck {
         if (_ownsVerification.Value) { return operation(); }
         if (VerificationDomain == null && _verificationAdmission.CurrentCount != 0) {
             PrepareDirectRetry(check);
-            return operation();
+            var pending = operation();
+            // Callers that share an in-flight operation must keep sharing one task instance.
+            return pending.IsCompleted ? RetainQueryFailureAsync(check, pending, ownerDomain)
+                : _retainedDirectChecks.GetValue(pending, task => RetainQueryFailureAsync(check, task, ownerDomain));
         }
         var owners = ownerDomains?.ToArray();
         return CompleteAsync();
@@ -26,7 +31,12 @@ public partial class DomainHealthCheck {
             _ownsVerification.Value = true;
             try {
                 var version = PrepareDirectRetry(check);
-                await operation().ConfigureAwait(false);
+                try {
+                    await operation().ConfigureAwait(false);
+                } catch (DnsQueryFailureException exception) {
+                    ReplaceWithQueryFailure(check, version, ownerDomain, owners, exception);
+                    throw;
+                }
                 CompleteDirectResult(check, version, ownerDomain, owners);
             } finally {
                 _ownsVerification.Value = false;
@@ -60,6 +70,38 @@ public partial class DomainHealthCheck {
         }
     }
 
+    // Without a Verify run there is no stored result to repair, but a caller that handles the
+    // exception and converts this instance must still be able to tell a failed lookup from absence.
+    // Only an answer replaces the earlier failure; a cancelled retry leaves it in place.
+    private async Task RetainQueryFailureAsync(HealthCheckType check, Task operation, string? domain) {
+        try {
+            await operation.ConfigureAwait(false);
+            ReplaceRetainedFailure(check, null);
+        } catch (DnsQueryFailureException exception) {
+            ReplaceRetainedFailure(check, new Assessment {
+                Severity = AssessmentSeverity.Error,
+                Code = "Verification.Check.Failed",
+                Category = check.ToString(),
+                Source = nameof(Verify),
+                Target = domain,
+                Message = $"{check}: {exception.Message}"
+            });
+            throw;
+        }
+    }
+
+    private void ReplaceRetainedFailure(HealthCheckType check, Assessment? failure) {
+        lock (_executionLock) {
+            // A Verify run that started in the meantime owns the stored results.
+            if (VerificationDomain != null) { return; }
+            // Overloads that forward to each other pass here once per call.
+            RemoveCheckFailure(check);
+            if (failure == null) { return; }
+            _checkFailures[check] = failure;
+            Assessments.Add(failure);
+        }
+    }
+
     private long PrepareDirectRetry(HealthCheckType check) {
         lock (_executionLock) {
             // A previous run's failed prerequisites cannot answer a fresh retry.
@@ -80,17 +122,36 @@ public partial class DomainHealthCheck {
 
     private void CompleteDirectResult(HealthCheckType check, long version, string? ownerDomain, string[]? ownerDomains) {
         lock (_executionLock) {
-            if (VerificationDomain == null || _executionStateVersion != version || _runOperations != null) { return; }
-            if (ownerDomain != null && !IsVerificationOwner(ownerDomain)) { return; }
-            // A mixed or empty target set cannot repair the current domain's
-            // failed owner. Raw-record APIs deliberately have no target set.
-            if (ownerDomains != null && (ownerDomains.Length == 0 || !ownerDomains.All(IsVerificationOwner))) { return; }
-            _checkFailures.Remove(check);
-            _checkFailureExceptions.Remove(check);
-            Assessments.RemoveAll(value => value.Source == nameof(Verify) && value.Category == check.ToString()
-                && (value.Code == "Verification.Check.Failed" || value.Code == "Verification.Check.Canceled"));
+            if (!OwnsStoredResult(version, ownerDomain, ownerDomains)) { return; }
+            RemoveCheckFailure(check);
             _completedVerificationChecks.TryAdd(check, 0);
         }
+    }
+
+    // The earlier evidence no longer describes the domain once a newer lookup for it failed.
+    private void ReplaceWithQueryFailure(HealthCheckType check, long version, string? ownerDomain, string[]? ownerDomains,
+        DnsQueryFailureException exception) {
+        lock (_executionLock) {
+            if (ownerDomain == null && ownerDomains == null || !OwnsStoredResult(version, ownerDomain, ownerDomains)) { return; }
+            RemoveCheckFailure(check);
+            RecordCheckFailure(check, VerificationDomain!, exception);
+            _completedVerificationChecks.TryRemove(check, out _);
+        }
+    }
+
+    private bool OwnsStoredResult(long version, string? ownerDomain, string[]? ownerDomains) {
+        if (VerificationDomain == null || _executionStateVersion != version || _runOperations != null) { return false; }
+        if (ownerDomain != null && !IsVerificationOwner(ownerDomain)) { return false; }
+        // A mixed or empty target set cannot repair the current domain's
+        // failed owner. Raw-record APIs deliberately have no target set.
+        return ownerDomains == null || ownerDomains.Length > 0 && ownerDomains.All(IsVerificationOwner);
+    }
+
+    private void RemoveCheckFailure(HealthCheckType check) {
+        _checkFailures.Remove(check);
+        _checkFailureExceptions.Remove(check);
+        Assessments.RemoveAll(value => value.Source == nameof(Verify) && value.Category == check.ToString()
+            && (value.Code == "Verification.Check.Failed" || value.Code == "Verification.Check.Canceled"));
     }
 
     private bool IsVerificationOwner(string ownerDomain) {

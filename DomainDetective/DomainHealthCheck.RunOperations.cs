@@ -80,6 +80,18 @@ public partial class DomainHealthCheck {
         }, maximum, cancellationToken);
     }
 
+    /// <summary>
+    /// Awaits a signal that can only add to a conclusion. Records that can change the conclusion on their own,
+    /// such as MX for mail classification, must not use this.
+    /// </summary>
+    private static async Task IgnoreQueryFailureAsync(Task signal) {
+        try {
+            await signal.ConfigureAwait(false);
+        } catch (DnsQueryFailureException) {
+            // The signal stays absent, and the check itself reports the failure when it was selected.
+        }
+    }
+
     private Task RunPrerequisiteAsync(HealthCheckType type, string domainName, Func<Task> directOperation) {
         var operations = _runOperations;
         return operations != null && string.Equals(_runDomain, domainName, StringComparison.OrdinalIgnoreCase)
@@ -97,9 +109,9 @@ public partial class DomainHealthCheck {
             () => RunPrerequisiteAsync(HealthCheckType.MX, domain, () => VerifyMX(domain, cancellationToken)),
             () => RunPrerequisiteAsync(HealthCheckType.SPF, domain, () => VerifySPF(domain, cancellationToken)),
             () => RunPrerequisiteAsync(HealthCheckType.DKIM, domain, () => VerifyDKIM(domain, Array.Empty<string>(), cancellationToken)),
-            () => RunPrerequisiteAsync(HealthCheckType.MTASTS, domain, () => VerifyMTASTS(domain, cancellationToken)),
-            () => RunPrerequisiteAsync(HealthCheckType.TLSRPT, domain, () => VerifyTLSRPT(domain, cancellationToken)),
-            () => RunPrerequisiteAsync(HealthCheckType.BIMI, domain, () => VerifyBIMI(domain, true, cancellationToken)),
+            () => IgnoreQueryFailureAsync(RunPrerequisiteAsync(HealthCheckType.MTASTS, domain, () => VerifyMTASTS(domain, cancellationToken))),
+            () => IgnoreQueryFailureAsync(RunPrerequisiteAsync(HealthCheckType.TLSRPT, domain, () => VerifyTLSRPT(domain, cancellationToken))),
+            () => IgnoreQueryFailureAsync(RunPrerequisiteAsync(HealthCheckType.BIMI, domain, () => VerifyBIMI(domain, true, cancellationToken))),
             () => RunPrerequisiteAsync(HealthCheckType.IDENTITYPROVIDER, domain, () => VerifyIdpInfo(domain, cancellationToken)),
             () => RunPrerequisiteAsync(HealthCheckType.DANE, domain, () => VerifyDANE(domain, new[] { ServiceType.SMTP }, cancellationToken)),
             () => RunPrerequisiteAsync(HealthCheckType.APEXADDRESS, domain, () => VerifyApexAddresses(domain, cancellationToken)));
@@ -111,5 +123,5 @@ public partial class DomainHealthCheck {
             () => RunPrerequisiteAsync(HealthCheckType.DNSINVENTORY, domain, () => VerifyDnsInventoryAsync(domain, cancellationToken)),
             () => RunPrerequisiteAsync(HealthCheckType.SUBDOMAINS, domain, () => VerifySubdomainsAsync(domain, cancellationToken)),
             () => RunPrerequisiteAsync(HealthCheckType.AUTODISCOVER, domain, () => VerifyAutodiscover(domain, cancellationToken)),
-            () => RunPrerequisiteAsync(HealthCheckType.DKIM, domain, () => VerifyDKIM(domain, Array.Empty<string>(), cancellationToken)));
+            () => IgnoreQueryFailureAsync(RunPrerequisiteAsync(HealthCheckType.DKIM, domain, () => VerifyDKIM(domain, Array.Empty<string>(), cancellationToken))));
 }

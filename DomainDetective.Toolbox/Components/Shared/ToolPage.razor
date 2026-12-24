@@ -478,6 +478,8 @@
             await QueueRecentRunPersistenceAsync();
         } catch (HostedAnalysisException ex) {
             _error = ex.Message;
+        } catch (DomainDetective.DnsQueryFailureException ex) {
+            _error = ex.Message;
         } catch (HttpRequestException ex) {
             _error = ex.Message;
         } catch (TaskCanceledException ex) {

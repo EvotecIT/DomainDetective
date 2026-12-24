@@ -6,7 +6,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Helpers;
@@ -42,10 +41,6 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
         "bytespider",
         "facebookbot"
     };
-    private static readonly Regex _htmlTitleRegex = new("<title>\\s*[^<]+\\s*</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
-    private static readonly Regex _htmlDescriptionRegex = new("<meta\\s+[^>]*(name|property)=[\"'](?:description|og:description)[\"'][^>]*content=[\"'][^\"']+", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
-    private static readonly Regex _htmlLanguageRegex = new("<html\\s+[^>]*lang=[\"'][^\"']+", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
-    private static readonly Regex _htmlHeadingRegex = new("<h1\\b[^>]*>.*?</h1>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
     /// <summary>Subject that was analyzed.</summary>
     public string Subject { get; private set; } = string.Empty;
@@ -360,12 +355,30 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
         return outcome;
     }
 
+    private static bool IsDescription(string name) =>
+        name.Equals("description", StringComparison.OrdinalIgnoreCase) || name.Equals("og:description", StringComparison.OrdinalIgnoreCase);
+
     private void AddMainPageChecks(AgentHttpProbe main) {
         var body = main.Body ?? string.Empty;
-        var hasTitle = _htmlTitleRegex.IsMatch(body);
-        var hasDescription = _htmlDescriptionRegex.IsMatch(body);
-        var hasLanguage = _htmlLanguageRegex.IsMatch(body);
-        var hasHeading = _htmlHeadingRegex.IsMatch(body);
+        var lastHeadingEnd = body.LastIndexOf("</h1>", StringComparison.OrdinalIgnoreCase);
+        bool hasTitle = false, hasDescription = false, hasLanguage = false, hasHeading = false;
+        foreach (var tag in HtmlTagReader.Read(body)) {
+            switch (tag.Name) {
+                case "title":
+                    hasTitle |= !string.IsNullOrWhiteSpace(tag.RawText);
+                    break;
+                case "meta":
+                    hasDescription |= (IsDescription(tag.Attribute("name")) || IsDescription(tag.Attribute("property"))) &&
+                        !string.IsNullOrWhiteSpace(tag.Attribute("content"));
+                    break;
+                case "html":
+                    hasLanguage |= !string.IsNullOrWhiteSpace(tag.Attribute("lang"));
+                    break;
+                case "h1":
+                    hasHeading |= tag.ContentStart <= lastHeadingEnd;
+                    break;
+            }
+        }
         var score = new[] { hasTitle, hasDescription, hasLanguage, hasHeading }.Count(v => v) * 2.5;
         AddCheck(
             "raw-html",

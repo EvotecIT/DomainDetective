@@ -236,7 +236,7 @@ public sealed class FtpTlsAnalysis {
 
             using var ssl = new SslStream(network, false, (sender, certificate, chain, errors) => {
                 result.PolicyErrors = errors;
-                result.CertificateValid = errors == SslPolicyErrors.None;
+                result.CertificateValid = CertificateTrust.IsTrusted(errors, chain, out _);
                 result.HostnameMatch = (errors & SslPolicyErrors.RemoteCertificateNameMismatch) == 0;
                 result.Certificate?.Dispose();
                 result.Certificate = null;

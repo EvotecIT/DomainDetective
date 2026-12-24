@@ -41,6 +41,11 @@ namespace DomainDetective {
                 logger?.WriteWarningCode(SpfCodes.LookupsExceeded, Advisory);
                 return;
             }
+            if (PermError) {
+                Advisory = "SPF record is broken: evaluation ends in a permanent error (PermError).";
+                logger?.WriteWarningCode(SpfCodes.PermError, Advisory);
+                return;
+            }
 
             Advisory = "SPF record passed basic checks.";
             logger?.WriteInformationCode(SpfCodes.Present, "SPF record present");

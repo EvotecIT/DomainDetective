@@ -116,13 +116,18 @@ public sealed class CmdletTestDesiredState : ExportableAsyncPSCmdlet {
                     healthCheck.ExecutionOptions.SkipBimiIndicatorDownload = true;
                 }
 
-                await healthCheck.Verify(
-                    domain,
-                    healthCheckTypes: toRun,
-                    dkimSelectors: dkimSelectors,
-                    daneServiceType: daneServiceTypes,
-                    cancellationToken: CancelToken,
-                    useDefaultChecksWhenEmpty: false);
+                try {
+                    await healthCheck.Verify(
+                        domain,
+                        healthCheckTypes: toRun,
+                        dkimSelectors: dkimSelectors,
+                        daneServiceType: daneServiceTypes,
+                        cancellationToken: CancelToken,
+                        useDefaultChecksWhenEmpty: false);
+                } catch (DnsQueryFailureException ex) {
+                    // The evaluation reports each check that could not be verified.
+                    WriteWarning($"Scan incomplete for {domain}: {ex.Message}");
+                }
 
                 var desired = DesiredStateEvaluator.Evaluate(domain, healthCheck, profile, classification, new DesiredStateEvaluationOptions {
                     ThrowOnError = FailFast.IsPresent,

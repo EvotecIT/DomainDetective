@@ -23,8 +23,8 @@ namespace DomainDetective {
             if (IsPublicSuffix) {
                 return;
             }
-            var soa = await DnsConfiguration.QueryDNS(domainName, DnsRecordType.SOA, cancellationToken: cancellationToken);
-            var ns = await DnsConfiguration.QueryDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
+            var soa = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.SOA, cancellationToken: cancellationToken);
+            var ns = await DnsConfiguration.QueryPolicyDNS(domainName, DnsRecordType.NS, cancellationToken: cancellationToken);
             SOAAnalysis.Subject = domainName;
             await SOAAnalysis.AnalyzeSoaRecords(soa, _logger, ns);
         }
