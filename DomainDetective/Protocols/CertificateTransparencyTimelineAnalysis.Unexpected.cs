@@ -16,7 +16,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
 
     /// <summary>
     /// Issuers this domain is supposed to use, by authority ("DigiCert"), organization or CAA name ("digicert.com"). When
-    /// set, every valid certificate from another issuer is listed in <see cref="UnexpectedCertificates"/>.
+    /// set, every valid certificate from another issuer is listed in <see cref="UnexpectedCertificates"/> and CAA is not compared.
     /// </summary>
     public List<string> ExpectedIssuers { get; } = new();
 
@@ -42,9 +42,14 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
         {
             CertificateIssuerIdentity issuer = CertificateIssuerClassifier.Classify(certificate.IssuerName);
             IReadOnlyList<string> identities = CertificateCaaIdentities.For(issuer);
-            if (ExpectedIssuers.Count > 0 && !ExpectedIssuers.Any(expected => IsIssuer(expected, issuer, identities)))
+            if (ExpectedIssuers.Count > 0)
             {
-                found.Add(Describe(certificate, issuer, UnexpectedCertificateReason.IssuerNotExpected, SeriesName(certificate, Subject), ExpectedIssuers.ToArray(), null));
+                // The caller's list replaces the CAA policy, which may have changed since the certificate was issued.
+                if (!ExpectedIssuers.Any(expected => IsIssuer(expected, issuer, identities)))
+                {
+                    found.Add(Describe(certificate, issuer, UnexpectedCertificateReason.IssuerNotExpected, SeriesName(certificate, Subject), ExpectedIssuers.ToArray(), null));
+                }
+
                 continue;
             }
 

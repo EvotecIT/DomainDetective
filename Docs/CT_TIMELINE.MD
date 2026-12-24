@@ -41,7 +41,7 @@ Every valid certificate is compared with the CAA policy that applies to its name
 - Up to 200 names are looked up, for the newest certificates first. The search for policies also stops after three failed lookups.
 - When a lookup fails or the limit is reached, `CaaComparisonFailureReason` says so and the affected certificates are not listed.
 
-Fill `ExpectedIssuers` with the authorities you use (`DigiCert`, `digicert.com`) to list every other valid certificate, with or without CAA:
+Fill `ExpectedIssuers` with the authorities you use (`DigiCert`, `digicert.com`) to list every other valid certificate. The CAA policy is not compared then:
 
 ```powershell
 Find-DDUnexpectedCertificate -DomainName example.com -ExpectedIssuer 'DigiCert', "Let's Encrypt"

@@ -93,9 +93,10 @@ public class TestUnexpectedCertificates {
     }
 
     [Fact]
-    public async Task ExpectedIssuersWorkWithoutCaa() {
+    public async Task ExpectedIssuersReplaceTheCaaPolicy() {
         var analysis = Create(Row(1, LetsEncrypt, "www.example.com", 60), Row(2, DigiCert, "shop.example.com", 60), Row(3, GoDaddy, "old.example.com", 60));
         analysis.ExpectedIssuers.AddRange(new[] { "let's encrypt", "digicert.com" });
+        analysis.CaaLookup = static (name, _) => Task.FromResult(Records(name, "0 issue \"letsencrypt.org\""));
         await analysis.AnalyzeAsync("example.com");
         UnexpectedCertificate certificate = Assert.Single(analysis.UnexpectedCertificates);
         Assert.Equal((UnexpectedCertificateReason.IssuerNotExpected, "GoDaddy"), (certificate.Reason, certificate.Issuer));
