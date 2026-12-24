@@ -59,6 +59,7 @@ namespace DomainDetective.PowerShell {
 
         /// <summary>Reporting interval in seconds.</summary>
         [Parameter]
+        [ValidateRange(0, int.MaxValue)]
         public int? ReportingInterval { get; set; }
 
         /// <summary>Domain name for publishing.</summary>
@@ -160,7 +161,7 @@ namespace DomainDetective.PowerShell {
             ReportingInterval = AskNumber("Reporting interval (ri) [seconds, optional]", ReportingInterval, int.MaxValue, options);
             DomainName = AskText("Domain name [optional]", DomainName, options);
             var apiUrl = AskText("DNS provider API endpoint [optional]", DnsApiUrl?.ToString(), options,
-                text => Uri.TryCreate(text, UriKind.Absolute, out _) ? null : "Enter an absolute URL or leave it blank.");
+                text => IsHttpUrl(text) ? null : "Enter an http or https URL or leave it blank.");
             if (Uri.TryCreate(apiUrl, UriKind.Absolute, out var endpoint)) {
                 DnsApiUrl = endpoint;
             }
@@ -186,6 +187,10 @@ namespace DomainDetective.PowerShell {
             var answer = AskText(title, current?.ToString(CultureInfo.InvariantCulture), options,
                 text => TryParseNumber(text, maximum, out _) ? null : $"Enter a whole number from 0 to {maximum} or leave it blank.");
             return TryParseNumber(answer, maximum, out var number) ? number : null;
+        }
+
+        private static bool IsHttpUrl(string text) {
+            return Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
 
         private static bool TryParseNumber(string text, int maximum, out int number) {

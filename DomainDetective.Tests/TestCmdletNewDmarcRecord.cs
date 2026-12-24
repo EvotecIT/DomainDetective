@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using ConsoleMonster.Interactive;
 using DomainDetective.PowerShell;
 using Pwsh = System.Management.Automation.PowerShell;
@@ -23,9 +22,6 @@ public class TestCmdletNewDmarcRecord {
 
     [Fact(Skip = HostSkipReason)]
     public async Task PublishesRecordSuccessfully() {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
-            return;
-        }
         Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
         using var listener = new HttpListener();
         var port = PortHelper.GetFreePort();
@@ -66,9 +62,6 @@ public class TestCmdletNewDmarcRecord {
 
     [Fact(Skip = HostSkipReason)]
     public async Task WarnsWhenPublishFails() {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
-            return;
-        }
         Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
         using var listener = new HttpListener();
         var port2 = PortHelper.GetFreePort();
@@ -98,6 +91,18 @@ public class TestCmdletNewDmarcRecord {
         } finally {
             listener.Stop();
         }
+    }
+
+    [Fact(Skip = HostSkipReason)]
+    public void RejectsNegativeReportingInterval() {
+        using var ps = Pwsh.Create();
+        ps.AddCommand("Import-Module").AddArgument(typeof(CmdletNewDmarcRecord).Assembly.Location).Invoke();
+        ps.Commands.Clear();
+        ps.AddCommand("New-DmarcRecord").AddParameter("ReportingInterval", -1).AddParameter("StepByStep");
+
+        var error = Assert.ThrowsAny<System.Management.Automation.ParameterBindingException>(() => ps.Invoke());
+
+        Assert.Equal("ReportingInterval", error.ParameterName);
     }
 
     [Fact]
@@ -147,7 +152,7 @@ public class TestCmdletNewDmarcRecord {
         var cmdlet = new CmdletNewDmarcRecord();
         var console = new ScriptedConsole(
             "3", "2", "mailto:a@example.com", "", "101", "25", "3", "2", "1", "daily", "86400",
-            "example.com", "not a url", "https://dns.example.com/", "y");
+            "example.com", "not a url", "mailto:dns@example.com", "https://dns.example.com/", "y");
 
         cmdlet.PromptForParameters(console.Options);
 
