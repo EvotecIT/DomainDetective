@@ -37,10 +37,10 @@ internal static class CertificateExpiryView {
         List<object> sources = domain.Checks.SelectMany(static c => c.Sources).Distinct().ToList();
         IEnumerable<(string Host, int Days)> web = sources.OfType<CertificateInfo>().Concat(sources.OfType<WebsiteInfo>().Select(static w => w.Certificate).OfType<CertificateInfo>())
             .Where(static c => c.ValidTo.HasValue)
-            .Select(static c => (Host(c.Url ?? c.Subject), c.DaysToExpire));
+            .Select(static c => (Host(c.Url ?? c.Subject), DaysLeft(c.ValidTo!.Value)));
         IEnumerable<(string Host, int Days)> mail = sources.OfType<MailTlsInfo>().SelectMany(static m => m.Servers)
             .Where(static s => s.CertificateNotAfter.HasValue)
-            .Select(static s => ($"{s.HostName}:{s.Port}", s.DaysToExpire));
+            .Select(static s => ($"{s.HostName}:{s.Port}", DaysLeft(s.CertificateNotAfter!.Value)));
         // The same server can be probed on several addresses; the certificate that runs out first is the one to renew.
         return web.Concat(mail)
             .GroupBy(static c => c.Host, StringComparer.OrdinalIgnoreCase)
@@ -48,6 +48,9 @@ internal static class CertificateExpiryView {
             .OrderBy(static c => c.Item2).ThenBy(static c => c.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    /// <summary>Whole days left, negative from the moment it expires. The stored count is 0 on the last day, on the first day after it, and when a request failed after the handshake.</summary>
+    private static int DaysLeft(DateTime expires) => (int)Math.Floor((expires.ToUniversalTime() - DateTime.UtcNow).TotalDays);
 
     private static string Host(string? url) => Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Host.Length > 0 ? uri.Host : url ?? "certificate";
 }

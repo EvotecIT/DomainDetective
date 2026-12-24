@@ -119,22 +119,22 @@ namespace DomainDetective.Tests.Reports {
         [Fact]
         public void Certificates_ShowTheEarliestExpiryPerHostSoonestFirst() {
             DomainAssessmentReport report = DomainAssessmentBuilder.Build(new object[] {
-                new CertificateInfo { Check = HealthCheckType.CERT, Area = AnalysisArea.Web, Subject = "example.org", Url = "https://www.example.org/", ValidTo = DateTime.UtcNow, DaysToExpire = 60 },
+                new CertificateInfo { Check = HealthCheckType.CERT, Area = AnalysisArea.Web, Subject = "example.org", Url = "https://www.example.org/", ValidTo = DateTime.UtcNow.AddDays(60.5) },
                 new WebsiteInfo {
                     Check = HealthCheckType.WEBSITE, Area = AnalysisArea.Web, Subject = "example.org", Assessments = Array.Empty<Assessment>(),
-                    Certificate = new CertificateInfo { Url = "https://shop.example.org/", ValidTo = DateTime.UtcNow, DaysToExpire = 20 }
+                    Certificate = new CertificateInfo { Url = "https://shop.example.org/", ValidTo = DateTime.UtcNow.AddHours(-3) }
                 },
                 new MailTlsInfo {
                     Check = HealthCheckType.SMTPTLS, Area = AnalysisArea.Mail, Subject = "example.org", Assessments = Array.Empty<Assessment>(),
                     Servers = new[] {
-                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, CertificateNotAfter = DateTime.UtcNow, DaysToExpire = 40 },
-                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, CertificateNotAfter = DateTime.UtcNow, DaysToExpire = 9 },
+                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, CertificateNotAfter = DateTime.UtcNow.AddDays(40.5) },
+                        new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, CertificateNotAfter = DateTime.UtcNow.AddDays(9.5) },
                         new MailTlsServerInfo { HostName = "mail.example.org", Port = 25, Protocol = "None" }
                     }
                 }
             });
 
-            Assert.Equal(new[] { ("mail.example.org:25", 9), ("shop.example.org", 20), ("www.example.org", 60) }, CertificateExpiryView.Certificates(report.Domains[0]));
+            Assert.Equal(new[] { ("shop.example.org", -1), ("mail.example.org:25", 9), ("www.example.org", 60) }, CertificateExpiryView.Certificates(report.Domains[0]));
         }
     }
 }
