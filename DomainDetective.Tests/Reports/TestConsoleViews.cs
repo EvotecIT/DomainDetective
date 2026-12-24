@@ -132,6 +132,9 @@ public class TestConsoleViews {
 
         Assert.Contains("NTP answered on 1 server(s)", text);
         Assert.Contains("12.5", text);
+        string nothing = Render(ResultConsoleView.Build(new RpkiInfo { Check = HealthCheckType.RPKI, Subject = "example.com", Summary = "No addresses to check" })!);
+        Assert.Contains("No addresses to check", nothing);
+        Assert.DoesNotContain("100/100", nothing);
         Assert.Null(ResultConsoleView.Build(new object()));
         Assert.Null(ResultConsoleView.Build("text"));
     }
