@@ -379,6 +379,97 @@ namespace DomainDetective.Tests {
             }
         }
 
+        [Fact]
+        public async Task DomainCheckReportsOpenRelayOnEarlierMailHost() {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            // Both names reach the same listener: "localhost" relays and "127.0.0.1" refuses.
+            var serverTask = System.Threading.Tasks.Task.Run(async () => {
+                while (true) {
+                    System.Net.Sockets.TcpClient client;
+                    try {
+                        client = await listener.AcceptTcpClientAsync();
+                    } catch (System.Exception ex) when (ex is System.Net.Sockets.SocketException or System.ObjectDisposedException or System.InvalidOperationException) {
+                        return;
+                    }
+                    using (client) {
+                        using var stream = client.GetStream();
+                        using var reader = new System.IO.StreamReader(stream);
+                        using var writer = new System.IO.StreamWriter(stream) { AutoFlush = true, NewLine = "\r\n" };
+                        await writer.WriteLineAsync("220 test");
+                        var helo = await reader.ReadLineAsync();
+                        await writer.WriteLineAsync("250 hello");
+                        await reader.ReadLineAsync();
+                        await writer.WriteLineAsync("250 ok");
+                        await reader.ReadLineAsync();
+                        await writer.WriteLineAsync(helo == "HELO localhost" ? "250 ok" : "550 relay denied");
+                        await reader.ReadLineAsync();
+                        await writer.WriteLineAsync("221 bye");
+                    }
+                }
+            });
+
+            try {
+                var health = new DomainHealthCheck();
+                health.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsClientX.DnsResponse {
+                    Status = DnsClientX.DnsResponseCode.NoError,
+                    Answers = type == DnsClientX.DnsRecordType.MX
+                        ? new[] { "10 localhost", "20 127.0.0.1" }.Select(data => new DnsClientX.DnsAnswer { Name = name, Type = type, DataRaw = data }).ToArray()
+                        : System.Array.Empty<DnsClientX.DnsAnswer>()
+                });
+
+                await health.VerifyOpenRelay("example.com", port);
+
+                var analysis = health.OpenRelayAnalysis;
+                Assert.Equal(2, analysis.ServerResults.Count);
+                Assert.Equal(OpenRelayStatus.AllowsRelay, analysis.ServerResults[$"localhost:{port}"].Status);
+                Assert.Equal(OpenRelayStatus.Denied, analysis.ServerResults[$"127.0.0.1:{port}"].Status);
+                Assert.Single(analysis.Assessments, item => item.Code == OpenRelayCodes.AllowsRelay && item.Target == $"localhost:{port}");
+                Assert.Single(analysis.Assessments, item => item.Code == OpenRelayCodes.Denied && item.Target == $"127.0.0.1:{port}");
+                Assert.Equal("allows 1/2", DomainDetective.Views.Converters.Convert(analysis).Summary);
+            } finally {
+                listener.Stop();
+                await serverTask;
+            }
+        }
+
+        [Fact]
+        public async Task RepeatedDomainChecksDropResultsOfTheEarlierDomain() {
+            var health = new DomainHealthCheck();
+            health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => throw new System.InvalidOperationException("DNS is not available");
+            health.OpenRelayAnalysis.ServerResults["mx.example.com:25"] = new OpenRelayAnalysis.OpenRelayResult { Status = OpenRelayStatus.AllowsRelay };
+            health.OpenResolverAnalysis.ServerResults["ns.example.com:53"] = true;
+            health.OpenResolverAnalysis.ServerDetails["ns.example.com:53"] = new OpenResolverResult { Status = OpenResolverStatus.Open };
+            health.SmtpBannerAnalysis.ServerResults["mx.example.com:25"] = new SMTPBannerAnalysis.BannerResult();
+            health.SmtpAuthAnalysis.ServerMechanisms["mx.example.com:25"] = new[] { "PLAIN" };
+            health.SmtpAuthAnalysis.ServerCapabilities["mx.example.com:25"] = new[] { "AUTH PLAIN" };
+            health.MailLatencyAnalysis.ServerResults["mx.example.com:25"] = new MailLatencyAnalysis.LatencyResult();
+
+            var relayView = DomainDetective.Views.Converters.Convert(health.OpenRelayAnalysis);
+            var latencyView = DomainDetective.Views.Converters.Convert(health.MailLatencyAnalysis);
+            var resolverView = DomainDetective.Views.Converters.Convert(health.OpenResolverAnalysis);
+
+            // A public suffix ends the first two checks early, and the failed MX lookup ends the others.
+            await health.VerifyOpenRelay("co.uk");
+            await health.VerifyOpenResolver("co.uk");
+            await Record.ExceptionAsync(() => health.VerifySMTPBanner("example.org"));
+            await Record.ExceptionAsync(() => health.VerifySmtpAuth("example.org"));
+            await Record.ExceptionAsync(() => health.VerifyMailLatency("example.org"));
+
+            Assert.Single(relayView.Results);
+            Assert.Single(resolverView.Details);
+            Assert.Empty(health.OpenRelayAnalysis.ServerResults);
+            Assert.Empty(health.OpenResolverAnalysis.ServerResults);
+            Assert.Empty(health.OpenResolverAnalysis.ServerDetails);
+            Assert.Equal("co.uk", health.OpenResolverAnalysis.Subject);
+            Assert.Empty(health.SmtpBannerAnalysis.ServerResults);
+            Assert.Empty(health.SmtpAuthAnalysis.ServerMechanisms);
+            Assert.Empty(health.SmtpAuthAnalysis.ServerCapabilities);
+            Assert.Empty(health.MailLatencyAnalysis.ServerResults);
+            Assert.Single(latencyView.Servers);
+        }
+
         private class CountingTcpClient : System.Net.Sockets.TcpClient {
             public static int DisposeCount { get; set; }
             protected override void Dispose(bool disposing) {
@@ -393,7 +484,9 @@ namespace DomainDetective.Tests {
         public async Task TcpClientIsDisposedAfterAnalysis() {
             CountingTcpClient.DisposeCount = 0;
             var original = OpenRelayAnalysis.CreateClient;
-            OpenRelayAnalysis.CreateClient = () => new CountingTcpClient();
+            // Other tests check open relay at the same time through the same factory. Only connections made from here count.
+            var here = new System.Threading.AsyncLocal<bool> { Value = true };
+            OpenRelayAnalysis.CreateClient = () => here.Value ? new CountingTcpClient() : original();
 
             var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
             listener.Start();

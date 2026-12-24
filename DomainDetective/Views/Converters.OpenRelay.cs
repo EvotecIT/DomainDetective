@@ -21,7 +21,8 @@ public static partial class Converters
             Subject = null,
             TotalChecked = total,
             OpenAllowed = allows,
-            Results = analysis.ServerResults ?? new Dictionary<string, OpenRelayAnalysis.OpenRelayResult>(),
+            // A copy, because the next check clears the results of the analysis.
+            Results = new Dictionary<string, OpenRelayAnalysis.OpenRelayResult>(analysis.ServerResults ?? new Dictionary<string, OpenRelayAnalysis.OpenRelayResult>()),
             Assessments = assessments.ToArray(),
             Status = status,
             WarningCount = warnCount,
