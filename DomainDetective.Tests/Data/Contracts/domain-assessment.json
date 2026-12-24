@@ -32,7 +32,7 @@
           "area": "Reputation",
           "outcome": "Incomplete",
           "scored": true,
-          "evidenceComplete": true,
+          "evidenceComplete": false,
           "score": 7,
           "weight": 7,
           "summary": "sample summary",
@@ -339,10 +339,10 @@
     "insufficientHistory": 7,
     "domains": 7,
     "currentStep": {
-      "effectiveUtc": "2020-09-01T00:00:00Z",
-      "maximumValidityDays": 398,
-      "minimumRenewalsPerYear": 1,
-      "effectiveText": "2020-09-01"
+      "effectiveUtc": "2026-03-15T00:00:00Z",
+      "maximumValidityDays": 200,
+      "minimumRenewalsPerYear": 2,
+      "effectiveText": "2026-03-15"
     },
     "nextStep": {
       "effectiveUtc": "2027-03-15T00:00:00Z",
