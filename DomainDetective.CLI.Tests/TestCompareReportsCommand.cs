@@ -25,6 +25,11 @@ public sealed class TestCompareReportsCommand {
                 Assert.Equal(0, await Program.CreateApp().RunAsync(new[] { "compare", after, before, "--fail-on-worse" }));
             }
 
+            using (var output = new ConsoleCapture()) {
+                Assert.Equal(2, await Program.CreateApp().RunAsync(new[] { "compare", before, after, "--html", after }));
+                Assert.Contains("--html", output.Messages, StringComparison.Ordinal);
+            }
+
             File.WriteAllText(before, "{\"SpfAnalysis\":{}}");
             using (var output = new ConsoleCapture()) {
                 Assert.Equal(2, await Program.CreateApp().RunAsync(new[] { "compare", before, after }));

@@ -367,6 +367,7 @@ FodyWeavers.xsd
 
 Build/*
 !Build/Build-Project.ps1
+!Build/Test-ApiCompatibility.ps1
 !Build/BuildHelpers.ps1
 !Build/Build-NuGet.ps1
 !Build/Publish-CLI.ps1

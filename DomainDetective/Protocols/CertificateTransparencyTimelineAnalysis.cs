@@ -369,6 +369,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             Assessments.Add(manualRenewal);
         }
 
+        await FindUnexpectedCertificatesAsync(certs.Values, now, cancellationToken).ConfigureAwait(false);
+
         const int issuanceVelocityThreshold7d = 25;
         if (IssuedLast7Days >= issuanceVelocityThreshold7d)
         {
@@ -446,6 +448,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         Timeline = Array.Empty<CtTimelineBucket>();
         RecentCertificates = Array.Empty<CtCertificateSample>();
         RenewalSeries = Array.Empty<CertificateRenewalSeries>();
+        UnexpectedCertificates = Array.Empty<UnexpectedCertificate>();
+        CaaComparisonFailureReason = null;
     }
 
     private List<string> BuildQueryUrls(string domain)

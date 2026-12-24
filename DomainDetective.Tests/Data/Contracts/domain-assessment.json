@@ -1,0 +1,465 @@
+{
+  "title": "sample title",
+  "generatedAtUtc": "2026-01-02T03:04:05+00:00",
+  "score": 7,
+  "coverage": 0.5,
+  "grade": "sample grade",
+  "domains": [
+    {
+      "domain": "sample domain",
+      "score": 7,
+      "grade": "sample grade",
+      "coverage": 0.5,
+      "areas": [
+        {
+          "area": "Reputation",
+          "score": 7,
+          "coverage": 0.5,
+          "incomplete": [
+            "sample incomplete"
+          ],
+          "checks": 7,
+          "attention": 7
+        }
+      ],
+      "checks": [
+        {
+          "key": "sample key",
+          "check": "DNSRESOLVERS",
+          "title": "sample title",
+          "longTitle": "sample longTitle",
+          "description": "sample description",
+          "area": "Reputation",
+          "outcome": "Incomplete",
+          "scored": true,
+          "evidenceComplete": false,
+          "score": 7,
+          "weight": 7,
+          "summary": "sample summary",
+          "metrics": [
+            {
+              "label": "sample label",
+              "value": "sample value",
+              "state": "Error",
+              "note": "sample note"
+            }
+          ],
+          "findings": [
+            {
+              "isEvidenceGap": true,
+              "severity": "Error",
+              "code": "sample code",
+              "message": "sample message",
+              "target": "sample target"
+            }
+          ],
+          "positives": [
+            "sample positives"
+          ],
+          "highlights": [
+            "sample highlights"
+          ],
+          "facts": [
+            {
+              "label": "sample label",
+              "value": "sample value"
+            }
+          ],
+          "evidence": [
+            {
+              "title": "sample title",
+              "kind": "Table",
+              "text": "sample text",
+              "items": [
+                "sample items"
+              ],
+              "columns": [
+                "sample columns"
+              ],
+              "rows": [
+                [
+                  "sample cell"
+                ]
+              ],
+              "omitted": 7,
+              "volatile": true
+            }
+          ],
+          "recommendations": [
+            {
+              "code": "sample code",
+              "title": "sample title",
+              "why": "sample why",
+              "how": "sample how",
+              "impact": "sample impact",
+              "effort": "sample effort",
+              "verify": "sample verify",
+              "links": [
+                "sample links"
+              ]
+            }
+          ],
+          "narrative": {
+            "title": "sample title",
+            "subtitle": "sample subtitle",
+            "category": "sample category",
+            "keywords": "sample keywords",
+            "creator": "sample creator",
+            "introduction": "sample introduction",
+            "whyItMatters": "sample whyItMatters",
+            "highlights": [
+              "sample highlights"
+            ],
+            "details": [
+              "sample details"
+            ],
+            "references": [
+              "sample references"
+            ],
+            "positives": [
+              "sample positives"
+            ],
+            "negatives": [
+              "sample negatives"
+            ],
+            "remediations": [
+              "sample remediations"
+            ]
+          },
+          "remediation": "sample remediation",
+          "references": [
+            "sample references"
+          ],
+          "errorCount": 7,
+          "warningCount": 7
+        }
+      ],
+      "errorChecks": 7,
+      "warningChecks": 7,
+      "passedChecks": 7,
+      "riskProfile": {
+        "domain": "sample domain",
+        "evaluatedAtUtc": "2026-01-02T03:04:05+00:00",
+        "ruleVersion": "sample ruleVersion",
+        "riskScore": 7,
+        "riskLevel": "Critical",
+        "rated": true,
+        "confidenceScore": 0.5,
+        "evidenceScore": 0.5,
+        "confidence": "High",
+        "restsOn": "sample restsOn",
+        "corroborated": true,
+        "signals": [
+          {
+            "id": "sample id",
+            "facet": "History",
+            "points": 7,
+            "decisive": true,
+            "reason": "sample reason",
+            "source": "sample source",
+            "checkKey": "sample checkKey"
+          }
+        ],
+        "facets": [
+          {
+            "kind": "History",
+            "core": true,
+            "counted": true,
+            "weight": 0.5,
+            "coverage": 0.5,
+            "riskPoints": 7,
+            "evidence": [
+              {
+                "id": "sample id",
+                "label": "sample label",
+                "state": "NotAvailable",
+                "weight": 0.5,
+                "source": "sample source",
+                "checkKey": "sample checkKey",
+                "note": "sample note"
+              }
+            ],
+            "facts": [
+              {
+                "label": "sample label",
+                "value": "sample value",
+                "note": "sample note"
+              }
+            ]
+          }
+        ],
+        "gaps": [
+          {
+            "evidenceId": "sample evidenceId",
+            "state": "NotAvailable",
+            "confidenceGain": 0.5,
+            "action": "sample action"
+          }
+        ],
+        "watch": [
+          "sample watch"
+        ],
+        "addresses": [
+          {
+            "ipAddress": "sample ipAddress",
+            "sourceKind": "sample sourceKind",
+            "sourceHost": "sample sourceHost",
+            "asn": 7,
+            "asName": "sample asName",
+            "cidr": "sample cidr",
+            "country": "sample country",
+            "countrySource": "GeoIp",
+            "hostingProvider": "sample hostingProvider",
+            "hostingService": "sample hostingService",
+            "hostingMatchedBy": "sample hostingMatchedBy",
+            "isCdn": true
+          }
+        ],
+        "technologies": [
+          "sample technologies"
+        ],
+        "certificateIssuers": [
+          "sample certificateIssuers"
+        ],
+        "ctFirstSeenUtc": "2026-01-02T03:04:05+00:00",
+        "ctSource": "sample ctSource",
+        "registeredUtc": "2026-01-02T03:04:05+00:00",
+        "registrar": "sample registrar"
+      }
+    }
+  ],
+  "unassignedInputs": [
+    "sample unassignedInputs"
+  ],
+  "chromeP256": {
+    "domains": 7,
+    "affected": 7,
+    "notAffected": 7,
+    "notPublic": 7,
+    "notEvaluated": 7,
+    "groups": [
+      {
+        "name": "sample name",
+        "role": "sample role",
+        "key": "sample key",
+        "thumbprint": "sample thumbprint",
+        "notAfterUtc": "2026-01-02T03:04:05Z",
+        "domains": [
+          "sample domains"
+        ]
+      }
+    ],
+    "headline": "7 of 7 domains are served through a P-256 CA key"
+  },
+  "renewalCadence": {
+    "series": [
+      {
+        "name": "sample name",
+        "domain": "sample domain",
+        "cadence": "Irregular",
+        "reason": "sample reason",
+        "issuer": "sample issuer",
+        "issuers": [
+          "sample issuers"
+        ],
+        "certificateCount": 7,
+        "renewalCount": 7,
+        "firstIssuedUtc": "2026-01-02T03:04:05+00:00",
+        "lastIssuedUtc": "2026-01-02T03:04:05+00:00",
+        "nextExpiryUtc": "2026-01-02T03:04:05+00:00",
+        "medianIntervalDays": 0.5,
+        "lastIntervalDays": 0.5,
+        "medianValidityDays": 0.5,
+        "lastValidityDays": 0.5,
+        "medianDaysBeforeExpiry": 0.5,
+        "lapsedRenewals": 7,
+        "observedRenewalsPerYear": 730.5,
+        "nextStep": {
+          "effectiveUtc": "2027-03-15T00:00:00Z",
+          "maximumValidityDays": 100,
+          "minimumRenewalsPerYear": 4,
+          "effectiveText": "2027-03-15"
+        },
+        "upcomingSteps": [
+          {
+            "effectiveUtc": "2027-03-15T00:00:00Z",
+            "maximumValidityDays": 100,
+            "minimumRenewalsPerYear": 4,
+            "effectiveText": "2027-03-15"
+          }
+        ],
+        "renewalsPerYearAtNextStep": 7,
+        "cadenceText": "every 0 days"
+      }
+    ],
+    "manualSeries": [
+      {
+        "name": "sample name",
+        "domain": "sample domain",
+        "cadence": "Irregular",
+        "reason": "sample reason",
+        "issuer": "sample issuer",
+        "issuers": [
+          "sample issuers"
+        ],
+        "certificateCount": 7,
+        "renewalCount": 7,
+        "firstIssuedUtc": "2026-01-02T03:04:05+00:00",
+        "lastIssuedUtc": "2026-01-02T03:04:05+00:00",
+        "nextExpiryUtc": "2026-01-02T03:04:05+00:00",
+        "medianIntervalDays": 0.5,
+        "lastIntervalDays": 0.5,
+        "medianValidityDays": 0.5,
+        "lastValidityDays": 0.5,
+        "medianDaysBeforeExpiry": 0.5,
+        "lapsedRenewals": 7,
+        "observedRenewalsPerYear": 730.5,
+        "nextStep": {
+          "effectiveUtc": "2027-03-15T00:00:00Z",
+          "maximumValidityDays": 100,
+          "minimumRenewalsPerYear": 4,
+          "effectiveText": "2027-03-15"
+        },
+        "upcomingSteps": [
+          {
+            "effectiveUtc": "2027-03-15T00:00:00Z",
+            "maximumValidityDays": 100,
+            "minimumRenewalsPerYear": 4,
+            "effectiveText": "2027-03-15"
+          }
+        ],
+        "renewalsPerYearAtNextStep": 7,
+        "cadenceText": "every 0 days"
+      }
+    ],
+    "total": 1,
+    "manual": 1,
+    "automated": 7,
+    "irregular": 7,
+    "insufficientHistory": 7,
+    "domains": 7,
+    "currentStep": {
+      "effectiveUtc": "2026-03-15T00:00:00Z",
+      "maximumValidityDays": 200,
+      "minimumRenewalsPerYear": 2,
+      "effectiveText": "2026-03-15"
+    },
+    "nextStep": {
+      "effectiveUtc": "2027-03-15T00:00:00Z",
+      "maximumValidityDays": 100,
+      "minimumRenewalsPerYear": 4,
+      "effectiveText": "2027-03-15"
+    },
+    "byIssuer": [
+      {
+        "name": "sample name",
+        "series": [
+          {
+            "name": "sample name",
+            "domain": "sample domain",
+            "cadence": "Irregular",
+            "reason": "sample reason",
+            "issuer": "sample issuer",
+            "issuers": [
+              "sample issuers"
+            ],
+            "certificateCount": 7,
+            "renewalCount": 7,
+            "firstIssuedUtc": "2026-01-02T03:04:05+00:00",
+            "lastIssuedUtc": "2026-01-02T03:04:05+00:00",
+            "nextExpiryUtc": "2026-01-02T03:04:05+00:00",
+            "medianIntervalDays": 0.5,
+            "lastIntervalDays": 0.5,
+            "medianValidityDays": 0.5,
+            "lastValidityDays": 0.5,
+            "medianDaysBeforeExpiry": 0.5,
+            "lapsedRenewals": 7,
+            "observedRenewalsPerYear": 730.5,
+            "nextStep": {
+              "effectiveUtc": "2027-03-15T00:00:00Z",
+              "maximumValidityDays": 100,
+              "minimumRenewalsPerYear": 4,
+              "effectiveText": "2027-03-15"
+            },
+            "upcomingSteps": [
+              {
+                "effectiveUtc": "2027-03-15T00:00:00Z",
+                "maximumValidityDays": 100,
+                "minimumRenewalsPerYear": 4,
+                "effectiveText": "2027-03-15"
+              }
+            ],
+            "renewalsPerYearAtNextStep": 7,
+            "cadenceText": "every 0 days"
+          }
+        ]
+      }
+    ],
+    "byDomain": [
+      {
+        "name": "sample name",
+        "series": [
+          {
+            "name": "sample name",
+            "domain": "sample domain",
+            "cadence": "Irregular",
+            "reason": "sample reason",
+            "issuer": "sample issuer",
+            "issuers": [
+              "sample issuers"
+            ],
+            "certificateCount": 7,
+            "renewalCount": 7,
+            "firstIssuedUtc": "2026-01-02T03:04:05+00:00",
+            "lastIssuedUtc": "2026-01-02T03:04:05+00:00",
+            "nextExpiryUtc": "2026-01-02T03:04:05+00:00",
+            "medianIntervalDays": 0.5,
+            "lastIntervalDays": 0.5,
+            "medianValidityDays": 0.5,
+            "lastValidityDays": 0.5,
+            "medianDaysBeforeExpiry": 0.5,
+            "lapsedRenewals": 7,
+            "observedRenewalsPerYear": 730.5,
+            "nextStep": {
+              "effectiveUtc": "2027-03-15T00:00:00Z",
+              "maximumValidityDays": 100,
+              "minimumRenewalsPerYear": 4,
+              "effectiveText": "2027-03-15"
+            },
+            "upcomingSteps": [
+              {
+                "effectiveUtc": "2027-03-15T00:00:00Z",
+                "maximumValidityDays": 100,
+                "minimumRenewalsPerYear": 4,
+                "effectiveText": "2027-03-15"
+              }
+            ],
+            "renewalsPerYearAtNextStep": 7,
+            "cadenceText": "every 0 days"
+          }
+        ]
+      }
+    ],
+    "impact": "sample impact",
+    "ownerAction": "sample ownerAction",
+    "historyPartial": true,
+    "headline": "1 of 1 certificate series is renewed by hand"
+  },
+  "postQuantum": {
+    "supported": [
+      "sample supported"
+    ],
+    "notSupported": [
+      {
+        "domain": "sample domain",
+        "reason": "sample reason"
+      }
+    ],
+    "hybridHelloRejected": [
+      "sample hybridHelloRejected"
+    ],
+    "unknown": 7,
+    "tls12OrOlderOffered": 7,
+    "headline": "1 of 3 domains negotiate post-quantum key exchange (X25519MLKEM768)"
+  }
+}
