@@ -17,6 +17,21 @@ dotnet test ./DomainDetective.Tests/DomainDetective.Tests.csproj --configuration
 dotnet test ./DomainDetective.CLI.Tests/DomainDetective.CLI.Tests.csproj --configuration Release --framework net10.0
 ```
 
+### Public API changes
+
+Other projects build on `DomainDetective`, `DomainDetective.Reports` and `DomainDetective.CtSql`. CI compares their public
+API with the base branch and fails when a type or member is removed or changed. New ones are fine. Run the same check with:
+
+```powershell
+./Build/Test-ApiCompatibility.ps1
+```
+
+Keep the old member where you can. Mark an intended break with `!` in the pull request title, for example
+`feat(core)!: ...`, and describe it in the changelog.
+
+The assessment JSON is stored by other tools. `DomainDetective.Tests/Data/Contracts/domain-assessment.json` is a stored
+result that must stay readable: don't edit it to make a test pass.
+
 ### Website and online tools changes
 
 Run these when a change affects the public site, Blazor tools app, navigation, wording, or GitHub Pages/static behavior.
@@ -36,7 +51,7 @@ pwsh ./Website/build.ps1 -Fast
 
 ## CI Workflows
 
-- `.github/workflows/dotnet-tests.yml` runs the .NET test matrix and includes `DomainDetective.Website.Tests` on the `net10.0` lane
+- `.github/workflows/dotnet-tests.yml` checks the public API, runs the .NET test matrix and includes `DomainDetective.Website.Tests` on the `net10.0` lane
 - `.github/workflows/website-ci.yml` runs website regression tests before the PowerForge website build on pull requests
 - `.github/workflows/deploy-website.yml` deploys the website and also reacts to `DomainDetective.Website/**` and `DomainDetective.Toolbox/**` changes
 
