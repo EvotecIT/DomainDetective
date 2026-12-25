@@ -22,6 +22,8 @@ public static partial class Converters
                 Area = AreaForKind(HealthCheckType.DKIM),
                 Subject = analysis.Subject ?? string.Empty,
                 Selector = kvp.Key,
+                SelectorScope = analysis.SelectorScope,
+                SelectorsNotAnswered = analysis.SelectorsNotAnswered,
                 Name = result.Name ?? string.Empty,
                 DnsRecordTtl = result.DnsRecordTtl,
                 CnameTtl = result.CnameTtl,
@@ -37,6 +39,7 @@ public static partial class Converters
                 ValidRsaKeyLength = result.ValidRsaKeyLength,
                 ValidKeyLength = result.ValidKeyLength,
                 KeyLength = result.KeyLength,
+                KeyFingerprint = result.KeyFingerprint,
                 WeakKey = result.WeakKey,
                 KeyTypeExists = result.KeyTypeExists,
                 ValidKeyType = result.ValidKeyType,
@@ -84,6 +87,10 @@ public class DkimRecordInfo
     public string Subject { get; set; } = string.Empty;
     /// <summary>Selector value.</summary>
     public string Selector { get; set; } = string.Empty;
+    /// <summary>Which selectors were looked up in the same run, for example "Common selectors".</summary>
+    public string? SelectorScope { get; set; }
+    /// <summary>Selectors whose lookup failed in the same run, so whether they have a record is not known.</summary>
+    public IReadOnlyList<string> SelectorsNotAnswered { get; set; } = Array.Empty<string>();
     /// <summary>DNS name queried (selector._domainkey.domain).</summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>DNS TTL (seconds) of the selector TXT record.</summary>
@@ -114,6 +121,8 @@ public class DkimRecordInfo
     public bool ValidKeyLength { get; set; }
     /// <summary>Gets or sets the key length value.</summary>
     public int KeyLength { get; set; }
+    /// <summary>SHA-256 of the public key in hexadecimal, which tells one key from another.</summary>
+    public string? KeyFingerprint { get; set; }
     /// <summary>Gets or sets the weak key value.</summary>
     public bool WeakKey { get; set; }
     /// <summary>Gets or sets the key type exists value.</summary>

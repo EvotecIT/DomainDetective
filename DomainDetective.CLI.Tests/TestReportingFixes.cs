@@ -100,6 +100,15 @@ public sealed class TestReportingFixes
         Assert.Contains("--theme", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("json", "report.json", "report.json")]
+    [InlineData("markdownhtml", "report.html", "report.md")]
+    public void SavedResultCannotReplaceAReport(string format, string output, string saved) {
+        var error = Assert.Throws<InvalidOperationException>(() => GenerateReportCommand.ValidatePresentation(
+            new GenerateReportCommand.Settings { Domain = "example.com", Formats = new[] { format }, OutputPath = Path.Combine(Path.GetTempPath(), output), ResultPath = Path.Combine(Path.GetTempPath(), saved) }));
+        Assert.Contains("--save-result", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PdfPresentationStillRejectsUnsupportedTemplates() {
         var error = Assert.Throws<InvalidOperationException>(() => GenerateReportCommand.ValidatePresentation(

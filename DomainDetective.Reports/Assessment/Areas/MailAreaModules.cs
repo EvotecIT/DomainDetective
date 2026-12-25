@@ -176,17 +176,28 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
         if (old > 0) check.Metrics.Add(Metric("Keys not rotated", N(old), MetricState.Warning));
         if (testing > 0) check.Metrics.Add(Metric("In testing mode", N(testing), MetricState.Warning, "t=y"));
 
-        Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes" },
+        Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes", "Fingerprint", "Other settings" },
             found.Select(static s => (IReadOnlyList<string?>)new[] {
-                s.Selector,
+                // DNS ignores case, so a selector typed in another way is still the same one.
+                s.Selector.ToLowerInvariant(),
                 KeyLabel(s),
                 s.CreationDate.HasValue ? Day(s.CreationDate.Value) : null,
                 NullIfEmpty(s.Flags),
-                string.Join(", ", Notes(s))
+                string.Join(", ", Notes(s)),
+                // Shows that a key was replaced by another of the same type and length.
+                s.KeyFingerprint is { Length: > 16 } hash ? hash.Substring(0, 16) : s.KeyFingerprint,
+                OtherSettings(s.DkimRecord)
             }), maxRows);
+        Fact(check, "Selectors checked", selectors[0].SelectorScope);
+        Fact(check, "Selectors without an answer", string.Join(", ", selectors[0].SelectorsNotAnswered));
         List(check, "Selectors checked without a record", selectors.Where(static s => !s.DkimRecordExists).Select(static s => s.Selector), maxRows);
         return true;
     }
+
+    /// <summary>Tags of the record that no other column shows, such as the service type and the allowed hashes.</summary>
+    private static string? OtherSettings(string? record) => NullIfEmpty(string.Join("; ", (record ?? string.Empty).Split(';')
+        .Select(static tag => tag.Trim())
+        .Where(static tag => tag.Length > 0 && tag.Split('=')[0].Trim() is not ("v" or "k" or "p" or "t"))));
 
     private static string KeyLabel(DkimRecordInfo s) {
         string type = string.IsNullOrWhiteSpace(s.KeyType) ? "rsa" : s.KeyType.Trim();

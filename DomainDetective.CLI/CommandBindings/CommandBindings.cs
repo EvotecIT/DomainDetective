@@ -8,6 +8,7 @@ internal static partial class CommandBindings {
         yield return CreateCheckDomain();
         yield return CreateDesiredState();
         yield return CreateGenerateReport();
+        yield return CreateCompareReports();
         yield return CreateAnalyzeMessageHeader();
         yield return CreateAnalyzeArc();
         yield return CreateBuildDmarc();

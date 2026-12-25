@@ -16,6 +16,9 @@ Adds a DNSBL provider entry to an analysis object.
 ### [Clear-DDDnsblProviderList](Clear-DDDnsblProviderList.md)
 Removes all DNSBL providers from an analysis object.
 
+### [Compare-DDSecurityReport](Compare-DDSecurityReport.md)
+Shows what changed between two JSON security reports.
+
 ### [Export-DDSecurityReport](Export-DDSecurityReport.md)
 Exports an assessment as Word, PDF, HTML, Excel, JSON or Markdown from pipeline view objects.
 

@@ -30,6 +30,11 @@ public static class DomainAssessmentJson {
     /// <returns>The assessment, or null for a JSON null.</returns>
     public static DomainAssessmentReport? Deserialize(string json) => JsonSerializer.Deserialize<DomainAssessmentReport>(json, Options);
 
+    /// <summary>Serializes a comparison of two assessments to indented JSON with camelCase names and enum names as strings.</summary>
+    /// <param name="changes">Comparison to serialize.</param>
+    /// <returns>The JSON text.</returns>
+    public static string Serialize(AssessmentChanges changes) => JsonSerializer.Serialize(changes, Options);
+
     /// <summary>Serializes one check as compact JSON, for storing each check's result on its own.</summary>
     /// <param name="check">Check to serialize.</param>
     /// <returns>The JSON text.</returns>

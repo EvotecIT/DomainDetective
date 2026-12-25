@@ -26,6 +26,9 @@ public sealed class AssessmentHtmlOptions {
 
     /// <summary>Number of items in the summary's "Do these first" list before it expands. Defaults to 3.</summary>
     public int FixFirstCount { get; set; } = 3;
+
+    /// <summary>Earlier assessment of the same domains. When set, the report gets a page with what changed since.</summary>
+    public DomainAssessmentReport? Previous { get; set; }
 }
 
 /// <summary>
@@ -94,6 +97,16 @@ public static partial class AssessmentHtmlReport {
             page.Icon = Icons.LayoutDashboard;
             RenderSummary(page, report, ids, options);
         });
+        if (options.Previous != null) {
+            AssessmentChanges changes = AssessmentComparer.Compare(options.Previous, report);
+            package.Page("changes", "Changes", page => {
+                page.Icon = Icons.History;
+                page.Detail = "Since the earlier result";
+                Badge(page, changes.Changes.Count(static change => change.Direction == ChangeDirection.Worse),
+                    changes.Changes.Any(static change => change.Direction == ChangeDirection.Worse && change.Importance == ChangeImportance.High));
+                RenderChanges(page, report, changes, ids);
+            });
+        }
         package.Page(ExplorePage, "Explore", page => {
             page.Icon = Icons.ListCheck;
             page.Detail = "Every check and finding";

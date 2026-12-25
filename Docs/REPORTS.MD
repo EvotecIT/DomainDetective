@@ -24,6 +24,19 @@ Test-DDRpki -DomainName example.test | Show-DDResult
 
 In C#, `AssessmentConsoleReport.Build` in `DomainDetective.Reports.Console` returns the same view for `Terminal.Write`, and `ResultConsoleView.Build` the view of a single result.
 
+To see what changed between two runs, keep each result and compare them. Changes for the worse come first, and a check that could not run is never reported as fixed:
+
+```sh
+DomainDetective.CLI report example.test --save-result ./today.json
+DomainDetective.CLI compare ./last-week.json ./today.json --html ./changes.html --fail-on-worse
+```
+
+```powershell
+Compare-DDSecurityReport -PreviousPath ./last-week.json -CurrentPath ./today.json | Where-Object Direction -eq 'Worse'
+```
+
+`Export-DDSecurityReport -ExportFormat Json` writes the same file. In C#, use `AssessmentComparer.Compare`, or `CompareCheck` when each check is stored on its own.
+
 The CLI accepts repeated or comma-separated format values:
 
 ```sh

@@ -22,6 +22,9 @@ internal sealed class GenerateReportCommand {
         
         public string? OutputPath { get; set; }
         
+        /// <summary>Where to keep the assessment as JSON, for <c>compare</c>.</summary>
+        public string? ResultPath { get; set; }
+
         public string Template { get; set; } = "default";
         
         public string Theme { get; set; } = "system";
@@ -131,6 +134,9 @@ internal sealed class GenerateReportCommand {
         foreach (ReportResult report in exports.Reports) {
             written.Value(report.Format.ToString(), report.FilePath);
         }
+        if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
+            written.Value("Result", Path.GetFullPath(settings.ResultPath));
+        }
         written.Value("Artifacts", runDir);
         CliOutput.WriteSummary("Report", written);
         return ExitCode.Success;
@@ -158,7 +164,21 @@ internal sealed class GenerateReportCommand {
         } else if (theme != "system") {
             throw new InvalidOperationException("--theme light and --theme dark apply only to HTML reports. Use --theme system for other formats.");
         }
+        if (!string.IsNullOrWhiteSpace(settings.OutputPath)) {
+            EnsureSeparateResult(settings, formats.Select(format => (format, (string?)ReportPathHelper.ResolveOutputPathForFormat(settings.OutputPath, null, settings.Domain, format, formats))));
+        }
         return formats;
+    }
+
+    private static void EnsureSeparateResult(Settings settings, IEnumerable<(ReportFormat Format, string? Path)> reports) {
+        if (string.IsNullOrWhiteSpace(settings.ResultPath)) { return; }
+        string result = Path.GetFullPath(settings.ResultPath);
+        // A Markdown page also writes its source next to it.
+        IEnumerable<string?> paths = reports.SelectMany(static report => report.Format == ReportFormat.MarkdownHtml
+            ? new[] { report.Path, Path.ChangeExtension(report.Path, ".md") } : new[] { report.Path });
+        if (paths.Any(path => !string.IsNullOrWhiteSpace(path) && string.Equals(Path.GetFullPath(path), result, StringComparison.OrdinalIgnoreCase))) {
+            throw new InvalidOperationException($"--save-result would overwrite the report {result}. Use another file name.");
+        }
     }
 
     /// <summary>Exports already-collected views through the same production path used after a CLI scan.</summary>
@@ -192,6 +212,19 @@ internal sealed class GenerateReportCommand {
         }
         if (result.Reports.Count == 0) { throw new InvalidOperationException("No completed report inputs are available to export."); }
         foreach (var report in result.Reports) { EnsureReportSucceeded(report); }
+        if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
+            EnsureSeparateResult(settings, result.Reports.Select(static report => (report.Format, (string?)report.FilePath)));
+            string path = Path.GetFullPath(settings.ResultPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // An earlier result stays as it is until the new one is written completely.
+            string partial = $"{path}.{Guid.NewGuid():N}.tmp";
+            try {
+                await File.WriteAllTextAsync(partial, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
+                File.Move(partial, path, overwrite: true);
+            } finally {
+                File.Delete(partial);
+            }
+        }
         return result;
     }
 
