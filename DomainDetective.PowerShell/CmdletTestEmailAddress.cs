@@ -202,12 +202,12 @@ public sealed class CmdletTestEmailAddress : ExportableAsyncPSCmdlet {
             CheckGravatar = CheckGravatar.IsPresent,
             CheckHaveIBeenPwned = CheckHaveIBeenPwned.IsPresent || !string.IsNullOrWhiteSpace(HaveIBeenPwnedApiKey),
             HaveIBeenPwnedApiKey = HaveIBeenPwnedApiKey,
-            DisposableDomainsPath = DisposableDomainsPath,
-            RoleAccountsPath = RoleAccountsPath,
-            FreeProvidersPath = FreeProvidersPath,
-            B2CProvidersPath = B2CProvidersPath,
+            DisposableDomainsPath = FileSystemPathResolver.ResolveOptional(this, DisposableDomainsPath),
+            RoleAccountsPath = FileSystemPathResolver.ResolveOptional(this, RoleAccountsPath),
+            FreeProvidersPath = FileSystemPathResolver.ResolveOptional(this, FreeProvidersPath),
+            B2CProvidersPath = FileSystemPathResolver.ResolveOptional(this, B2CProvidersPath),
             TreatFreeProvidersAsB2C = !DisableFreeProvidersAsB2C.IsPresent,
-            SmtpRulesPath = SmtpRulesPath,
+            SmtpRulesPath = FileSystemPathResolver.ResolveOptional(this, SmtpRulesPath),
             UseBuiltinSmtpRules = !DisableBuiltinSmtpRules.IsPresent
         };
         if (!string.IsNullOrWhiteSpace(SmtpProxyHost)) {

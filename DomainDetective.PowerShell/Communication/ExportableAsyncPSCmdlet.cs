@@ -191,16 +191,7 @@ namespace DomainDetective.PowerShell {
             => WriteError(new ErrorRecord(exception, "ExportFailed", ErrorCategory.WriteError, target));
 
         /// <summary>Resolves a path against the current PowerShell location, which can differ from the process directory.</summary>
-        protected string ResolveFileSystemPath(string path) {
-            string root = System.IO.Path.IsPathRooted(path) ? System.IO.Path.GetPathRoot(path) ?? string.Empty : string.Empty;
-            if (root.Length >= (System.IO.Path.DirectorySeparatorChar == '\\' ? 3 : 1)) {
-                return path;
-            }
-            string resolved = GetUnresolvedProviderPathFromPSPath(path);
-            // A trailing separator marks a directory.
-            bool isDirectory = path.EndsWith("/", StringComparison.Ordinal) || path.EndsWith("\\", StringComparison.Ordinal);
-            return isDirectory ? resolved.TrimEnd('/', '\\') + System.IO.Path.DirectorySeparatorChar : resolved;
-        }
+        protected string ResolveFileSystemPath(string path) => FileSystemPathResolver.Resolve(this, path);
 
         private static string GetLabel(PendingExport[] exports) {
             string[] labels = exports.Select(export => export.Label).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

@@ -88,7 +88,7 @@ public sealed class CmdletImportRegistrationSnapshot : PSCmdlet
         }
 
         var snapshot = RegistrationSnapshotBuilder.Build(domain, rdap, whois);
-        var store = new RegistrationTimeSeriesStore(StorePath);
+        var store = new RegistrationTimeSeriesStore(FileSystemPathResolver.Resolve(this, StorePath));
         _ = store.SaveSnapshot(snapshot);
 
         WriteObject(snapshot);

@@ -96,6 +96,7 @@
 - Exporting several domains to one file puts all of them in it instead of keeping only the last one. With JSON the file is keyed by domain, except for `Export-DDSecurityReport`, which keeps its `domains` list
 - `-ExportFormat Json` works on every check command that offers it (`Export-DDSecurityReport` still can't write message headers as JSON), and the email authentication commands also write Excel and Markdown
 - Relative export paths follow the current PowerShell location. A folder that can't be used is reported instead of writing the report elsewhere
+- Relative input, store and cache paths follow the current PowerShell location too, for example `Get-DDCertificateInventoryRisk -CacheDirectory`, `Test-DDDesiredState -DesiredStatePath` and `Import-DDDmarcReport -Path`. They used the folder PowerShell was started in, so a cache could look empty after `Set-Location`
 - `Test-DDWebsite` and `Test-DDWebsiteStaticScan` write the exports they accept
 - Generated file names are valid for URLs and IPv6 addresses
 - Report examples no longer use the unsupported `Detailed` scope

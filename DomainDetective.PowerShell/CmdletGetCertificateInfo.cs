@@ -34,7 +34,7 @@ namespace DomainDetective.PowerShell {
         /// <returns>A task that represents the asynchronous operation.</returns>
         protected override async Task ProcessRecordAsync() {
             _analysis = new CertificateAnalysis { SkipRevocation = SkipRevocation };
-            await _analysis.AnalyzeCertificate(CertificateLoaderCompat.LoadCertificateFromFile(Path));
+            await _analysis.AnalyzeCertificate(CertificateLoaderCompat.LoadCertificateFromFile(FileSystemPathResolver.Resolve(this, Path)));
             var view = DomainDetective.Views.Converters.Convert(_analysis);
             WriteObject(view);
             if (ShowChain && _analysis.Chain.Count > 0) {

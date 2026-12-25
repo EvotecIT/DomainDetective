@@ -82,9 +82,10 @@ public sealed class CmdletGetCertificateInventoryPolicy : PSCmdlet {
                 return;
             }
 
+            string desiredStateFullPath = FileSystemPathResolver.Resolve(this, DesiredStatePath!);
             DesiredStateConfiguration configuration;
             try {
-                configuration = DesiredStateConfiguration.Load(DesiredStatePath!);
+                configuration = DesiredStateConfiguration.Load(desiredStateFullPath);
             } catch (Exception ex) {
                 ThrowTerminatingError(new ErrorRecord(
                     ex,
@@ -100,7 +101,7 @@ public sealed class CmdletGetCertificateInventoryPolicy : PSCmdlet {
                     DesiredStateDomain!,
                     configuration,
                     MailClassification,
-                    DesiredStatePath);
+                    desiredStateFullPath);
             } catch (Exception ex) {
                 ThrowTerminatingError(new ErrorRecord(
                     ex,
@@ -131,7 +132,7 @@ public sealed class CmdletGetCertificateInventoryPolicy : PSCmdlet {
 
             if (!string.IsNullOrWhiteSpace(PolicyOverridesPath)) {
                 try {
-                    policyOverrides = CertificateInventoryPolicyOverrides.Load(PolicyOverridesPath!);
+                    policyOverrides = CertificateInventoryPolicyOverrides.Load(FileSystemPathResolver.Resolve(this, PolicyOverridesPath!));
                 } catch (Exception ex) {
                     ThrowTerminatingError(new ErrorRecord(
                         ex,
@@ -144,7 +145,7 @@ public sealed class CmdletGetCertificateInventoryPolicy : PSCmdlet {
         }
 
         var monitor = new CertificateMonitor {
-            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(CacheDirectory),
+            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(this, CacheDirectory),
             PersistInventorySnapshots = false
         };
 

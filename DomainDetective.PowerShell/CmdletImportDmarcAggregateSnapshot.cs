@@ -94,7 +94,7 @@ public sealed class CmdletImportDmarcAggregateSnapshot : PSCmdlet
     /// <summary>Executes the cmdlet.</summary>
     protected override void ProcessRecord()
     {
-        var store = new DmarcAggregateTimeSeriesStore(StorePath);
+        var store = new DmarcAggregateTimeSeriesStore(FileSystemPathResolver.Resolve(this, StorePath));
         bool deduplicate = !NoDeduplicate.IsPresent;
 
         DmarcAggregateIngestResult result;
@@ -129,7 +129,7 @@ public sealed class CmdletImportDmarcAggregateSnapshot : PSCmdlet
         }
         else
         {
-            result = DmarcAggregateIngestion.IngestFromPath(Path, store, deduplicate, (long)MaxUncompressedMb * 1024L * 1024L);
+            result = DmarcAggregateIngestion.IngestFromPath(FileSystemPathResolver.Resolve(this, Path), store, deduplicate, (long)MaxUncompressedMb * 1024L * 1024L);
         }
 
         foreach (var e in result.Errors)

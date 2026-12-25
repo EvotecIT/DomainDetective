@@ -44,7 +44,7 @@ public sealed class CmdletNewDesiredState : PSCmdlet {
         var normalizedPath = rawPath == null ? string.Empty : rawPath.Trim();
         if (normalizedPath.Length > 0) {
             try {
-                config = DesiredStateConfiguration.Load(normalizedPath);
+                config = DesiredStateConfiguration.Load(FileSystemPathResolver.Resolve(this, normalizedPath));
             } catch (Exception ex) {
                 ThrowTerminatingError(new ErrorRecord(ex, "DesiredStateLoadFailed", ErrorCategory.InvalidData, normalizedPath));
                 return;

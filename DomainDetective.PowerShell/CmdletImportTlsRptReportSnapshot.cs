@@ -100,7 +100,7 @@ public sealed class CmdletImportTlsRptReportSnapshot : PSCmdlet
     /// <summary>Executes the cmdlet.</summary>
     protected override void ProcessRecord()
     {
-        var store = new TlsRptTimeSeriesStore(StorePath);
+        var store = new TlsRptTimeSeriesStore(FileSystemPathResolver.Resolve(this, StorePath));
         bool deduplicate = !NoDeduplicate.IsPresent;
 
         TlsRptIngestResult result;
@@ -135,7 +135,7 @@ public sealed class CmdletImportTlsRptReportSnapshot : PSCmdlet
         }
         else
         {
-            result = TlsRptIngestion.IngestFromPath(DomainName, Path, store, deduplicate, (long)MaxUncompressedMb * 1024L * 1024L);
+            result = TlsRptIngestion.IngestFromPath(DomainName, FileSystemPathResolver.Resolve(this, Path), store, deduplicate, (long)MaxUncompressedMb * 1024L * 1024L);
         }
 
         foreach (var e in result.Errors)

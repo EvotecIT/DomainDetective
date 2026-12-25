@@ -27,12 +27,13 @@ namespace DomainDetective.PowerShell {
         /// <summary>Executes the cmdlet operation.</summary>
         /// <returns>A <see cref="System.Threading.Tasks.Task"/> representing the asynchronous operation.</returns>
         protected override async Task ProcessRecordAsync() {
-            if (!File.Exists(Path)) {
-                WriteError(new ErrorRecord(new FileNotFoundException("File not found", Path), "NotFound", ErrorCategory.InvalidArgument, Path));
+            string fullPath = FileSystemPathResolver.Resolve(this, Path);
+            if (!File.Exists(fullPath)) {
+                WriteError(new ErrorRecord(new FileNotFoundException("File not found", fullPath), "NotFound", ErrorCategory.InvalidArgument, Path));
                 return;
             }
 
-            var lines = File.ReadAllLines(Path);
+            var lines = File.ReadAllLines(fullPath);
             async Task ProcessDomainAsync(string domain) {
                 var healthCheck = new DomainHealthCheck();
                 healthCheck.DnsTunnelingLogs = lines;

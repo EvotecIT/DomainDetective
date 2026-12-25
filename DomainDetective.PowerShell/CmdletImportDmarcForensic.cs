@@ -19,7 +19,7 @@ namespace DomainDetective.PowerShell {
 
         /// <summary>Parses forensic report archive and outputs each entry.</summary>
         protected override void ProcessRecord() {
-            foreach (var report in DmarcForensicParser.ParseZip(Path)) {
+            foreach (var report in DmarcForensicParser.ParseZip(FileSystemPathResolver.Resolve(this, Path))) {
                 WriteObject(report);
             }
         }
