@@ -47,6 +47,10 @@ public partial class SpfAnalysis {
                 }
                 bool passes = term.Length > 0 && "-~?".IndexOf(term[0]) < 0;
                 term = term.TrimStart('+', '-', '~', '?');
+                if (AddressTerm(term, domain) is { } lookup && _failedAddressTerms.Contains(lookup)) {
+                    _coverageStopped = true;
+                    return passed;
+                }
                 SenderRanges? matched = null;
                 if (term.Equals("all", StringComparison.OrdinalIgnoreCase)) {
                     matched = remaining.TakeAll();
@@ -63,8 +67,8 @@ public partial class SpfAnalysis {
                         if (range.Length == 1 || int.TryParse(range[1], NumberStyles.None, CultureInfo.InvariantCulture, out prefix)) remaining.Take(address, prefix, matched);
                     }
                 } else if (term.StartsWith("exists:", StringComparison.OrdinalIgnoreCase)) {
-                    // Without a macro the answer is the same for every sender.
-                    string name = term.Substring(7);
+                    // The answer is the same for every sender unless a macro depends on the sender. Such a term matches few of them.
+                    string name = ExpandDomainMacro(term.Substring(7), domain);
                     if (name.IndexOf('%') < 0 && (await AddressesAsync(name, DnsRecordType.A, cancellationToken).ConfigureAwait(false)).Count > 0) {
                         matched = remaining.TakeAll();
                         if (passes) openTerm ??= $"\"{term}\"{source} matches every server";
@@ -96,6 +100,10 @@ public partial class SpfAnalysis {
 
     private static string Percent(double share) => (share * 100).ToString("0.#", CultureInfo.InvariantCulture);
 
+    /// <summary>Replaces <c>%{d}</c>, the domain of the policy, which is the only macro that is known without a sender.</summary>
+    private static string ExpandDomainMacro(string name, string? domain) =>
+        string.IsNullOrEmpty(domain) ? name : name.Replace("%{d}", domain).Replace("%{D}", domain);
+
     private static bool IsAddressMechanism(string term) => new[] { "a", "mx" }.Any(name =>
         term.StartsWith(name, StringComparison.OrdinalIgnoreCase) && (term.Length == name.Length || term[name.Length] is ':' or '/'));
 
@@ -105,9 +113,11 @@ public partial class SpfAnalysis {
         string mechanism = term[0] is 'm' or 'M' ? "mx" : "a";
         // Single addresses never add up to a large part of the internet, so they need no lookup.
         if (!TryParseDualCidrMechanism(term, mechanism, defaultDomain ?? string.Empty, out string domain, out int ipv4Prefix, out int ipv6Prefix)
-            || ipv4Prefix == 32 && ipv6Prefix > 64 || domain.Length == 0 || domain.IndexOf('%') >= 0) {
+            || ipv4Prefix == 32 && ipv6Prefix > 64) {
             return ranges;
         }
+        domain = ExpandDomainMacro(domain, defaultDomain);
+        if (domain.Length == 0 || domain.IndexOf('%') >= 0) return ranges;
         IEnumerable<string> hosts = new[] { domain };
         if (mechanism == "mx") {
             var mx = await QuerySpfAddressDns(domain, DnsRecordType.MX, cancellationToken).ConfigureAwait(false);

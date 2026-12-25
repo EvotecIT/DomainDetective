@@ -616,7 +616,7 @@ namespace DomainDetective {
                 Severity = AssessmentSeverity.Info, Category = "DMARC", Target = Subject, Code = code,
                 Message = $"DMARC policy {EffectivePolicyShort} in effect"
             });
-            if (!MultipleRecords) AddUnprotectedPolicyFinding(checkSubdomainPolicy);
+            if (!MultipleRecords && !DnsQueryFailed) AddUnprotectedPolicyFinding(checkSubdomainPolicy);
             UpdateAdvisory();
         }
 

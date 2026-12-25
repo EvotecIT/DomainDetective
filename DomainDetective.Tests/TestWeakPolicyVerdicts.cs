@@ -139,6 +139,8 @@ public class TestWeakPolicyVerdicts {
     [Theory]
     [InlineData("v=spf1 include:down.test ip4:0.0.0.0/0 -all", false)]
     [InlineData("v=spf1 -a:down.test/1 a:mail.test/1 -all", false)]
+    [InlineData("v=spf1 a:down.test ip4:0.0.0.0/0 -all", false)]
+    [InlineData("v=spf1 mx:down.test ip4:0.0.0.0/0 -all", false)]
     [InlineData("v=spf1 -exists:down.test ip4:0.0.0.0/0 -all", false)]
     [InlineData("v=spf1 mx:down.test/1 ip4:0.0.0.0/0 -all", false)]
     [InlineData("v=spf1 ip4:0.0.0.0/0 include:down.test -all", true)]
@@ -150,6 +152,26 @@ public class TestWeakPolicyVerdicts {
         await check.CheckSPF(record);
         Assert.Equal(open, check.SpfAnalysis.OpenPolicyReason != null);
         Assert.DoesNotContain(check.SpfAnalysis.Assessments, item => item.Code == "SPF.All.Enforced");
+    }
+
+    [Theory]
+    [InlineData("v=spf1 -exists:%{d} ip4:0.0.0.0/0 -all", false)]
+    [InlineData("v=spf1 exists:%{d} -all", true)]
+    [InlineData("v=spf1 a:%{d}/1 -all", true)]
+    [InlineData("v=spf1 -exists:%{i}.block.test ip4:0.0.0.0/0 -all", true)] // Blocking single senders leaves it open.
+    public async Task SpfDomainMacroIsTheDomainOfThePolicy(string record, bool open) {
+        var check = Check(new() { ["example.com"] = record });
+        await check.VerifySPF("example.com");
+        Assert.Equal(open, check.SpfAnalysis.OpenPolicyReason != null);
+    }
+
+    [Fact]
+    public async Task DmarcWarningsStayAwayAfterAFailedDiscovery() {
+        DmarcAnalysis dmarc = await Dmarc("p=reject; sp=none");
+        Assert.Contains(dmarc.Assessments, item => item.Code == "DMARC.SubdomainPolicy.None");
+        dmarc.RecordDnsQueryFailure(new TimeoutException("no answer"), new InternalLogger());
+        dmarc.EvaluatePolicyStrength();
+        Assert.DoesNotContain(dmarc.Assessments, item => item.Code == "DMARC.SubdomainPolicy.None");
     }
 
     [Theory]

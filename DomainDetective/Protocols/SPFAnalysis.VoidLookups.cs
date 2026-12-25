@@ -14,6 +14,7 @@ public partial class SpfAnalysis {
 
     // What the count of DNS lookups met on its way: names to resolve, and the policies behind includes and redirects.
     private readonly HashSet<(string Term, string Name)> _addressTerms = new();
+    private readonly HashSet<(string Term, string Name)> _failedAddressTerms = new();
     private readonly Dictionary<string, (string? Record, bool IsVoid, string? Error)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
 
     // The first include or redirect target that has no SPF record.
@@ -74,6 +75,8 @@ public partial class SpfAnalysis {
         var addressTerms = _addressTerms.ToArray();
         var termAnswers = await BoundedAsync.RunAsync(addressTerms, QueryAsync, 16, cancellationToken);
         var queries = addressTerms.Zip(termAnswers, static (term, answer) => (term, answer)).ToDictionary(static item => item.term, static item => item.answer);
+        _failedAddressTerms.Clear();
+        _failedAddressTerms.UnionWith(queries.Where(static query => query.Value.Ipv4 == TermAnswer.Failed || query.Value.Ipv6 == TermAnswer.Failed).Select(static query => query.Key));
         // An IPv4 sender asks for A records and an IPv6 sender for AAAA records, so the two can meet different void lookups.
         VoidPath? stopped = null;
         var ipv4 = FollowPolicy(ipv6: false);
