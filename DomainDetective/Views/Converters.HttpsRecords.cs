@@ -19,7 +19,7 @@ public static partial class Converters {
             new StandardReference { Title = "Encrypted Client Hello", Reference = "RFC 9849", Url = "https://www.rfc-editor.org/rfc/rfc9849" }
         };
         int count = analysis.Records.Count;
-        bool usable = analysis.Records.Any(static record => record.EchConfigs.Any(static config => config.Usable));
+        bool usable = analysis.Records.Any(static record => !record.Ignored && record.EchConfigs.Any(static config => config.Usable));
         bool published = analysis.Records.Any(static record => record.HasEch);
         return new HttpsRecordsInfo {
             Check = HealthCheckType.HTTPSRECORDS,

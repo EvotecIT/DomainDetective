@@ -80,7 +80,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     }
 
     private HttpsServiceRecord Read(string name, string queried, DnsAnswer answer) {
-        var record = new HttpsServiceRecord { Name = name, Value = answer.Data, Target = queried, PublishedAt = queried };
+        var record = new HttpsServiceRecord { Name = name, Value = answer.Data, Target = queried };
         if (DnsRecordFactory.Create(answer, false) is not SvcbRecord data) {
             Add(AssessmentSeverity.Error, HttpsRecordCodes.Malformed, "An HTTPS record is malformed, so browsers ignore it", name);
             return record;
@@ -117,9 +117,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     private async Task<List<HttpsServiceRecord>> CheckAsync(string name, DnsAnswer[] answers, DnsConfiguration dns, CancellationToken token) {
         int before = Assessments.Count;
         List<HttpsServiceRecord> records = await FollowAsync(name, answers, dns, token).ConfigureAwait(false);
-        // Browsers ignore what is published next to an alias.
-        HashSet<string> aliased = new(records.Where(static record => record.IsAlias).Select(static record => record.PublishedAt), StringComparer.OrdinalIgnoreCase);
-        List<HttpsServiceRecord> services = records.Where(record => record.Valid && !record.IsAlias && !aliased.Contains(record.PublishedAt)).ToList();
+        List<HttpsServiceRecord> services = records.Where(static record => record.Valid && !record.IsAlias && !record.Ignored).ToList();
         foreach (HttpsServiceRecord record in services.Take(MaxRecordsPerName)) {
             await CheckAsync(record, dns, token).ConfigureAwait(false);
         }
@@ -152,6 +150,9 @@ public class HttpsRecordsAnalysis : IHasAssessments {
                 Add(AssessmentSeverity.Warning, HttpsRecordCodes.AliasConflict, aliases.Count > 1
                     ? "Several alias records are published, and browsers pick one at random"
                     : "An alias record is published next to other HTTPS records, which browsers then ignore", name);
+            }
+            foreach (HttpsServiceRecord record in found) {
+                record.Ignored = !record.IsAlias;
             }
             HttpsServiceRecord alias = aliases[0];
             if (alias.Target == NoTarget) {
@@ -188,9 +189,6 @@ public class HttpsRecordsAnalysis : IHasAssessments {
             Add(AssessmentSeverity.Error, HttpsRecordCodes.TargetUnresolved, $"An HTTPS record points to {record.Target}, which has no address", record.Name);
             return;
         }
-        if (record.IsAlias) {
-            return;
-        }
         List<IPAddress> hints = record.AddressHints.Select(IPAddress.Parse).ToList();
         CheckHints(record, hints, addresses, AddressFamily.InterNetwork, ipv4 != null);
         CheckHints(record, hints, addresses, AddressFamily.InterNetworkV6, ipv6 != null);
@@ -203,7 +201,10 @@ public class HttpsRecordsAnalysis : IHasAssessments {
             return;
         }
         if (address != null) {
-            await ConnectAsync(record, address, token).ConfigureAwait(false);
+            // An alias without further HTTPS records makes no promise that a connection could check.
+            if (!record.IsAlias) {
+                await ConnectAsync(record, address, token).ConfigureAwait(false);
+            }
         } else if (addresses.Count > 0) {
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.ProbeFailed, $"{record.Target} has no public address, so its server was not checked", record.Name);
         }

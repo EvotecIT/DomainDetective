@@ -21,7 +21,7 @@ public sealed class EchConfig {
     /// <summary>Name that clients send in clear text instead of the real host name.</summary>
     public string? PublicName { get; private set; }
 
-    /// <summary>Whether clients can use this configuration: a current version, a known key mechanism and cipher suite, and no unknown mandatory extension.</summary>
+    /// <summary>Whether clients can use this configuration: a current version, a known key mechanism and cipher suite, a host name as public name, and no unknown mandatory or repeated extension.</summary>
     public bool Usable { get; private set; }
 
     /// <summary>Reads the value of an <c>ech</c> parameter.</summary>
@@ -89,20 +89,23 @@ public sealed class EchConfig {
         }
         contents.Number(1);
         PublicName = contents.Block(1).Text();
-        if (PublicName.Length == 0 || Uri.CheckHostName(PublicName) != UriHostNameType.Dns) {
-            throw new FormatException("the public name is not a host name");
-        }
+        // Clients skip a configuration with another kind of name and use the next one.
+        bool hostName = PublicName.Length > 0 && Uri.CheckHostName(PublicName) == UriHostNameType.Dns;
         bool mandatoryExtension = false;
+        bool repeatedExtension = false;
+        var types = new HashSet<int>();
         Reader extensions = contents.Block(2);
         while (!extensions.AtEnd) {
             // The high bit marks an extension that clients must understand. None is defined yet.
-            mandatoryExtension |= (extensions.Number(2) & 0x8000) != 0;
+            int type = extensions.Number(2);
+            mandatoryExtension |= (type & 0x8000) != 0;
+            repeatedExtension |= !types.Add(type);
             extensions.Block(2);
         }
         if (!contents.AtEnd) {
             throw new FormatException("there is data after a configuration");
         }
-        Usable = known && knownSuite && !mandatoryExtension;
+        Usable = known && knownSuite && hostName && !mandatoryExtension && !repeatedExtension;
     }
 
     private sealed class Reader {

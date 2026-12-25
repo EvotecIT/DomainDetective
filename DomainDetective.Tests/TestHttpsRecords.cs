@@ -107,6 +107,32 @@ public class TestHttpsRecords {
     }
 
     [Fact]
+    public async Task EchNextToAnAliasIsNotUsable() {
+        DomainHealthCheck health = Create(new() {
+            ["example.com HTTPS"] = new[] { "0 a.example.net.", $"1 . ech={Ech}" }, ["a.example.net A"] = new[] { "10.0.0.1" }
+        });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        HttpsRecordsInfo info = Converters.Convert(health.HttpsRecordsAnalysis);
+        Assert.Equal((true, false), (info.EchPublished, info.EchUsable));
+        Assert.Equal(new[] { "HTTPSRECORDS.Alias.Conflict", "HTTPSRECORDS.ProbeFailed" }, info.Assessments.Select(static item => item.Code));
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "", false)]
+    [InlineData("a.example", "0001000000020000", true)]
+    [InlineData("a.example", "0001000000010000", false)]
+    public void OneUnsuitableConfigurationDoesNotSpoilTheOthers(string publicName, string extensions, bool usable) {
+        byte[] good = Convert.FromBase64String(Ech).Skip(2).ToArray();
+        byte[] extra = Enumerable.Range(0, extensions.Length / 2).Select(i => Convert.ToByte(extensions.Substring(i * 2, 2), 16)).ToArray();
+        // Everything up to the public name stays the same.
+        byte[] body = good.Skip(4).Take(44).Concat(new[] { (byte)publicName.Length }).Concat(System.Text.Encoding.ASCII.GetBytes(publicName))
+            .Concat(new byte[] { 0, (byte)extra.Length }).Concat(extra).ToArray();
+        byte[] all = new byte[] { 0xfe, 0x0d, 0, (byte)body.Length }.Concat(body).Concat(good).ToArray();
+        Assert.True(EchConfig.TryParseList(new byte[] { 0, (byte)all.Length }.Concat(all).ToArray(), out IReadOnlyList<EchConfig> configs, out _));
+        Assert.Equal(new[] { usable, true }, configs.Select(static config => config.Usable));
+    }
+
+    [Fact]
     public void AListThatIsCutOffHasNoUsableConfiguration() {
         byte[] list = Convert.FromBase64String(EchList(2));
         byte[] cut = list.Take(list.Length - 5).ToArray();
