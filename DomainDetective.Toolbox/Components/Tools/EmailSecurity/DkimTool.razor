@@ -162,7 +162,7 @@
         }
 
         var publishedCount = selectors.Count(static entry => entry.Value.DkimRecordExists);
-        var validCount = selectors.Count(static entry => entry.Value.ValidPublicKey && entry.Value.ValidRsaKeyLength);
+        var validCount = selectors.Count(static entry => entry.Value.ValidPublicKey && entry.Value.ValidKeyLength);
         var weakCount = selectors.Count(static entry => entry.Value.WeakKey);
         var modePrefix = autoDetected
             ? "Auto-detected selectors with DomainDetective's built-in selector discovery."
@@ -225,10 +225,10 @@
         if (!result.DkimRecordExists ||
             !result.VersionValid ||
             !result.ValidPublicKey ||
-            !result.ValidRsaKeyLength ||
+            !result.ValidKeyLength ||
             !result.ValidKeyType ||
             !result.ValidFlags ||
-            !result.ValidCanonicalization) {
+            !string.IsNullOrWhiteSpace(result.Canonicalization) && !result.ValidCanonicalization) {
             return ResultCard.ResultStatus.Fail;
         }
 

@@ -130,9 +130,11 @@ public sealed class CtCertificateRecordTests {
 
     [Theory]
     [InlineData("1.3.132.0.33", true)]
+    [InlineData("1.3.132.0.8", true)]
+    [InlineData("1.3.132.0.8", true, true)]
     [InlineData("1.2.840.10045.3.1.7", false)]
     [InlineData("1.3.101.112", false)]
-    public void FromDer_JudgesCurveKeysLikeTheCertificateInventory(string oid, bool weak) {
+    public void FromDer_JudgesCurveKeysLikeTheCertificateInventory(string oid, bool weak, bool explicitCurve = false) {
         // Built with BouncyCastle because some platforms cannot create P-224 and Ed25519 certificates.
         var random = new Org.BouncyCastle.Security.SecureRandom();
         Org.BouncyCastle.Crypto.IAsymmetricCipherKeyPairGenerator generator;
@@ -141,7 +143,10 @@ public sealed class CtCertificateRecordTests {
             generator.Init(new Org.BouncyCastle.Crypto.Parameters.Ed25519KeyGenerationParameters(random));
         } else {
             generator = new Org.BouncyCastle.Crypto.Generators.ECKeyPairGenerator();
-            generator.Init(new Org.BouncyCastle.Crypto.Parameters.ECKeyGenerationParameters(new Org.BouncyCastle.Asn1.DerObjectIdentifier(oid), random));
+            var curve = new Org.BouncyCastle.Asn1.DerObjectIdentifier(oid);
+            generator.Init(explicitCurve
+                ? new Org.BouncyCastle.Crypto.Parameters.ECKeyGenerationParameters(new Org.BouncyCastle.Crypto.Parameters.ECDomainParameters(Org.BouncyCastle.Asn1.X9.ECNamedCurveTable.GetByOid(curve)), random)
+                : new Org.BouncyCastle.Crypto.Parameters.ECKeyGenerationParameters(curve, random));
         }
         var pair = generator.GenerateKeyPair();
         var name = new Org.BouncyCastle.Asn1.X509.X509Name("CN=curve.example.test");

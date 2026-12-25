@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
 using Org.BouncyCastle.Asn1;
 using Org.BouncyCastle.Asn1.X509;
+using Org.BouncyCastle.Asn1.X9;
 
 namespace DomainDetective;
 
@@ -87,7 +88,7 @@ public sealed class CertificateKeyDescription {
                         AlgorithmOid = oid,
                         CurveOid = curveOid,
                         CurveName = curveName,
-                        KeySizeBits = curveBits
+                        KeySizeBits = curveBits > 0 || IsAbsent(parameters) ? curveBits : CurveSize(curveOid, parameters!)
                     };
                 case Ed25519Oid:
                     return new CertificateKeyDescription { Family = CertificateKeyFamily.EdwardsCurve, AlgorithmOid = oid, CurveName = "Ed25519", KeySizeBits = 256 };
@@ -124,6 +125,14 @@ public sealed class CertificateKeyDescription {
         Ed25519Oid or Ed448Oid => CertificateKeyFamily.EdwardsCurve,
         _ => CertificateKeyFamily.Unknown
     };
+
+    // Covers curves without a friendly name here, and certificates that spell out the curve instead of naming it.
+    private static int CurveSize(string? curveOid, byte[] parameters) {
+        var curve = curveOid != null
+            ? ECNamedCurveTable.GetByOid(new DerObjectIdentifier(curveOid))
+            : X9ECParameters.GetInstance(Asn1Object.FromByteArray(parameters));
+        return curve?.Curve.FieldSize ?? 0;
+    }
 
     private static (string? Name, int Bits) NamedCurve(string? oid) => oid switch {
         "1.2.840.10045.3.1.1" => ("P-192", 192),

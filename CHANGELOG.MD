@@ -24,7 +24,7 @@
 - Mail hosts that answer with rotating addresses, such as Microsoft 365, no longer get the warning that name servers disagree
 - 256-bit elliptic curve keys are no longer reported as weak in the certificate inventory and certificate transparency data; keys on smaller curves, such as P-224, are reported as weak everywhere
 - Missing OCSP stapling is a warning only when the certificate names an OCSP responder
-- Guessed DKIM selectors are found when the key has no `v=DKIM1` tag, and wildcard TXT records are no longer taken for DKIM keys
+- Guessed DKIM selectors are found when the key has no `v=DKIM1` tag, and wildcard TXT records are no longer taken for DKIM keys. The DKIM tool on the website no longer shows valid keys as failed
 - BIMI and contact records behind a CNAME are read without the alias text
 - The SPF macro `%{i}` writes IPv6 addresses as dot-separated nibbles, as RFC 7208 requires
 - CAA records with reserved flag bits keep their issuer; the warning about the bits stays
