@@ -199,6 +199,8 @@ public class TestUntrustedInputLimits {
             if (fromRegistrar) {
                 using var registry = await listener.AcceptTcpClientAsync();
                 byte[] referral = Encoding.ASCII.GetBytes("Registrar: Registry entry\r\nWhois Server: " + address + "\r\n");
+                using var query = new StreamReader(registry.GetStream());
+                await query.ReadLineAsync(); // closing with an unread query resets the connection
                 await registry.GetStream().WriteAsync(referral, 0, referral.Length);
             }
             using var client = await listener.AcceptTcpClientAsync();
