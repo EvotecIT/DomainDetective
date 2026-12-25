@@ -317,7 +317,7 @@ internal sealed partial class NativeCtLogSubdomainDiscovery {
             observation.LatestCertificateNotAfterUtc = new DateTimeOffset(certificate.NotAfter.ToUniversalTime());
             observation.LatestCertificateSubjectAlternativeNames = subjectAlternativeNames;
             observation.LatestCertificateIsSelfSigned = IsSelfSigned(certificate);
-            observation.LatestCertificateWeakKey = keySize > 0 && keySize < 2048;
+            observation.LatestCertificateWeakKey = Helpers.PublicKeyStrength.IsWeak(certificate, keySize);
             observation.LatestCertificateSha1Signature = IsSha1Signature(signatureOid);
             observation.LatestCertificateHasServerAuthentication = eku.AllowsServerAuthentication;
             observation.LatestCertificateHasClientAuthentication = eku.AllowsClientAuthentication;

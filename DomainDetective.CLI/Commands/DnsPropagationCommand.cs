@@ -22,6 +22,9 @@ internal sealed class DnsPropagationSettings {
     /// <summary>Optional file containing DNS server definitions.</summary>
     public FileInfo? ServersFile { get; set; }
 
+    /// <summary>Ask every server in the built-in list instead of the default set.</summary>
+    public bool AllServers { get; set; }
+
     /// <summary>Output JSON results.</summary>
     public bool Json { get; set; }
 
@@ -61,8 +64,10 @@ internal sealed class DnsPropagationCommand {
         var analysis = new DnsPropagationAnalysis { SnapshotDirectory = settings.SnapshotPath?.FullName };
         if (settings.ServersFile != null) {
             analysis.LoadServers(settings.ServersFile.FullName, clearExisting: true);
-        } else {
+        } else if (settings.AllServers) {
             analysis.LoadBuiltinServers();
+        } else {
+            analysis.LoadDefaultServers();
         }
         var servers = analysis.Servers;
         if (settings.ValidateAsn) {

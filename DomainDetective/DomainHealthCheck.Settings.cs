@@ -265,7 +265,7 @@ namespace DomainDetective {
         /// <summary>Record types tested for DNS propagation (multi-resolver) checks.</summary>
         public DnsRecordType[] DnsPropagationRecordTypes { get; set; } = new[] { DnsRecordType.A, DnsRecordType.AAAA };
 
-        /// <summary>Maximum number of public resolvers queried for DNS propagation (bounded for responsiveness).</summary>
+        /// <summary>Maximum number of public resolvers queried for DNS propagation, taken from the default set of well-known resolvers. 0 asks every server in the built-in list, most of which no longer answer.</summary>
         public int DnsPropagationMaxServers { get; set; } = 60;
 
         /// <summary>Maximum parallel DNS propagation queries.</summary>

@@ -340,6 +340,30 @@ namespace DomainDetective {
         }
 
         /// <summary>
+        /// Keeps the DKIM keys, and the aliases that led to them, from the answer for a guessed selector.
+        /// A wildcard TXT record answers for every selector, so other text is not a key.
+        /// </summary>
+        internal static DnsAnswer[] SelectKeyRecords(DnsAnswer[] answers) =>
+            answers.Where(static answer => answer.Type == DnsRecordType.CNAME || IsKeyRecord(answer.TxtConcatenatedData)).ToArray();
+
+        // RFC 6376 section 3.6.1: "p" is the only required tag. "v" is optional, but is DKIM1 when present.
+        private static bool IsKeyRecord(string? text) {
+            bool hasKey = false;
+            foreach (string tag in (text ?? string.Empty).Split(';')) {
+                int separator = tag.IndexOf('=');
+                if (separator < 0) {
+                    continue;
+                }
+                string name = tag.Substring(0, separator).Trim();
+                if (name.Equals("v", StringComparison.OrdinalIgnoreCase)) {
+                    return tag.Substring(separator + 1).Trim().Equals("DKIM1", StringComparison.OrdinalIgnoreCase);
+                }
+                hasKey |= name == "p";
+            }
+            return hasKey;
+        }
+
+        /// <summary>
         /// Queries well known selector names and analyses any discovered records.
         /// </summary>
         /// <param name="domainName">Domain to query.</param>
@@ -371,12 +395,12 @@ namespace DomainDetective {
                 logger.WriteVerbose("Trying DKIM selector '{0}'", selector);
                 await concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try {
-                    results[index] = await dnsConfiguration.QueryPolicyDNS(
+                    results[index] = SelectKeyRecords(await dnsConfiguration.QueryPolicyDNS(
                         $"{selector}._domainkey.{domainName}",
                         DnsRecordType.TXT,
-                        "DKIM1",
+                        filter: string.Empty,
                         includeAliasesInFilter: true,
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                        cancellationToken: cancellationToken).ConfigureAwait(false));
                 } catch (DnsQueryFailureException ex) {
                     failures[index] = ex;
                 } finally {

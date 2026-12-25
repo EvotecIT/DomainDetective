@@ -261,4 +261,12 @@ public class TestConsoleViews {
         }
         return capture.LastFrame!.ToPlainText();
     }
+
+    [Fact]
+    public void Propagation_SaysHowManyServersAnswered() {
+        string text = Render(DnsPropagationConsoleView.Build("example.com", DnsRecordType.A,
+            Enumerable.Range(1, 9).Select(static server => server == 1 ? Answer(server, CountryId.Germany, "198.51.100.10") : Answer(server, CountryId.Japan)).ToArray()));
+
+        Assert.Contains("1 of 9 servers answered", text);
+    }
 }

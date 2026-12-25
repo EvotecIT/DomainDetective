@@ -68,7 +68,7 @@ public static partial class Converters
             durationPart = "-";
         }
 
-        var summary = $"{analysis.RecordType}; servers {analysis.ServerCount}; ok {analysis.SuccessCount}; err {analysis.ErrorCount}; sets {analysis.DistinctAnswerSets}; time {durationPart}{(analysis.ResultsCapped ? "; capped" : string.Empty)}";
+        var summary = $"{analysis.RecordType}; servers {analysis.ServerCount}; answered {analysis.AnsweredCount}; err {analysis.ErrorCount}; sets {analysis.DistinctAnswerSets}; time {durationPart}{(analysis.ResultsCapped ? "; capped" : string.Empty)}";
 
         return new DnsPropagationInfo
         {
@@ -79,6 +79,7 @@ public static partial class Converters
             QuerySucceeded = analysis.QuerySucceeded,
             ServerCount = analysis.ServerCount,
             ServerSuccessCount = analysis.SuccessCount,
+            ServerAnsweredCount = analysis.AnsweredCount,
             ServerErrorCount = analysis.ErrorCount,
             DistinctAnswerSets = analysis.DistinctAnswerSets,
             MajorityAnswerSet = analysis.MajorityAnswerSet,
@@ -135,7 +136,9 @@ public sealed class DnsPropagationInfo
     public int ServerCount { get; set; }
     /// <summary>Gets or sets the server success count value.</summary>
     public int ServerSuccessCount { get; set; }
-    /// <summary>Gets or sets the server error count value.</summary>
+    /// <summary>Gets or sets the number of servers that answered, including those without such records.</summary>
+    public int ServerAnsweredCount { get; set; }
+    /// <summary>Gets or sets the number of servers that did not answer.</summary>
     public int ServerErrorCount { get; set; }
     /// <summary>Gets or sets the distinct answer sets value.</summary>
     public int DistinctAnswerSets { get; set; }

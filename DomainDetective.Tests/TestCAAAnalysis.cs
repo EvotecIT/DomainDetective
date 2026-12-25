@@ -261,7 +261,7 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
-        public async Task ReservedFlagBitsTriggerWarning() {
+        public async Task ReservedFlagBitsTriggerWarningAndKeepTheIssuer() {
             var logger = new InternalLogger();
             var warnings = new List<LogEventArgs>();
             logger.OnWarningMessage += (_, e) => warnings.Add(e);
@@ -269,7 +269,8 @@ namespace DomainDetective.Tests {
 
             await healthCheck.CheckCAA("129 issue \"letsencrypt.org\"");
 
-            Assert.True(healthCheck.CAAAnalysis.AnalysisResults[0].InvalidFlag);
+            Assert.False(healthCheck.CAAAnalysis.AnalysisResults[0].InvalidFlag);
+            Assert.Equal("letsencrypt.org", Assert.Single(healthCheck.CAAAnalysis.CanIssueCertificatesForDomain));
             Assert.Contains(warnings, w => w.FullMessage.Contains("reserved flag bits"));
         }
 

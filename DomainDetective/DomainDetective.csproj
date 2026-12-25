@@ -40,6 +40,8 @@
         <EmbeddedResource Include="..\Data\dnsbl.json" LogicalName="DomainDetective.dnsbl.json" />
         <EmbeddedResource Include="..\Data\DNS\PublicDNS.json"
             LogicalName="DomainDetective.DNS.PublicDNS.json" />
+        <EmbeddedResource Include="..\Data\DNS\DefaultDNS.json"
+            LogicalName="DomainDetective.DNS.DefaultDNS.json" />
         <EmbeddedResource Include="..\Data\geoip.csv" />
         <AdditionalFiles Include="..\Data\DNS\PublicDNS.json" />
     </ItemGroup>

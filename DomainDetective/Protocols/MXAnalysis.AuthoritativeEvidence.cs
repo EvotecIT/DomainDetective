@@ -73,27 +73,34 @@ public partial class MXAnalysis {
         logger.WriteWarningCode(MxCodes.RrsetInconsistentAcrossNs, "MX RRset differs across name servers");
     }
 
-    internal void RecordTargetAddressEvidence(string host, IEnumerable<(DnsResponse? A, DnsResponse? Aaaa)> responses, InternalLogger logger, AssessmentCollector? collector = null, bool discoveryIncomplete = false) {
+    /// <summary>Whether every conclusive response holds the same addresses.</summary>
+    private static bool SameAddresses(IEnumerable<DnsResponse?> responses, DnsRecordType type) {
+        HashSet<string>? first = null;
+        foreach (var response in responses) {
+            if (!Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(response)) { continue; }
+            var answers = new HashSet<string>((response!.Answers ?? Array.Empty<DnsAnswer>())
+                .Where(answer => answer.Type == type).Select(answer => answer.Data), StringComparer.OrdinalIgnoreCase);
+            if (first == null) { first = answers; }
+            else if (!first.SetEquals(answers)) { return false; }
+        }
+        return true;
+    }
+
+    internal void RecordTargetAddressEvidence(string host, IEnumerable<(DnsResponse? A, DnsResponse? Aaaa)> responses, InternalLogger logger, AssessmentCollector? collector = null, bool discoveryIncomplete = false, bool managedElsewhere = false, bool rotates = false) {
         var rows = responses.Select(row => (
             A: Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(row.A) ? row.A : null,
             Aaaa: Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(row.Aaaa) ? row.Aaaa : null)).ToArray();
         bool incomplete = discoveryIncomplete || rows.Length == 0 || rows.Any(row => row.A == null || row.Aaaa == null);
         TargetAddressComparisonIncomplete |= incomplete;
-        bool consistent = true;
-        foreach (var type in new[] { DnsRecordType.A, DnsRecordType.AAAA }) {
-            HashSet<string>? first = null;
-            foreach (var row in rows) {
-                var response = type == DnsRecordType.A ? row.A : row.Aaaa;
-                if (response == null) { continue; }
-                var answers = new HashSet<string>((response.Answers ?? Array.Empty<DnsAnswer>())
-                    .Where(answer => answer.Type == type).Select(answer => answer.Data), StringComparer.OrdinalIgnoreCase);
-                if (first == null) { first = answers; }
-                else if (!first.SetEquals(answers)) { consistent = false; }
-            }
-        }
+        bool consistent = SameAddresses(rows.Select(row => row.A), DnsRecordType.A) && SameAddresses(rows.Select(row => row.Aaaa), DnsRecordType.AAAA);
         using var ownedCollector = collector == null ? AssessmentCollector.ForAnalysis(logger, this, category: "MX") : null;
         using var scope = (collector ?? ownedCollector!).PushTarget(host);
-        if (!consistent) {
+        if (!consistent && (managedElsewhere || rotates)) {
+            // Load balancing answers with another subset each time, so the servers do not disagree about the zone.
+            logger.WriteInformationCode("MX.TargetAddress.Varies", managedElsewhere
+                ? "The operator of {0} answers with varying addresses, which is normal for a hosted mail service."
+                : "The name servers of {0} rotate its addresses between queries.", host);
+        } else if (!consistent) {
             TargetAddressConsistentAcrossNs = false;
             logger.WriteWarningCode(MxCodes.TargetAddressInconsistentAcrossNs, "A/AAAA differs across name servers");
         }

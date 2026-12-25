@@ -202,4 +202,32 @@ public class TestMxTtlScheduling {
             : type == DnsRecordType.A ? servers.Select(server => new DnsAnswer { Type = type, DataRaw = server }).ToArray()
             : Array.Empty<DnsAnswer>());
     }
+
+    [Theory]
+    [InlineData("mx.example.test", true, false)]
+    [InlineData("mx.example.test", false, true)]
+    [InlineData("mx.provider.test", false, false)]
+    public async Task OnlyServersThatKeepContradictingEachOtherAboutAnOwnHostRaiseAWarning(string host, bool rotates, bool warns) {
+        var calls = new ConcurrentDictionary<string, int>();
+        var analysis = new MXAnalysis((server, owner, type, _) => {
+            if (type == DnsRecordType.MX) { return Task.FromResult<DnsResponse?>(Reply(type, "10 " + host)); }
+            if (type == DnsRecordType.AAAA) { return Task.FromResult<DnsResponse?>(new DnsResponse { IsAuthoritativeAnswer = true }); }
+            int call = calls.AddOrUpdate(server, 1, (_, count) => count + 1);
+            int last = server.EndsWith(".2", StringComparison.Ordinal) ? 101 : 100;
+            return Task.FromResult<DnsResponse?>(Reply(type, "192.0.2." + (rotates ? last + 10 * call : last)));
+        }) { Subject = "example.test" };
+        ConfigureMxDiscovery(analysis);
+        var discover = analysis.DnsConfiguration.QueryDnsResponseOverride!;
+        analysis.DnsConfiguration.QueryDnsResponseOverride = (owner, type, token) =>
+            type == DnsRecordType.SOA && owner.EndsWith("provider.test", StringComparison.Ordinal)
+                ? Task.FromResult(new DnsResponse { Authorities = new[] { new DnsAnswer { Type = type, Name = "provider.test" } } })
+                : type == DnsRecordType.NS && owner == "provider.test" ? Task.FromResult(Reply(type, "ns.example.test")) : discover(owner, type, token);
+
+        await analysis.AnalyzeMxRecords(new[] { new DnsAnswer { Type = DnsRecordType.MX, DataRaw = "10 " + host } }, new InternalLogger());
+
+        Assert.False(analysis.TargetAddressComparisonIncomplete);
+        Assert.Equal(!warns, analysis.TargetAddressConsistentAcrossNs);
+        Assert.Equal(warns, analysis.Assessments.Any(item => item.Code == MxCodes.TargetAddressInconsistentAcrossNs));
+        Assert.Equal(!warns, analysis.Assessments.Any(item => item.Code == "MX.TargetAddress.Varies"));
+    }
 }

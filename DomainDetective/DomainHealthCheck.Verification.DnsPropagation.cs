@@ -36,10 +36,15 @@ public partial class DomainHealthCheck
             : new[] { DnsRecordType.A, DnsRecordType.AAAA };
 
         var analysis = new DnsPropagationAnalysis();
-        analysis.LoadBuiltinServers();
+        // 0 asks every known server. Otherwise the reliable default set is used, because most of the full list is dead.
+        var maxServers = Math.Max(0, DnsPropagationMaxServers);
+        if (maxServers == 0) {
+            analysis.LoadBuiltinServers();
+        } else {
+            analysis.LoadDefaultServers();
+        }
 
         var available = analysis.FilterServers().Where(s => s.Enabled).ToList();
-        var maxServers = Math.Max(0, DnsPropagationMaxServers);
         var selected = SelectServersDistributed(available, maxServers <= 0 ? available.Count : maxServers);
 
         if (selected.Count == 0)

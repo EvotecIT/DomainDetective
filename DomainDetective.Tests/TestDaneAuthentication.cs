@@ -247,4 +247,31 @@ public class TestDaneAuthentication {
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new Oid(purpose) }, true));
         return request.Create(issuer, DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(expired ? -1 : 2), new byte[] { 1, 2, 3, 4 });
     }
+
+    [Theory]
+    [InlineData(3, false, false, false)]
+    [InlineData(3, true, true, true)]
+    [InlineData(2, true, false, false)]
+    [InlineData(2, false, false, true)]
+    [InlineData(1, true, false, true)]
+    public async Task MailCertificateRulesFollowTheTlsaUsage(int usage, bool nameMatches, bool legacyEnabled, bool weak) {
+        var warnings = new List<LogEventArgs>();
+        var logger = new InternalLogger();
+        logger.OnWarningMessage += (_, e) => warnings.Add(e);
+        var healthCheck = new DomainHealthCheck(internalLogger: logger);
+        await healthCheck.DaneAnalysis.AnalyzeDANERecords(new[] {
+            new DnsAnswer { Name = "_25._tcp.mx.example.com", Type = DnsRecordType.TLSA, DataRaw = $"{usage} 1 1 {new string('A', 64)}" }
+        }, new InternalLogger());
+        // A private issuer: no public trust store accepts this certificate.
+        var result = new MailTlsAnalysis.TlsResult {
+            Connection = new MailTransportConnectionEvidence { HostName = "mx.example.com", Port = 25 }, StartTlsAdvertised = true,
+            Protocol = System.Security.Authentication.SslProtocols.Tls12, LegacyEnabled = legacyEnabled, HostnameMatch = nameMatches
+        };
+        result.ChainErrors.Add(X509ChainStatusFlags.UntrustedRoot);
+        healthCheck.SmtpTlsAnalysis.ServerResults["mx.example.com:25"] = result;
+
+        healthCheck.EvaluateDaneAlignment("example.com", new[] { "mx.example.com" });
+
+        Assert.Equal(weak, warnings.Any(static warning => warning.FullMessage.Contains("negotiated TLS is weak")));
+    }
 }

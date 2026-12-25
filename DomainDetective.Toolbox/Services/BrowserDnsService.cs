@@ -89,6 +89,7 @@ public sealed class BrowserDnsService {
                         Records = records,
                         Duration = stopwatch.Elapsed,
                         Success = response.Status == DnsResponseCode.NoError && records.Length > 0,
+                        Status = response.Status,
                         Error = response.Status == DnsResponseCode.NoError ? string.Empty : response.Status.ToString()
                     });
                 } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {

@@ -19,6 +19,18 @@
 - Downloads of BIMI logos and certificates, MTA-STS policies, security.txt and robots.txt files are limited in size
 - Repeating a check on the same object reports only the findings of the latest run. Earlier warnings and errors used to stay in `Assessments` for about 30 checks, such as CAA, SOA, MX, TLS-RPT and open relay. Views and `FilterAnalyses` snapshots taken earlier keep theirs
 - A failed WHOIS query is recorded in `Assessments`, and security.txt fields no longer carry over from an earlier file
+- DNS propagation gives each server two seconds instead of 53 milliseconds, keeps the reason when one does not answer (`Status`, `Error`) and says how many answered. "No such record" counts as an answer
+- **Changed:** DNS propagation asks 38 well-known public resolvers in 10 countries by default, at most 32 at a time, and stops promptly when canceled. The full list of about 9,400 servers, most of which no longer answer, is available with `--all-servers`, `-AllServers`, `LoadBuiltinServers` or `DnsPropagationMaxServers = 0`
+- Mail hosts that answer with rotating addresses, such as Microsoft 365, no longer get the warning that name servers disagree
+- 256-bit elliptic curve keys are no longer reported as weak in the certificate inventory and certificate transparency data
+- Missing OCSP stapling is a warning only when the certificate names an OCSP responder
+- Guessed DKIM selectors are found when the key has no `v=DKIM1` tag, and wildcard TXT records are no longer taken for DKIM keys
+- BIMI and contact records behind a CNAME are read without the alias text
+- The SPF macro `%{i}` writes IPv6 addresses as dot-separated nibbles, as RFC 7208 requires
+- CAA records with reserved flag bits keep their issuer; the warning about the bits stays
+- A mail server that cannot be reached on port 25 is reported as not checked instead of as missing STARTTLS (`MTASTS.MX.TLS.NotVerified`)
+- DANE no longer calls TLS weak because of a private issuer, name or date that the TLSA usage does not depend on
+- 39 DNS block lists that no longer exist are disabled. `Scripts/Test-DnsblZones.ps1` finds such lists
 
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library

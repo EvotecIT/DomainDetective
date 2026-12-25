@@ -1037,7 +1037,7 @@ public sealed partial class CertificateInventoryCapture {
             int keySize = GetPublicKeySize(certificate);
 
             isSelfSigned = IsSelfSigned(certificate);
-            weakKey = keySize > 0 && keySize < 2048;
+            weakKey = Helpers.PublicKeyStrength.IsWeak(certificate, keySize);
             sha1Signature = IsSha1Signature(signatureOid);
             hasServerAuthentication = eku.AllowsServerAuthentication;
             hasClientAuthentication = eku.AllowsClientAuthentication;
@@ -1272,7 +1272,7 @@ public sealed partial class CertificateInventoryCapture {
         string? signatureOid = certificate.SignatureAlgorithm?.Value;
         int keySize = GetPublicKeySize(certificate);
         bool isSelfSigned = IsSelfSigned(certificate);
-        bool weakKey = keySize > 0 && keySize < 2048;
+        bool weakKey = Helpers.PublicKeyStrength.IsWeak(certificate, keySize);
         bool sha1Signature = IsSha1Signature(signatureOid);
         bool hasServerAuthentication = eku.AllowsServerAuthentication;
         bool hasClientAuthentication = eku.AllowsClientAuthentication;
@@ -1499,7 +1499,7 @@ public sealed partial class CertificateInventoryCapture {
                         latestCertificateNotBeforeUtc = new DateTimeOffset(embeddedCertificate.NotBefore.ToUniversalTime());
                         latestCertificateNotAfterUtc = new DateTimeOffset(embeddedCertificate.NotAfter.ToUniversalTime());
                         latestCertificateIsSelfSigned = IsSelfSigned(embeddedCertificate);
-                        latestCertificateWeakKey = keySize > 0 && keySize < 2048;
+                        latestCertificateWeakKey = Helpers.PublicKeyStrength.IsWeak(embeddedCertificate, keySize);
                         latestCertificateSha1Signature = IsSha1Signature(signatureOid);
                         latestCertificateHasServerAuthentication = eku.AllowsServerAuthentication;
                         latestCertificateHasClientAuthentication = eku.AllowsClientAuthentication;

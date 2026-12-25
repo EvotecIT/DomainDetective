@@ -5632,4 +5632,48 @@ public class TestCertificateInventoryCapture {
                 DateTimeOffset.UtcNow
             });
     }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task KeyStrengthFollowsTheAlgorithmInEverySource(bool ellipticCurve, bool weak) {
+        const string host = "mail.example.test";
+        using ECDsa ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using RSA rsa = RSA.Create(1024);
+        CertificateRequest request = ellipticCurve
+            ? new CertificateRequest($"CN={host}", ecdsa, HashAlgorithmName.SHA256)
+            : new CertificateRequest($"CN={host}", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using X509Certificate2 certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        byte[] der = certificate.Export(X509ContentType.Cert);
+        string dates = $"\"not_before\": \"{certificate.NotBefore.ToUniversalTime():s}\", \"not_after\": \"{certificate.NotAfter.ToUniversalTime():s}\"";
+
+        CertificateInventoryEntry probed = CertificateInventoryCapture.ToInventoryEntry(
+            new CertificateInventoryCapture.FtpTlsEndpointTarget { Host = host, Port = 21 },
+            new FtpTlsResult { Certificate = certificate, TlsNegotiated = true });
+        SubdomainDiscoveryEntry? database = CertificateInventoryCapture.TryBuildExactCtMetadataEntryFromCrtShPostgreSqlRows(host, new[] {
+            new CertificateInventoryCapture.CrtShPostgreSqlExactMetadataRow {
+                CertificateDer = der, EntryTimestampUtc = DateTimeOffset.UtcNow, CommonName = host, CandidateNames = new[] { host }
+            }
+        });
+        SubdomainDiscoveryEntry? embedded = CertificateInventoryCapture.TryBuildExactCtMetadataEntry(host, new[] {
+            new PassiveCtSourceClient.SourcePayload {
+                SourceName = "certspotter", Url = "https://api.certspotter.com/v1/issuances?domain=" + host,
+                Payload = $"[ {{ \"id\": \"1\", \"dns_names\": [ \"{host}\" ], {dates}, \"cert_der\": \"{Convert.ToBase64String(der)}\" }} ]"
+            }
+        });
+        SubdomainDiscoveryEntry downloaded = await CertificateInventoryCapture.TryHydrateExactCtMetadataThumbprintFromCrtShCertificateAsync(
+            new SubdomainDiscoveryEntry { Name = host },
+            new[] {
+                new PassiveCtSourceClient.SourcePayload {
+                    SourceName = "crt.sh", Url = "https://crt.sh/?output=json&q=" + host,
+                    Payload = $"[ {{ \"id\": 1, \"common_name\": \"{host}\", \"name_value\": \"{host}\", {dates} }} ]"
+                }
+            },
+            (_, _) => Task.FromResult<byte[]?>(der), TimeSpan.FromSeconds(5), logger: null, cancellationToken: CancellationToken.None);
+
+        Assert.Equal(weak, probed.WeakKey);
+        Assert.Equal(weak, database!.LatestCertificateWeakKey);
+        Assert.Equal(weak, embedded!.LatestCertificateWeakKey);
+        Assert.Equal(weak, downloaded.LatestCertificateWeakKey);
+    }
 }

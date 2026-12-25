@@ -655,5 +655,18 @@ namespace DomainDetective.Tests {
             var codes = healthCheck.SpfAnalysis.Assessments.Select(a => a.Code).Where(c => !string.IsNullOrEmpty(c)).ToArray();
             Assert.Contains("SPF.All.Missing", codes);
         }
+
+        [Theory]
+        [InlineData("%{i}", "2.0.0.1.0.d.b.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.c.b.0.1")]
+        [InlineData("%{ir}.%{v}.arpa", "1.0.b.c.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa")]
+        [InlineData("%{c}", "2001:db8::cb01")]
+        public async Task AddressMacroWritesIpv6AsNibbles(string macro, string expected) {
+            // Addresses and results are the examples of RFC 7208 section 7.4.
+            var healthCheck = new DomainHealthCheck();
+            healthCheck.SpfAnalysis.TestSpfRecords["explain.example.com"] = macro;
+            await healthCheck.CheckSPF("v=spf1 -all exp=explain.example.com");
+
+            Assert.Equal(expected, await healthCheck.SpfAnalysis.GetExplanationText(IPAddress.Parse("2001:db8::cb01"), "user@example.com", "mail.example.com", "example.com"));
+        }
     }
 }

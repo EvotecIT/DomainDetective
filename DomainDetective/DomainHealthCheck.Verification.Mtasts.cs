@@ -42,11 +42,23 @@ namespace DomainDetective {
                         if (!SmtpTlsAnalysis.ServerResults.TryGetValue(key, out var r) || r == null) {
                             allModern = false; // missing data -> treat as not modern
                             MTASTSAnalysis.Assessments.Add(new Assessment {
-                                Severity = AssessmentSeverity.Warning,
+                                Severity = AssessmentSeverity.Info,
                                 Category = "MTASTS",
-                                Code = MtaStsCodes.MxStartTlsMissing,
+                                Code = MtaStsCodes.MxTlsNotVerified,
                                 Target = h,
-                                Message = "No TLS data collected for MX host (STARTTLS may be missing)."
+                                Message = "No TLS data collected for MX host, so STARTTLS was not checked."
+                            });
+                            continue;
+                        }
+
+                        if (IsMailTlsUnverified(r)) {
+                            allModern = false;
+                            MTASTSAnalysis.Assessments.Add(new Assessment {
+                                Severity = AssessmentSeverity.Info,
+                                Category = "MTASTS",
+                                Code = MtaStsCodes.MxTlsNotVerified,
+                                Target = h,
+                                Message = $"STARTTLS was not checked because MX host did not answer on port 25 from this network: {r.FailureReason ?? r.FailureKind.ToString()}"
                             });
                             continue;
                         }
@@ -94,6 +106,12 @@ namespace DomainDetective {
                 _logger.WriteVerbose("MTA-STS TLS correlation skipped for {0}: {1}", domainName, ex.Message);
             }
         }
+
+        /// <summary>
+        /// Whether the probe failed before the server listed its capabilities. Many networks block port 25, so this says nothing about the server.
+        /// </summary>
+        private static bool IsMailTlsUnverified(MailTlsAnalysis.TlsResult result) =>
+            !result.StartTlsAdvertised && result.FailureKind != CertificateFailureKind.None;
 
         /// <summary>
         /// Verifies only the MTA-STS DNS bootstrap record for a domain.

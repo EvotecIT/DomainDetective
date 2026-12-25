@@ -54,7 +54,7 @@ namespace DomainDetective.Monitoring {
         /// <summary>Additional user supplied servers.</summary>
         public ConcurrentBag<PublicDnsEntry> CustomServers { get; } = new();
 
-        /// <summary>Maximum concurrent DNS queries.</summary>
+        /// <summary>Maximum concurrent DNS queries (0 uses <see cref="DnsPropagationAnalysis.DefaultMaxParallelism"/>).</summary>
         public int MaxParallelism { get; set; }
 
         private readonly DnsPropagationAnalysis _analysis = new();
@@ -94,10 +94,14 @@ namespace DomainDetective.Monitoring {
         }
 
         /// <summary>Loads DNS servers from JSON file.</summary>
-        /// <param name="filePath">Path to server list. If null or empty the builtin list is loaded.</param>
+        /// <param name="filePath">Path to server list. If null or empty the default set of well-known resolvers is loaded, or the whole builtin list when <see cref="Country"/> or <see cref="Location"/> is set.</param>
         public void LoadServers(string? filePath) {
             if (filePath == null || string.IsNullOrWhiteSpace(filePath)) {
-                _analysis.LoadBuiltinServers();
+                if (Country.HasValue || Location.HasValue) {
+                    _analysis.LoadBuiltinServers();
+                } else {
+                    _analysis.LoadDefaultServers();
+                }
             } else {
                 _analysis.LoadServers(filePath, clearExisting: true);
             }

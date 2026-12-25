@@ -21,9 +21,16 @@ namespace DomainDetective {
         public IEnumerable<string> Records { get; init; } = Array.Empty<string>();
         /// <summary>Gets the time the query took.</summary>
         public TimeSpan Duration { get; init; }
-        /// <summary>Gets a value indicating whether the query succeeded.</summary>
+        /// <summary>Gets a value indicating whether the server returned at least one record.</summary>
         public bool Success { get; init; }
-        /// <summary>Gets an error message if the query failed.</summary>
+        /// <summary>Gets the response code of the server; null when no response arrived or the code is not known.</summary>
+        public DnsResponseCode? Status { get; init; }
+        /// <summary>
+        /// Gets a value indicating whether the server answered the question, which includes saying that there are no such records.
+        /// A timeout, SERVFAIL or REFUSED is not an answer.
+        /// </summary>
+        public bool Answered => Success || Status == DnsResponseCode.NoError || Status == DnsResponseCode.NXDomain;
+        /// <summary>Gets the reason when no records were returned.</summary>
         public string Error { get; init; } = string.Empty;
 
         /// <summary>Gets geolocation information for returned IP addresses.</summary>

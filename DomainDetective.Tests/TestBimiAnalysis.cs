@@ -549,5 +549,17 @@ namespace DomainDetective.Tests {
                 // ignore on shutdown
             }
         }
+
+        [Fact]
+        public async Task AliasAnswersAreNotPartOfTheRecord() {
+            var analysis = new BimiAnalysis();
+            await analysis.AnalyzeBimiRecords(new[] {
+                new DnsAnswer { Type = DnsRecordType.CNAME, DataRaw = "bimi.provider.example." },
+                new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=BIMI1; l=; a=" }
+            }, new InternalLogger());
+
+            Assert.Equal("v=BIMI1; l=; a=", analysis.BimiRecord);
+            Assert.True(analysis.StartsCorrectly);
+        }
     }
 }
