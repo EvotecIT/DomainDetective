@@ -186,13 +186,21 @@ public class TestUntrustedInputLimits {
         await FinishesAsync(() => Task.Run(() => Assert.True(rules.IsAllowed("/" + new string('a', 5000)))));
     }
 
-    [Fact]
-    public async Task EndlessWhoisReplyIsRejected() {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndlessWhoisReplyIsRejected(bool fromRegistrar) {
         using var stop = new CancellationTokenSource();
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
+        string address = "127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
         long sent = 0;
         var server = Task.Run(async () => {
+            if (fromRegistrar) {
+                using var registry = await listener.AcceptTcpClientAsync();
+                byte[] referral = Encoding.ASCII.GetBytes("Registrar: Registry entry\r\nWhois Server: " + address + "\r\n");
+                await registry.GetStream().WriteAsync(referral, 0, referral.Length);
+            }
             using var client = await listener.AcceptTcpClientAsync();
             using var stream = client.GetStream();
             byte[] line = Encoding.ASCII.GetBytes(new string('x', 8190) + "\r\n");
@@ -204,14 +212,19 @@ public class TestUntrustedInputLimits {
             } catch (Exception ex) when (ex is IOException || ex is OperationCanceledException) { }
         });
         try {
-            var whois = new WhoisAnalysis { Timeout = TimeSpan.FromSeconds(20), WhoisData = "reply for the previous domain" };
+            var whois = new WhoisAnalysis {
+                Timeout = TimeSpan.FromSeconds(20), FollowReferral = fromRegistrar,
+                WhoisData = "previous domain", Registrar = "Previous registrar", NameServers = { "ns.previous.test" }
+            };
             var servers = (Dictionary<string, string>)typeof(WhoisAnalysis).GetField("WhoisServers", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(whois)!;
-            servers["flood"] = "127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
+            servers["flood"] = address;
 
             await FinishesAsync(() => whois.QueryWhoisServer("example.flood"));
 
             Assert.Contains(whois.Assessments, item => item.Code == WhoisCodes.QueryFailed && item.Message.Contains("larger than"));
-            Assert.Empty(whois.WhoisData);
+            Assert.Equal(fromRegistrar, whois.WhoisData.Contains("Registry entry"));
+            Assert.NotEqual("Previous registrar", whois.Registrar);
+            Assert.Empty(whois.NameServers);
             Assert.InRange(sent, 1, 64 * 1024 * 1024);
         } finally {
             stop.Cancel();

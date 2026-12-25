@@ -33,6 +33,7 @@
 - 39 DNS block lists that no longer exist are disabled. `Scripts/Test-DnsblZones.ps1` finds such lists
 - The website scan finds titles, meta tags, links and structured data whatever the order and quoting of their attributes
 - The website scan follows the longest matching robots.txt rule, so `Disallow: /shop/cart` works next to `Allow: /shop`
+- A new WHOIS query on the same object no longer keeps the registrar, dates and name servers of the previous domain
 
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library

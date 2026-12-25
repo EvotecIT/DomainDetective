@@ -562,7 +562,7 @@ public partial class WhoisAnalysis : IHasAssessments {
         }
         AssessmentCollector.StartRun(this, cancellationToken);
         DomainName = domain;
-        WhoisData = string.Empty;
+        ResetReply();
         var whoisServer = await GetWhoisServer(domain).ConfigureAwait(false);
         if (whoisServer == null) {
             throw new UnsupportedTldException(domain, TLD);
@@ -645,6 +645,19 @@ public partial class WhoisAnalysis : IHasAssessments {
                 domain,
                 ex.Message);
         }
+    }
+
+    /// <summary>Forgets the reply for an earlier domain, which would otherwise stay when the next query fails.</summary>
+    private void ResetReply()
+    {
+        WhoisData = string.Empty;
+        Registrar = CreationDate = ExpiryDate = LastUpdated = RegisteredTo = RegistrantType = Country = null;
+        DnsSec = DnsRecord = RegistrarAddress = RegistrarTel = RegistrarWebsite = RegistrarLicense = RegistrarEmail = null;
+        RegistrarAbuseEmail = RegistrarAbusePhone = RegistrarId = WhoisServerUsed = WhoisLookupSource = null;
+        NameServers = new List<string>();
+        ReferralChain = new List<string>();
+        ExpiresSoon = IsExpired = RegistrarLocked = PrivacyProtected = false;
+        DaysUntilExpiration = null;
     }
 
     private string? ExtractReferralServer(string response)
@@ -758,6 +771,12 @@ public partial class WhoisAnalysis : IHasAssessments {
         catch (OperationCanceledException) when (callerCancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (InvalidDataException ex)
+        {
+            using var collector = AssessmentCollector.ForAnalysis(_logger, this, category: "WHOIS", target: domain);
+            _logger.WriteErrorCode(WhoisCodes.QueryFailed, "Error querying WHOIS server {0} for domain {1}: {2}", server, domain, ex.Message);
+            return null;
         }
         catch
         {

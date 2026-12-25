@@ -93,7 +93,7 @@ internal static partial class TechSignatureCatalog
             if (header.Equals("X-Generator", System.StringComparison.OrdinalIgnoreCase))
             {
                 // X-Generator recorded as tech value if present
-                if (resp.Headers.TryGetValues(header, out var genVals) || resp.Content.Headers.TryGetValues(header, out genVals))
+                if (TryGetHeader(resp, header, out var genVals))
                 {
                     foreach (var v in genVals)
                     {
@@ -105,7 +105,7 @@ internal static partial class TechSignatureCatalog
                 }
                 continue;
             }
-            if (resp.Headers.TryGetValues(header, out var vals) || resp.Content.Headers.TryGetValues(header, out vals))
+            if (TryGetHeader(resp, header, out var vals))
             {
                 foreach (var v in vals)
                 {
@@ -174,5 +174,17 @@ internal static partial class TechSignatureCatalog
                 }
             }
         }
+    }
+
+    // On .NET Framework a response without a body has no content.
+    private static bool TryGetHeader(System.Net.Http.HttpResponseMessage response, string name, out System.Collections.Generic.IEnumerable<string> values)
+    {
+        if (response.Headers.TryGetValues(name, out var found) || response.Content != null && response.Content.Headers.TryGetValues(name, out found))
+        {
+            values = found!;
+            return true;
+        }
+        values = System.Array.Empty<string>();
+        return false;
     }
 }
