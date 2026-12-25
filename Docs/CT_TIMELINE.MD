@@ -37,7 +37,7 @@ Use this to spot unusual issuance patterns, potential mis-issuance, or rapid cer
 crt.sh supplies the history, including expired certificates, but can be months behind. Cert Spotter lists only unexpired certificates and adds those that crt.sh does not have yet. A certificate both list is counted once.
 
 - `Source` names the source of the history. It is `certspotter` when crt.sh failed or had nothing; after a failure `PartialResults` is set, because the history is then incomplete.
-- Without an account Cert Spotter allows about 10 requests an hour, and a scan makes at least one per domain. When it does not answer, `CurrentCertificatesFailureReason` says why and recent certificates may be missing.
+- Without an account Cert Spotter allows about 10 requests an hour, and a scan makes at least two per domain, because only an empty page ends the list. When it does not answer, `CurrentCertificatesFailureReason` says why and recent certificates may be missing.
 - Set `UseCertSpotterFallback` to `false` to use crt.sh alone. A configured `Provider` that answers replaces both.
 
 ## Certificates from unexpected issuers

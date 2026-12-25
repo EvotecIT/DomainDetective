@@ -237,6 +237,11 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
 
             // crt.sh has the long history but can be months behind; Cert Spotter lists only unexpired certificates.
             bool crtShAnswered = anyPayloadParsed && urls.Count > 0;
+            if (UseCertSpotterFallback && crtShAnswered && RowLimitReached)
+            {
+                CurrentCertificatesFailureReason = "The CT row limit was reached before Cert Spotter was asked.";
+            }
+
             if (UseCertSpotterFallback && (!anyPayloadParsed || (crtShAnswered && !RowLimitReached)))
             {
                 try

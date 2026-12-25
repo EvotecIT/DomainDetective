@@ -11,10 +11,6 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
 {
     private const int MaxCertSpotterPages = 5;
 
-    // Cert Spotter does not say how long a full page is; a shorter answer than this is taken as the last one, because
-    // every request counts against a small hourly limit.
-    private const int CertSpotterFullPage = 50;
-
     /// <summary>
     /// Why Cert Spotter could not confirm which certificates are valid now, when crt.sh supplied the timeline. crt.sh can
     /// be months behind, so recent certificates may then be missing. Null when it answered or was not asked.
@@ -35,21 +31,28 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
         string? lastId = null;
         for (int page = 1; ; page++)
         {
-            (int Count, string? LastId) answer;
+            string? pageId;
             try
             {
                 string json = await FetchJsonAsync(url, cancellationToken).ConfigureAwait(false);
-                if (!ParseCtJson(json, certs, logger, known))
+                if (string.IsNullOrWhiteSpace(json))
                 {
                     if (page == 1)
                     {
                         return false;
                     }
 
-                    throw new InvalidOperationException("The answer was empty.");
+                    throw new InvalidOperationException("the answer was empty.");
                 }
 
-                answer = ReadPage(json);
+                // Only an empty page ends the list; how long a page can be is not documented.
+                pageId = LastId(json);
+                if (pageId == null || pageId == lastId)
+                {
+                    return true;
+                }
+
+                ParseCtJson(json, certs, logger, known);
             }
             catch (Exception ex) when (page > 1 && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
             {
@@ -57,8 +60,10 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
                 return true;
             }
 
-            if (answer.Count < CertSpotterFullPage || answer.LastId == null || answer.LastId == lastId || RowLimitReached)
+            if (RowLimitReached)
             {
+                ResultsCapped = true;
+                CurrentCertificatesFailureReason = "The CT row limit was reached before every Cert Spotter certificate was read.";
                 return true;
             }
 
@@ -68,21 +73,27 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
                 return true;
             }
 
-            lastId = answer.LastId;
-            url = firstUrl + (firstUrl!.IndexOf('?') < 0 ? "?" : "&") + "after=" + Uri.EscapeDataString(lastId);
+            lastId = pageId;
+            url = firstUrl + (firstUrl!.IndexOf('?') < 0 ? "?" : "&") + "after=" + Uri.EscapeDataString(pageId);
         }
     }
 
-    private static (int Count, string? LastId) ReadPage(string json)
+    // Null for an empty page.
+    private static string? LastId(string json)
     {
         using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("CT response root element must be an array.");
+        }
+
         int count = document.RootElement.GetArrayLength();
-        return (count, count == 0 ? null : GetString(document.RootElement[count - 1], "id"));
+        return count == 0 ? null : GetString(document.RootElement[count - 1], "id") ?? string.Empty;
     }
 
     /// <summary>
     /// Certificates already read from crt.sh. Cert Spotter gives no serial number, so the same certificate is recognized by
-    /// its validity, which is exact to the second, and a name both list.
+    /// its issuer, its validity, which is exact to the second, and a name both list.
     /// </summary>
     private sealed class KnownCertificates
     {
@@ -101,7 +112,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
         {
             string[] names = (row.NameValue ?? string.Empty).Split('\n');
             CtCertificateAggregate? match = _byValidity[(row.NotBeforeUtc, row.NotAfterUtc)].FirstOrDefault(certificate =>
-                !_matched.Contains(certificate) && names.Any(name => certificate.Names.Contains(name, StringComparer.OrdinalIgnoreCase)));
+                !_matched.Contains(certificate) && SameIssuer(certificate.IssuerName, row.IssuerName) && names.Any(name => certificate.Names.Contains(name, StringComparer.OrdinalIgnoreCase)));
             if (match == null)
             {
                 return false;
@@ -111,6 +122,20 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
             // The dates and ids of crt.sh stay; only names it left out are new.
             match.Merge(new CtRow(null, null, row.NameValue, null, null, null, null, null, null));
             return true;
+        }
+
+        // The sources can write the same issuer differently, so the parsed names are compared.
+        private static bool SameIssuer(string known, string? other)
+        {
+            if (known.Length == 0 || string.IsNullOrWhiteSpace(other))
+            {
+                return true;
+            }
+
+            CertificateIssuerIdentity first = CertificateIssuerClassifier.Classify(known);
+            CertificateIssuerIdentity second = CertificateIssuerClassifier.Classify(other);
+            return string.Equals(first.NormalizedName, second.NormalizedName, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(first.CommonName, second.CommonName, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

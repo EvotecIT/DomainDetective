@@ -292,8 +292,8 @@ public class TestCtTimelineAnalysis
     private static string CrtShRow(DateTimeOffset start, int days) =>
         $@"[{{ ""id"": 1, ""issuer_name"": ""C=US, O=Example CA, CN=R1"", ""serial_number"": ""0a"", ""not_before"": ""{start:yyyy-MM-ddTHH:mm:ss}"", ""not_after"": ""{start.AddDays(days):yyyy-MM-ddTHH:mm:ss}"", ""common_name"": ""example.com"", ""name_value"": ""example.com"" }}]";
 
-    private static string CertSpotterRow(int id, DateTimeOffset start, int days, string name = "example.com") =>
-        $@"{{ ""id"": ""{id}"", ""tbs_sha256"": ""{id:x64}"", ""dns_names"": [""{name}"", ""www.example.com""], ""issuer"": {{ ""name"": ""C=US, O=Example CA, CN=R1"" }}, ""not_before"": ""{start:yyyy-MM-ddTHH:mm:ssZ}"", ""not_after"": ""{start.AddDays(days):yyyy-MM-ddTHH:mm:ssZ}"" }}";
+    private static string CertSpotterRow(int id, DateTimeOffset start, int days, string name = "example.com", string issuer = "C=US, O=Example CA, CN=R1") =>
+        $@"{{ ""id"": ""{id}"", ""tbs_sha256"": ""{id:x64}"", ""dns_names"": [""{name}"", ""www.example.com""], ""issuer"": {{ ""name"": ""{issuer}"" }}, ""not_before"": ""{start:yyyy-MM-ddTHH:mm:ssZ}"", ""not_after"": ""{start.AddDays(days):yyyy-MM-ddTHH:mm:ssZ}"" }}";
 
     private static CertificateTransparencyTimelineAnalysis TwoSources(string crtSh, Func<string, string> certSpotter) => new()
     {
@@ -332,11 +332,38 @@ public class TestCtTimelineAnalysis
     public async Task CertSpotterIsReadPastItsFirstPage()
     {
         var start = DateTimeOffset.UtcNow.AddDays(-3);
-        var analysis = TwoSources("[]", url => url.EndsWith("&after=60", StringComparison.Ordinal)
-            ? "[" + CertSpotterRow(61, start, 90, "last.example.com") + "]"
-            : "[" + string.Join(",", Enumerable.Range(1, 60).Select(id => CertSpotterRow(id, start, 90))) + "]");
+        var analysis = TwoSources("[]", url => url.EndsWith("&after=1", StringComparison.Ordinal) ? "[" + CertSpotterRow(2, start, 90) + "]"
+            : url.EndsWith("&after=2", StringComparison.Ordinal) ? "[]"
+            : "[" + CertSpotterRow(1, start, 90) + "]");
         await analysis.AnalyzeAsync("example.com");
 
-        Assert.Equal((61, "certspotter"), (analysis.UniqueCertificateCount, analysis.Source));
+        Assert.Equal((2, "certspotter"), (analysis.UniqueCertificateCount, analysis.Source));
+        Assert.Null(analysis.CurrentCertificatesFailureReason);
+    }
+
+    [Fact]
+    public async Task ACertificateFromAnotherIssuerIsNotTakenForTheKnownOne()
+    {
+        var start = DateTimeOffset.UtcNow.AddDays(-3);
+        var analysis = TwoSources(CrtShRow(start, 90), _ => "[" + CertSpotterRow(7, start, 90, issuer: "C=US, O=DigiCert Inc, CN=DigiCert TLS RSA SHA256 2020 CA1") + "]");
+        analysis.ExpectedIssuers.Add("Example CA");
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.Equal("DigiCert", Assert.Single(analysis.UnexpectedCertificates).Issuer);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task ARowLimitThatStopsCertSpotterIsReported(int maxRows)
+    {
+        // Both crt.sh queries return one row, so the limit is reached before Cert Spotter or exactly at the end of its first page.
+        var now = DateTimeOffset.UtcNow;
+        var analysis = TwoSources(CrtShRow(now.AddDays(-200), 90), _ => "[" + CertSpotterRow(7, now.AddDays(-100), 90) + "]");
+        analysis.MaxCtRowsToProcess = maxRows;
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.NotNull(analysis.CurrentCertificatesFailureReason);
+        Assert.Equal(AssessmentSeverity.Info, Assert.Single(analysis.Assessments, static a => a.Code == CtTimelineCodes.NoActiveCertificates).Severity);
     }
 }
