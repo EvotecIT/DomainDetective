@@ -236,6 +236,8 @@ namespace DomainDetective {
             ExpValue = null;
             RedirectValue = null;
             AllMechanism = null;
+            OpenPolicyReason = _broadRanges = null;
+            _ipv4Stopped = _ipv6Stopped = false;
             SpfPartAnalyses = new List<SpfPartAnalysis>();
             SpfTestResults = new List<SpfTestResult>();
             _warnings.Clear();
@@ -394,6 +396,9 @@ namespace DomainDetective {
                 }
             } catch { /* best-effort */ }
 
+            if (SpfRecordExists && StartsCorrectly && !MultipleSpfRecords && !ExceedsDnsLookups && !ExceedsVoidLookups && !PermError) {
+                await EvaluateSenderCoverageAsync(cancellationToken);
+            }
             UpdateAdvisory(logger);
 
             // Detect deny-all posture: no allow mechanisms and terminal -all.
@@ -410,7 +415,7 @@ namespace DomainDetective {
                 if (SpfRecordExists && !HasRedirect) {
                     logger?.WriteWarningCode(SpfCodes.AllMissing, "No terminal '-all' mechanism present; consider adding '-all'.");
                 }
-            } else if (!AllMechanism!.Equals("-all", StringComparison.OrdinalIgnoreCase)) {
+            } else if (OpenPolicyReason == null && !AllMechanism!.Equals("-all", StringComparison.OrdinalIgnoreCase)) {
                 logger?.WriteWarningCode(SpfCodes.AllSoft, $"SPF's first all mechanism is '{AllMechanism}'. Consider '-all' once senders are validated.");
             }
 

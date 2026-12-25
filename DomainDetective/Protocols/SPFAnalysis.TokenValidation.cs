@@ -54,10 +54,16 @@ namespace DomainDetective {
                 return;
             }
 
-            Advisory = "SPF record passed basic checks.";
+            if (OpenPolicyReason != null) {
+                Advisory = $"SPF record does not limit who may send: {OpenPolicyReason}.";
+                logger?.WriteErrorCode(SpfCodes.PolicyOpen, "{0}", Advisory);
+            } else {
+                Advisory = "SPF record passed basic checks.";
+                if (_broadRanges != null) logger?.WriteWarningCode(SpfCodes.RangeBroad, "SPF record lets a very large number of servers send: {0}.", _broadRanges);
+            }
             logger?.WriteInformationCode(SpfCodes.Present, "SPF record present");
             logger?.WriteInformationCode(SpfCodes.StartsV1, "SPF starts with v=spf1");
-            if (AllMechanism?.Equals("-all", StringComparison.OrdinalIgnoreCase) == true)
+            if (OpenPolicyReason == null && !_ipv4Stopped && !_ipv6Stopped && AllMechanism?.Equals("-all", StringComparison.OrdinalIgnoreCase) == true)
                 logger?.WriteInformationCode(SpfCodes.AllEnforced, "SPF ends with -all (enforced)");
             if (!ExceedsDnsLookups)
                 logger?.WriteInformationCode(SpfCodes.LookupsWithinLimit, $"DNS lookups within limit: {DnsLookupsCount}/10");
@@ -116,7 +122,7 @@ namespace DomainDetective {
                     var domain = token.Substring("exists:".Length);
                     if (domain != string.Empty) {
                         DnsLookups.Add(domain);
-                        AddAddressTerm(token, null);
+                        AddAddressTerm(token, path.Count > 0 ? path[path.Count - 1] : Subject);
                     }
                 } else {
                     var domain = ExtractMechanismDomain(token);

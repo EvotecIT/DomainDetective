@@ -408,8 +408,12 @@ namespace DomainDetective {
             EffectivePolicyShort = IsPolicyValid ? PolicyShort : DmarcPolicyTags.HasReportingFallback(parsedTags) ? "none" : string.Empty;
             // set the default value for the pct tag if it is not present
             Pct ??= 100;
-            EvaluatePolicyStrength(domainName != null && !string.Equals(domainName, PolicyDomain, StringComparison.OrdinalIgnoreCase));
             await CheckReportingAuthorizationAsync(domainName, getOrgDomain, getOrgDomainAsync, logger, cancellationToken).ConfigureAwait(false);
+            bool subjectIsSubdomain = domainName != null && PolicyDomain != null && !SameDomain(domainName, PolicyDomain);
+            EvaluatePolicyStrength(subjectIsSubdomain);
+            if (await FindOrganizationalDomainAsync(domainName, getOrgDomain, getOrgDomainAsync, logger, cancellationToken).ConfigureAwait(false)) {
+                EvaluatePolicyStrength(subjectIsSubdomain);
+            }
             // Info-level positives (posture signals)
             if (DmarcRecordExists)
                 logger?.WriteInformationCode(DmarcCodes.Present, "DMARC record present");
@@ -605,18 +609,14 @@ namespace DomainDetective {
             }
             WeakPolicy = string.Equals(EffectivePolicyShort, "none", StringComparison.OrdinalIgnoreCase);
             PolicyRecommendation = WeakPolicy ? "Consider quarantine or reject." : string.Empty;
-            Assessments.RemoveAll(assessment => assessment.Code == DmarcCodes.PolicyReject || assessment.Code == DmarcCodes.PolicyQuarantine
-                || assessment.Code == "DMARC.Policy.Recommendation");
+            RemovePolicyFindings();
             string? code = EffectivePolicyShort == "reject" ? DmarcCodes.PolicyReject
                 : EffectivePolicyShort == "quarantine" ? DmarcCodes.PolicyQuarantine : null;
             if (code != null && !MultipleRecords) Assessments.Add(new Assessment {
                 Severity = AssessmentSeverity.Info, Category = "DMARC", Target = Subject, Code = code,
                 Message = $"DMARC policy {EffectivePolicyShort} in effect"
             });
-            if (WeakPolicy) Assessments.Add(new Assessment {
-                Severity = AssessmentSeverity.Info, Category = "DMARC", Target = Subject,
-                Code = "DMARC.Policy.Recommendation", Message = PolicyRecommendation
-            });
+            if (!MultipleRecords && !DnsQueryFailed) AddUnprotectedPolicyFinding(checkSubdomainPolicy);
             UpdateAdvisory();
         }
 

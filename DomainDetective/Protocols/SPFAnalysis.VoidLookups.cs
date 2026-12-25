@@ -14,6 +14,7 @@ public partial class SpfAnalysis {
 
     // What the count of DNS lookups met on its way: names to resolve, and the policies behind includes and redirects.
     private readonly HashSet<(string Term, string Name)> _addressTerms = new();
+    private readonly Dictionary<(string Term, string Name), (bool Ipv4, bool Ipv6)> _failedAddressTerms = new();
     private readonly Dictionary<string, (string? Record, bool IsVoid, string? Error)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
 
     // The first include or redirect target that has no SPF record.
@@ -21,8 +22,8 @@ public partial class SpfAnalysis {
 
     /// <summary>
     /// Names that resolve to nothing, one for each lookup, on the longest way through the policy. A name with only IPv4 or
-    /// only IPv6 addresses is listed when it takes senders that the policy allows past the limit. Names that contain macros or
-    /// depend on the sender, as with <c>ptr</c>, are not looked up.
+    /// only IPv6 addresses is listed when it takes senders that the policy allows past the limit. Names that
+    /// depend on the sender, through a macro or <c>ptr</c>, are not looked up.
     /// </summary>
     public List<string> VoidLookups { get; private set; } = new();
 
@@ -66,7 +67,7 @@ public partial class SpfAnalysis {
             : !IsDnsLookupMechanism(token) ? string.Empty
             : token.StartsWith("mx", StringComparison.OrdinalIgnoreCase) ? "mx"
             : token.StartsWith("a", StringComparison.OrdinalIgnoreCase) ? "a" : string.Empty;
-        string? name = ExtractMechanismDomain(token) is { Length: > 0 } explicitName ? explicitName : currentDomain;
+        string? name = ExtractMechanismDomain(token) is { Length: > 0 } explicitName ? ExpandDomainMacro(explicitName, currentDomain) : currentDomain;
         return term.Length > 0 && !string.IsNullOrWhiteSpace(name) && name!.IndexOf('%') < 0 ? (term, name.TrimEnd('.')) : null;
     }
 
@@ -74,6 +75,10 @@ public partial class SpfAnalysis {
         var addressTerms = _addressTerms.ToArray();
         var termAnswers = await BoundedAsync.RunAsync(addressTerms, QueryAsync, 16, cancellationToken);
         var queries = addressTerms.Zip(termAnswers, static (term, answer) => (term, answer)).ToDictionary(static item => item.term, static item => item.answer);
+        _failedAddressTerms.Clear();
+        foreach (var query in queries) {
+            _failedAddressTerms[query.Key] = (query.Value.Ipv4 == TermAnswer.Failed, query.Value.Ipv6 == TermAnswer.Failed);
+        }
         // An IPv4 sender asks for A records and an IPv6 sender for AAAA records, so the two can meet different void lookups.
         VoidPath? stopped = null;
         var ipv4 = FollowPolicy(ipv6: false);

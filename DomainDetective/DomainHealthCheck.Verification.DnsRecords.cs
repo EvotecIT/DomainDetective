@@ -21,10 +21,8 @@ namespace DomainDetective {
                 throw new ArgumentNullException(nameof(domainName));
             }
             domainName = NormalizeDomain(domainName);
+            // A public suffix such as nl or co.uk is a zone of its own, signed like any other.
             UpdateIsPublicSuffix(domainName);
-            if (IsPublicSuffix) {
-                return;
-            }
             DnsSecAnalysis = new DnsSecAnalysis {
                 QueryDnsResponseOverride = DnsConfiguration.QueryDnsResponseOverride
             };

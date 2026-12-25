@@ -187,6 +187,32 @@ internal sealed class SpfRecommendations : IRecommendationProvider {
             Verify = "Mail from authorized IPs passes; unauthorized sources fail with -all."
         };
 
+        map[SpfCodes.PolicyOpen] = new RecommendationAdvice {
+            Code = SpfCodes.PolicyOpen,
+            Title = "Limit who may send mail as this domain",
+            Why = "SPF passes for almost any server on the internet, so forged mail passes SPF, and DMARC with it.",
+            How = "Remove '+all', 'all' and address ranges that cover most of the internet, also from the records you include. List only your own mail servers and providers, and end with '-all' or '~all'.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7208#section-5.1" },
+            Domain = RecommendationDomain.Spf,
+            Tags = new [] { "spf", "policy" },
+            Impact = "Anyone can send mail as this domain. This is worse than publishing no SPF record.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "Evaluate SPF for an address that is not yours and confirm that it does not pass."
+        };
+
+        map[SpfCodes.RangeBroad] = new RecommendationAdvice {
+            Code = SpfCodes.RangeBroad,
+            Title = "Narrow the address ranges in SPF",
+            Why = "Every server in a listed range may send as this domain, whoever runs it.",
+            How = "Replace the large ranges with the addresses of your mail servers or the include that your provider documents.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7208#section-5.6" },
+            Domain = RecommendationDomain.Spf,
+            Tags = new [] { "spf", "policy" },
+            Impact = "Strangers with a server in one of the ranges can send mail that passes SPF.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "Every range in the record belongs to your organization or your mail provider."
+        };
+
         map[SpfCodes.AllMissing] = new RecommendationAdvice {
             Code = SpfCodes.AllMissing,
             Title = "Add final -all mechanism",

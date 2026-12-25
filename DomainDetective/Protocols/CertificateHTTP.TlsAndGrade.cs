@@ -361,7 +361,7 @@ namespace DomainDetective {
 
             // Coarse grading aligned to MailTlsAnalysis
             if (IsExpired || !IsValid || !HostnameMatch) { GradeLevel = GradeLevel.F; return; }
-            if (Tls13Used) { GradeLevel = GradeLevel.A; return; }
+            if (Tls13Used) { GradeLevel = MissingIntermediate == null ? GradeLevel.A : GradeLevel.B; return; }
             if (TlsProtocol == SslProtocols.Tls12 && !LegacyEnabled) { GradeLevel = GradeLevel.B; return; }
             // Suppress deprecation warnings for legacy grading branch
 #pragma warning disable SYSLIB0039

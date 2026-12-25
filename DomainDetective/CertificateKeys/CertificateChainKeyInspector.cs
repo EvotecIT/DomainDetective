@@ -131,14 +131,15 @@ public static class CertificateChainKeyInspector {
     /// Self-issued and signed with its own key. A rollover CA has the same subject and issuer but is signed by the
     /// previous key, which its authority key identifier names; a root either omits that identifier or repeats its own.
     /// </summary>
-    private static bool IsSelfSigned(X509Certificate2 certificate) {
-        if (!IsSelfIssued(certificate)) return false;
+    internal static bool IsSelfSigned(X509Certificate2 certificate) => IsIssuedBy(certificate, certificate);
+
+    /// <summary>Whether the issuer name, and the key identifiers when both certificates have them, point to this issuer.</summary>
+    internal static bool IsIssuedBy(X509Certificate2 certificate, X509Certificate2 issuer) {
+        if (!issuer.SubjectName.RawData.SequenceEqual(certificate.IssuerName.RawData)) return false;
         byte[]? authorityKeyId = null;
-        string? subjectKeyId = null;
+        string? subjectKeyId = issuer.Extensions.OfType<X509SubjectKeyIdentifierExtension>().FirstOrDefault()?.SubjectKeyIdentifier;
         foreach (System.Security.Cryptography.X509Certificates.X509Extension extension in certificate.Extensions) {
-            if (extension is X509SubjectKeyIdentifierExtension subjectKey) {
-                subjectKeyId = subjectKey.SubjectKeyIdentifier;
-            } else if (extension.Oid?.Value == "2.5.29.35") {
+            if (extension.Oid?.Value == "2.5.29.35") {
                 try {
                     authorityKeyId = AuthorityKeyIdentifier.GetInstance(Asn1Object.FromByteArray(extension.RawData)).KeyIdentifier?.GetOctets();
                 } catch (Exception ex) when (ex is ArgumentException or InvalidCastException or System.IO.IOException) {
@@ -160,7 +161,15 @@ public static class CertificateChainKeyInspector {
     /// <param name="root">Root certificate.</param>
     public static bool IsInSystemTrustStore(X509Certificate2 root) {
         if (root == null) throw new ArgumentNullException(nameof(root));
-        if (!IsSelfIssued(root)) return false;
+        return IsSelfIssued(root) && AnyTrustedRoot(roots => roots.Find(X509FindType.FindByThumbprint, root.Thumbprint, false).Count > 0);
+    }
+
+    /// <summary>Whether the system trust store holds a root with the name and key of this certificate, which may be cross-signed.</summary>
+    internal static bool HasTrustedRootFor(X509Certificate2 certificate) =>
+        AnyTrustedRoot(roots => roots.Cast<X509Certificate2>().Any(root => root.SubjectName.RawData.SequenceEqual(certificate.SubjectName.RawData)
+            && root.GetPublicKey().SequenceEqual(certificate.GetPublicKey())));
+
+    private static bool AnyTrustedRoot(Func<X509Certificate2Collection, bool> matches) {
         foreach ((StoreName name, StoreLocation location) in new[] {
             (StoreName.Root, StoreLocation.CurrentUser),
             (StoreName.Root, StoreLocation.LocalMachine),
@@ -169,7 +178,7 @@ public static class CertificateChainKeyInspector {
             try {
                 using var store = new X509Store(name, location);
                 store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
-                if (store.Certificates.Find(X509FindType.FindByThumbprint, root.Thumbprint, false).Count > 0) {
+                if (matches(store.Certificates)) {
                     return true;
                 }
             } catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or PlatformNotSupportedException) {

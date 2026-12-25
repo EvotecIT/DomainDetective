@@ -66,6 +66,8 @@ public sealed class PostQuantumKeyExchange {
     internal bool? SupportsTls12 { get; private set; }
     internal bool? SupportsTls11 { get; private set; }
     internal bool? SupportsTls10 { get; private set; }
+    /// <summary>Certificates the server sent in the TLS 1.2 probe, or null when it did not complete one.</summary>
+    internal IReadOnlyList<byte[]>? SentCertificates { get; private set; }
 
     /// <inheritdoc />
     public override string ToString() => Summary;
@@ -143,6 +145,12 @@ public sealed class PostQuantumKeyExchange {
         copy.TlsVersionsOffered = list;
         copy.TlsVersionsComplete = complete;
         copy.Tls12OrOlderOffered = list.Exists(version => version != "TLS 1.3") ? true : complete ? false : null;
+        return copy;
+    }
+
+    internal PostQuantumKeyExchange WithSentCertificates(IReadOnlyList<byte[]>? certificates) {
+        var copy = (PostQuantumKeyExchange)MemberwiseClone();
+        copy.SentCertificates = certificates;
         return copy;
     }
 

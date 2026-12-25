@@ -48,6 +48,10 @@ internal static class DmarcCodes {
 
     /// <summary>A legacy percentage tag pct=100 is published.</summary>
     public const string Percent100 = "DMARC.Percent.100";
+    /// <summary>The effective policy is none, so failing mail is still delivered.</summary>
+    public const string PolicyNone = "DMARC.Policy.Recommendation";
+    /// <summary>The domain is protected, but its subdomains are not.</summary>
+    public const string SubdomainPolicyNone = "DMARC.SubdomainPolicy.None";
     public const string ProviderEnforcementRecommended = "DMARC.Provider.EnforcementRecommended";
     public const string SubdomainPolicyRecommended = "DMARC.SubdomainPolicy.Recommended";
 }

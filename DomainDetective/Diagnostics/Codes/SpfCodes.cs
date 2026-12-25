@@ -19,6 +19,9 @@ internal static class SpfCodes {
     public const string AllTrailingContent = "SPF.All.TrailingContent";
     public const string AllSoft = "SPF.All.Soft";
     public const string AllMissing = "SPF.All.Missing";
+    /// <summary>Almost any server passes, through +all or ranges that cover most addresses.</summary>
+    public const string PolicyOpen = "SPF.Policy.Open";
+    public const string RangeBroad = "SPF.Range.Broad";
     public const string PtrUsed = "SPF.Ptr.Used";
     public const string ExistsUsed = "SPF.Exists.Used";
     public const string WildcardMissing = "SPF.Wildcard.Missing";

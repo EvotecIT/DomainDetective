@@ -27,10 +27,10 @@ internal static class TlsHelloProbe {
     internal static async Task<PostQuantumKeyExchange> ProbeAsync(Connector connect, string serverName, TimeSpan timeout,
         bool probeVersions, CancellationToken token) {
         Task<(TlsServerFlight Hybrid, TlsServerFlight? Classical)> keyExchange = KeyExchangeAsync(connect, serverName, timeout, token);
-        Task<bool?>[] versionProbes = probeVersions
+        Task<TlsServerFlight>[] versionProbes = probeVersions
             ? Array.ConvertAll(new[] { TlsClientHello.Tls12, TlsClientHello.Tls11, TlsClientHello.Tls10 },
-                version => ProbeVersionAsync(connect, serverName, version, timeout, token))
-            : Array.Empty<Task<bool?>>();
+                version => ExchangeAsync(connect, TlsClientHello.SingleVersion(serverName, version), timeout, token))
+            : Array.Empty<Task<TlsServerFlight>>();
         // Await every probe together so a cancellation never leaves one unobserved.
         var all = new List<Task>(versionProbes) { keyExchange };
         await Task.WhenAll(all).ConfigureAwait(false);
@@ -41,7 +41,10 @@ internal static class TlsHelloProbe {
         bool? tls13 = answered != null && Answered(answered)
             ? answered.Kind == TlsServerFlightKind.HelloRetryRequest || answered.Version == TlsClientHello.Tls13
             : null;
-        return result.WithVersions(tls13, versionProbes[0].Result, versionProbes[1].Result, versionProbes[2].Result);
+        TlsServerFlight tls12 = versionProbes[0].Result;
+        return result.WithVersions(tls13, VersionVerdict(tls12, TlsClientHello.Tls12),
+            VersionVerdict(versionProbes[1].Result, TlsClientHello.Tls11), VersionVerdict(versionProbes[2].Result, TlsClientHello.Tls10))
+            .WithSentCertificates(tls12.Certificates);
     }
 
     private static async Task<(TlsServerFlight Hybrid, TlsServerFlight? Classical)> KeyExchangeAsync(Connector connect, string serverName,

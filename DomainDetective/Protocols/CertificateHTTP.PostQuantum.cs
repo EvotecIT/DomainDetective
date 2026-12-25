@@ -12,6 +12,12 @@ public partial class CertificateAnalysis {
     /// </summary>
     public PostQuantumKeyExchange PostQuantumKeyExchange { get; private set; } = PostQuantumKeyExchange.NotEvaluated;
 
+    /// <summary>
+    /// Gets the subject of an intermediate certificate that the server does not send, although this machine could find it.
+    /// Null when nothing is missing, when the server does not accept TLS 1.2 or when extended metadata was not collected.
+    /// </summary>
+    public string? MissingIntermediate { get; private set; }
+
     private async Task ProbePostQuantumKeyExchange(Uri uri, int port, CancellationToken token) {
         TimeSpan timeout = Timeout == System.Threading.Timeout.InfiniteTimeSpan || ProtocolProbeTimeout < Timeout ? ProtocolProbeTimeout : Timeout;
         PostQuantumKeyExchange = await TlsHelloProbe.ProbeAsync(async ct => {
@@ -43,7 +49,10 @@ public partial class CertificateAnalysis {
                 SupportsTls11 ? (SupportsTls10 ? "/1.1" : "1.1") : string.Empty,
                 endpoint);
         }
-        PostQuantumKeyExchange = pq.WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
+        if (pq.SentCertificates != null) {
+            MissingIntermediate = SentCertificateChain.FindMissingIntermediate(pq.SentCertificates, Chain, CertificateChainKeyInspector.HasTrustedRootFor);
+        }
+        PostQuantumKeyExchange = pq.WithSentCertificates(null).WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
         LogPostQuantumKeyExchange(logger, PostQuantumKeyExchange, endpoint);
     }
 

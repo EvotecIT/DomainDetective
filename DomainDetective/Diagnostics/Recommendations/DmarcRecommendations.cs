@@ -292,6 +292,32 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
             Verify = "DMARC record explicitly contains pct=100; inspect the effective policy separately."
         };
 
+        map[DmarcCodes.PolicyNone] = new RecommendationAdvice {
+            Code = DmarcCodes.PolicyNone,
+            Title = "Move DMARC from monitoring to enforcement",
+            Why = "With an effective policy of none, receivers deliver mail that fails DMARC as if there were no policy.",
+            How = "Publish a report address (rua), use the reports to fix legitimate senders, then change to p=quarantine and later p=reject, and remove or raise sp= and np= as well. Remove t=y when testing is done.",
+            Domain = RecommendationDomain.Dmarc,
+            Tags = new [] { "dmarc", "policy" },
+            Impact = "Forged mail that uses this domain reaches inboxes.",
+            Effort = RecommendationEffort.Medium,
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989.html" },
+            Verify = "The DMARC record shows p=quarantine or p=reject without t=y, and legitimate mail still passes."
+        };
+
+        map[DmarcCodes.SubdomainPolicyNone] = new RecommendationAdvice {
+            Code = DmarcCodes.SubdomainPolicyNone,
+            Title = "Protect subdomains with DMARC",
+            Why = "The policy of the organizational domain (p) is enforced, but the one that applies to subdomains is none, through sp=none, np=none or a weaker subdomain policy in test mode (t=y).",
+            How = "Remove sp=none and np=none so that subdomains follow p=, or set them to quarantine or reject. Remove t=y when testing is done, because it turns quarantine into none. Give a subdomain that still needs monitoring its own DMARC record.",
+            Domain = RecommendationDomain.Dmarc,
+            Tags = new [] { "dmarc", "subdomain", "policy" },
+            Impact = "Forged mail that uses a subdomain, such as billing.example.com, reaches inboxes.",
+            Effort = RecommendationEffort.Medium,
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989.html" },
+            Verify = "The policy for subdomains is quarantine or reject without t=y, and legitimate mail from subdomains still passes."
+        };
+
         map[DmarcCodes.ProviderEnforcementRecommended] = new RecommendationAdvice {
             Code = DmarcCodes.ProviderEnforcementRecommended,
             Title = "Move DMARC policy to enforcement for detected provider",

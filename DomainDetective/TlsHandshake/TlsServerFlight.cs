@@ -38,6 +38,8 @@ internal sealed class TlsServerFlight {
     /// <summary>TLS 1.2 or older handshake without a ServerKeyExchange: RSA key transport.</summary>
     internal bool RsaKeyTransport { get; private set; }
     internal byte? AlertDescription { get; private set; }
+    /// <summary>Certificates of a TLS 1.2 or older handshake, server certificate first. TLS 1.3 encrypts them, so they are missing there.</summary>
+    internal IReadOnlyList<byte[]>? Certificates { get; private set; }
     internal string? Failure { get; init; }
 
     internal static TlsServerFlight Unanswered(TlsServerFlightKind kind, string? failure, bool helloSent = true) =>
@@ -96,6 +98,8 @@ internal sealed class TlsServerFlight {
                 if (type != 2) { return new TlsServerFlight { Kind = TlsServerFlightKind.NotTls }; }
                 flight = ParseServerHello(messages, body, length);
                 if (flight.Kind != TlsServerFlightKind.ServerHello || flight.Version >= TlsClientHello.Tls13) { return flight; }
+            } else if (type == 11) {
+                flight.Certificates = ReadCertificates(messages, body, length);
             } else if (type == 12) {
                 flight.ReadServerKeyExchange(messages, body, length);
                 return flight;
@@ -141,6 +145,25 @@ internal sealed class TlsServerFlight {
         if (retry) { flight.Kind = TlsServerFlightKind.HelloRetryRequest; }
         return flight;
     }
+
+    // RFC 5246 section 7.4.2: a length-prefixed list of length-prefixed certificates. Null when the lengths do not add up.
+    private static List<byte[]>? ReadCertificates(List<byte> m, int offset, int length) {
+        int end = offset + length;
+        int position = offset + 3;
+        if (length < 3 || position + U24(m, offset) != end) { return null; }
+        var certificates = new List<byte[]>();
+        while (position < end) {
+            if (end - position < 3) { return null; }
+            int size = U24(m, position);
+            position += 3;
+            if (size == 0 || size > end - position) { return null; }
+            certificates.Add(m.GetRange(position, size).ToArray());
+            position += size;
+        }
+        return certificates;
+    }
+
+    private static int U24(List<byte> m, int offset) => (m[offset] << 16) | (m[offset + 1] << 8) | m[offset + 2];
 
     // RFC 8422 section 5.4: ECParameters start with curve_type; named_curve (3) is followed by the group code point.
     // RFC 5246 section 7.4.3: DHE parameters start with the length-prefixed prime.

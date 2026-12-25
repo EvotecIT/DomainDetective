@@ -229,6 +229,7 @@ namespace DomainDetective {
                 if (separator < 0 || separator == current.Length - 1) break;
                 current = current.Substring(separator + 1);
             }
+            bool zoneKnown = _metadataQueryFailures.Count == 0;
 
             if (dnskeyResponse != null && !string.IsNullOrWhiteSpace(ValidatedZone)) {
                 Signatures = Values(dnskeyResponse, DnsRecordType.RRSIG);
@@ -270,9 +271,12 @@ namespace DomainDetective {
 
             // Positive posture: DS present at parent for the subject
             try {
-                if (DsRecords != null && DsRecords.Count > 0)
+                // An unsigned name below a signed zone, such as github.io below io, has no DS record of its own. After a failed
+                // lookup the zone above may be found although the name is a zone itself.
+                if (DsRecords != null && DsRecords.Count > 0
+                    && (ChainValid && zoneKnown || string.Equals(ValidatedZone, domainName.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)))
                 {
-                    effectiveLogger.WriteInformationCode(DnssecCodes.DsPresent, "DS record present at parent");
+                    effectiveLogger.WriteInformationCode(DnssecCodes.DsPresent, "DS record for {0} present at its parent zone", ValidatedZone ?? domainName);
                 }
             } catch (Exception ex) when (IsNonFatalDnssecProbeException(ex, ct)) { /* non-fatal */ }
 
