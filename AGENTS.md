@@ -49,6 +49,10 @@ pwsh ./Website/build.ps1 -Fast                         # static site; -Serve for
 - `Website/data/tools-catalog.json` and the tool stubs in
   `Website/content/pages/tools/` mirror `ToolRegistry`. Regenerate them by
   running `DomainDetective.Website.Tests` with `DD_UPDATE_TOOL_CATALOG=1`.
+- `Website/static/terminal/` and `Website/data/terminal.json` are rendered from
+  recordings of the CLI in `Website/captures/`. After changing what the CLI
+  draws, record and render again as described in `Website/captures/README.md`;
+  `pwsh ./Website/build/Test-TerminalFrames.ps1` fails until you do.
 - `Data/public_suffix_list.dat` and `Data/hsts_preload.json.gz` are refreshed by
   `./Scripts/Update-StandardsData.ps1`, not edited by hand.
 - Country and location enums are generated at build time from

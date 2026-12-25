@@ -1,0 +1,157 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using ConsoleMonster.Canvas;
+using ConsoleMonster.Sessions;
+
+namespace TerminalFrames;
+
+/// <summary>Runs every scene in a real terminal of a fixed size with ConsoleMonster's session recorder.</summary>
+internal sealed partial class Capture(Site site) {
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    /// <summary>Records scenes. A recording that looks the same as the committed one, apart from dates, is left alone.</summary>
+    internal Task RunAsync(string[] ids) => EachAsync(ids, static _ => true, (scene, name, recorded, committed) => {
+        if (File.Exists(committed) && Difference(scene, committed, recorded) == null) {
+            Console.WriteLine($"same     {name}");
+            return;
+        }
+        Directory.CreateDirectory(site.Recordings);
+        File.WriteAllText(committed, Portable(File.ReadAllText(recorded)));
+        Console.WriteLine($"recorded {name}");
+    });
+
+    /// <summary>Records the CLI scenes again and reports the ones that no longer look like the committed recordings.</summary>
+    internal async Task<bool> VerifyAsync(string[] ids) {
+        int different = 0;
+        // DnsClientX scenes need the released module, so they are only recorded on request.
+        await EachAsync(ids, static scene => !scene.DnsClientX, (scene, name, recorded, committed) => {
+            string? difference = File.Exists(committed) ? Difference(scene, committed, recorded) : "there is no committed recording";
+            if (difference != null) {
+                Interlocked.Increment(ref different);
+                Console.Error.WriteLine($"{name}: {difference}");
+            }
+        }).ConfigureAwait(false);
+        Console.WriteLine(different == 0 ? "The recordings match what the CLI draws." : $"{different} recordings are out of date. Run capture and render, and commit the result.");
+        return different == 0;
+    }
+
+    private async Task EachAsync(string[] ids, Func<Scene, bool> include, Action<Scene, string, string, string> done) {
+        string folder = Directory.CreateTempSubdirectory("terminal-frames-").FullName;
+        try {
+            string data = Path.Combine(folder, "data");
+            await ExampleData.PrepareAsync(site.Inputs, data).ConfigureAwait(false);
+            var jobs = (from scene in site.Scenes
+                       where include(scene) && (ids.Length == 0 || ids.Contains(scene.Id))
+                       from shape in Site.Shapes
+                       from theme in scene.Themes
+                       select (scene, shape, theme)).ToList();
+            using ExampleDnsServer? server = jobs.Exists(static job => job.scene.DnsClientX) ? new ExampleDnsServer(Path.Combine(data, "zone.json")) : null;
+            await Parallel.ForEachAsync(jobs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (job, _) => {
+                string name = Site.Name(job.scene, job.shape, job.theme);
+                string path = Path.Combine(folder, name + ".cast");
+                await Task.Run(() => Record(job.scene, job.shape, job.theme, data, path), CancellationToken.None).ConfigureAwait(false);
+                done(job.scene, name, path, Path.Combine(site.Recordings, name + ".cast"));
+            }).ConfigureAwait(false);
+        } finally {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void Record(Scene scene, Shape shape, string theme, string data, string path) {
+        var options = new SessionRecordingOptions {
+            Shell = Environment.ProcessPath, Title = scene.Title, Width = shape.Columns, Height = shape.Rows, WorkingDirectory = data,
+            RecordingPath = path, Timeout = Limit, SessionTimeout = Limit, RespondToCursorQueries = true
+        };
+        var arguments = new List<string>();
+        if (scene.DnsClientX) {
+            options.Shell = "pwsh";
+            arguments.AddRange(new[] { "-NoLogo", "-NoProfile", "-Command", scene.PowerShell! });
+        } else {
+            // "dotnet run" starts the built executable; "dotnet TerminalFrames.dll" needs the assembly named first.
+            if (Path.GetFileNameWithoutExtension(options.Shell) == "dotnet") {
+                arguments.Add(typeof(Capture).Assembly.Location);
+            }
+            arguments.AddRange(new[] { "cli", data, scene.Delay.ToString(CultureInfo.InvariantCulture) });
+            arguments.AddRange(scene.Cli!.Split(' '));
+        }
+        arguments.ForEach(options.Arguments.Add);
+        foreach ((string key, string value) in new[] {
+            ("CONSOLEMONSTER_COLOR", "truecolor"), ("CONSOLEMONSTER_GLYPHS", "full"), ("CONSOLEMONSTER_THEME", theme), ("CONSOLEMONSTER_CULTURE", "en-US"),
+            // The CLI remembers scanned domains in the profile; keep that out of the profile of whoever records.
+            ("HOME", data), ("XDG_CONFIG_HOME", data), ("XDG_DATA_HOME", data), ("TZ", "UTC"), ("TERM", "xterm-256color")
+        }) {
+            options.Environment[key] = value;
+        }
+        using SessionRecorder recorder = SessionRecorder.Start(options);
+        foreach (string key in scene.Keys ?? Array.Empty<string>()) {
+            if (key.StartsWith("type:", StringComparison.Ordinal)) {
+                foreach (char letter in key[5..]) {
+                    recorder.SendInputAfter(TimeSpan.FromMilliseconds(70), letter.ToString());
+                }
+                continue;
+            }
+            if (key.StartsWith("pause:", StringComparison.Ordinal)) {
+                recorder.SendInputAfter(TimeSpan.FromMilliseconds(int.Parse(key[6..], CultureInfo.InvariantCulture)), string.Empty);
+                continue;
+            }
+            recorder.SendInputAfter(TimeSpan.FromMilliseconds(scene.KeyDelay), key switch {
+                "down" => "\u001b[B", "up" => "\u001b[A", "tab" => "\t", "enter" => "\r", "escape" => "\u001b", "space" => " ",
+                _ => throw new InvalidOperationException($"{scene.Id} presses the unknown key '{key}'.")
+            });
+        }
+        try {
+            recorder.WaitForExit();
+        } catch (TimeoutException exception) {
+            throw new InvalidOperationException($"{scene.Id} did not end by itself. Its last screen:\n{SessionRecording.Read(path).FinalFrame().ToPlainText()}", exception);
+        }
+        if (recorder.ExitCode != 0) {
+            throw new InvalidOperationException($"{scene.Id} ended with exit code {recorder.ExitCode}:\n{SessionRecording.Read(path).ToText()}");
+        }
+    }
+
+    /// <summary>Leaves the recording machine's name and the recording time out of the committed file.</summary>
+    private static string Portable(string cast) {
+        int end = cast.IndexOf('\n');
+        JsonObject header = JsonNode.Parse(cast[..end])!.AsObject();
+        header.Remove("timestamp");
+        header.Remove("consolemonster");
+        return header.ToJsonString() + cast[end..];
+    }
+
+    /// <summary>The first row that differs in text or style once dates and times are left out, or null.</summary>
+    private static string? Difference(Scene scene, string committed, string recorded) {
+        CellBuffer before = Render.Picture(scene, SessionRecording.Read(committed));
+        CellBuffer after = Render.Picture(scene, SessionRecording.Read(recorded));
+        if (before.Width != after.Width || before.Height != after.Height) {
+            return $"the size changed from {before.Width}x{before.Height} to {after.Width}x{after.Height}";
+        }
+        for (int y = 0; y < before.Height; y++) {
+            string was = Row(before, y);
+            string now = Row(after, y);
+            if (Date().Replace(was, "date") != Date().Replace(now, "date")) {
+                return $"row {y + 1} changed\n  was {was.TrimEnd()}\n  now {now.TrimEnd()}";
+            }
+            for (int x = 0; x < before.Width; x++) {
+                if (!before[x, y].Style.Equals(after[x, y].Style)) {
+                    return $"the colors of row {y + 1} changed: {now.TrimEnd()}";
+                }
+            }
+        }
+        return null;
+    }
+
+    private static string Row(CellBuffer frame, int y) {
+        var text = new StringBuilder();
+        for (int x = 0; x < frame.Width; x++) {
+            if (!frame[x, y].IsContinuation) {
+                text.Append(frame[x, y].Glyph);
+            }
+        }
+        return text.ToString();
+    }
+
+    [GeneratedRegex(@"\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?")]
+    private static partial Regex Date();
+}

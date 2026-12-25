@@ -1,7 +1,7 @@
 {
-  "version": "2.3.1",
-  "downloads": "80k+",
-  "releaseNote": "Badges mark what ships in DnsClientX 2.3.1 on NuGet and the PowerShell Gallery. Items marked Next release are merged in source and arrive once their packages are published.",
+  "version": "2.3.3",
+  "downloads": "100k+",
+  "releaseNote": "Badges mark what ships in DnsClientX 2.3.3 on NuGet and 2.3.2 on the PowerShell Gallery. Items marked Next release are merged in source and arrive once their packages are published.",
   "transports": [
     { "name": "UDP", "detail": "Classic DNS with automatic TCP fallback on truncation and socket reuse.", "syntax": "udp@1.1.1.1:53", "status": "core" },
     { "name": "TCP", "detail": "Persistent, pipelined sessions for large answers and zone work.", "syntax": "tcp@9.9.9.9:53", "status": "core" },

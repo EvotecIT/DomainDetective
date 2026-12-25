@@ -29,16 +29,16 @@ await healthCheck.VerifySPF("example.com");
 
 var spf = healthCheck.SpfAnalysis;
 Console.WriteLine($"Record: {spf.SpfRecord}");
-Console.WriteLine($"DNS Lookups: {spf.DnsLookupCount}/10");
-Console.WriteLine($"Issues: {spf.Issues.Count}");
+Console.WriteLine($"DNS Lookups: {spf.DnsLookupsCount}/10");
+Console.WriteLine($"Findings: {spf.Assessments.Count}");
 ```
 
 ### Using PowerShell
 
 ```powershell
-$results = Test-DomainHealth -DomainName "example.com" -HealthCheckType SPF
-$results.SpfAnalysis | Format-List
-$results.SpfAnalysis.Issues | Format-Table
+$results = Test-DDDomainOverallHealth -DomainName "example.com" -HealthCheckType SPF
+$results.Raw.SpfAnalysis | Format-List
+$results.Raw.SpfAnalysis.Assessments | Format-Table Severity, Message
 ```
 
 ## Common SPF Issues

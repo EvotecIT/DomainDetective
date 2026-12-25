@@ -26,7 +26,7 @@ public sealed partial class DomainWizard {
 
     public async Task<DomainHealthCheck> RunAsync(CancellationToken ct = default) {
         var logger = new InternalLogger();
-        var health = new DomainHealthCheck(internalLogger: logger) { Progress = false, Verbose = false };
+        var health = CliDataSources.Prepare(new DomainHealthCheck(internalLogger: logger) { Progress = false, Verbose = false });
         try {
             return await RunCoreAsync(health, logger, ct).ConfigureAwait(false);
         } catch {

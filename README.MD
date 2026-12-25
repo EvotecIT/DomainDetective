@@ -106,9 +106,9 @@ Import the local module from the repository and run a few common checks:
 ```powershell
 Import-Module ./Module/DomainDetective.psd1 -Force
 
-Test-DomainHealth -DomainName "example.com"
-Test-EmailSpf -DomainName "example.com"
-Test-Website -DomainName "example.com"
+Test-DDDomainOverallHealth -DomainName "example.com"
+Test-DDEmailSpfRecord -DomainName "example.com"
+Test-DDWebsite -DomainName "example.com"
 ```
 
 Export a report directly from a scan:
@@ -116,7 +116,7 @@ Export a report directly from a scan:
 ```powershell
 Import-Module ./Module/DomainDetective.psd1 -Force
 
-Test-DomainHealth `
+Test-DDDomainOverallHealth `
     -DomainName "example.com" `
     -ExportFormat Html `
     -ExportPath ".\artifacts\example-domain-report.html" `
@@ -129,9 +129,9 @@ Compose multi-check reports from pipeline output:
 Import-Module ./Module/DomainDetective.psd1 -Force
 
 Export-DDSecurityReport -ExportFormat Word,Pdf -ExportPath ".\artifacts\example-email-auth.docx" {
-    Test-EmailSpf -DomainName "example.com"
-    Test-EmailDkim -DomainName "example.com"
-    Test-EmailDmarc -DomainName "example.com"
+    Test-DDEmailSpfRecord -DomainName "example.com"
+    Test-DDEmailDkimRecord -DomainName "example.com"
+    Test-DDEmailDmarcRecord -DomainName "example.com"
 }
 ```
 
@@ -242,13 +242,13 @@ await healthCheck.Verify("example.com");
 
 | Cmdlet | Purpose |
 | --- | --- |
-| `Test-DomainHealth` | Run a broad domain posture assessment |
-| `Test-EmailSpf` | Validate SPF policy and lookup behavior |
-| `Test-EmailDkim` | Inspect DKIM selectors and key strength |
-| `Test-EmailDmarc` | Validate DMARC policy and reporting |
-| `Test-Website` | Run combined web/certificate posture checks |
-| `Test-DnsPropagation` | Query propagation across multiple resolvers |
-| `Test-DesiredState` | Compare a domain to an organization baseline |
+| `Test-DDDomainOverallHealth` | Run a broad domain posture assessment |
+| `Test-DDEmailSpfRecord` | Validate SPF policy and lookup behavior |
+| `Test-DDEmailDkimRecord` | Inspect DKIM selectors and key strength |
+| `Test-DDEmailDmarcRecord` | Validate DMARC policy and reporting |
+| `Test-DDWebsite` | Run combined web/certificate posture checks |
+| `Test-DDDnsPropagation` | Query propagation across multiple resolvers |
+| `Test-DDDesiredState` | Compare a domain to an organization baseline |
 | `Invoke-DDCertificateInventory` | Capture certificate inventory snapshots |
 | `Export-DDSecurityReport` | Build HTML, Word, PDF, Excel, or Markdown reports from checks |
 | `Show-DDSecurityReport` | Show the same assessment in the terminal: score, what to fix first and every check by area |

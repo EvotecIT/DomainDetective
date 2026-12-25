@@ -1,0 +1,172 @@
+/* Recorded terminal examples: home page, /terminal/ and the DnsClientX page. Builds on app.css. */
+
+.dd-term {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1.25rem 2.5rem;
+  align-items: start;
+  scroll-margin-top: 96px;
+}
+
+.dd-term-list {
+  display: grid;
+  gap: clamp(3rem, 2rem + 4vw, 5.5rem);
+  margin-bottom: clamp(3rem, 2rem + 4vw, 5rem);
+}
+
+.dd-term__intro h3 {
+  margin: 0 0 .5rem;
+  font-size: clamp(1.3rem, 1.1rem + .8vw, 1.75rem);
+  letter-spacing: -.02em;
+}
+
+.dd-term__intro p {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--dd-ink-2);
+}
+
+.dd-term__commands {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.dd-term__command {
+  min-width: 0;
+  border: 1px solid var(--dd-line-strong);
+  border-radius: var(--dd-r);
+  background: var(--dd-code-bg);
+}
+
+.dd-term__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .35rem .4rem 0 1rem;
+  color: var(--dd-code-muted);
+  font: 600 .75rem/1 var(--dd-mono);
+}
+
+.dd-term__command pre {
+  margin: 0;
+  padding: .3rem 1rem .85rem;
+  border: 0;
+  background: none;
+  font-size: .84rem;
+  line-height: 1.55;
+}
+
+.dd-term__command pre,
+.dd-term__command code[class*="language-"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Keeps "--checks" in one piece when a command wraps. */
+.dd-term__command .token.parameter {
+  white-space: nowrap;
+}
+
+.dd-term__window {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  background: #0c0c0c;
+}
+
+.dd-term__screen {
+  position: relative;
+}
+
+.dd-term__screen img {
+  display: block;
+  width: 100%;
+  max-width: 1036px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.dd-term__light,
+:root[data-theme="light"] .dd-term__dark {
+  display: none;
+}
+
+:root[data-theme="light"] .dd-term__light {
+  display: block;
+}
+
+:root[data-theme="light"] .dd-term__window:not(.dd-term__window--dark) {
+  background: #ffffff;
+}
+
+.dd-term__play {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
+}
+
+.dd-term__play[hidden] {
+  display: none;
+}
+
+.dd-term__player {
+  display: flex;
+  justify-content: center;
+}
+
+.dd-term__plain {
+  border-top: 1px solid var(--dd-code-line);
+  background: var(--dd-code-bar);
+  color: var(--dd-code-muted);
+}
+
+.dd-term__plain summary {
+  padding: .7rem 1rem;
+  font-size: .85rem;
+  cursor: pointer;
+}
+
+.dd-term__plain pre {
+  margin: 0;
+  padding: 0 1rem 1rem;
+  overflow-x: auto;
+  color: var(--dd-code-ink);
+  font: .75rem/1.35 var(--dd-mono);
+}
+
+.dd-term-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dd-body--terminal .dd-term-more {
+  margin: clamp(1.75rem, 1.25rem + 2vw, 2.75rem) 0 clamp(2.5rem, 2rem + 2vw, 4rem);
+}
+
+.dd-term-more a {
+  display: block;
+  padding: .6rem .95rem;
+  border: 1px solid var(--dd-line-strong);
+  border-radius: 999px;
+  background: var(--dd-card);
+  color: var(--dd-ink-2);
+  font-size: .9rem;
+  text-decoration: none;
+}
+
+.dd-term-more a:hover {
+  border-color: var(--dd-accent);
+  color: var(--dd-ink-strong);
+}
+
+@media (max-width: 860px) {
+  .dd-term {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -147,7 +147,7 @@ internal static partial class CommandUtilities {
             DomainHealthCheck CreateHealthCheck(string domain) {
                 var logger = new InternalLogger();
                 logger.OnProgressMessage += (_, e) => progress?.Invoke(domain, e);
-	            var hc = new DomainHealthCheck(dnsEndpoint, logger) { Verbose = false, UseSubdomainPolicy = subdomainPolicy, UnicodeOutput = unicodeOutput, Progress = false };
+	            var hc = CliDataSources.Prepare(new DomainHealthCheck(dnsEndpoint, logger) { Verbose = false, UseSubdomainPolicy = subdomainPolicy, UnicodeOutput = unicodeOutput, Progress = false });
                 if (dnsEndpoints != null && dnsEndpoints.Length > 0)
                 {
                     hc.DnsEndpoints.Clear();

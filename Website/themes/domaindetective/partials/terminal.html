@@ -1,0 +1,38 @@
+{{~ ## One recorded terminal example from data/terminal.json: the commands and what they print. Set term_scene before
+     including. The pictures and replays come from the product itself; see captures/README.md. ## ~}}
+<article class="dd-term" id="{{ term_scene.id }}">
+  <div class="dd-term__intro">
+    <h3>{{ term_scene.title }}</h3>
+    <p>{{ term_scene.text }}</p>
+  </div>
+  <div class="dd-term__commands">
+    {{~ if term_scene.cli ~}}
+    <div class="dd-term__command">
+      <div class="dd-term__label"><span>CLI</span><button type="button" class="dd-copy" data-copy="{{ term_scene.cli | html.escape }}" aria-label="Copy the CLI command">Copy</button></div>
+      <pre><code class="language-bash">{{ term_scene.cli | html.escape }}</code></pre>
+    </div>
+    {{~ end ~}}
+    <div class="dd-term__command">
+      <div class="dd-term__label"><span>PowerShell</span><button type="button" class="dd-copy" data-copy="{{ term_scene.powershell | html.escape }}" aria-label="Copy the PowerShell command">Copy</button></div>
+      <pre><code class="language-powershell">{{ term_scene.powershell | html.escape }}</code></pre>
+    </div>
+  </div>
+  <figure class="dd-window dd-term__window{{ if term_scene.replay }} dd-term__window--dark{{ end }}">
+    <div class="dd-term__screen"{{ if term_scene.replay }} data-dd-replay="{{ term_scene.frames.wide_dark.replay }}" data-dd-replay-narrow="{{ term_scene.frames.narrow_dark.replay }}"{{ end }}>
+      {{~ for term_theme in term_scene.themes ~}}
+      {{~ term_wide = term_scene.frames["wide_" + term_theme]; term_narrow = term_scene.frames["narrow_" + term_theme] ~}}
+      <picture{{ if term_scene.themes.size > 1 }} class="dd-term__{{ term_theme }}"{{ end }}>
+        <source media="(max-width: 700px)" srcset="{{ term_narrow.image }}" width="{{ term_narrow.width }}" height="{{ term_narrow.height }}" />
+        <img src="{{ term_wide.image }}" width="{{ term_wide.width }}" height="{{ term_wide.height }}" alt="Terminal output: {{ term_scene.title | html.escape }}. The same screen as text follows." loading="lazy" decoding="async" />
+      </picture>
+      {{~ end ~}}
+      {{~ if term_scene.replay ~}}
+      <button type="button" class="dd-button dd-button-primary dd-term__play" hidden>Play the recording</button>
+      {{~ end ~}}
+    </div>
+    <details class="dd-term__plain">
+      <summary>This screen as text</summary>
+      <pre tabindex="0">{{ term_scene.plain | html.escape }}</pre>
+    </details>
+  </figure>
+</article>

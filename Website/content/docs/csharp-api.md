@@ -77,11 +77,11 @@ All analysis results include `Assessments` with structured findings:
 
 ```csharp
 foreach (var assessment in healthCheck.SpfAnalysis.Assessments) {
-    Console.WriteLine($"[{assessment.Level}] {assessment.Title}: {assessment.Description}");
+    Console.WriteLine($"[{assessment.Severity}] {assessment.Message}");
 }
 ```
 
-Assessment levels: `Pass`, `Fail`, `Warning`, `Info`.
+Severities: `Info`, `Warning`, `Error`.
 
 ## API Reference
 

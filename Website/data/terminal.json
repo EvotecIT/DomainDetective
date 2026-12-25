@@ -1,0 +1,319 @@
+{
+  "scenes": [
+    {
+      "id": "check",
+      "title": "One domain, everything that matters",
+      "text": "The score, what to fix first and why, every check by area, and which SPF includes use up the ten lookups receivers allow.",
+      "cli": "domaindetective check contoso.example --checks MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA",
+      "powershell": "Test-DDDomainOverallHealth -DomainName contoso.example -HealthCheckType MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA |\n    Show-DDSecurityReport",
+      "home": true,
+      "dnsclientx": false,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/check-wide-dark.svg",
+          "width": 1036,
+          "height": 616
+        },
+        "wide_light": {
+          "image": "/terminal/check-wide-light.svg",
+          "width": 1036,
+          "height": 616
+        },
+        "narrow_dark": {
+          "image": "/terminal/check-narrow-dark.svg",
+          "width": 482,
+          "height": 885
+        },
+        "narrow_light": {
+          "image": "/terminal/check-narrow-light.svg",
+          "width": 482,
+          "height": 885
+        }
+      },
+      "plain": " contoso.example · 7 checks                                                                        2026-12-25 16:13 UTC\n\n╭─ Overall ────────────────────────────╮ ╭─ Fix first ─────────────────────────────────────────────────────────────────╮\n│ ▄▀▀▀▄ █▀▀▀▀                          │ │ ▲ SPF Mail                                                                  │\n│ ▀▄▄▄█ ▀▀▀▀▄                          │ │   SPF's first all mechanism is '~all'. Consider '-all' once senders are     │\n│    ▄▀ ▄   █                          │ │   validated.                                                                │\n│  ▀▀    ▀▀▀                           │ │   After validating legitimate senders, switch to '-all' for enforcement.    │\n│                                      │ │   Coordinate with DMARC so alignment continues to pass.                     │\n│ Grade A                              │ │                                                                             │\n│                                      │ │ ▲ DKIM Mail                                                                 │\n│ ████████████████████████████████████ │ │   DKIM key length 1024 bits is weak; use at least 2048 bits.                │\n│ █ ✓ Passed   5  71%                  │ │                                                                             │\n│ █ ▲ Warnings 2  29%                  │ │                                                                             │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Mail ───────────────────────────────────────── 94/100 ─╮ ╭─ DNS ────────────────────────────────────────── 100/100 ─╮\n│ ✓ MX                                     2 mail servers │ │ ✓ SOA                                             Passes │\n│ ▲ SPF                                       Soft (~all) │ │ ✓ CAA                                             Passes │\n│ ▲ DKIM                                      2 selectors │ │                                                          │\n│ ✓ DMARC                                      Quarantine │ │                                                          │\n│ ✓ TLS-RPT                              1 report address │ │                                                          │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯\n\n╭─ SPF lookups ────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Used ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━───────────────────── ▲ 8/10 │\n│                                                                                                                      │\n│ ├─ mx                                                                                                                │\n│ ├─ _spf.mailer.example  3 lookups                                                                                    │\n│ │  ├─ _spf-eu.mailer.example                                                                                         │\n│ │  └─ _spf-us.mailer.example                                                                                         │\n│ ├─ _spf.newsletter.example  2 lookups                                                                                │\n│ │  └─ a:send.newsletter.example                                                                                      │\n│ └─ _spf.helpdesk.example  2 lookups                                                                                  │\n│    └─ _spf.tickets.example                                                                                           │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
+    },
+    {
+      "id": "browse",
+      "title": "Look through the evidence",
+      "text": "Add --browse to open the report: checks on one side, the verdict, the advice and the records behind the selected one on the other.",
+      "cli": "domaindetective check contoso.example --checks MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA --browse",
+      "powershell": "Test-DDDomainOverallHealth -DomainName contoso.example -HealthCheckType MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA |\n    Show-DDSecurityReport -Browse",
+      "home": false,
+      "dnsclientx": false,
+      "replay": true,
+      "themes": [
+        "dark"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/browse-wide-dark.svg",
+          "width": 1036,
+          "height": 700,
+          "replay": "/terminal/browse-wide-dark.json"
+        },
+        "narrow_dark": {
+          "image": "/terminal/browse-narrow-dark.svg",
+          "width": 482,
+          "height": 600,
+          "replay": "/terminal/browse-narrow-dark.json"
+        }
+      },
+      "plain": " contoso.example · 7 checks                                                                           score 95, grade A\n\n╭─ › Checks ───────────────────────────╮ ╭─ DMARC ─────────────────────────────────────────────────────────── 100/100 ─╮\n│ › type to filter                     │ │ Verify DMARC policy.                                                        │\n│   DNS                                │ │                                                                             │\n│   SOA                            ok  │ │ ✓ p=Quarantine; rua 1; align dkim=Relaxed (defaulted)/spf=Relaxed           │\n│   CAA                            ok  │ │   (defaulted)                                                               │\n│   Mail                               │ │   DMARC record present                                                      │\n│   SPF                       warning  │ │   DMARC starts with v=DMARC1                                                │\n│   DKIM                      warning  │ │   Aggregate reporting (rua) configured: 1 address(es)                       │\n│   MX                             ok  │ │   DMARC policy quarantine in effect                                         │\n│ › DMARC                          ok  │ │                                                                             │\n│   TLS-RPT                        ok  │ │ Policy             ✓ quarantine                                             │\n│                                      │ │ Subdomains         ✓ quarantine (inherited)                                 │\n│                                      │ │ Applied to         ✓ 100%                                                   │\n│                                      │ │ Aggregate reports  ✓ 1 address                                              │\n│                                      │ │ Alignment          DKIM relaxed · SPF relaxed                               │\n│                                      │ │                                                                             │\n│                                      │ │ DMARC record is published.                                                  │\n│                                      │ │ Record starts with v=DMARC1.                                                │\n│                                      │ │ Published policy: Quarantine                                                │\n│                                      │ │ Effective policy: quarantine.                                               │\n│                                      │ │ Subdomain policy: Quarantine (inherited)                                    │\n│                                      │ │ Alignment: DKIM=Relaxed (defaulted), SPF=Relaxed (defaulted)                │\n│                                      │ │ Aggregate reporting (rua): 1 address(es)                                    │\n│                                      │ │ Forensic reporting (ruf): none                                              │\n│                                      │ │                                                                             │\n│                                      │ │ Published policy              Quarantine                                    │\n│                                      │ │ Published subdomain policy    Quarantine (inherited)                        │\n│                                      │ │ Non-existent subdomains (np)  Unknown policy                                │\n│                                      │ │                                                                             │\n│                                      │ │ DMARC record                                                                │\n│                                      │ │ v=DMARC1; p=quarantine; rua=mailto:dmarc@contoso.example                    │\n│                                      │ │                                                                             │\n│                                      │ │ Report destinations                                                         │\n│                                      │ │ Aggregate (rua)                                                             │\n│                                      │ │   Address                 dmarc@contoso.example                             │\n│                                      │ │   External authorization  Not needed                                        │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯\n tab next  shift+tab back  esc quit"
+    },
+    {
+      "id": "wizard",
+      "title": "Answer a few questions, watch it run",
+      "text": "The guided scan asks what to look at, shows a lane per area while the checks run, and ends with the same report. The PowerShell wizard asks its own questions.",
+      "cli": "domaindetective wizard --interactive",
+      "powershell": "Invoke-DDDomainWizard",
+      "home": false,
+      "dnsclientx": false,
+      "replay": true,
+      "themes": [
+        "dark"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/wizard-wide-dark.svg",
+          "width": 1036,
+          "height": 616,
+          "replay": "/terminal/wizard-wide-dark.json"
+        },
+        "narrow_dark": {
+          "image": "/terminal/wizard-narrow-dark.svg",
+          "width": 482,
+          "height": 516,
+          "replay": "/terminal/wizard-narrow-dark.json"
+        }
+      },
+      "plain": "╭─ Overall ────────────────────────────╮ ╭─ Fix first ─────────────────────────────────────────────────────────────────╮\n│ ▄▀▀▀▄ █▀▀▀▀                          │ │ ▲ SPF Mail                                                                  │\n│ ▀▄▄▄█ ▀▀▀▀▄                          │ │   SPF's first all mechanism is '~all'. Consider '-all' once senders are     │\n│    ▄▀ ▄   █                          │ │   validated.                                                                │\n│  ▀▀    ▀▀▀                           │ │   After validating legitimate senders, switch to '-all' for enforcement.    │\n│                                      │ │   Coordinate with DMARC so alignment continues to pass.                     │\n│ Grade A                              │ │                                                                             │\n│                                      │ │ ▲ DKIM Mail                                                                 │\n│ ████████████████████████████████████ │ │   DKIM key length 1024 bits is weak; use at least 2048 bits.                │\n│ █ ✓ Passed   6  75%                  │ │                                                                             │\n│ █ ▲ Warnings 2  25%                  │ │                                                                             │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Mail ───────────────────────────────────────── 94/100 ─╮ ╭─ DNS ────────────────────────────────────────── 100/100 ─╮\n│ ✓ MX                                     2 mail servers │ │ ✓ NS                                              Passes │\n│ ▲ SPF                                       Soft (~all) │ │ ✓ SOA                                             Passes │\n│ ▲ DKIM                                      2 selectors │ │ ✓ Wildcard DNS                                    Passes │\n│ ✓ DMARC                                      Quarantine │ │                                                          │\n│ ✓ TLS-RPT                              1 report address │ │                                                          │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯\n\n╭─ SPF lookups ────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Used ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━───────────────────── ▲ 8/10 │\n│                                                                                                                      │\n│ ├─ mx                                                                                                                │\n│ ├─ _spf.mailer.example  3 lookups                                                                                    │\n│ │  ├─ _spf-eu.mailer.example                                                                                         │\n│ │  └─ _spf-us.mailer.example                                                                                         │\n│ ├─ _spf.newsletter.example  2 lookups                                                                                │\n│ │  └─ a:send.newsletter.example                                                                                      │\n│ └─ _spf.helpdesk.example  2 lookups                                                                                  │\n│    └─ _spf.tickets.example                                                                                           │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n\n✓ What next?  Exit"
+    },
+    {
+      "id": "compare",
+      "title": "See what changed since last week",
+      "text": "Compare two saved results. What got worse comes first, and --fail-on-worse turns the same command into a check for a scheduled job.",
+      "cli": "domaindetective compare last-week.json today.json",
+      "powershell": "Compare-DDSecurityReport -PreviousPath ./last-week.json -CurrentPath ./today.json -Show",
+      "home": false,
+      "dnsclientx": false,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/compare-wide-dark.svg",
+          "width": 1036,
+          "height": 516
+        },
+        "wide_light": {
+          "image": "/terminal/compare-wide-light.svg",
+          "width": 1036,
+          "height": 516
+        },
+        "narrow_dark": {
+          "image": "/terminal/compare-narrow-dark.svg",
+          "width": 482,
+          "height": 868
+        },
+        "narrow_light": {
+          "image": "/terminal/compare-narrow-light.svg",
+          "width": 482,
+          "height": 868
+        }
+      },
+      "plain": " contoso.example · what changed                                                     2026-12-18 16:13 → 2026-12-25 16:13\n\n╭─ Overall ────────────────────────────╮ ╭─ Changes ───────────────────────────────────────────────────────────────────╮\n│   ▄█                                 │ │ ▲ SPF worse                                                                 │\n│ ▄▀ █                                 │ │   DNS lookups: 4 / 10 → 8 / 10                                              │\n│ ▀▀▀█▀                                │ │   New: SPF's first all mechanism is '~all'. Consider '-all' once senders    │\n│    ▀                                 │ │   are validated. (contoso.example)                                          │\n│                                      │ │   Ends with: -all (fail) → ~all (soft fail)                                 │\n│ 4 changes, 1 for the worse           │ │   Includes: 1 → 3                                                           │\n│                                      │ │   Authorized addresses: 6 → 10                                              │\n│ ████████████████████████████████████ │ │   and 17 more                                                               │\n│ █ ✗ Worse     1  25%                 │ │                                                                             │\n│ █ ◆ Different 3  75%                 │ │ ◆ DMARC different                                                           │\n│                                      │ │   Policy: reject → quarantine                                               │\n│ contoso.example: score 97 → 95       │ │   Subdomains: reject (inherited) → quarantine (inherited)                   │\n│                                      │ │   DMARC record: v=DMARC1; p=reject; rua=mailto:dmarc@contoso.example →      │\n│                                      │ │   v=DMARC1; p=quarantine; rua=mailto:dmarc@contoso.example                  │\n│                                      │ │                                                                             │\n│                                      │ │ ◆ CAA different                                                             │\n│                                      │ │   Records: added 0 issue \"ca.example\"                                       │\n│                                      │ │   Records: added 0 iodef \"mailto:security@contoso.example\"                  │\n│                                      │ │   Can issue certificates for domain: added ca.example                       │\n│                                      │ │   Can issue wildcard certificates for domain: added ca.example              │\n│                                      │ │   Report violation email: added mailto:security@contoso.example             │\n│                                      │ │                                                                             │\n│                                      │ │ ◆ TLS-RPT different                                                         │\n│                                      │ │   Report addresses: added 1                                                 │\n│                                      │ │   Record: removed Not published                                             │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯"
+    },
+    {
+      "id": "baseline",
+      "title": "Hold a domain to your own rules",
+      "text": "Write down what your organization requires. Each difference shows what the baseline asks for and what was found.",
+      "cli": "domaindetective DesiredState contoso.example --desired-state baseline.json",
+      "powershell": "Test-DDDesiredState -DomainName contoso.example -DesiredStatePath \"$PWD/baseline.json\" |\n    Show-DDResult",
+      "home": false,
+      "dnsclientx": false,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/baseline-wide-dark.svg",
+          "width": 1036,
+          "height": 280
+        },
+        "wide_light": {
+          "image": "/terminal/baseline-wide-light.svg",
+          "width": 1036,
+          "height": 280
+        },
+        "narrow_dark": {
+          "image": "/terminal/baseline-narrow-dark.svg",
+          "width": 482,
+          "height": 499
+        },
+        "narrow_light": {
+          "image": "/terminal/baseline-narrow-light.svg",
+          "width": 482,
+          "height": 499
+        }
+      },
+      "plain": " contoso.example · against the baseline                                                                         Unknown\n\n╭─ Overall ────────────────────────────╮ ╭─ Differences ───────────────────────────────────────────────────────────────╮\n│ ▀▀▀█▀                                │ │ ✗ DMARC                                                                     │\n│   ▀▄                                 │ │   required  DMARC policy in [reject]                                        │\n│ ▄   █                                │ │   found     'quarantine'                                                    │\n│  ▀▀▀                                 │ │                                                                             │\n│                                      │ │ ▲ SPF                                                                       │\n│ differences from the baseline        │ │   required  SPF all mechanism in [-all]                                     │\n│                                      │ │   found     '~all'                                                          │\n│ ████████████████████████████████████ │ │                                                                             │\n│ █ ✗ Errors   1  33%                  │ │ ▲ DKIM                                                                      │\n│ █ ▲ Warnings 2  67%                  │ │   required  DKIM key length >= 2048 bits for selector 'selector2'           │\n│                                      │ │   found     1024                                                            │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯"
+    },
+    {
+      "id": "certificates",
+      "title": "Find the certificates that need work",
+      "text": "Saved certificate inventory, ranked by risk: expired, about to expire, self-signed, weak keys and names that do not match.",
+      "cli": "domaindetective CertificateInventoryRisk --cache-dir certificates",
+      "powershell": "Get-DDCertificateInventoryRisk -CacheDirectory \"$PWD/certificates\" | Show-DDResult",
+      "home": false,
+      "dnsclientx": false,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/certificates-wide-dark.svg",
+          "width": 1036,
+          "height": 600
+        },
+        "wide_light": {
+          "image": "/terminal/certificates-wide-light.svg",
+          "width": 1036,
+          "height": 600
+        },
+        "narrow_dark": {
+          "image": "/terminal/certificates-narrow-dark.svg",
+          "width": 482,
+          "height": 784
+        },
+        "narrow_light": {
+          "image": "/terminal/certificates-narrow-light.svg",
+          "width": 482,
+          "height": 784
+        }
+      },
+      "plain": " Certificate risk · 5 of 7 endpoints                                                                         1 snapshot\n\n╭─ Severity ───────────────────────────╮ ╭─ Why, by number of endpoints ───────────────────────────────────────────────╮\n│ ▄▀▀▀▄                                │ │ Expires soon     ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆ ▲ 2 │\n│    ▄▀                                │ │ Expired          ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆                            ▲ 1 │\n│  ▄▀                                  │ │ Incomplete chain ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆                            ▲ 1 │\n│ ▀▀▀▀▀                                │ │ Not trusted      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆                            ▲ 1 │\n│                                      │ │ Self-signed      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆                            ▲ 1 │\n│ endpoints at high or critical risk   │ │ Weak key         ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆                            ▲ 1 │\n│                                      │ │ Wrong host name  ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆                            ▲ 1 │\n│ █████▓▓▓▓▓██████████████████████████ │ │                                                                             │\n│ █ ✗ Critical 1  14%                  │ │                                                                             │\n│ ▓ High       1  14%                  │ │                                                                             │\n│ █ ▲ Medium   2  29%                  │ │                                                                             │\n│ █ ◆ Low      1  14%                  │ │                                                                             │\n│ █ ✓ None     2  29%                  │ │                                                                             │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Look at first ──────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ✗ old-portal.contoso.example:443 Critical 100, expired 12 days ago                                                   │\n│   Expired, Not trusted, Weak key                                                                                     │\n│                                                                                                                      │\n│ ✗ mail.contoso.example:25 High 60, 26 days left                                                                      │\n│   Expires soon, Incomplete chain                                                                                     │\n│                                                                                                                      │\n│ ▲ status.contoso.example:443 Medium 35, 48 days left                                                                 │\n│   Wrong host name                                                                                                    │\n│                                                                                                                      │\n│ ▲ vpn.contoso.example:443 Medium 30, 212 days left                                                                   │\n│   Self-signed                                                                                                        │\n│                                                                                                                      │\n│ ◆ shop.contoso.example:443 Low 25, 9 days left                                                                       │\n│   Expires soon                                                                                                       │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
+    },
+    {
+      "id": "registration",
+      "title": "Know when a domain runs out",
+      "text": "RDAP registration data: days until renewal, registrar, transfer lock and name servers.",
+      "cli": "domaindetective TestRDAP contoso.example",
+      "powershell": "Get-DDRdap -DomainName contoso.example | Show-DDResult",
+      "home": false,
+      "dnsclientx": false,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/registration-wide-dark.svg",
+          "width": 1036,
+          "height": 314
+        },
+        "wide_light": {
+          "image": "/terminal/registration-wide-light.svg",
+          "width": 1036,
+          "height": 314
+        },
+        "narrow_dark": {
+          "image": "/terminal/registration-narrow-dark.svg",
+          "width": 482,
+          "height": 465
+        },
+        "narrow_light": {
+          "image": "/terminal/registration-narrow-light.svg",
+          "width": 482,
+          "height": 465
+        }
+      },
+      "plain": " contoso.example · RDAP\n\n╭─ Registration ───────────────────────╮ ╭─ Details ───────────────────────────────────────────────────────────────────╮\n│ ▄▀▀▀▄   ▄█                           │ │ Registrar  Example Registrar                                                │\n│    ▄▀ ▄▀ █                           │ │ Created    2009-03-11                                                       │\n│  ▄▀   ▀▀▀█▀                          │ │ Expires    2027-01-18                                                       │\n│ ▀▀▀▀▀    ▀                           │ │                                                                             │\n│                                      │ │                                                                             │\n│ days until it expires                │ │                                                                             │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Protection ────────────────────────────────────────────╮ ╭─ Name servers ───────────────────────────────────────────╮\n│ ✓ Transfer lock                                      on │ │ ns1.dns.example                                          │\n│ ✓ On hold                                            no │ │ ns2.dns.example                                          │\n│ ◆ ClientTransferProhibited                              │ │                                                          │\n│ ◆ ClientDeleteProhibited                                │ │                                                          │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯"
+    },
+    {
+      "id": "dns-records",
+      "title": "Several record types, one question",
+      "text": "Ask for as many types as you need and get one table back, ready for the pipeline.",
+      "cli": null,
+      "powershell": "Resolve-Dns contoso.example -Type MX,TXT,CAA `\n    -ResolverEndpoint 'udp@127.0.0.1:5300'",
+      "home": false,
+      "dnsclientx": true,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/dns-records-wide-dark.svg",
+          "width": 1036,
+          "height": 163
+        },
+        "wide_light": {
+          "image": "/terminal/dns-records-wide-light.svg",
+          "width": 1036,
+          "height": 163
+        },
+        "narrow_dark": {
+          "image": "/terminal/dns-records-narrow-dark.svg",
+          "width": 482,
+          "height": 163
+        },
+        "narrow_light": {
+          "image": "/terminal/dns-records-narrow-light.svg",
+          "width": 482,
+          "height": 163
+        }
+      },
+      "plain": "Name            Type  TTL Data\n----            ----  --- ----\ncontoso.example MX   3600 10 mx1.mailer.example\ncontoso.example MX   3600 20 mx2.mailer.example\ncontoso.example TXT  3600 v=spf1 mx include:_spf.mailer.example include:_spf.newsletter.example include:_spf.helpdesk.…\ncontoso.example CAA  3600 0 issue \"ca.example\"\ncontoso.example CAA  3600 0 iodef \"mailto:security@contoso.example\""
+    },
+    {
+      "id": "dns-typed",
+      "title": "Records as objects",
+      "text": "With -TypedRecords the answer has properties instead of text to take apart: here the timers of an SOA record.",
+      "cli": null,
+      "powershell": "Resolve-Dns contoso.example -Type SOA -TypedRecords `\n    -ResolverEndpoint 'udp@127.0.0.1:5300'",
+      "home": false,
+      "dnsclientx": true,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/dns-typed-wide-dark.svg",
+          "width": 1036,
+          "height": 163
+        },
+        "wide_light": {
+          "image": "/terminal/dns-typed-wide-light.svg",
+          "width": 1036,
+          "height": 163
+        },
+        "narrow_dark": {
+          "image": "/terminal/dns-typed-narrow-dark.svg",
+          "width": 482,
+          "height": 163
+        },
+        "narrow_light": {
+          "image": "/terminal/dns-typed-narrow-light.svg",
+          "width": 482,
+          "height": 163
+        }
+      },
+      "plain": "PrimaryNameServer : ns1.dns.example\nResponsiblePerson : hostmaster.contoso.example\nSerial            : 2026122401\nRefresh           : 7200\nRetry             : 3600\nExpire            : 1209600\nMinimum           : 3600"
+    }
+  ]
+}

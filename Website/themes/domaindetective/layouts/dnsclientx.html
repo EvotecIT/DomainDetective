@@ -165,6 +165,24 @@
     </div>
   </section>
 
+  <section class="dd-section" id="terminal" aria-labelledby="dx-terminal-title">
+    <div class="dd-wrap">
+      <div class="dd-section__head dd-section__head--split">
+        <div>
+          <p class="dd-eyebrow">In your terminal</p>
+          <h2 id="dx-terminal-title">What Resolve-Dns<br /><span class="dd-trace">gives you back.</span></h2>
+        </div>
+        <p>Recorded with the module from the PowerShell Gallery. A small DNS server on the same computer answered for the invented <code>contoso.example</code>. Leave out <code>-ResolverEndpoint</code> to ask a public resolver.</p>
+      </div>
+      <div class="dd-term-list">
+        {{~ for s in data.terminal.scenes ~}}{{~ if s.dnsclientx ~}}
+        {{ term_scene = s; include "terminal" }}
+        {{~ end ~}}{{~ end ~}}
+      </div>
+      <p class="dx-note"><a href="/docs/dnsclientx/powershell/">More Resolve-Dns examples &rarr;</a></p>
+    </div>
+  </section>
+
   <section class="dd-section dx-inside" aria-labelledby="dx-inside-title">
     <div class="dd-wrap dx-inside__grid">
       <div>

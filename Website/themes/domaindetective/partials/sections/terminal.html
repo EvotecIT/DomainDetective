@@ -1,0 +1,20 @@
+{{~ ## Home page look at the terminal views: one recorded check, and links to the rest on /terminal/. ## ~}}
+<section class="dd-section dd-terminal" aria-labelledby="dd-terminal-title">
+  <div class="dd-wrap">
+    <div class="dd-section__head dd-section__head--split">
+      <div>
+        <p class="dd-eyebrow">In your terminal</p>
+        <h2 id="dd-terminal-title">The whole report,<br /><span class="dd-trace">without leaving the shell.</span></h2>
+      </div>
+      <p>The CLI and the PowerShell module draw the same views: a score, what to fix first and the evidence behind it. They fit the window they run in and turn into plain text when you redirect them.</p>
+    </div>
+    {{~ for s in data.terminal.scenes ~}}{{~ if s.home ~}}
+    {{ term_scene = s; include "terminal" }}
+    {{~ end ~}}{{~ end ~}}
+    <ul class="dd-term-more" aria-label="More terminal examples">
+      {{~ for s in data.terminal.scenes ~}}{{~ if !s.home && !s.dnsclientx ~}}
+      <li><a href="/terminal/#{{ s.id }}">{{ s.title }}</a></li>
+      {{~ end ~}}{{~ end ~}}
+    </ul>
+  </div>
+</section>

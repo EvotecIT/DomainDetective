@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "mode": "BaselineOnly",
+  "defaults": {
+    "checks": [
+      "SPF",
+      "DMARC",
+      "DKIM",
+      "TLSRPT",
+      "CAA",
+      "MX"
+    ],
+    "spf": {
+      "requireRecord": true,
+      "requireSingleRecord": true,
+      "allowedAllMechanisms": [
+        "-all"
+      ],
+      "maxDnsLookups": 8
+    },
+    "dmarc": {
+      "requireRecord": true,
+      "allowedPolicies": [
+        "reject"
+      ],
+      "requireRua": true
+    },
+    "dkim": {
+      "requireAtLeastOneSelector": true,
+      "minKeyBits": 2048
+    },
+    "tlsrpt": {
+      "requireRecord": true
+    },
+    "caa": {
+      "requireRecord": true,
+      "allowedCertificateIssuers": [
+        "ca.example"
+      ]
+    },
+    "mx": {
+      "requireBackupServers": true
+    }
+  }
+}

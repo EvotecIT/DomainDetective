@@ -30,14 +30,14 @@ Failed messages are rejected outright. This is the recommended end state for max
 ## Analyzing DMARC with DomainDetective
 
 ```powershell
-$results = Test-DomainHealth -DomainName "example.com" -HealthCheckType DMARC
-$dmarc = $results.DmarcAnalysis
+$results = Test-DDDomainOverallHealth -DomainName "example.com" -HealthCheckType DMARC
+$dmarc = $results.Raw.DmarcAnalysis
 
 # Check current policy
 $dmarc.Policy        # none, quarantine, or reject
-$dmarc.SubdomainPolicy
-$dmarc.Percentage    # What % of mail the policy applies to
-$dmarc.ReportingUris # Where aggregate reports are sent
+$dmarc.SubPolicy
+$dmarc.Percent       # What % of mail the policy applies to
+$dmarc.MailtoRua     # Where aggregate reports are sent
 ```
 
 ## DMARC Deployment Checklist

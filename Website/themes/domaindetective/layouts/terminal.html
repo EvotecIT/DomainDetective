@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{ title_suffix = " | DomainDetective" }}
+{{ include "head" }}
+  {{ include "theme-tokens" }}
+  {{ assets.critical_css_html }}
+  {{ extra_css_html }}
+  {{ assets.css_html }}
+  {{ include "head-meta" }}
+  {{ head_html }}
+</head>
+<body class="dd-body dd-body--page dd-body--terminal">
+{{ include "header" }}
+{{~ ## Every recorded terminal example, from data/terminal.json. ## ~}}
+<main id="main" class="dd-main">
+  {{ masthead_eyebrow = "CLI and PowerShell"; include "masthead" }}
+  <div class="dd-wrap">
+    <ul class="dd-term-more" aria-label="On this page">
+      {{~ for s in data.terminal.scenes ~}}{{~ if !s.dnsclientx ~}}
+      <li><a href="#{{ s.id }}">{{ s.title }}</a></li>
+      {{~ end ~}}{{~ end ~}}
+    </ul>
+    <section class="dd-term-list" aria-labelledby="dd-term-list-title">
+      <h2 id="dd-term-list-title" class="dd-visually-hidden">Examples</h2>
+      {{~ for s in data.terminal.scenes ~}}{{~ if !s.dnsclientx ~}}
+      {{ term_scene = s; include "terminal" }}
+      {{~ end ~}}{{~ end ~}}
+    </section>
+    <div class="dd-article dd-article--wide">
+      <div class="dd-article-body dd-prose">
+{{ content }}
+      </div>
+    </div>
+  </div>
+</main>
+{{ include "footer" }}
+{{ assets.js_html }}
+{{ extra_scripts_html }}
+</body>
+</html>
