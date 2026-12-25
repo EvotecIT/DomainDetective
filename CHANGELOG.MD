@@ -31,10 +31,17 @@
 - A mail server that cannot be reached on port 25 is reported as not checked instead of as missing STARTTLS (`MTASTS.MX.TLS.NotVerified`)
 - DANE no longer calls TLS weak because of a private issuer, name or date that the TLSA usage does not depend on
 - 39 DNS block lists that no longer exist are disabled. `Scripts/Test-DnsblZones.ps1` finds such lists
+- The website scan finds titles, meta tags, links and structured data whatever the order and quoting of their attributes
+- The website scan follows the longest matching robots.txt rule, so `Disallow: /shop/cart` works next to `Allow: /shop`
+- A new WHOIS query on the same object no longer keeps the registrar, dates and name servers of the previous domain
 
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library
 - A test keeps assessments stored as JSON readable, with every value
+- SPF policies are followed for at most 100 lookups and 20 nested policies. Includes that multiply or never end used to keep a check running for minutes and use gigabytes of memory; they now report `ExceedsDnsLookups` with "at least" that many lookups and an incomplete address list
+- Cancelling an SPF check stops its include, redirect and address lookups. `GetFlattenedSpf`, `GetFlattenedIpAnalysis`, `GetFlattenedIpAddresses`, `GetFlattenedSpfTree`, `PopulateProvenanceAsync` and `ComputeEffectiveSpfSendsAsync` have overloads that take a cancellation token, and `Get-DDDomainFlattenedSpfIp` stops on Ctrl+C
+- The website scan and typosquatting comparison read pages in linear time. A page of 1 MB with unclosed tags could keep them busy for minutes
+- WHOIS replies are limited to 1 MB and shared HTTP downloads to 128 MB. The exposed file and HPKP checks read only the response headers, so they no longer download the files they find
 
 ### Assessment report
 - Added `DomainAssessmentReport`, a format-independent model of a run: per domain, every check with outcome, score, findings, evidence, recommendations and narrative guidance, plus area scores and a grade

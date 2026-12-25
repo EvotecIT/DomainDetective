@@ -71,12 +71,11 @@ public partial class WebStaticScanAnalysis
             // Meta
             if (_techRules.Meta != null && body != null && body.Length > 0)
             {
+                var meta = HtmlTagReader.ReadMeta(body);
                 foreach (var rule in _techRules.Meta)
                 {
                     if (rule == null || string.IsNullOrEmpty(rule.Name) || string.IsNullOrEmpty(rule.Contains) || string.IsNullOrEmpty(rule.Tech)) continue;
-                    var pattern = $"<meta[^>]*name=\"{System.Text.RegularExpressions.Regex.Escape(rule.Name)}\"[^>]*content=\"([^\"]*)\"";
-                    var m = System.Text.RegularExpressions.Regex.Match(body, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (m.Success && (m.Groups[1].Value ?? string.Empty).IndexOf(rule.Contains, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (meta.TryGetValue(rule.Name!, out var content) && content.IndexOf(rule.Contains!, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         TechDetections.Add(rule.Tech);
                     }
@@ -105,7 +104,7 @@ public partial class WebStaticScanAnalysis
                         if (rule == null || string.IsNullOrEmpty(rule.Tech)) continue;
                         if (!string.IsNullOrEmpty(rule.Regex))
                         {
-                            try { if (System.Text.RegularExpressions.Regex.IsMatch(p, rule.Regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase)) TechDetections.Add(rule.Tech); } catch { }
+                            try { if (System.Text.RegularExpressions.Regex.IsMatch(p, rule.Regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase, _ruleMatchTimeout)) TechDetections.Add(rule.Tech); } catch { }
                         }
                         else if (!string.IsNullOrEmpty(rule.Contains))
                         {
@@ -136,7 +135,7 @@ public partial class WebStaticScanAnalysis
                 foreach (var rule in _techRules.Body)
                 {
                     if (rule == null || string.IsNullOrEmpty(rule.Regex) || string.IsNullOrEmpty(rule.Tech)) continue;
-                    try { if (System.Text.RegularExpressions.Regex.IsMatch(html, rule.Regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase)) TechDetections.Add(rule.Tech); } catch { }
+                    try { if (System.Text.RegularExpressions.Regex.IsMatch(html, rule.Regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase, _ruleMatchTimeout)) TechDetections.Add(rule.Tech); } catch { }
                 }
             }
         }

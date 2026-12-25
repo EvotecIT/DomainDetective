@@ -1,4 +1,5 @@
 using System;
+using DomainDetective.Helpers;
 
 namespace DomainDetective;
 
@@ -37,10 +38,8 @@ public partial class WebStaticScanAnalysis
             if (server.IndexOf("cloudflare", StringComparison.OrdinalIgnoreCase) >= 0) AddHeuristic("Cloudflare", $"Server: {server}", 80);
 
             var html = body ?? string.Empty;
-            var gen = System.Text.RegularExpressions.Regex.Match(html, "<meta[^>]*name=\"generator\"[^>]*content=\"([^\"]+)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if (gen.Success)
+            if (HtmlTagReader.ReadMeta(html).TryGetValue("generator", out var val))
             {
-                var val = gen.Groups[1].Value;
                 if (!string.IsNullOrWhiteSpace(val))
                 {
                     var name = val.Split(' ')[0];

@@ -124,7 +124,7 @@ namespace DomainDetective {
                     return;
                 }
 
-                using var response = await _client.GetAsync(url);
+                using var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 if (response.Headers.TryGetValues("Public-Key-Pins", out var values)) {
                     Header = string.Join(";", values);
                 }

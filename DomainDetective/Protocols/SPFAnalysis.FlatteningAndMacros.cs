@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using DomainDetective.Helpers;
@@ -21,7 +22,12 @@ namespace DomainDetective {
     /// <para>Part of the DomainDetective project.</para>
     public partial class SpfAnalysis : IHasAssessments {
         /// <summary>Gets flattened spf.</summary>
-        public async Task<string> GetFlattenedSpf(InternalLogger? logger = null) {
+        public Task<string> GetFlattenedSpf(InternalLogger? logger = null) => GetFlattenedSpf(logger, CancellationToken.None);
+
+        /// <summary>Gets flattened spf.</summary>
+        /// <param name="logger">Optional logger for diagnostics.</param>
+        /// <param name="cancellationToken">Token to cancel the lookups.</param>
+        public async Task<string> GetFlattenedSpf(InternalLogger? logger, CancellationToken cancellationToken) {
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "SPF") : null;
             if (string.IsNullOrEmpty(SpfRecord)) {
                 return string.Empty;
@@ -36,7 +42,7 @@ namespace DomainDetective {
 
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var tokens = TokenizeSpfRecord(SpfRecord);
-            var flattened = await FlattenTokens(tokens, visited, logger);
+            var flattened = await FlattenTokens(tokens, visited, new LookupBudget(), logger, cancellationToken);
             var record = string.Join(" ", flattened);
 
             if (record.Length > 512) {
@@ -55,7 +61,16 @@ namespace DomainDetective {
         /// </summary>
         /// <param name="domainName">Base domain used when an a or mx mechanism omits a domain.</param>
         /// <param name="logger">Optional logger for diagnostics.</param>
-        public async Task<FlattenedSpfResult> GetFlattenedIpAnalysis(string domainName, InternalLogger? logger = null) {
+        public Task<FlattenedSpfResult> GetFlattenedIpAnalysis(string domainName, InternalLogger? logger = null) =>
+            GetFlattenedIpAnalysis(domainName, logger, CancellationToken.None);
+
+        /// <summary>
+        /// Generates a detailed analysis of flattened SPF IP addresses.
+        /// </summary>
+        /// <param name="domainName">Base domain used when an a or mx mechanism omits a domain.</param>
+        /// <param name="logger">Optional logger for diagnostics.</param>
+        /// <param name="cancellationToken">Token to cancel the lookups.</param>
+        public async Task<FlattenedSpfResult> GetFlattenedIpAnalysis(string domainName, InternalLogger? logger, CancellationToken cancellationToken) {
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "SPF", target: domainName) : null;
             if (string.IsNullOrEmpty(SpfRecord)) {
                 _flatteningLimitations.Clear();
@@ -78,14 +93,18 @@ namespace DomainDetective {
             }
 
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var tokens = await FlattenTokens(TokenizeSpfRecord(SpfRecord), visited, logger);
+            var tokens = await FlattenTokens(TokenizeSpfRecord(SpfRecord), visited, new LookupBudget(), logger, cancellationToken);
             var addresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var duplicates = new List<string>();
             var tokenIpMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
+            var addressBudget = new LookupBudget();
             foreach (var t in ReachableSpfTerms(tokens)) {
                 var token = t.Trim('"');
-                var resolved = await ResolveSpfAddressTermAsync(token, domainName, logger);
+                if (IsDnsLookupMechanism(token.TrimStart('+')) && !TryTakeLookup(addressBudget, 0, token, logger)) {
+                    continue;
+                }
+                var resolved = await ResolveSpfAddressTermAsync(token, domainName, logger, cancellationToken);
 
                 if (resolved.Count > 0) {
                     tokenIpMap[token] = resolved;
@@ -119,15 +138,31 @@ namespace DomainDetective {
         /// </summary>
         /// <param name="domainName">Base domain used when an a or mx mechanism omits a domain.</param>
         /// <param name="logger">Optional logger for diagnostics.</param>
-        public async Task<List<string>> GetFlattenedIpAddresses(string domainName, InternalLogger? logger = null) {
-            var analysis = await GetFlattenedIpAnalysis(domainName, logger);
+        public Task<List<string>> GetFlattenedIpAddresses(string domainName, InternalLogger? logger = null) =>
+            GetFlattenedIpAddresses(domainName, logger, CancellationToken.None);
+
+        /// <summary>
+        /// Returns all IP addresses referenced by the SPF record after resolving includes and redirects.
+        /// </summary>
+        /// <param name="domainName">Base domain used when an a or mx mechanism omits a domain.</param>
+        /// <param name="logger">Optional logger for diagnostics.</param>
+        /// <param name="cancellationToken">Token to cancel the lookups.</param>
+        public async Task<List<string>> GetFlattenedIpAddresses(string domainName, InternalLogger? logger, CancellationToken cancellationToken) {
+            var analysis = await GetFlattenedIpAnalysis(domainName, logger, cancellationToken);
             return analysis.UniqueIps;
         }
 
         /// <summary>
         /// Builds a flattened SPF tree representation with indentation showing include and redirect branches.
         /// </summary>
-        public async Task<List<string>> GetFlattenedSpfTree(InternalLogger? logger = null) {
+        public Task<List<string>> GetFlattenedSpfTree(InternalLogger? logger = null) => GetFlattenedSpfTree(logger, CancellationToken.None);
+
+        /// <summary>
+        /// Builds a flattened SPF tree representation with indentation showing include and redirect branches.
+        /// </summary>
+        /// <param name="logger">Optional logger for diagnostics.</param>
+        /// <param name="cancellationToken">Token to cancel the lookups.</param>
+        public async Task<List<string>> GetFlattenedSpfTree(InternalLogger? logger, CancellationToken cancellationToken) {
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "SPF") : null;
             if (string.IsNullOrEmpty(SpfRecord)) {
                 return new List<string>();
@@ -138,9 +173,9 @@ namespace DomainDetective {
 
             var lines = new List<string> { "v=spf1" };
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            await BuildTree(TokenizeSpfRecord(SpfRecord), visited, 0, lines, logger);
+            await BuildTree(TokenizeSpfRecord(SpfRecord), visited, 0, lines, new LookupBudget(), logger, cancellationToken);
 
-            var flatTokens = await FlattenTokens(TokenizeSpfRecord(SpfRecord), new HashSet<string>(StringComparer.OrdinalIgnoreCase), logger);
+            var flatTokens = await FlattenTokens(TokenizeSpfRecord(SpfRecord), new HashSet<string>(StringComparer.OrdinalIgnoreCase), new LookupBudget(), logger, cancellationToken);
             var record = string.Join(" ", flatTokens);
             if (record.Length > 512) {
                 _warnings.Add("Flattened SPF record exceeds 512 characters.");
@@ -157,7 +192,15 @@ namespace DomainDetective {
         /// Computes whether SPF effectively authorizes outbound sending after
         /// resolving include/redirect chains and updates <see cref="EffectiveSpfSends"/>.
         /// </summary>
-        public async Task ComputeEffectiveSpfSendsAsync(InternalLogger? logger = null) {
+        public Task ComputeEffectiveSpfSendsAsync(InternalLogger? logger = null) => ComputeEffectiveSpfSendsAsync(logger, CancellationToken.None);
+
+        /// <summary>
+        /// Computes whether SPF effectively authorizes outbound sending after
+        /// resolving include/redirect chains and updates <see cref="EffectiveSpfSends"/>.
+        /// </summary>
+        /// <param name="logger">Optional logger for diagnostics.</param>
+        /// <param name="cancellationToken">Token to cancel the lookups.</param>
+        public async Task ComputeEffectiveSpfSendsAsync(InternalLogger? logger, CancellationToken cancellationToken) {
             using var _collector = logger != null ? AssessmentCollector.ForAnalysis(logger, this, category: "SPF") : null;
             EffectiveSpfSends = false;
             if (!SpfRecordExists || string.IsNullOrWhiteSpace(SpfRecord) || !StartsCorrectly) {
@@ -167,10 +210,10 @@ namespace DomainDetective {
                 return;
             }
 
-            EffectiveSpfSends = await MayAuthorizeSendingAsync(SpfRecord, logger);
+            EffectiveSpfSends = await MayAuthorizeSendingAsync(SpfRecord, logger, cancellationToken);
         }
 
-        private async Task BuildTree(IEnumerable<string> tokens, HashSet<string> visited, int depth, List<string> lines, InternalLogger? logger) {
+        private async Task BuildTree(IEnumerable<string> tokens, HashSet<string> visited, int depth, List<string> lines, LookupBudget budget, InternalLogger? logger, CancellationToken cancellationToken) {
             if (depth > MaxDnsLookups) return;
             foreach (var term in ReachableSpfTerms(tokens)) {
                 string token = term.Trim('"');
@@ -183,8 +226,9 @@ namespace DomainDetective {
                 string domain = mechanism.Substring(include ? 8 : 9);
                 if (domain.Length == 0 || domain.IndexOf('%') >= 0 || !visited.Add(domain)) continue;
                 try {
-                    var record = await ResolveSpfRecordForCounting(domain, logger, include ? "include" : "redirect");
-                    if (!string.IsNullOrEmpty(record)) await BuildTree(TokenizeSpfRecord(record!), visited, depth + 1, lines, logger);
+                    if (!TryTakeLookup(budget, depth, token, logger)) continue;
+                    var record = (await ReadPolicyAsync(domain, logger, include ? "include" : "redirect", cancellationToken)).Record;
+                    if (!string.IsNullOrEmpty(record)) await BuildTree(TokenizeSpfRecord(record!), visited, depth + 1, lines, budget, logger, cancellationToken);
                 } finally {
                     visited.Remove(domain);
                 }

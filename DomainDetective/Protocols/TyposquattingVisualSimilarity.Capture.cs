@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,8 +14,6 @@ namespace DomainDetective;
 /// </summary>
 public static partial class TyposquattingVisualSimilarityAnalyzer
 {
-    private static readonly Regex LinkTagRegex = new("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex MetaTagRegex = new("<meta\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static async Task<IReadOnlyList<TyposquattingVisualArtifact>> CaptureVisualArtifactsAsync(
         string url,
@@ -147,11 +144,11 @@ public static partial class TyposquattingVisualSimilarityAnalyzer
         }
 
         var body = page?.Body ?? string.Empty;
+        var tags = Helpers.HtmlTagReader.Read(body).Where(static tag => tag.Name == "link" || tag.Name == "meta").ToArray();
         var candidates = new List<TyposquattingVisualAssetCandidate>();
 
-        foreach (Match match in LinkTagRegex.Matches(body))
+        foreach (var tag in tags.Where(static tag => tag.Name == "link"))
         {
-            var tag = match.Value;
             var rel = ExtractAttribute(tag, "rel");
             var href = ExtractAttribute(tag, "href");
             if (string.IsNullOrWhiteSpace(rel) || string.IsNullOrWhiteSpace(href))
@@ -178,9 +175,8 @@ public static partial class TyposquattingVisualSimilarityAnalyzer
             }
         }
 
-        foreach (Match match in MetaTagRegex.Matches(body))
+        foreach (var tag in tags.Where(static tag => tag.Name == "meta"))
         {
-            var tag = match.Value;
             var property = ExtractAttribute(tag, "property");
             var name = ExtractAttribute(tag, "name");
             var content = ExtractAttribute(tag, "content");
@@ -219,22 +215,8 @@ public static partial class TyposquattingVisualSimilarityAnalyzer
             .ToArray();
     }
 
-    private static string ExtractAttribute(string tag, string attributeName)
-    {
-        if (string.IsNullOrWhiteSpace(tag) || string.IsNullOrWhiteSpace(attributeName))
-        {
-            return string.Empty;
-        }
-
-        var pattern = attributeName + "\\s*=\\s*(?:\"(?<value>[^\"]*)\"|'(?<value>[^']*)'|(?<value>[^\\s>]+))";
-        var match = Regex.Match(tag, pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        if (!match.Success)
-        {
-            return string.Empty;
-        }
-
-        return WebUtility.HtmlDecode(match.Groups["value"].Value ?? string.Empty).Trim();
-    }
+    private static string ExtractAttribute(Helpers.HtmlTag tag, string attributeName) =>
+        WebUtility.HtmlDecode(tag.Attribute(attributeName)).Trim();
 
     private static string? ResolveAssetUrl(Uri baseUri, string rawValue)
     {

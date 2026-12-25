@@ -233,7 +233,8 @@ public partial class WebStaticScanAnalysis
                     var hit = Requests.Select(r => { try { return new System.Uri(r.FinalUrl ?? r.Url).AbsolutePath; } catch { return null; } })
                         .FirstOrDefault(p => p != null && (p.Contains("/wp-content/") || p.Contains("/wp-includes/")));
                     if (!string.IsNullOrWhiteSpace(hit)) { evidence = hit!; kind = TechEvidenceKind.Path; conf = 75; }
-                    else if (!string.IsNullOrWhiteSpace(body) && System.Text.RegularExpressions.Regex.IsMatch(body, "(?i)name=\"generator\"[^>]*wordpress"))
+                    else if (!string.IsNullOrWhiteSpace(body) && HtmlTagReader.ReadMeta(body!).TryGetValue("generator", out var generator)
+                             && generator.IndexOf("wordpress", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     { evidence = "meta generator contains WordPress"; kind = TechEvidenceKind.Meta; conf = 75; }
                 }
                 else if (lower == "jquery")
@@ -250,7 +251,7 @@ public partial class WebStaticScanAnalysis
                 }
                 else if (lower == "amp")
                 {
-                    if (!string.IsNullOrWhiteSpace(body) && System.Text.RegularExpressions.Regex.IsMatch(body, "(?i)<link[^>]*rel=\"amphtml\""))
+                    if (!string.IsNullOrWhiteSpace(body) && HtmlTagReader.Read(body!).Any(static tag => tag.Name == "link" && tag.Attribute("rel").Trim().Equals("amphtml", System.StringComparison.OrdinalIgnoreCase)))
                     { evidence = "link rel=amphtml"; kind = TechEvidenceKind.Body; conf = 80; }
                 }
                 else if (lower == "google font api")
@@ -474,12 +475,12 @@ public partial class WebStaticScanAnalysis
         if (string.IsNullOrWhiteSpace(body)) return;
         try
         {
-            var re = new System.Text.RegularExpressions.Regex("(?is)<link[^>]*?rel=\\\"(preconnect|dns-prefetch|preload|prefetch)\\\"[^>]*?href=\\\"([^\\\"]+)\\\"[^>]*>");
-            foreach (System.Text.RegularExpressions.Match m in re.Matches(body))
+            foreach (var tag in HtmlTagReader.Read(body!))
             {
-                var rel = m.Groups[1].Value;
-                var href = m.Groups[2].Value;
-                if (string.IsNullOrWhiteSpace(href)) continue;
+                if (tag.Name != "link") continue;
+                var rel = tag.Attribute("rel").Trim();
+                var href = System.Net.WebUtility.HtmlDecode(tag.Attribute("href")).Trim();
+                if (href.Length == 0 || !_linkHintTypes.Contains(rel)) continue;
                 try
                 {
                     var abs = new Uri(baseUri, href);
@@ -503,14 +504,14 @@ public partial class WebStaticScanAnalysis
         if (string.IsNullOrWhiteSpace(body)) return;
         try
         {
-            var re = new System.Text.RegularExpressions.Regex(@"(?is)<script[^>]*type=""application/ld\+json""[^>]*>(.*?)</script>");
-            foreach (System.Text.RegularExpressions.Match m in re.Matches(body))
+            foreach (var tag in HtmlTagReader.Read(body!))
             {
-                var json = m.Groups[1].Value;
-                if (string.IsNullOrWhiteSpace(json)) continue;
+                var json = tag.RawText;
+                if (tag.Name != "script" || string.IsNullOrWhiteSpace(json)
+                    || !tag.Attribute("type").Trim().Equals("application/ld+json", StringComparison.OrdinalIgnoreCase)) continue;
                 try
                 {
-                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    using var doc = System.Text.Json.JsonDocument.Parse(json!);
                     ExtractTypes(doc.RootElement);
                 }
                 catch { }

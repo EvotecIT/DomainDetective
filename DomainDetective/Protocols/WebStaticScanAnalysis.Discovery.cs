@@ -27,6 +27,7 @@ public partial class WebStaticScanAnalysis
         {
             foreach (Match m in _attrRegex.Matches(body))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var v = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Success ? m.Groups[2].Value : null;
                 if (v == null || string.IsNullOrWhiteSpace(v)) continue;
                 v = v.Trim();

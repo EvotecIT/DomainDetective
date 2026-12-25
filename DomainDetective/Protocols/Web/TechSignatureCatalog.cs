@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using DomainDetective.Helpers;
 
 namespace DomainDetective;
 
@@ -59,10 +60,9 @@ internal static partial class TechSignatureCatalog
     {
         try
         {
-            var m = System.Text.RegularExpressions.Regex.Match(body, "<meta[^>]*name=\\\"generator\\\"[^>]*content=\\\"([^\\\"]+)\\\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if (m.Success)
+            if (HtmlTagReader.ReadMeta(body).TryGetValue("generator", out var val))
             {
-                var val = (m.Groups[1].Value ?? string.Empty).Trim();
+                val = val.Trim();
                 if (!string.IsNullOrWhiteSpace(val))
                 {
                     string name;
@@ -82,7 +82,7 @@ internal static partial class TechSignatureCatalog
                     else if (low.Contains("jekyll")) name = "Jekyll";
                     else name = val.Split(' ')[0];
                     string? version = null;
-                    var vm = System.Text.RegularExpressions.Regex.Match(val, "([\\d]+(?:[.][\\d]+)+)");
+                    var vm = System.Text.RegularExpressions.Regex.Match(val, "(?<!\\d)(?<!\\d[.])(\\d{1,9}(?:[.]\\d{1,9}){1,9})(?![.]?\\d)");
                     if (vm.Success) version = vm.Groups[1].Value;
                     outTech.Add(name);
                     details?.Add(new TechDetectionDetail { Name = name, Version = version, SourceKind = TechEvidenceKind.Meta, Category = GetCategory(name), Evidence = val, Confidence = 100 });
@@ -106,14 +106,12 @@ internal static partial class TechSignatureCatalog
                 ("pinterest-site-verification","Pinterest Site Verification"),
                 ("ahrefs-site-verification","Ahrefs Site Verification"),
             };
+            var meta = HtmlTagReader.ReadMeta(body);
             foreach (var (metaName, tech) in names)
             {
-                var pattern = $"<meta[^>]*name=\\\"{System.Text.RegularExpressions.Regex.Escape(metaName)}\\\"[^>]*content=\\\"([^\\\"]+)\\\"";
-                var m = System.Text.RegularExpressions.Regex.Match(body, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (m.Success)
+                if (meta.TryGetValue(metaName, out var val))
                 {
                     outTech.Add(tech);
-                    var val = m.Groups[1].Value;
                     details?.Add(new TechDetectionDetail { Name = tech, SourceKind = TechEvidenceKind.Meta, Category = GetCategory(tech), Evidence = $"{metaName}={val}", Confidence = 100 });
                 }
             }

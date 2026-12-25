@@ -39,9 +39,6 @@ public sealed class TyposquattingPageContentSimilarity
 /// </summary>
 public static class TyposquattingContentFingerprinting
 {
-    private static readonly Regex ScriptRegex = new(@"<script\b[^>]*>.*?</script>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
-    private static readonly Regex StyleRegex = new(@"<style\b[^>]*>.*?</style>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
-    private static readonly Regex TagRegex = new(@"<[^>]+>", RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex TokenRegex = new(@"[\p{L}\p{N}]{2,}", RegexOptions.Compiled);
 
     /// <summary>Executes the build operation.</summary>
@@ -99,10 +96,7 @@ public static class TyposquattingContentFingerprinting
 
     private static string NormalizeHtmlToText(string body)
     {
-        var withoutScripts = ScriptRegex.Replace(body, " ");
-        var withoutStyles = StyleRegex.Replace(withoutScripts, " ");
-        var withoutTags = TagRegex.Replace(withoutStyles, " ");
-        var decoded = System.Net.WebUtility.HtmlDecode(withoutTags);
+        var decoded = System.Net.WebUtility.HtmlDecode(Helpers.HtmlTagReader.ReadText(body));
         if (string.IsNullOrWhiteSpace(decoded))
         {
             return string.Empty;
