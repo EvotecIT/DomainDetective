@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Text;
 
 namespace DomainDetective.Helpers;
 
@@ -33,6 +35,7 @@ internal readonly struct HtmlTag {
 /// </summary>
 internal static class HtmlTagReader {
     private static readonly HashSet<string> _rawTextElements = new(StringComparer.Ordinal) { "script", "style", "title", "textarea" };
+    private static readonly string[] _hiddenElements = { "script", "style" };
 
     internal static IEnumerable<HtmlTag> Read(string html) {
         int position = 0;
@@ -61,6 +64,57 @@ internal static class HtmlTagReader {
             }
             yield return new HtmlTag(name, attributes, contentStart, rawText);
         }
+    }
+
+    /// <summary>Returns the decoded text of the first title, or an empty string.</summary>
+    internal static string ReadTitle(string html) {
+        foreach (var tag in Read(html)) {
+            if (tag.Name == "title") { return WebUtility.HtmlDecode(tag.RawText!).Trim(); }
+        }
+        return string.Empty;
+    }
+
+    /// <summary>Returns the decoded content of the meta tags by case-insensitive name; the first of a repeated name wins.</summary>
+    internal static Dictionary<string, string> ReadMeta(string html) {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tag in Read(html)) {
+            string name = tag.Attribute("name").Trim();
+            string content = tag.Attribute("content");
+            if (tag.Name == "meta" && name.Length > 0 && content.Length > 0 && !result.ContainsKey(name)) {
+                result.Add(name, WebUtility.HtmlDecode(content));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Replaces the tags, scripts and styles of a document with spaces. Markup that is never closed stays in the text.
+    /// </summary>
+    internal static string ReadText(string html) {
+        var text = new StringBuilder(html.Length);
+        var unclosed = new HashSet<string>(StringComparer.Ordinal);
+        int position = 0;
+        while (position < html.Length) {
+            int start = html.IndexOf('<', position);
+            int end = start < 0 ? -1 : html.IndexOf('>', start);
+            if (end < 0) { break; }
+            text.Append(html, position, start - position).Append(' ');
+            position = end + 1;
+            foreach (string name in _hiddenElements) {
+                if (string.Compare(html, start + 1, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0 ||
+                    IsNameCharacter(html[start + 1 + name.Length]) || unclosed.Contains(name)) {
+                    continue;
+                }
+                int endTag = FindEndTag(html, name, position);
+                int close = endTag < 0 ? -1 : html.IndexOf('>', endTag);
+                if (close < 0) {
+                    unclosed.Add(name);
+                } else {
+                    position = close + 1;
+                }
+            }
+        }
+        return text.Append(html, position, html.Length - position).ToString();
     }
 
     /// <summary>

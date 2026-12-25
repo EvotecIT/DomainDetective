@@ -87,7 +87,7 @@ public class DirectoryExposureAnalysis : IHasAssessments
             var url = $"{baseUrl}/{path}";
             try
             {
-                var response = await client.GetAsync(url, cancellationToken);
+                using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 if (response.IsSuccessStatusCode)
                 {
                     ExposedPaths.Add(path);

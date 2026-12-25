@@ -1632,7 +1632,8 @@ public sealed partial class CertificateInventoryCapture {
         }
 
         using var client = new HttpClient {
-            Timeout = requestTimeout > TimeSpan.Zero ? requestTimeout : TimeSpan.FromSeconds(15)
+            Timeout = requestTimeout > TimeSpan.Zero ? requestTimeout : TimeSpan.FromSeconds(15),
+            MaxResponseContentBufferSize = 1024 * 1024
         };
 
         using HttpResponseMessage response = await client.GetAsync(

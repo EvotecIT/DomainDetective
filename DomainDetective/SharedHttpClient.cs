@@ -16,10 +16,13 @@ public sealed partial class SharedHttpClient : IHttpClientFactory
     /// </summary>
     public static readonly HttpClient Instance;
 
+    // Leaves room for the certificate logs of large domains; an endless reply must not use up the memory.
+    private const int MaxResponseBytes = 128 * 1024 * 1024;
+
     static SharedHttpClient()
     {
         NetFrameworkTls.EnsureEnabled();
-        Instance = new HttpClient();
+        Instance = new HttpClient { MaxResponseContentBufferSize = MaxResponseBytes };
         Instance.DefaultRequestHeaders.UserAgent.ParseAdd("DomainDetective/1.0 (+https://github.com/EvotecIT/DomainDetective)");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Instance.Dispose();
     }

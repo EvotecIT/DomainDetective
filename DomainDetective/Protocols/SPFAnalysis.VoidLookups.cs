@@ -1,4 +1,5 @@
 using DnsClientX;
+using DomainDetective.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +14,7 @@ public partial class SpfAnalysis {
 
     // What the count of DNS lookups met on its way: names to resolve, and the policies behind includes and redirects.
     private readonly HashSet<(string Term, string Name)> _addressTerms = new();
-    private readonly Dictionary<string, (string? Record, bool IsVoid, bool Failed)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string? Record, bool IsVoid, string? Error)> _policyRecords = new(StringComparer.OrdinalIgnoreCase);
 
     // The first include or redirect target that has no SPF record.
     private string? _targetWithoutPolicy;
@@ -70,8 +71,9 @@ public partial class SpfAnalysis {
     }
 
     private async Task FindVoidLookupsAsync(string[] policy, InternalLogger? logger, CancellationToken cancellationToken) {
-        var queries = _addressTerms.ToDictionary(static term => term, QueryAsync);
-        await Task.WhenAll(queries.Values);
+        var addressTerms = _addressTerms.ToArray();
+        var termAnswers = await BoundedAsync.RunAsync(addressTerms, QueryAsync, 16, cancellationToken);
+        var queries = addressTerms.Zip(termAnswers, static (term, answer) => (term, answer)).ToDictionary(static item => item.term, static item => item.answer);
         // An IPv4 sender asks for A records and an IPv6 sender for AAAA records, so the two can meet different void lookups.
         VoidPath? stopped = null;
         var ipv4 = FollowPolicy(ipv6: false);
@@ -148,7 +150,7 @@ public partial class SpfAnalysis {
                     continue;
                 }
                 if (AddressTerm(token, domain) is { } term && queries.TryGetValue(term, out var query)) {
-                    TermAnswer answer = ipv6 ? query.Result.Ipv6 : query.Result.Ipv4;
+                    TermAnswer answer = ipv6 ? query.Ipv6 : query.Ipv4;
                     if (answer == TermAnswer.Void) {
                         path = path.With(term.Name); // Matches nobody.
                         continue;
@@ -189,7 +191,7 @@ public partial class SpfAnalysis {
             bool known = _policyRecords.TryGetValue(name, out var found);
             // A macro makes the name depend on the sender, so its literal text says nothing. The policy behind it, like one
             // that could not be read, may need any number of lookups.
-            if (name.IndexOf('%') >= 0 || found.Failed) {
+            if (name.IndexOf('%') >= 0 || found.Error != null) {
                 VoidPath unknown = path.WithUnknown(MaxVoidLookups + 1);
                 return (unknown, unknown);
             }

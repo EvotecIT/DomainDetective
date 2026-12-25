@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using DomainDetective.Helpers;
@@ -65,7 +66,7 @@ namespace DomainDetective {
         }
 
 
-        private async Task<int> CountDnsLookups(string[] parts, HashSet<string> visitedDomains, List<string> path, InternalLogger? logger) {
+        private async Task<int> CountDnsLookups(string[] parts, HashSet<string> visitedDomains, List<string> path, LookupBudget budget, InternalLogger? logger, CancellationToken cancellationToken) {
             int dnsLookups = 0;
             foreach (var part in ReachableSpfTerms(parts)) {
                 var token = part.Trim('"').Trim();
@@ -73,96 +74,82 @@ namespace DomainDetective {
                     token = token.Substring(1);
                 }
 
-                if (token.StartsWith("include:", StringComparison.OrdinalIgnoreCase)) {
-                    dnsLookups++;
-                    var domain = token.Substring("include:".Length);
-                    if (domain != string.Empty) {
-                        if (!visitedDomains.Add(domain)) {
-                            CycleDetected = true;
-                            CyclePath ??= string.Join(" -> ", path.Concat(new[] { domain }));
-                            PermError = true;
-                            return dnsLookups;
-                        }
+                bool include = token.StartsWith("include:", StringComparison.OrdinalIgnoreCase);
+                bool redirect = token.StartsWith("redirect=", StringComparison.OrdinalIgnoreCase);
+                bool exists = token.StartsWith("exists:", StringComparison.OrdinalIgnoreCase);
+                if (!include && !redirect && !exists && !IsDnsLookupMechanism(token)) {
+                    continue;
+                }
+                if (!budget.TryTake(path.Count)) {
+                    return dnsLookups;
+                }
+                dnsLookups++;
 
-                        DnsLookups.Add(domain);
-                        path.Add(domain);
-                        string? record = await ReadPolicyAsync(domain, logger, "include");
-                        if (!string.IsNullOrWhiteSpace(record)) {
-                            var resultParts = TokenizeSpfRecord(record!).ToArray();
-                            foreach (var rp in resultParts) {
-                                AddPartToResolvedLists(rp, logger, domain, path.Count, path);
-                            }
-                            dnsLookups += await CountDnsLookups(resultParts, visitedDomains, path, logger);
-                        }
-                        path.RemoveAt(path.Count - 1);
-                        visitedDomains.Remove(domain);
+                if (include || redirect) {
+                    var domain = token.Substring(include ? "include:".Length : "redirect=".Length);
+                    if (domain == string.Empty) {
+                        continue;
                     }
-                } else if (token.StartsWith("redirect=", StringComparison.OrdinalIgnoreCase)) {
-                    dnsLookups++;
-                    var domain = token.Substring("redirect=".Length);
-                    if (domain != string.Empty) {
+                    if (redirect) {
                         RedirectVisitedDomains.Add(domain);
-                        if (!visitedDomains.Add(domain)) {
-                            CycleDetected = true;
-                            CyclePath ??= string.Join(" -> ", path.Concat(new[] { domain }));
-                            PermError = true;
-                            return dnsLookups;
-                        }
-
-                        DnsLookups.Add(domain);
-                        path.Add(domain);
-                        string? record = await ReadPolicyAsync(domain, logger, "redirect");
-                        if (!string.IsNullOrWhiteSpace(record)) {
-                            var resultParts = TokenizeSpfRecord(record!).ToArray();
-                            foreach (var rp in resultParts) {
-                                AddPartToResolvedLists(rp, logger, domain, path.Count, path);
-                            }
-                            dnsLookups += await CountDnsLookups(resultParts, visitedDomains, path, logger);
-                        }
-                        path.RemoveAt(path.Count - 1);
-                        visitedDomains.Remove(domain);
                     }
-                } else if (token.StartsWith("exists:", StringComparison.OrdinalIgnoreCase)) {
+                    if (!visitedDomains.Add(domain)) {
+                        CycleDetected = true;
+                        CyclePath ??= string.Join(" -> ", path.Concat(new[] { domain }));
+                        PermError = true;
+                        return dnsLookups;
+                    }
+
+                    DnsLookups.Add(domain);
+                    path.Add(domain);
+                    string? record = (await ReadPolicyAsync(domain, logger, include ? "include" : "redirect", cancellationToken)).Record;
+                    if (!string.IsNullOrWhiteSpace(record)) {
+                        var resultParts = TokenizeSpfRecord(record!).ToArray();
+                        foreach (var rp in resultParts) {
+                            AddPartToResolvedLists(rp, logger, domain, path.Count, path);
+                        }
+                        dnsLookups += await CountDnsLookups(resultParts, visitedDomains, path, budget, logger, cancellationToken);
+                    }
+                    path.RemoveAt(path.Count - 1);
+                    visitedDomains.Remove(domain);
+                } else if (exists) {
                     var domain = token.Substring("exists:".Length);
                     if (domain != string.Empty) {
                         DnsLookups.Add(domain);
                         AddAddressTerm(token, null);
                     }
-                    dnsLookups++;
-                } else if (IsDnsLookupMechanism(token)) {
+                } else {
                     var domain = ExtractMechanismDomain(token);
                     if (domain != string.Empty) {
                         DnsLookups.Add(domain);
                     }
                     AddAddressTerm(token, path.Count > 0 ? path[path.Count - 1] : Subject);
-                    dnsLookups++;
                 }
             }
             return dnsLookups;
         }
 
-        // Every mention of a policy uses the same answer, also when the void lookups are counted.
-        private async Task<string?> ReadPolicyAsync(string domain, InternalLogger? logger, string mechanism) {
+        // Every walk through the policy uses the same answer for a name.
+        private async Task<(string? Record, bool IsVoid, string? Error)> ReadPolicyAsync(string domain, InternalLogger? logger, string mechanism, CancellationToken cancellationToken) {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!_policyRecords.TryGetValue(domain, out var policy)) {
-                policy = await ResolveSpfRecordAsync(domain, logger, mechanism);
+                policy = await ResolveSpfRecordAsync(domain, logger, mechanism, cancellationToken);
                 _policyRecords[domain] = policy;
             }
-            return policy.Record;
+            return policy;
         }
 
-        private async Task<string?> ResolveSpfRecordForCounting(string domain, InternalLogger? logger, string mechanism) =>
-            (await ResolveSpfRecordAsync(domain, logger, mechanism)).Record;
-
-        private async Task<(string? Record, bool IsVoid, bool Failed)> ResolveSpfRecordAsync(string domain, InternalLogger? logger, string mechanism) {
+        private async Task<(string? Record, bool IsVoid, string? Error)> ResolveSpfRecordAsync(string domain, InternalLogger? logger, string mechanism, CancellationToken cancellationToken) {
             if (TestSpfRecords.TryGetValue(domain, out var testRecord)) {
-                return (testRecord, false, false);
+                return (testRecord, false, null);
             }
 
             try {
                 var (answers, isVoid) = await DnsConfiguration.QueryPolicyTermAsync(
                     domain,
                     DnsRecordType.TXT,
-                    includeAliasesInFilter: true);
+                    includeAliasesInFilter: true,
+                    cancellationToken: cancellationToken);
                 var records = answers
                     .Where(answer => answer.Type == DnsRecordType.TXT)
                     .Select(answer => answer.TxtConcatenatedData)
@@ -171,12 +158,12 @@ namespace DomainDetective {
                 if (records.Length > 1) {
                     PermError = true;
                     logger?.WriteWarningCode(SpfCodes.MultipleRecords, "Multiple SPF records found while resolving {0} target {1}.", mechanism, domain);
-                    return (null, false, false);
+                    return (null, false, null);
                 }
-                return (records.FirstOrDefault(), isVoid, false);
-            } catch (Exception ex) when (ex is DnsQueryFailureException || ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException) {
+                return (records.FirstOrDefault(), isVoid, null);
+            } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (ex is DnsQueryFailureException || ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException)) {
                 logger?.WriteWarningCode(SpfCodes.QueryFailed, "SPF {0} lookup failed for {1}: {2}", mechanism, domain, ex.Message);
-                return (null, false, true);
+                return (null, false, ex.Message);
             }
         }
 
@@ -237,7 +224,7 @@ namespace DomainDetective {
 
         private void WarnIfExceedsDnsLookups(InternalLogger? logger) {
             if (ExceedsDnsLookups) {
-                var message = $"SPF record requires {DnsLookupsCount} DNS lookups which exceeds the limit of {MaxDnsLookups}.";
+                var message = $"SPF record requires {(_lookupsNotCounted ? "at least " : string.Empty)}{DnsLookupsCount} DNS lookups which exceeds the limit of {MaxDnsLookups}.";
                 if (!_warnings.Contains(message)) {
                     _warnings.Add(message);
                 }

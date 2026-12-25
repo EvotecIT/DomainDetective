@@ -2,6 +2,7 @@ using DnsClientX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DomainDetective;
@@ -21,8 +22,18 @@ public partial class SpfAnalysis {
         logger?.WriteWarningCode("SPF.Flattening.Incomplete", message);
     }
 
-    private async Task<List<string>> FlattenTokens(IEnumerable<string> tokens, HashSet<string> visited,
-        InternalLogger? logger, string? evaluationDomain = null) {
+    private bool TryTakeLookup(LookupBudget budget, int depth, string token, InternalLogger? logger) {
+        if (budget.TryTake(depth)) {
+            return true;
+        }
+        if (budget.ShouldReport()) {
+            RetainFlatteningDependency(token, $"only {MaxCountedLookups} lookups and {MaxPolicyDepth} nested policies are followed", logger);
+        }
+        return false;
+    }
+
+    private async Task<List<string>> FlattenTokens(IEnumerable<string> tokens, HashSet<string> visited, LookupBudget budget,
+        InternalLogger? logger, CancellationToken cancellationToken, string? evaluationDomain = null) {
         var source = tokens.ToArray();
         var result = new List<string> { "v=spf1" };
         bool reachedAll = false;
@@ -47,12 +58,15 @@ public partial class SpfAnalysis {
                     continue;
                 }
                 try {
-                    string? record;
-                    if (!TestSpfRecords.TryGetValue(domain, out record)) {
-                        var answers = await DnsConfiguration.QueryPolicyDNS(domain, DnsRecordType.TXT);
-                        var records = answers.Where(answer => answer.Type == DnsRecordType.TXT)
-                            .Select(answer => answer.TxtConcatenatedData).Where(IsSpfPolicyRecord).ToArray();
-                        record = records.Length == 1 ? records[0] : null;
+                    if (!TryTakeLookup(budget, visited.Count - 1, term, logger)) {
+                        result.Add(term);
+                        continue;
+                    }
+                    var (record, _, error) = await ReadPolicyAsync(domain, logger, "include", cancellationToken);
+                    if (error != null) {
+                        RetainFlatteningDependency(term, "the dependency lookup failed: " + error, logger);
+                        result.Add(term);
+                        continue;
                     }
                     if (record == null || !TryValidateSpfSyntax(record, out var child, out _, out _)
                         || !CanInlineSpfInclude(child)) {
@@ -60,7 +74,7 @@ public partial class SpfAnalysis {
                         result.Add(term);
                         continue;
                     }
-                    var flattened = await FlattenTokens(child, visited, logger, domain);
+                    var flattened = await FlattenTokens(child, visited, budget, logger, cancellationToken, domain);
                     foreach (string mechanism in flattened.Skip(1)) {
                         if (TryGetSpfModifier(mechanism, out _, out _)) continue;
                         if (IsAllMechanism(mechanism) && mechanism[0] != '+' && !mechanism.Equals("all", StringComparison.OrdinalIgnoreCase)) break;

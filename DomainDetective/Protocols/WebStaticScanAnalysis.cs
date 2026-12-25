@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using DnsClientX;
 using System.Text.Json;
 using System.IO;
+using DomainDetective.Helpers;
 
 namespace DomainDetective;
 
@@ -256,8 +257,8 @@ public partial class WebStaticScanAnalysis : IHasAssessments
         try {
             if (!string.IsNullOrWhiteSpace(body))
             {
-                var m = System.Text.RegularExpressions.Regex.Match(body, "<title>(.*?)</title>", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
-                if (m.Success) PageTitle = System.Net.WebUtility.HtmlDecode((m.Groups[1].Value ?? string.Empty).Trim());
+                string title = HtmlTagReader.ReadTitle(body!);
+                if (title.Length > 0) { PageTitle = title; }
             }
         } catch { }
         // Inspect base headers for technology hints (X-Powered-By, Set-Cookie, X-Generator)

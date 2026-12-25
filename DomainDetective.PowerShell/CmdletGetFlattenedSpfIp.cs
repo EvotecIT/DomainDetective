@@ -55,7 +55,7 @@ namespace DomainDetective.PowerShell {
                 } else {
                     await healthCheck.VerifySPF(domain, cancellationToken: CancelToken);
                 }
-                var analysis = await healthCheck.SpfAnalysis.GetFlattenedIpAnalysis(domain, logger);
+                var analysis = await healthCheck.SpfAnalysis.GetFlattenedIpAnalysis(domain, logger, CancelToken);
                 var view = DomainDetective.Views.Converters.Convert(analysis);
                 WriteObject(view);
             }

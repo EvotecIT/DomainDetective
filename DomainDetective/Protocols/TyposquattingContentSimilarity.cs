@@ -347,13 +347,7 @@ public static class TyposquattingContentSimilarityAnalyzer
             return string.Empty;
         }
 
-        var match = Regex.Match(body, "<title>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        if (!match.Success)
-        {
-            return string.Empty;
-        }
-
-        return System.Net.WebUtility.HtmlDecode((match.Groups[1].Value ?? string.Empty).Trim());
+        return Helpers.HtmlTagReader.ReadTitle(body!);
     }
 
     private static string NormalizeTitle(string? title)

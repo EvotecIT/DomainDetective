@@ -594,9 +594,7 @@ public partial class WhoisAnalysis : IHasAssessments {
                     }
 
                     await networkStream.FlushAsync().WaitWithCancellation(timeoutCts.Token);
-                    using var memoryStream = new MemoryStream();
-                    await networkStream.CopyToAsync(memoryStream, 81920, timeoutCts.Token);
-                    responseBytes = memoryStream.ToArray();
+                    responseBytes = await ReadReplyAsync(networkStream, timeoutCts.Token);
                     lastEx = null;
                     break;
                 } catch (IOException ex) {
@@ -691,6 +689,25 @@ public partial class WhoisAnalysis : IHasAssessments {
         return QueryWhoisRawAsyncInternal(server, domain, ct, ct);
     }
 
+    private const int MaxReplyBytes = 1024 * 1024;
+
+    private static async Task<byte[]> ReadReplyAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        using var reply = new MemoryStream();
+        var buffer = new byte[16 * 1024];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (reply.Length + read > MaxReplyBytes)
+            {
+                // Not an IOException, which would ask the same server again.
+                throw new InvalidDataException($"The WHOIS reply is larger than {MaxReplyBytes} bytes.");
+            }
+            reply.Write(buffer, 0, read);
+        }
+        return reply.ToArray();
+    }
+
     private async Task<string?> QueryWhoisRawAsyncInternal(string server, string domain, CancellationToken ct, CancellationToken callerCancellationToken = default)
     {
         try
@@ -720,9 +737,7 @@ public partial class WhoisAnalysis : IHasAssessments {
                         await writer.FlushAsync().WaitWithCancellation(ct).ConfigureAwait(false);
                     }
                     await networkStream.FlushAsync().WaitWithCancellation(ct).ConfigureAwait(false);
-                    using var ms = new MemoryStream();
-                    await networkStream.CopyToAsync(ms, 81920, ct).ConfigureAwait(false);
-                    responseBytes = ms.ToArray();
+                    responseBytes = await ReadReplyAsync(networkStream, ct).ConfigureAwait(false);
                     lastEx = null;
                     break;
                 }

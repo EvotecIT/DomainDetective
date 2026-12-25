@@ -70,9 +70,7 @@ public partial class WhoisAnalysis : IHasAssessments {
                 }
 
                 await stream.FlushAsync().WaitWithCancellation(timeoutCts.Token);
-                using var ms = new MemoryStream();
-                await stream.CopyToAsync(ms, 81920, timeoutCts.Token);
-                var bytes = ms.ToArray();
+                var bytes = await ReadReplyAsync(stream, timeoutCts.Token);
                 var response = Encoding.UTF8.GetString(bytes);
                 if (response.Contains('\uFFFD')) {
                     response = Encoding.GetEncoding("ISO-8859-1").GetString(bytes);

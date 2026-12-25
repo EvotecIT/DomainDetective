@@ -41,8 +41,8 @@ namespace DomainDetective {
                 return;
             }
             await SpfAnalysis.AnalyzeSpfRecords(spf, _logger, cancellationToken);
-            await SpfAnalysis.GetFlattenedIpAnalysis(domainName, _logger);
-            await SpfAnalysis.ComputeEffectiveSpfSendsAsync(_logger);
+            await SpfAnalysis.GetFlattenedIpAnalysis(domainName, _logger, cancellationToken);
+            await SpfAnalysis.ComputeEffectiveSpfSendsAsync(_logger, cancellationToken);
 
             // Wildcard SPF protection for subdomains (best-effort; only meaningful when apex is deny-all).
             if (SpfAnalysis.DenyAll) {

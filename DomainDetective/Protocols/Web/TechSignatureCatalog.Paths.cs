@@ -16,7 +16,7 @@ internal static partial class TechSignatureCatalog
         (new Regex("(?:^|/)(?:media/system/js|templates/system|components/com_)", RegexOptions.IgnoreCase|RegexOptions.Compiled), "Joomla"),
         // PrestaShop indicators
         (new Regex("(?:^|/)(?:themes/classic/assets/|modules/ps_[^/]+/|prestashop(?:\\.min)?\\.(?:js|css))", RegexOptions.IgnoreCase|RegexOptions.Compiled), "PrestaShop"),
-        (new Regex("jquery.*\\.js(?:\\?ver(?:sion)?=([\\d.]+))?", RegexOptions.IgnoreCase|RegexOptions.Compiled), "jQuery"),
+        (new Regex("jquery.{0,300}\\.js(?:\\?ver(?:sion)?=([\\d.]+))?", RegexOptions.IgnoreCase|RegexOptions.Compiled), "jQuery"),
         (new Regex("jquery[\\.-]migrate(?:-([\\d.]+))?(?:\\.min)?\\.js(?:\\?ver=([\\d.]+))?", RegexOptions.IgnoreCase|RegexOptions.Compiled), "jQuery Migrate"),
         (new Regex("_next/", RegexOptions.IgnoreCase|RegexOptions.Compiled), "Next.js"),
         (new Regex("_nuxt/", RegexOptions.IgnoreCase|RegexOptions.Compiled), "Nuxt.js"),

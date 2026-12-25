@@ -56,7 +56,7 @@ namespace DomainDetective {
         public List<string> DnsLookups { get; private set; } = new List<string>();
         /// <summary>Gets or sets the dns lookups count value.</summary>
         public int DnsLookupsCount { get; private set; }
-        /// <summary>Gets or sets the exceeds dns lookups value.</summary>
+        /// <summary>Whether the policy needs more than the ten lookups that receivers allow.</summary>
         public bool ExceedsDnsLookups { get; private set; } // should be false
         /// <summary>Gets or sets the multiple all mechanisms value.</summary>
         public bool MultipleAllMechanisms { get; private set; } // should be false
@@ -140,6 +140,7 @@ namespace DomainDetective {
         public Func<string, DnsRecordType, Task<DnsAnswer[]>>? QueryDnsOverride { private get; set; }
 
         private const int MaxDnsLookups = 10;
+        private bool _lookupsNotCounted;
         /// <summary>Gets or sets the exp dns lookups count value.</summary>
         public int ExpDnsLookupsCount { get; private set; }
         /// <summary>Gets or sets the exp exceeds dns lookups value.</summary>
@@ -200,6 +201,7 @@ namespace DomainDetective {
             ExceedsDnsLookups = false;
             VoidLookups = new List<string>();
             VoidLookupsInconclusive = false;
+            _lookupsNotCounted = false;
             _targetWithoutPolicy = null;
             _addressTerms.Clear();
             _policyRecords.Clear();
@@ -326,10 +328,15 @@ namespace DomainDetective {
             }
 
             // check that the SPF record does not exceed 10 DNS lookups
-            int dnsLookups = PermError || MultipleSpfRecords ? 0 : await CountDnsLookups(parts, _visitedDomains, new List<string>(), logger);
-            DnsLookupsCount = dnsLookups;
-            ExceedsDnsLookups = ExceedsDnsLookups || DnsLookupsCount > 10;
-            await FindVoidLookupsAsync(parts, logger, cancellationToken);
+            var budget = new LookupBudget();
+            DnsLookupsCount = PermError || MultipleSpfRecords ? 0 : await CountDnsLookups(parts, _visitedDomains, new List<string>(), budget, logger, cancellationToken);
+            _lookupsNotCounted = budget.Exhausted;
+            ExceedsDnsLookups = ExceedsDnsLookups || _lookupsNotCounted || DnsLookupsCount > MaxDnsLookups;
+            if (_lookupsNotCounted) {
+                VoidLookupsInconclusive = true;
+            } else {
+                await FindVoidLookupsAsync(parts, logger, cancellationToken);
+            }
 
             // check that the SPF record does not have more than one "all" mechanism
             MultipleAllMechanisms = MultipleAllMechanisms || CountAllMechanisms(parts) > 1;
@@ -408,7 +415,9 @@ namespace DomainDetective {
             }
 
             // Build provenance tree for mechanisms (top-level + includes/redirects)
-            try { await PopulateProvenanceAsync(Subject ?? string.Empty, logger); } catch { /* best-effort */ }
+            try {
+                await PopulateProvenanceAsync(Subject ?? string.Empty, logger, cancellationToken);
+            } catch when (!cancellationToken.IsCancellationRequested) { /* best-effort */ }
         }
 
     }

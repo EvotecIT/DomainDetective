@@ -2,6 +2,7 @@ using DnsClientX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DomainDetective
@@ -13,17 +14,25 @@ namespace DomainDetective
         /// </summary>
         /// <param name="domain">Base domain whose SPF record is being analyzed.</param>
         /// <param name="logger">Optional logger for diagnostics.</param>
-        public async Task PopulateProvenanceAsync(string domain, InternalLogger? logger = null)
+        public Task PopulateProvenanceAsync(string domain, InternalLogger? logger = null) =>
+            PopulateProvenanceAsync(domain, logger, CancellationToken.None);
+
+        /// <summary>
+        /// Populates <see cref="SpfPartAnalyses"/> with provenance by traversing include/redirect chains.
+        /// </summary>
+        /// <param name="domain">Base domain whose SPF record is being analyzed.</param>
+        /// <param name="logger">Optional logger for diagnostics.</param>
+        /// <param name="cancellationToken">Token to cancel the lookups.</param>
+        public async Task PopulateProvenanceAsync(string domain, InternalLogger? logger, CancellationToken cancellationToken)
         {
             SpfPartAnalyses = new List<SpfPartAnalysis>();
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (string.IsNullOrWhiteSpace(SpfRecord)) return;
-            await CollectMechanismsAsync(domain, SpfRecord, new List<string>(), 0, visited, logger);
+            await CollectMechanismsAsync(domain, SpfRecord, new List<string>(), 0, visited, new LookupBudget(), logger, cancellationToken);
         }
 
-        private async Task CollectMechanismsAsync(string domain, string record, List<string> path, int depth, HashSet<string> visited, InternalLogger? logger)
+        private async Task CollectMechanismsAsync(string domain, string record, List<string> path, int depth, HashSet<string> visited, LookupBudget budget, InternalLogger? logger, CancellationToken cancellationToken)
         {
-            if (depth > 20) return;
             var parts = TokenizeSpfRecord(record).ToArray();
             foreach (var part in parts)
             {
@@ -41,9 +50,10 @@ namespace DomainDetective
                 string target = token.Substring(include ? 8 : 9);
                 if (target.Length == 0 || target.IndexOf('%') >= 0 || !visited.Add(target)) continue;
                 try {
-                    var child = await ResolveSpfRecordForCounting(target, logger, include ? "include" : "redirect");
+                    if (!budget.TryTake(depth)) return;
+                    var child = (await ReadPolicyAsync(target, logger, include ? "include" : "redirect", cancellationToken)).Record;
                     if (!string.IsNullOrWhiteSpace(child)) {
-                        await CollectMechanismsAsync(target, child!, new List<string>(path) { target }, depth + 1, visited, logger);
+                        await CollectMechanismsAsync(target, child!, new List<string>(path) { target }, depth + 1, visited, budget, logger, cancellationToken);
                     }
                 } finally {
                     visited.Remove(target);

@@ -25,10 +25,9 @@ public partial class WebStaticScanAnalysis
         var cap = Math.Max(1, (LinkConcurrency > 0 ? LinkConcurrency : Concurrency));
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var q = new Queue<(Uri url, int depth, string referrer)>();
-        foreach (System.Text.RegularExpressions.Match m in _anchorHrefRegex.Matches(body))
+        foreach (var v in ReadAnchorTargets(body))
         {
-            var v = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-            if (string.IsNullOrWhiteSpace(v)) continue;
+            ct.ThrowIfCancellationRequested();
             Uri abs; try { abs = new Uri(baseUri, v); } catch { continue; }
             if (abs.Scheme != Uri.UriSchemeHttp && abs.Scheme != Uri.UriSchemeHttps) continue;
             if (robots != null) { var p = abs.AbsolutePath; if (!robots.IsAllowed(p)) continue; }
@@ -175,10 +174,8 @@ public partial class WebStaticScanAnalysis
                                 var buf = new byte[32 * 1024]; int read; int total = 0; const int capBytes = 128 * 1024;
                                 while ((read = await stream.ReadAsync(buf, 0, buf.Length, ct)) > 0 && total < capBytes) { ms.Write(buf, 0, read); total += read; }
                                 var html = System.Text.Encoding.UTF8.GetString(ms.ToArray());
-                                foreach (System.Text.RegularExpressions.Match m2 in _anchorHrefRegex.Matches(html))
+                                foreach (var vv in ReadAnchorTargets(html))
                                 {
-                                    var vv = m2.Groups[1].Success ? m2.Groups[1].Value : m2.Groups[2].Value;
-                                    if (string.IsNullOrWhiteSpace(vv)) continue;
                                     Uri abs2; try { abs2 = new Uri(u, vv); } catch { continue; }
                                     if (abs2.Scheme != Uri.UriSchemeHttp && abs2.Scheme != Uri.UriSchemeHttps) continue;
                                     if (RespectRobots && robots != null) { var p2 = abs2.AbsolutePath; if (!robots.IsAllowed(p2)) continue; }

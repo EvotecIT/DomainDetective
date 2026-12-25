@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,38 +15,52 @@ public partial class WebStaticScanAnalysis
     /// <summary>Provides robots rules functionality.</summary>
     public sealed class RobotsRules
     {
-        private readonly List<(Regex pattern, string raw)> _allow = new();
-        private readonly List<(Regex pattern, string raw)> _disallow = new();
+        private const int MaxRules = 10_000;
+        private readonly List<string> _allow = new();
+        private readonly List<string> _disallow = new();
         /// <summary>Gets the sitemaps value.</summary>
         public List<string> Sitemaps { get; } = new List<string>();
         /// <summary>Adds allow.</summary>
-        public void AddAllow(string raw) { if (string.IsNullOrWhiteSpace(raw)) return; _allow.Add((Compile(raw), raw)); }
+        public void AddAllow(string raw) => Add(_allow, raw);
         /// <summary>Adds disallow.</summary>
-        public void AddDisallow(string raw) { if (string.IsNullOrWhiteSpace(raw)) return; _disallow.Add((Compile(raw), raw)); }
+        public void AddDisallow(string raw) => Add(_disallow, raw);
 
-        /// <summary>Executes the is allowed operation.</summary>
-        public bool IsAllowed(string path)
+        /// <summary>Whether the rules allow a path. The longest matching rule wins, and Allow wins a tie (RFC 9309).</summary>
+        public bool IsAllowed(string path) => string.IsNullOrEmpty(path) || LongestMatch(_allow, path) >= LongestMatch(_disallow, path);
+
+        private void Add(List<string> rules, string raw)
         {
-            if (string.IsNullOrEmpty(path)) return true;
-            int bestAllow = 0, bestDis = 0;
-            foreach (var (re, _) in _allow) { var m = re.Match(path); if (m.Success) bestAllow = Math.Max(bestAllow, m.Length); }
-            foreach (var (re, _) in _disallow) { var m = re.Match(path); if (m.Success) bestDis = Math.Max(bestDis, m.Length); }
-            return bestAllow >= bestDis;
+            if (!string.IsNullOrWhiteSpace(raw) && _allow.Count + _disallow.Count < MaxRules) { rules.Add(raw); }
         }
 
-        private static Regex Compile(string raw)
+        private static int LongestMatch(List<string> rules, string path)
         {
-            string pattern = Regex.Escape(raw).Replace("\\*", ".*");
-            if (raw.EndsWith("$"))
+            int longest = 0;
+            foreach (string rule in rules)
             {
-                if (pattern.EndsWith("\\$")) pattern = pattern.Substring(0, pattern.Length - 2) + "$";
-                pattern = "^" + pattern;
+                if (rule.Length > longest && Matches(rule, path)) { longest = rule.Length; }
             }
-            else
+            return longest;
+        }
+
+        /// <summary>Matches the start of a path, or all of it when the rule ends in "$". A "*" stands for any text.</summary>
+        private static bool Matches(string rule, string path)
+        {
+            bool wholePath = rule[rule.Length - 1] == '$';
+            string[] parts = (wholePath ? rule.Substring(0, rule.Length - 1) : rule).Split('*');
+            if (!path.StartsWith(parts[0], StringComparison.OrdinalIgnoreCase)) { return false; }
+            int position = parts[0].Length;
+            for (int index = 1; index < parts.Length; index++)
             {
-                pattern = "^" + pattern + ".*";
+                if (wholePath && index == parts.Length - 1)
+                {
+                    return path.Length - parts[index].Length >= position && path.EndsWith(parts[index], StringComparison.OrdinalIgnoreCase);
+                }
+                int found = path.IndexOf(parts[index], position, StringComparison.OrdinalIgnoreCase);
+                if (found < 0) { return false; }
+                position = found + parts[index].Length;
             }
-            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            return !wholePath || position == path.Length;
         }
     }
 
