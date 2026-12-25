@@ -32,6 +32,14 @@ Use this to spot unusual issuance patterns, potential mis-issuance, or rapid cer
 - Recent certificate sample:
   - bounded list of most recent certificates with issuer, CN, validity status, and wildcard flag
 
+## Sources
+
+crt.sh supplies the history, including expired certificates, but can be months behind. Cert Spotter lists only unexpired certificates and adds those that crt.sh does not have yet. A certificate both list is counted once.
+
+- `Source` names the source of the history. It is `certspotter` when crt.sh failed or had nothing; after a failure `PartialResults` is set, because the history is then incomplete.
+- Without an account Cert Spotter allows about 10 requests an hour, and a scan makes at least one per domain. When it does not answer, `CurrentCertificatesFailureReason` says why and recent certificates may be missing.
+- Set `UseCertSpotterFallback` to `false` to use crt.sh alone. A configured `Provider` that answers replaces both.
+
 ## Certificates from unexpected issuers
 
 Every valid certificate is compared with the CAA policy that applies to its names, found the way an authority finds it: at the name itself, then at each parent. `UnexpectedCertificates` lists those whose issuer the policy does not allow, newest first.
