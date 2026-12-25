@@ -171,6 +171,8 @@ public partial class DomainHealthCheck
                 return DnsPropagationSet;
             case HealthCheckType.DNSRESOLVERS:
                 return DnsResolverAssessment;
+            case HealthCheckType.HTTPSRECORDS:
+                return HttpsRecordsAnalysis;
             case HealthCheckType.DNSAMPLIFICATION:
                 return DnsAmplificationAnalysis;
             case HealthCheckType.DNSOVERTLS:

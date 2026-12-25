@@ -62,6 +62,7 @@ public static partial class Converters
 
             // Web group
             case HealthCheckType.HTTP:
+            case HealthCheckType.HTTPSRECORDS:
             case HealthCheckType.CERT:
             case HealthCheckType.SECURITYTXT:
             case HealthCheckType.DIRECTORYEXPOSURE:

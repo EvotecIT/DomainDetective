@@ -82,6 +82,10 @@
 - Generated file names are valid for URLs and IPv6 addresses
 - Report examples no longer use the unsupported `Detailed` scope
 
+### HTTPS records
+- Added the opt-in `HTTPSRECORDS` check (`VerifyHttpsRecordsAsync`, `HttpsRecordsAnalysis`). It compares the HTTPS records of a website with its servers: malformed values, targets without an address, wrong address hints, closed ports and HTTP/2 that is offered but not used
+- The same check reads the Encrypted Client Hello configuration and reports one that browsers cannot use, or a public name without a valid certificate, which locks visitors out after a key change
+
 ### Fixes
 - SPF checks count names that resolve to nothing and warn above the limit of two, where receivers stop with a permanent error. The host evaluation returns that error too
 - BIMI logos are checked against the SVG Tiny PS profile that mailbox providers require. The check no longer insists on 64 by 64 pixels, only on a square logo

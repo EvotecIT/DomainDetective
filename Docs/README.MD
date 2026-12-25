@@ -56,6 +56,9 @@ Per-name DNS state for large host inventories: public or internal addresses, mis
 ### 18. [DNS_RESOLVERS.MD](DNS_RESOLVERS.MD)
 How public resolvers answer for a domain: missing names, failures, policy blocks and DNSSEC errors, with Extended DNS Error names.
 
+### 19. [HTTPS_RECORDS.MD](HTTPS_RECORDS.MD)
+HTTPS records and Encrypted Client Hello: malformed records, wrong hints, ports and protocols, and the certificate for the ECH public name.
+
 ## Main TODO
 The comprehensive TODO for the reporting system is located at:
 **[../TODO.md](../TODO.md)**

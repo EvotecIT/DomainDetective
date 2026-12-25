@@ -272,6 +272,7 @@ public partial class DomainHealthCheck {
 	                [HealthCheckType.CTTIMELINE] = () => VerifyCtTimelineAsync(domainName, cancellationToken),
                     [HealthCheckType.DNSPROPAGATION] = () => VerifyDnsPropagationAsync(domainName, cancellationToken),
                     [HealthCheckType.DNSRESOLVERS] = () => VerifyDnsResolversAsync(domainName, cancellationToken),
+                    [HealthCheckType.HTTPSRECORDS] = () => VerifyHttpsRecordsAsync(domainName, cancellationToken),
                     [HealthCheckType.MICROSOFT365] = () => VerifyMicrosoft365TenantAsync(domainName, cancellationToken)
 		            };
 
@@ -771,6 +772,7 @@ public partial class DomainHealthCheck {
             filtered.CtTimelineAnalysis = active.Contains(HealthCheckType.CTTIMELINE) ? CloneAnalysis(CtTimelineAnalysis) : null!;
             filtered.DnsPropagationSet = active.Contains(HealthCheckType.DNSPROPAGATION) ? CloneAnalysis(DnsPropagationSet) : null!;
             filtered.DnsResolverAssessment = active.Contains(HealthCheckType.DNSRESOLVERS) ? CloneAnalysis(DnsResolverAssessment) : null!;
+            filtered.HttpsRecordsAnalysis = active.Contains(HealthCheckType.HTTPSRECORDS) ? CloneAnalysis(HttpsRecordsAnalysis) : null!;
 
             // Cloned analyses must follow the snapshot's independent resolver lifetime.
             CopyExecutionFailuresTo(filtered, active);

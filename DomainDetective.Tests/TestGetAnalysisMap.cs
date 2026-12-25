@@ -193,6 +193,8 @@ public class TestGetAnalysisMap
                 return healthCheck.DnsPropagationSet;
             case HealthCheckType.DNSRESOLVERS:
                 return healthCheck.DnsResolverAssessment;
+            case HealthCheckType.HTTPSRECORDS:
+                return healthCheck.HttpsRecordsAnalysis;
             case HealthCheckType.DNSAMPLIFICATION:
                 return healthCheck.DnsAmplificationAnalysis;
             case HealthCheckType.DNSOVERTLS:

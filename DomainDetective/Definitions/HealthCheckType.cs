@@ -148,5 +148,7 @@ public enum HealthCheckType {
     /// <summary>Assess AI crawler and agent readiness for a website.</summary>
     AGENTREADINESS,
     /// <summary>Ask public resolvers about the domain: does it resolve, is it blocked, does DNSSEC validate.</summary>
-    DNSRESOLVERS
+    DNSRESOLVERS,
+    /// <summary>Check that the HTTPS records and Encrypted Client Hello settings of a website match its servers.</summary>
+    HTTPSRECORDS
 }
