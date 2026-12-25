@@ -69,7 +69,6 @@ internal sealed partial class Capture(Site site) {
             Shell = Environment.ProcessPath, Title = scene.Title, Width = shape.Columns, Height = shape.Rows, WorkingDirectory = data,
             RecordingPath = path, Timeout = Limit, SessionTimeout = Limit, RespondToCursorQueries = true
         };
-        string profile = Directory.CreateDirectory(Path.ChangeExtension(path, ".profile")).FullName;
         var arguments = new List<string>();
         if (scene.DnsClientX) {
             options.Shell = "pwsh";
@@ -85,11 +84,18 @@ internal sealed partial class Capture(Site site) {
         arguments.ForEach(options.Arguments.Add);
         foreach ((string key, string value) in new[] {
             ("CONSOLEMONSTER_COLOR", "truecolor"), ("CONSOLEMONSTER_GLYPHS", "full"), ("CONSOLEMONSTER_THEME", theme), ("CONSOLEMONSTER_CULTURE", "en-US"),
-            // The CLI remembers scanned domains. Every recording starts with an empty profile and leaves the real one alone;
-            // on macOS .NET finds the profile through CFFIXED_USER_HOME instead of HOME.
-            ("HOME", profile), ("CFFIXED_USER_HOME", profile), ("XDG_CONFIG_HOME", profile), ("XDG_DATA_HOME", profile), ("TZ", "UTC"), ("TERM", "xterm-256color")
+            ("TZ", "UTC"), ("TERM", "xterm-256color")
         }) {
             options.Environment[key] = value;
+        }
+        if (!scene.DnsClientX) {
+            // The CLI remembers scanned domains. Every recording starts with an empty profile and leaves the real one alone;
+            // on macOS .NET finds the profile through CFFIXED_USER_HOME instead of HOME. PowerShell keeps the real profile,
+            // because modules installed for the current user are in it.
+            string profile = Directory.CreateDirectory(Path.ChangeExtension(path, ".profile")).FullName;
+            foreach (string key in new[] { "HOME", "CFFIXED_USER_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME" }) {
+                options.Environment[key] = profile;
+            }
         }
         long drawn = 0;
         using SessionRecorder recorder = SessionRecorder.Start(options, _ => Interlocked.Exchange(ref drawn, Stopwatch.GetTimestamp()));
