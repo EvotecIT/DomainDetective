@@ -69,6 +69,7 @@ internal sealed partial class Capture(Site site) {
             Shell = Environment.ProcessPath, Title = scene.Title, Width = shape.Columns, Height = shape.Rows, WorkingDirectory = data,
             RecordingPath = path, Timeout = Limit, SessionTimeout = Limit, RespondToCursorQueries = true
         };
+        string profile = Directory.CreateDirectory(Path.ChangeExtension(path, ".profile")).FullName;
         var arguments = new List<string>();
         if (scene.DnsClientX) {
             options.Shell = "pwsh";
@@ -84,8 +85,9 @@ internal sealed partial class Capture(Site site) {
         arguments.ForEach(options.Arguments.Add);
         foreach ((string key, string value) in new[] {
             ("CONSOLEMONSTER_COLOR", "truecolor"), ("CONSOLEMONSTER_GLYPHS", "full"), ("CONSOLEMONSTER_THEME", theme), ("CONSOLEMONSTER_CULTURE", "en-US"),
-            // The CLI remembers scanned domains in the profile; keep that out of the profile of whoever records.
-            ("HOME", data), ("XDG_CONFIG_HOME", data), ("XDG_DATA_HOME", data), ("TZ", "UTC"), ("TERM", "xterm-256color")
+            // The CLI remembers scanned domains. Every recording starts with an empty profile and leaves the real one alone;
+            // on macOS .NET finds the profile through CFFIXED_USER_HOME instead of HOME.
+            ("HOME", profile), ("CFFIXED_USER_HOME", profile), ("XDG_CONFIG_HOME", profile), ("XDG_DATA_HOME", profile), ("TZ", "UTC"), ("TERM", "xterm-256color")
         }) {
             options.Environment[key] = value;
         }
@@ -141,24 +143,29 @@ internal sealed partial class Capture(Site site) {
     private static string? Difference(Scene scene, string committed, string recorded) {
         SessionRecording was = SessionRecording.Read(committed);
         SessionRecording now = SessionRecording.Read(recorded);
-        return Difference(Render.Picture(scene, was), Render.Picture(scene, now)) ?? (scene.IsReplay ? MissingScreen(was, now) : null);
+        return Difference(Render.Picture(scene, was), Render.Picture(scene, now)) ?? (scene.IsReplay
+            ? DifferentScreen(was, now, static _ => true, "no longer appears")
+            // While checks run, how long a screen stays depends on the computer, so only scenes without that can report new screens.
+                ?? (scene.Delay == 0 ? DifferentScreen(now, was, Render.IsFullScreen, "is new") : null)
+            : null);
     }
 
     /// <summary>
-    /// A screen that stays up long enough to read in the committed replay but never appears in the new one, or null. How
-    /// long screens stay, and the ones that only flash by, depend on the computer and are not compared.
+    /// A screen that stays up long enough to read in one replay but never appears in the other, or null. How long screens
+    /// stay, and the ones that only flash by, depend on the computer and are not compared.
     /// </summary>
-    private static string? MissingScreen(SessionRecording committed, SessionRecording recorded) {
-        HashSet<string> seen = Render.Frames(recorded).Select(static item => Screen(item.Frame)).ToHashSet();
-        foreach (RecordedFrame item in Render.Frames(committed)) {
-            if (item.Duration >= Readable && !seen.Contains(Screen(item.Frame))) {
-                return $"this screen, {item.Start / 1000.0:0.0} s in, no longer appears:\n{item.Frame.ToPlainText().TrimEnd()}";
+    private static string? DifferentScreen(SessionRecording from, SessionRecording other, Func<CellBuffer, bool> include, string what) {
+        HashSet<string> seen = Render.Frames(other).Select(static item => Screen(item.Frame)).ToHashSet();
+        foreach (RecordedFrame item in Render.Frames(from)) {
+            if (item.Duration >= Readable && include(item.Frame) && !seen.Contains(Screen(item.Frame))) {
+                return $"this screen, {item.Start / 1000.0:0.0} s in, {what}:\n{item.Frame.ToPlainText().TrimEnd()}";
             }
         }
         return null;
     }
 
-    private static string Screen(CellBuffer frame) => Date().Replace(string.Join("\n", Enumerable.Range(0, frame.Height).Select(y => Row(frame, y).TrimEnd())), "date");
+    /// <summary>The text of a screen without dates, followed by its colors and styles.</summary>
+    private static string Screen(CellBuffer frame) => Styles(frame) + Date().Replace(string.Join("\n", Enumerable.Range(0, frame.Height).Select(y => Row(frame, y).TrimEnd())), "date");
 
     private static string? Difference(CellBuffer before, CellBuffer after) {
         if (before.Width != after.Width || before.Height != after.Height) {
@@ -177,6 +184,16 @@ internal sealed partial class Capture(Site site) {
             }
         }
         return null;
+    }
+
+    private static string Styles(CellBuffer frame) {
+        var hash = new HashCode();
+        for (int y = 0; y < frame.Height; y++) {
+            for (int x = 0; x < frame.Width; x++) {
+                hash.Add(frame[x, y].Style);
+            }
+        }
+        return hash.ToHashCode().ToString(CultureInfo.InvariantCulture) + "\n";
     }
 
     private static string Row(CellBuffer frame, int y) {

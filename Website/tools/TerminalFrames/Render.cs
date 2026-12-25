@@ -25,7 +25,7 @@ internal static partial class Render {
             foreach (Shape shape in Site.ShapesOf(scene)) {
                 foreach (string theme in scene.Themes) {
                     SessionRecording recording = SessionRecording.Read(Path.Combine(site.Recordings, Site.Name(scene, shape, theme) + ".cast"));
-                    shapes[$"{shape.Name}_{theme}"] = Write(output, scene, shape, theme, recording);
+                    shapes[$"{shape.Name}_{theme}"] = Write(output, scene, shape, theme, recording, Path.Combine(site.Recordings, Site.Name(scene, shape, theme) + ".cast"));
                 }
             }
             // The wide dark recording also gives the text version, which screen readers and search get instead of the picture.
@@ -41,7 +41,7 @@ internal static partial class Render {
         Console.WriteLine($"Rendered {site.Scenes.Count} scenes.");
     }
 
-    private static object Write(string output, Scene scene, Shape shape, string theme, SessionRecording recording) {
+    private static object Write(string output, Scene scene, Shape shape, string theme, SessionRecording recording, string path) {
         string name = Site.Name(scene, shape, theme);
         CellBuffer frame = Trim(Picture(scene, recording));
         // The page has its own window bar and describes the picture, so the picture is only the screen.
@@ -51,7 +51,7 @@ internal static partial class Render {
         if (!scene.IsReplay) {
             return new { image = $"/terminal/{name}.svg", width = Math.Ceiling(size.Width), height = Math.Ceiling(size.Height) };
         }
-        File.WriteAllText(Path.Combine(output, name + ".json"), Clean(recording.ToPlayerData(new RecordingExportOptions {
+        File.WriteAllText(Path.Combine(output, name + ".json"), Clean(UntilClose(path).ToPlayerData(new RecordingExportOptions {
             Width = shape.Columns, Height = shape.Rows, Theme = Site.Theme(theme), Title = scene.Title, FontSize = shape.FontSize, Pace = RecordingPace.Source, FramesPerSecond = 12
         })));
         return new { image = $"/terminal/{name}.svg", width = Math.Ceiling(size.Width), height = Math.Ceiling(size.Height), replay = $"/terminal/{name}.json" };
@@ -62,8 +62,18 @@ internal static partial class Render {
         if (scene.Keys == null) {
             return recording.Transcript();
         }
-        return Frames(recording).Select(static item => item.Frame).Last(static frame => ConsoleExporter.MeasureContentRows(frame) > frame.Height / 2);
+        return Frames(recording).Select(static item => item.Frame).Last(IsFullScreen);
     }
+
+    /// <summary>A full-screen program clears its screen when it closes. The replay stops just before that, on the last thing it showed.</summary>
+    private static SessionRecording UntilClose(string path) {
+        string cast = File.ReadAllText(path);
+        int close = cast.LastIndexOf("\\u001b[?1049l", StringComparison.Ordinal);
+        return SessionRecording.Read(new StringReader(close < 0 ? cast : cast[..close] + "\"]\n"));
+    }
+
+    /// <summary>Whether a program fills the terminal, unlike the progress it prints before it opens.</summary>
+    internal static bool IsFullScreen(CellBuffer frame) => ConsoleExporter.MeasureContentRows(frame) > frame.Height / 2;
 
     /// <summary>Every screen of a recording with the time it was drawn.</summary>
     internal static List<RecordedFrame> Frames(SessionRecording recording) =>

@@ -23,7 +23,7 @@
       "cli": "wizard --interactive",
       "powershell": "Invoke-DDDomainWizard",
       "delay": 250,
-      "keys": ["wait:Another domain", "type:contoso.example", "enter", "wait:What should be checked?", "down", "down", "enter", "wait:OPENRESOLVER", "space", "down", "space", "down", "down", "space", "down", "down", "down", "down", "down", "space", "down", "space", "down", "space", "down", "space", "down", "down", "down", "space", "enter", "enter", "enter", "wait:What next?", "down", "enter"],
+      "keys": ["wait: confirm", "type:contoso.example", "enter", "wait:What should be checked?", "down", "down", "enter", "wait:OPENRESOLVER", "space", "down", "space", "down", "down", "space", "down", "down", "down", "down", "down", "space", "down", "space", "down", "space", "down", "space", "down", "down", "down", "space", "enter", "enter", "enter", "wait:What next?", "down", "enter"],
       "keyDelay": 320,
       "narrowRows": 60
     },
