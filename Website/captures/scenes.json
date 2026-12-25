@@ -1,0 +1,73 @@
+{
+  "scenes": [
+    {
+      "id": "check",
+      "title": "One domain, everything that matters",
+      "text": "The score, what to fix first and why, every check by area, and which SPF includes use up the ten lookups receivers allow.",
+      "cli": "check contoso.example --checks MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA",
+      "powershell": "Test-DDDomainOverallHealth -DomainName contoso.example -HealthCheckType MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA |\n    Show-DDSecurityReport",
+      "home": true
+    },
+    {
+      "id": "browse",
+      "title": "Look through the evidence",
+      "text": "Add --browse to open the report: checks on one side, the verdict, the advice and the records behind the selected one on the other.",
+      "cli": "check contoso.example --checks MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA --browse",
+      "powershell": "Test-DDDomainOverallHealth -DomainName contoso.example -HealthCheckType MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA |\n    Show-DDSecurityReport -Browse",
+      "keys": ["wait:type to filter", "down", "down", "down", "down", "down", "escape"]
+    },
+    {
+      "id": "wizard",
+      "title": "Answer a few questions, watch it run",
+      "text": "The guided scan asks what to look at, shows a lane per area while the checks run, and ends with the same report. The PowerShell wizard asks its own questions.",
+      "cli": "wizard --interactive",
+      "powershell": "Invoke-DDDomainWizard",
+      "delay": 250,
+      "keys": ["wait: confirm", "type:contoso.example", "enter", "wait:What should be checked?", "down", "down", "enter", "wait:OPENRESOLVER", "space", "down", "space", "down", "down", "space", "down", "down", "down", "down", "down", "space", "down", "space", "down", "space", "down", "space", "down", "down", "down", "space", "enter", "enter", "enter", "wait:What next?", "down", "enter"],
+      "keyDelay": 320,
+      "narrowRows": 60
+    },
+    {
+      "id": "compare",
+      "title": "See what changed since last week",
+      "text": "Compare two saved results. What got worse comes first, and --fail-on-worse turns the same command into a check for a scheduled job.",
+      "cli": "compare last-week.json today.json",
+      "powershell": "Compare-DDSecurityReport -PreviousPath ./last-week.json -CurrentPath ./today.json -Show"
+    },
+    {
+      "id": "baseline",
+      "title": "Hold a domain to your own rules",
+      "text": "Write down what your organization requires. Each difference shows what the baseline asks for and what was found.",
+      "cli": "DesiredState contoso.example --desired-state baseline.json",
+      "powershell": "Test-DDDesiredState -DomainName contoso.example -DesiredStatePath ./baseline.json |\n    Show-DDResult"
+    },
+    {
+      "id": "certificates",
+      "title": "Find the certificates that need work",
+      "text": "Saved certificate inventory, ranked by risk: expired, about to expire, self-signed, weak keys and names that do not match.",
+      "cli": "CertificateInventoryRisk --cache-dir certificates",
+      "powershell": "Get-DDCertificateInventoryRisk -CacheDirectory ./certificates | Show-DDResult"
+    },
+    {
+      "id": "registration",
+      "title": "Know when a domain runs out",
+      "text": "RDAP registration data: days until renewal, registrar, transfer lock and name servers.",
+      "cli": "TestRDAP contoso.example",
+      "powershell": "Get-DDRdap -DomainName contoso.example | Show-DDResult"
+    },
+    {
+      "id": "dns-records",
+      "title": "Several record types, one question",
+      "text": "Ask for as many types as you need and get one table back, ready for the pipeline.",
+      "powershell": "Resolve-Dns contoso.example -Type MX,TXT,CAA `\n    -ResolverEndpoint 'udp@127.0.0.1:5300'",
+      "dnsClientX": true
+    },
+    {
+      "id": "dns-typed",
+      "title": "Records as objects",
+      "text": "With -TypedRecords the answer has properties instead of text to take apart: here the timers of an SOA record.",
+      "powershell": "Resolve-Dns contoso.example -Type SOA -TypedRecords `\n    -ResolverEndpoint 'udp@127.0.0.1:5300'",
+      "dnsClientX": true
+    }
+  ]
+}

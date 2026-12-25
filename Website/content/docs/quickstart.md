@@ -51,12 +51,12 @@ foreach (var mx in healthCheck.MXAnalysis.MxRecords) {
 Import-Module DomainDetective
 
 # Run a comprehensive check
-$check = Test-DomainHealth -DomainName "example.com"
+$check = Test-DDDomainOverallHealth -DomainName "example.com"
 
 # View results
-$check.SpfAnalysis
-$check.DmarcAnalysis
-$check.MXAnalysis
+$check.Raw.SpfAnalysis
+$check.Raw.DmarcAnalysis
+$check.Raw.MXAnalysis
 ```
 
 ## Next Steps

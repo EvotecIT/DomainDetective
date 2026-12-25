@@ -1,0 +1,43 @@
+name: Terminal examples
+
+# The website shows recordings of the CLI. This fails when the CLI draws something else than was recorded.
+on:
+  pull_request:
+    paths:
+      - "DomainDetective/**"
+      - "DomainDetective.CLI/**"
+      - "DomainDetective.Reports/**"
+      - "DomainDetective.Reports.Console/**"
+      - "Directory.Build.props"
+      - "Website/build/Test-TerminalFrames.ps1"
+      - "Website/captures/**"
+      - "Website/data/terminal.json"
+      - "Website/static/terminal/**"
+      - "Website/tools/TerminalFrames/**"
+      - ".github/workflows/terminal-frames.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: terminal-frames-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Recordings match the CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.x
+
+      - name: Render again and compare with the CLI
+        shell: pwsh
+        run: ./Website/build/Test-TerminalFrames.ps1

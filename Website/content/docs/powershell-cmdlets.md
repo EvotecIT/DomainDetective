@@ -18,26 +18,26 @@ Install-Module DomainDetective -Scope CurrentUser
 Import-Module DomainDetective
 
 # Run a comprehensive domain health check
-$check = Test-DomainHealth -DomainName "example.com"
+$check = Test-DDDomainOverallHealth -DomainName "example.com"
 
 # View specific results
-$check.SpfAnalysis
-$check.DmarcAnalysis
-$check.MXAnalysis
-$check.DnsSecAnalysis
+$check.Raw.SpfAnalysis
+$check.Raw.DmarcAnalysis
+$check.Raw.MXAnalysis
+$check.Raw.DnsSecAnalysis
 ```
 
 ## Individual Checks
 
 ```powershell
 # SPF
-$check = Test-DomainHealth -DomainName "example.com" -HealthCheckType SPF
+$check = Test-DDDomainOverallHealth -DomainName "example.com" -HealthCheckType SPF
 
 # DKIM with selectors
-$check = Test-DomainHealth -DomainName "example.com" -HealthCheckType DKIM -DkimSelectors "default", "selector1"
+$check = Test-DDDomainOverallHealth -DomainName "example.com" -HealthCheckType DKIM -DkimSelectors "default", "selector1"
 
 # DNSSEC
-$check = Test-DomainHealth -DomainName "example.com" -HealthCheckType DNSSEC
+$check = Test-DDDomainOverallHealth -DomainName "example.com" -HealthCheckType DNSSEC
 ```
 
 ## Batch Analysis
@@ -45,9 +45,9 @@ $check = Test-DomainHealth -DomainName "example.com" -HealthCheckType DNSSEC
 ```powershell
 $domains = "example.com", "contoso.com", "evotec.xyz"
 $results = $domains | ForEach-Object {
-    Test-DomainHealth -DomainName $_ -HealthCheckType SPF, DMARC
+    Test-DDDomainOverallHealth -DomainName $_ -HealthCheckType SPF, DMARC
 }
-$results | Format-Table Domain, SpfAnalysis, DmarcAnalysis
+$results | Format-Table Subject, ErrorCount, WarningCount
 ```
 
 ## API Reference

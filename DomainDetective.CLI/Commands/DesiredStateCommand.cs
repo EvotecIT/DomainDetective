@@ -78,7 +78,7 @@ internal sealed class DesiredStateCommand {
         foreach (var domain in domains) {
             try {
                 var logger = new InternalLogger(false);
-                var healthCheck = new DomainHealthCheck(settings.DnsEndpoint, logger);
+                var healthCheck = CliDataSources.Prepare(new DomainHealthCheck(settings.DnsEndpoint, logger));
 
                 if (dnsEndpoints != null && dnsEndpoints.Length > 0) {
                     healthCheck.DnsEndpoints.Clear();

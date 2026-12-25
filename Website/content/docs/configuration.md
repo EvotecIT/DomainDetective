@@ -30,7 +30,7 @@ Available endpoints:
 ```csharp
 healthCheck.DnsEndpoints.Add(DnsEndpoint.Google);
 healthCheck.DnsEndpoints.Add(DnsEndpoint.Quad9);
-healthCheck.MultiResolverStrategy = MultiResolverStrategy.All;
+healthCheck.MultiResolverStrategy = MultiResolverStrategy.FastestWins;
 ```
 
 ## HTTP Client
@@ -44,7 +44,7 @@ healthCheck.HttpClientFactory = myHttpClientFactory;
 DomainDetective includes a built-in DNSBL list. To use a custom list:
 
 ```csharp
-healthCheck.LoadDNSBL("path/to/custom-dnsbl.json");
+healthCheck.DNSBLAnalysis.LoadDnsblConfig("path/to/custom-dnsbl.json", clearExisting: true);
 ```
 
 ## DNS Propagation

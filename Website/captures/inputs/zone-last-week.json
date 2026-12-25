@@ -1,0 +1,112 @@
+{
+  "contoso.example": {
+    "SOA": [
+      "ns1.dns.example. hostmaster.contoso.example. 2026122401 7200 3600 1209600 3600"
+    ],
+    "NS": [
+      "ns1.dns.example.",
+      "ns2.dns.example."
+    ],
+    "A": [
+      "198.51.100.10"
+    ],
+    "MX": [
+      "10 mx1.mailer.example.",
+      "20 mx2.mailer.example."
+    ],
+    "TXT": [
+      "v=spf1 mx include:_spf.mailer.example -all"
+    ]
+  },
+  "_dmarc.contoso.example": {
+    "TXT": [
+      "v=DMARC1; p=reject; rua=mailto:dmarc@contoso.example"
+    ]
+  },
+  "selector1._domainkey.contoso.example": {
+    "TXT": [
+      "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2Y9acGjvl+5kfZMzQkiN+z7EyFSzjNX/DLFVD0Lv9cYSVHHIFFrK7VLwq2BgvykkiW6w14nuybbSHLDUTSYy9KZkK3pPQg5Z/4FJGYMyR9HCxElW+0sSFYb/FSkqAT134Vz3G1FJw6+aYLyEaH4+cCMQCbfxiVEWMtYTBrmpwd1ky4kQdLe8qCD9i18R0kqnbhE+rgXSev5KuNM4meqKrsl8PCOM2MGP7KwB9CW8itmZg8WE8H6dEBO+a7QOH8hGlyYq/iWCe3AOrmeGGDBFXxbjuxyLTD53ZgQy8uR8+QRZ/2zPFRPBMNINlzKYPQA3/yS4HgjFP5nbb41FCJk+5wIDAQAB"
+    ]
+  },
+  "selector2._domainkey.contoso.example": {
+    "TXT": [
+      "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDhybwzYbjP7WtP7s+VQK+hsWK8IqDpR2Zum/iXkf9sS/u/AVBiScbQ/Oa/ZUrhlCqbRgdVZvOYQTFYwI1OQvnfl7cbThHSZpriluDZW1CUuK8D0tN71PG+/FwXyWc2IJ8+HNhzwTCPY4em9tSAJWlmguPV1Uka/h0Msy9x7vpd5wIDAQAB"
+    ]
+  },
+  "ns1.dns.example": {
+    "A": [
+      "192.0.2.53"
+    ],
+    "AAAA": [
+      "2001:db8::53"
+    ]
+  },
+  "ns2.dns.example": {
+    "A": [
+      "203.0.113.53"
+    ],
+    "AAAA": [
+      "2001:db8:1::53"
+    ]
+  },
+  "mx1.mailer.example": {
+    "A": [
+      "192.0.2.25"
+    ],
+    "AAAA": [
+      "2001:db8::25"
+    ]
+  },
+  "mx2.mailer.example": {
+    "A": [
+      "192.0.2.26"
+    ],
+    "AAAA": [
+      "2001:db8::26"
+    ]
+  },
+  "_spf.mailer.example": {
+    "TXT": [
+      "v=spf1 include:_spf-eu.mailer.example include:_spf-us.mailer.example ~all"
+    ]
+  },
+  "_spf-eu.mailer.example": {
+    "TXT": [
+      "v=spf1 ip4:192.0.2.0/26 ~all"
+    ]
+  },
+  "_spf-us.mailer.example": {
+    "TXT": [
+      "v=spf1 ip4:192.0.2.64/26 ~all"
+    ]
+  },
+  "_spf.newsletter.example": {
+    "TXT": [
+      "v=spf1 a:send.newsletter.example ip4:198.51.100.64/27 ~all"
+    ]
+  },
+  "send.newsletter.example": {
+    "A": [
+      "198.51.100.70"
+    ]
+  },
+  "_spf.helpdesk.example": {
+    "TXT": [
+      "v=spf1 include:_spf.tickets.example ip4:203.0.113.0/27 ~all"
+    ]
+  },
+  "_spf.tickets.example": {
+    "TXT": [
+      "v=spf1 ip4:203.0.113.64/27 ~all"
+    ]
+  },
+  "mailer.example": {
+    "SOA": [
+      "ns1.dns.example. hostmaster.mailer.example. 2026122401 7200 3600 1209600 3600"
+    ],
+    "NS": [
+      "ns1.dns.example.",
+      "ns2.dns.example."
+    ]
+  }
+}

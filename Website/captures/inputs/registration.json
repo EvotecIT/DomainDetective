@@ -1,0 +1,65 @@
+{
+  "objectClassName": "domain",
+  "handle": "D-1042-EXAMPLE",
+  "ldhName": "contoso.example",
+  "status": [
+    "client transfer prohibited",
+    "client delete prohibited"
+  ],
+  "events": [
+    {
+      "eventAction": "registration",
+      "eventDate": "2009-03-11T00:00:00Z"
+    },
+    {
+      "eventAction": "expiration",
+      "eventDate": "{today+23d}"
+    },
+    {
+      "eventAction": "last changed",
+      "eventDate": "2026-03-02T00:00:00Z"
+    }
+  ],
+  "entities": [
+    {
+      "objectClassName": "entity",
+      "handle": "9999",
+      "roles": [
+        "registrar"
+      ],
+      "publicIds": [
+        {
+          "type": "IANA Registrar ID",
+          "identifier": "9999"
+        }
+      ],
+      "vcardArray": [
+        "vcard",
+        [
+          [
+            "version",
+            {},
+            "text",
+            "4.0"
+          ],
+          [
+            "fn",
+            {},
+            "text",
+            "Example Registrar"
+          ]
+        ]
+      ]
+    }
+  ],
+  "nameservers": [
+    {
+      "objectClassName": "nameserver",
+      "ldhName": "ns1.dns.example"
+    },
+    {
+      "objectClassName": "nameserver",
+      "ldhName": "ns2.dns.example"
+    }
+  ]
+}

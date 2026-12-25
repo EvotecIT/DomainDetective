@@ -18,7 +18,7 @@ internal sealed class TestRdapSettings {
 internal sealed class TestRdapCommand {
     /// <inheritdoc/>
     public async Task<int> ExecuteAsync(TestRdapSettings settings, CancellationToken cancellationToken) {
-        var analysis = new RdapAnalysis();
+        RdapAnalysis analysis = CliDataSources.Prepare(new RdapAnalysis());
         await analysis.Analyze(settings.Domain, cancellationToken: cancellationToken);
         if (analysis.DomainData == null) {
             CliOutput.Error($"No RDAP data for {settings.Domain}.");

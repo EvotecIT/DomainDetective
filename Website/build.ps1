@@ -133,7 +133,7 @@ if ((-not $SkipBuildTool) -and
     $PowerForgeCliProject -and
     (Test-Path $PowerForgeCliProject)) {
     Write-Host "Building PowerForge.Web.Cli..." -ForegroundColor Cyan
-    dotnet.exe build $PowerForgeCliProject -c Release | Out-Host
+    dotnet build $PowerForgeCliProject -c Release | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "PowerForge.Web.Cli build failed (exit code $LASTEXITCODE)" }
 }
 
@@ -142,14 +142,14 @@ if ($PowerForgeReleaseExe -and (Test-Path $PowerForgeReleaseExe)) {
 } elseif ($PowerForgeReleaseAppHost -and (Test-Path $PowerForgeReleaseAppHost)) {
     $PowerForge = $PowerForgeReleaseAppHost
 } elseif ($PowerForgeReleaseDll -and (Test-Path $PowerForgeReleaseDll)) {
-    $PowerForge = 'dotnet.exe'
+    $PowerForge = 'dotnet'
     $PowerForgeArgs = @($PowerForgeReleaseDll)
 } elseif ($PowerForgeDebugExe -and (Test-Path $PowerForgeDebugExe)) {
     $PowerForge = $PowerForgeDebugExe
 } elseif ($PowerForgeDebugAppHost -and (Test-Path $PowerForgeDebugAppHost)) {
     $PowerForge = $PowerForgeDebugAppHost
 } elseif ($PowerForgeDebugDll -and (Test-Path $PowerForgeDebugDll)) {
-    $PowerForge = 'dotnet.exe'
+    $PowerForge = 'dotnet'
     $PowerForgeArgs = @($PowerForgeDebugDll)
 } else {
     $PowerForge = Get-Command powerforge-web -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
@@ -225,7 +225,7 @@ try {
         Assert-SiteOutput -SiteRoot (Join-Path $PSScriptRoot '_site')
         Write-Host "Starting dev server on http://localhost:$Port ..." -ForegroundColor Cyan
 
-        $serveArgs = @($PowerForgeArgs + @('serve', '--path', '_site', '--port', $Port))
+        $serveArgs = @(@($PowerForgeArgs | ForEach-Object { "`"$_`"" }) + @('serve', '--path', '_site', '--port', $Port))
         $serveProcess = Start-Process -FilePath $PowerForge -ArgumentList $serveArgs -NoNewWindow -PassThru
         try {
             if ($Watch) {

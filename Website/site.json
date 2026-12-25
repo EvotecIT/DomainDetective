@@ -216,6 +216,7 @@
     "Bundles": [
       { "Name": "global", "Css": ["/css/app.css", "/css/pages.css", "/css/prism-theme.css"], "Js": ["/js/site.js"] },
       { "Name": "home", "Css": ["/css/home.css"], "Js": ["/js/quickscan.js"] },
+      { "Name": "terminal", "Css": ["/css/terminal.css"], "Js": ["/js/terminal.js"] },
       { "Name": "docs", "Css": ["/css/docs.css"] },
       { "Name": "api", "Css": ["/css/api.css"] },
       { "Name": "tools", "Css": ["/css/tools.css"], "Js": ["/js/quickscan.js", "/js/tools.js"] },
@@ -223,11 +224,12 @@
     ],
     "RouteBundles": [
       { "Match": "/**", "Bundles": ["global"] },
-      { "Match": "/", "Bundles": ["home"] },
+      { "Match": "/", "Bundles": ["home", "terminal"] },
+      { "Match": "/terminal/**", "Bundles": ["terminal"] },
       { "Match": "/docs/**", "Bundles": ["docs"] },
       { "Match": "/api/**", "Bundles": ["api"] },
       { "Match": "/tools/**", "Bundles": ["tools"] },
-      { "Match": "/dnsclientx/**", "Bundles": ["product"] }
+      { "Match": "/dnsclientx/**", "Bundles": ["product", "terminal"] }
     ],
     "CriticalCss": [
       { "Name": "domaindetective", "Path": "themes/domaindetective/critical.css" }
@@ -308,6 +310,7 @@
               { "Title": "PowerShell module", "Url": "/docs/powershell-cmdlets/", "Description": "Test-DD* cmdlets for scripts and reports." },
               { "Title": ".NET library", "Url": "/docs/csharp-api/", "Description": "Embed DomainHealthCheck in your services." },
               { "Title": "CLI", "Url": "/docs/cli-usage/", "Description": "Scan domains from a shell or CI job." },
+              { "Title": "In your terminal", "Url": "/terminal/", "Description": "What the CLI and the module show, with the command for each." },
               { "Title": "API reference", "Url": "/api/", "Description": "Every public type and member." },
               { "Title": "Roadmap", "Url": "/roadmap/", "Description": "What is next for every product." }
             ]
@@ -359,6 +362,7 @@
         "Items": [
           { "Title": "Quick start", "Url": "/docs/quickstart/" },
           { "Title": "Documentation", "Url": "/docs/" },
+          { "Title": "In your terminal", "Url": "/terminal/" },
           { "Title": "PowerShell reference", "Url": "/api/powershell/" },
           { "Title": ".NET API reference", "Url": "/api/" },
           { "Title": "Downloads", "Url": "/downloads/" },
