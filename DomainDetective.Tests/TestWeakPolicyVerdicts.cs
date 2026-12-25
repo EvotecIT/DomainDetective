@@ -18,6 +18,8 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 ip6:2000::/3 -all")]
     [InlineData("v=spf1 ip6:2000::/5 ip6:2800::/5 -all")]
     [InlineData("v=spf1 a:mail.test/0 -all")]
+    [InlineData("v=spf1 a:mail.test/1 -all")]
+    [InlineData("v=spf1 exists:mail.test -all")]
     [InlineData("v=spf1 mx:mail.test/0 -all")]
     [InlineData("v=spf1 -ip4:192.0.0.0/8 +all")]
     [InlineData("v=spf1 include:open.test -all")]
@@ -39,6 +41,8 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 -include:open.test ~all")]
     [InlineData("v=spf1 -ip4:0.0.0.0/0 ip4:0.0.0.0/0 -all")]
     [InlineData("v=spf1 -ip4:0.0.0.0/0 -ip6:::/0 include:open.test -all")]
+    [InlineData("v=spf1 exists:empty.test exists:%{i}.mail.test -all")]
+    [InlineData("v=spf1 -exists:mail.test +all")]
     [InlineData("v=spf1 a:empty.test/0 mx:mail.test//0 -all")] // Without an address of that kind, the term matches nobody.
     [InlineData("v=spf1 ?ip4:0.0.0.0/0 -all")]
     [InlineData("v=spf1 -all ip4:0.0.0.0/0")]
@@ -121,10 +125,22 @@ public class TestWeakPolicyVerdicts {
         Assert.Equal(published == "_dmarc.example.com", check.DmarcAnalysis.Assessments.Any(item => item.Code == "DMARC.Policy.Recommendation"));
     }
 
-    [Fact]
-    public async Task DmarcSubdomainWarningWaitsForTheOrganizationalDomain() {
+    [Theory]
+    [InlineData("ip4:1.255.0.0/17 ip4:1.255.128.0/17", true)]
+    [InlineData("ip4:1.255.0.0/17 ip4:1.255.0.0/18", false)]
+    [InlineData("a:mail.test/7", true)]
+    public async Task SpfSmallRangesCompleteALargeOne(string ranges, bool broad) {
+        SpfAnalysis spf = await Spf("v=spf1 ip4:0.0.0.0/8 ip4:1.0.0.0/9 ip4:1.128.0.0/10 ip4:1.192.0.0/11 ip4:1.224.0.0/12 ip4:1.240.0.0/13 ip4:1.248.0.0/14 ip4:1.252.0.0/15 ip4:1.254.0.0/16 " + ranges + " -all");
+        Assert.Equal(broad, spf.Assessments.Any(item => item.Code == "SPF.Range.Broad"));
+        Assert.Null(spf.OpenPolicyReason);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("; rua=mailto:reports@example.com")]
+    public async Task DmarcSubdomainWarningWaitsForTheOrganizationalDomain(string reports) {
         var dmarc = new DmarcAnalysis { QueryDnsOverride = (_, _) => Task.FromResult(Array.Empty<DnsAnswer>()) };
-        await dmarc.AnalyzeDmarcRecords(new[] { new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=DMARC1; p=reject; sp=none; rua=mailto:reports@example.com" } },
+        await dmarc.AnalyzeDmarcRecords(new[] { new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=DMARC1; p=reject; sp=none" + reports } },
             new InternalLogger(), "mail.example.com", _ => "example.com");
         Assert.DoesNotContain(dmarc.Assessments, item => item.Code == "DMARC.SubdomainPolicy.None");
     }

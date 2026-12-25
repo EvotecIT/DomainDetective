@@ -22,11 +22,9 @@ public partial class SpfAnalysis {
     private async Task EvaluateSenderCoverageAsync(CancellationToken cancellationToken) {
         string? openTerm = null;
         var budget = new LookupBudget();
-        var everyone = new SenderBlocks();
-        everyone.Include(SenderBlocks.Everyone);
-        SenderBlocks passing = await Follow(SpfRecord, Subject, string.Empty, everyone, 0, new HashSet<string>(StringComparer.OrdinalIgnoreCase)).ConfigureAwait(false);
+        SenderRanges passing = await Follow(SpfRecord, Subject, string.Empty, SenderRanges.Everyone(), 0, new HashSet<string>(StringComparer.OrdinalIgnoreCase)).ConfigureAwait(false);
 
-        double ipv4 = passing.Share(SenderBlocks.Ipv4), ipv6 = passing.Share(SenderBlocks.PublicIpv6);
+        double ipv4 = passing.Ipv4Share, ipv6 = passing.PublicIpv6Share;
         string ranges = ipv4 >= ipv6 ? $"its address ranges cover {Percent(ipv4)}% of all IPv4 addresses" : $"its address ranges cover {Percent(ipv6)}% of all public IPv6 addresses";
         if (ipv4 >= 0.5 || ipv6 >= 0.5) {
             OpenPolicyReason = openTerm ?? ranges;
@@ -35,8 +33,8 @@ public partial class SpfAnalysis {
         }
 
         // Returns the senders that pass and takes every sender that a term decides about out of the remaining ones.
-        async Task<SenderBlocks> Follow(string? record, string? domain, string source, SenderBlocks remaining, int depth, HashSet<string> parents) {
-            var passed = new SenderBlocks();
+        async Task<SenderRanges> Follow(string? record, string? domain, string source, SenderRanges remaining, int depth, HashSet<string> parents) {
+            var passed = new SenderRanges();
             string? redirect = null;
             foreach (string part in ReachableSpfTerms(TokenizeSpfRecord(record ?? string.Empty))) {
                 string term = part.Trim('"').Trim();
@@ -46,22 +44,34 @@ public partial class SpfAnalysis {
                 }
                 bool passes = term.Length > 0 && "-~?".IndexOf(term[0]) < 0;
                 term = term.TrimStart('+', '-', '~', '?');
-                SenderBlocks? matched = null;
+                SenderRanges? matched = null;
                 if (term.Equals("all", StringComparison.OrdinalIgnoreCase)) {
-                    matched = remaining.Take(SenderBlocks.Everyone);
+                    matched = remaining.TakeAll();
                     if (passes) openTerm ??= $"\"+all\"{source} lets any server pass";
                 } else if (term.StartsWith("include:", StringComparison.OrdinalIgnoreCase)) {
                     // Only senders that pass the included policy match.
                     matched = await FollowTarget(term.Substring(8), remaining.Copy(), depth, parents).ConfigureAwait(false);
                     remaining.Remove(matched);
                 } else if (term.StartsWith("ip4:", StringComparison.OrdinalIgnoreCase) || term.StartsWith("ip6:", StringComparison.OrdinalIgnoreCase)) {
-                    if (SenderBlocks.TryParseRange(term.Substring(4), out var range)) matched = remaining.Take(range);
+                    string[] range = term.Substring(4).Split('/');
+                    if (IPAddress.TryParse(range[0], out IPAddress? address)) {
+                        matched = new SenderRanges();
+                        int prefix = address.AddressFamily == AddressFamily.InterNetwork ? 32 : 128;
+                        if (range.Length == 1 || int.TryParse(range[1], NumberStyles.None, CultureInfo.InvariantCulture, out prefix)) remaining.Take(address, prefix, matched);
+                    }
+                } else if (term.StartsWith("exists:", StringComparison.OrdinalIgnoreCase)) {
+                    // Without a macro the answer is the same for every sender.
+                    string name = term.Substring(7);
+                    if (name.IndexOf('%') < 0 && (await AddressesAsync(name, DnsRecordType.A, cancellationToken).ConfigureAwait(false)).Count > 0) {
+                        matched = remaining.TakeAll();
+                        if (passes) openTerm ??= $"\"{term}\"{source} matches every server";
+                    }
                 } else if (IsAddressMechanism(term)) {
-                    var (anyIpv4, anyIpv6) = await MatchesEveryAddressAsync(term, domain, cancellationToken).ConfigureAwait(false);
-                    matched = new SenderBlocks();
-                    if (anyIpv4) matched.Add(remaining.Take(SenderBlocks.Ipv4));
-                    if (anyIpv6) matched.Add(remaining.Take(SenderBlocks.Ipv6));
-                    if (passes && (anyIpv4 || anyIpv6)) openTerm ??= $"\"{term}\"{source} covers every address";
+                    matched = new SenderRanges();
+                    foreach (var (address, prefix) in await AddressRangesAsync(term, domain, cancellationToken).ConfigureAwait(false)) {
+                        remaining.Take(address, prefix, matched);
+                        if (passes && prefix == 0) openTerm ??= $"\"{term}\"{source} covers every address";
+                    }
                 }
                 if (passes && matched != null) passed.Add(matched);
             }
@@ -69,11 +79,11 @@ public partial class SpfAnalysis {
             return passed;
         }
 
-        async Task<SenderBlocks> FollowTarget(string name, SenderBlocks remaining, int depth, HashSet<string> parents) {
+        async Task<SenderRanges> FollowTarget(string name, SenderRanges remaining, int depth, HashSet<string> parents) {
             if (!budget.TryTake(depth) || !_policyRecords.TryGetValue(name, out var policy) || string.IsNullOrWhiteSpace(policy.Record) || !parents.Add(name)) {
-                return new SenderBlocks();
+                return new SenderRanges();
             }
-            SenderBlocks passed = await Follow(policy.Record, name, " in " + name, remaining, depth + 1, parents).ConfigureAwait(false);
+            SenderRanges passed = await Follow(policy.Record, name, " in " + name, remaining, depth + 1, parents).ConfigureAwait(false);
             parents.Remove(name);
             return passed;
         }
@@ -84,97 +94,120 @@ public partial class SpfAnalysis {
     private static bool IsAddressMechanism(string term) => new[] { "a", "mx" }.Any(name =>
         term.StartsWith(name, StringComparison.OrdinalIgnoreCase) && (term.Length == name.Length || term[name.Length] is ':' or '/'));
 
-    /// <summary>Whether <c>a</c> or <c>mx</c> has prefix length zero for a kind of address that its name really has.</summary>
-    private async Task<(bool Ipv4, bool Ipv6)> MatchesEveryAddressAsync(string term, string? defaultDomain, CancellationToken cancellationToken) {
+    /// <summary>The ranges that <c>a</c> or <c>mx</c> with a prefix length matches, for the addresses its name really has.</summary>
+    private async Task<List<(IPAddress Address, int Prefix)>> AddressRangesAsync(string term, string? defaultDomain, CancellationToken cancellationToken) {
+        var ranges = new List<(IPAddress Address, int Prefix)>();
         string mechanism = term[0] is 'm' or 'M' ? "mx" : "a";
+        // Single addresses never add up to a large part of the internet, so they need no lookup.
         if (!TryParseDualCidrMechanism(term, mechanism, defaultDomain ?? string.Empty, out string domain, out int ipv4Prefix, out int ipv6Prefix)
-            || ipv4Prefix != 0 && ipv6Prefix != 0 || domain.Length == 0 || domain.IndexOf('%') >= 0) {
-            return (false, false);
+            || ipv4Prefix == 32 && ipv6Prefix > 64 || domain.Length == 0 || domain.IndexOf('%') >= 0) {
+            return ranges;
         }
         IEnumerable<string> hosts = new[] { domain };
         if (mechanism == "mx") {
             var mx = await QuerySpfAddressDns(domain, DnsRecordType.MX, cancellationToken).ConfigureAwait(false);
             hosts = CertificateAnalysis.ExtractMxHosts(mx.Answers ?? Array.Empty<DnsAnswer>()).Take(10);
         }
-        bool ipv4 = false, ipv6 = false;
         foreach (string host in hosts) {
-            ipv4 = ipv4 || ipv4Prefix == 0 && await HasAddress(host, DnsRecordType.A).ConfigureAwait(false);
-            ipv6 = ipv6 || ipv6Prefix == 0 && await HasAddress(host, DnsRecordType.AAAA).ConfigureAwait(false);
+            if (ipv4Prefix < 32) ranges.AddRange((await AddressesAsync(host, DnsRecordType.A, cancellationToken).ConfigureAwait(false)).Select(address => (address, ipv4Prefix)));
+            if (ipv6Prefix <= 64) ranges.AddRange((await AddressesAsync(host, DnsRecordType.AAAA, cancellationToken).ConfigureAwait(false)).Select(address => (address, ipv6Prefix)));
         }
-        return (ipv4, ipv6);
+        return ranges;
+    }
 
-        async Task<bool> HasAddress(string host, DnsRecordType type) =>
-            (await QuerySpfAddressDns(host, type, cancellationToken).ConfigureAwait(false)).Answers?.Any(answer => answer.Type == type) == true;
+    private async Task<List<IPAddress>> AddressesAsync(string host, DnsRecordType type, CancellationToken cancellationToken) {
+        var result = await QuerySpfAddressDns(host, type, cancellationToken).ConfigureAwait(false);
+        var addresses = new List<IPAddress>();
+        foreach (DnsAnswer answer in result.Answers ?? Array.Empty<DnsAnswer>()) {
+            if (answer.Type == type && IPAddress.TryParse(answer.Data, out IPAddress? address)) addresses.Add(address);
+        }
+        return addresses;
     }
 
     /// <summary>
-    /// A set of senders in blocks of /16, for IPv4 and IPv6. That is exact enough to tell a large part of the internet from
-    /// normal ranges, and keeps the work small however many ranges a policy lists. Smaller ranges are left out.
+    /// A set of senders: IPv4 addresses, and IPv6 networks of /64. Smaller IPv6 ranges are left out, because even millions
+    /// of them are a tiny part of the internet.
     /// </summary>
-    private sealed class SenderBlocks {
-        private const int BlocksPerFamily = 1 << 16;
-        internal static readonly (int Start, int Count) Ipv4 = (0, BlocksPerFamily);
-        internal static readonly (int Start, int Count) Ipv6 = (BlocksPerFamily, BlocksPerFamily);
-        internal static readonly (int Start, int Count) PublicIpv6 = (BlocksPerFamily + 0x2000, 0x2000); // 2000::/3
-        internal static readonly (int Start, int Count) Everyone = (0, 2 * BlocksPerFamily);
+    private sealed class SenderRanges {
+        // A policy with more separate ranges than this is hostile. Ranges beyond it still count from /16 up.
+        private const int MaxSmallRanges = 20_000;
+        private const ulong PublicIpv6Start = 0x2000_0000_0000_0000, PublicIpv6End = 0x3FFF_FFFF_FFFF_FFFF; // 2000::/3
 
-        private readonly ulong[] _blocks;
+        // Sorted and separate in the set of remaining senders. A set of matched senders only has separate ranges.
+        private readonly List<(ulong First, ulong Last)> _ipv4 = new(), _ipv6 = new();
 
-        internal SenderBlocks() : this(new ulong[2 * BlocksPerFamily / 64]) { }
-
-        private SenderBlocks(ulong[] blocks) => _blocks = blocks;
-
-        internal SenderBlocks Copy() => new((ulong[])_blocks.Clone());
-
-        internal void Add(SenderBlocks other) {
-            for (int i = 0; i < _blocks.Length; i++) _blocks[i] |= other._blocks[i];
+        internal static SenderRanges Everyone() {
+            var everyone = new SenderRanges();
+            everyone._ipv4.Add((0, uint.MaxValue));
+            everyone._ipv6.Add((0, ulong.MaxValue));
+            return everyone;
         }
 
-        internal void Remove(SenderBlocks other) {
-            for (int i = 0; i < _blocks.Length; i++) _blocks[i] &= ~other._blocks[i];
+        internal double Ipv4Share => Size(_ipv4, 0, uint.MaxValue) / 4294967296d;
+
+        internal double PublicIpv6Share => Size(_ipv6, PublicIpv6Start, PublicIpv6End) / 2305843009213693952d;
+
+        internal SenderRanges Copy() {
+            var copy = new SenderRanges();
+            copy.Add(this);
+            return copy;
         }
 
-        internal void Include((int Start, int Count) range) => Visit(range, (word, mask) => _blocks[word] |= mask);
-
-        /// <summary>Takes the blocks of a range out of this set and returns the ones that were in it.</summary>
-        internal SenderBlocks Take((int Start, int Count) range) {
-            var taken = new SenderBlocks();
-            Visit(range, (word, mask) => {
-                taken._blocks[word] = _blocks[word] & mask;
-                _blocks[word] &= ~mask;
-            });
-            return taken;
+        internal void Add(SenderRanges other) {
+            _ipv4.AddRange(other._ipv4);
+            _ipv6.AddRange(other._ipv6);
         }
 
-        internal double Share((int Start, int Count) range) {
-            int count = 0;
-            Visit(range, (word, mask) => {
-                for (ulong bits = _blocks[word] & mask; bits != 0; bits &= bits - 1) count++;
-            });
-            return (double)count / range.Count;
+        internal SenderRanges TakeAll() {
+            SenderRanges all = Copy();
+            _ipv4.Clear();
+            _ipv6.Clear();
+            return all;
         }
 
-        internal static bool TryParseRange(string text, out (int Start, int Count) range) {
-            range = default;
-            string[] parts = text.Split('/');
-            if (parts.Length != 2 || !IPAddress.TryParse(parts[0], out IPAddress? address)
-                || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int prefix) || prefix > 16) {
-                return false;
-            }
+        internal void Remove(SenderRanges other) {
+            foreach (var (first, last) in other._ipv4) Take(_ipv4, first, last, null);
+            foreach (var (first, last) in other._ipv6) Take(_ipv6, first, last, null);
+        }
+
+        /// <summary>Moves the part of a range that is still in this set to the matched senders.</summary>
+        internal void Take(IPAddress address, int prefix, SenderRanges matched) {
             byte[] bytes = address.GetAddressBytes();
-            int count = 1 << (16 - prefix);
-            int start = (bytes[0] << 8 | bytes[1]) / count * count;
-            range = (start + (address.AddressFamily == AddressFamily.InterNetwork ? Ipv4.Start : Ipv6.Start), count);
-            return true;
+            bool ipv4 = bytes.Length == 4;
+            int width = ipv4 ? 32 : 64;
+            List<(ulong First, ulong Last)> ranges = ipv4 ? _ipv4 : _ipv6;
+            if (prefix < 0 || prefix > width || prefix > 16 && ranges.Count >= MaxSmallRanges) return;
+            ulong value = 0;
+            for (int i = 0; i < width / 8; i++) value = value << 8 | bytes[i];
+            ulong hosts = prefix == 0 ? ulong.MaxValue >> (64 - width) : (1UL << (width - prefix)) - 1;
+            Take(ranges, value & ~hosts, value | hosts, ipv4 ? matched._ipv4 : matched._ipv6);
         }
 
-        private static void Visit((int Start, int Count) range, Action<int, ulong> visit) {
-            int end = range.Start + range.Count;
-            for (int position = range.Start; position < end;) {
-                int bits = Math.Min(64 - position % 64, end - position);
-                visit(position / 64, (bits == 64 ? ulong.MaxValue : (1UL << bits) - 1) << (position % 64));
-                position += bits;
+        private static void Take(List<(ulong First, ulong Last)> ranges, ulong first, ulong last, List<(ulong First, ulong Last)>? taken) {
+            int low = 0, high = ranges.Count;
+            while (low < high) {
+                int middle = (low + high) / 2;
+                if (ranges[middle].Last < first) low = middle + 1; else high = middle;
             }
+            int end = low;
+            var kept = new List<(ulong First, ulong Last)>(2);
+            for (; end < ranges.Count && ranges[end].First <= last; end++) {
+                var (start, stop) = ranges[end];
+                taken?.Add((Math.Max(start, first), Math.Min(stop, last)));
+                if (start < first) kept.Add((start, first - 1));
+                if (stop > last) kept.Add((last + 1, stop));
+            }
+            if (end == low) return;
+            ranges.RemoveRange(low, end - low);
+            ranges.InsertRange(low, kept);
+        }
+
+        private static ulong Size(List<(ulong First, ulong Last)> ranges, ulong first, ulong last) {
+            ulong size = 0;
+            foreach (var (start, stop) in ranges) {
+                if (start <= last && stop >= first) size += Math.Min(stop, last) - Math.Max(start, first) + 1;
+            }
+            return size;
         }
     }
 }

@@ -1,4 +1,8 @@
 using System;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace DomainDetective;
 
@@ -30,6 +34,20 @@ public partial class DmarcAnalysis {
             $"{who} are not protected ({tag}{(IsTestMode ? " in test mode" : string.Empty)}): mail that fails the checks is still delivered.");
 
         bool IsNone(string policy) => PolicyWithTestMode(policy).Equals("none", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Finds the organizational domain when the warning about subdomains depends on it and it is not known yet.</summary>
+    private async Task<bool> FindOrganizationalDomainAsync(string? domain, Func<string, string>? getOrgDomain,
+        Func<string, CancellationToken, Task<string>>? getOrgDomainAsync, InternalLogger? logger, CancellationToken cancellationToken) {
+        if (domain == null || OrganizationalDomain != null || !Assessments.Any(static item => item.Code == DmarcCodes.SubdomainPolicyNone)) return false;
+        try {
+            OrganizationalDomain = getOrgDomainAsync != null ? await getOrgDomainAsync(domain, cancellationToken).ConfigureAwait(false) : getOrgDomain?.Invoke(domain);
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+            && (ex is DnsQueryFailureException || ex is TimeoutException || ex is HttpRequestException || ex is TaskCanceledException)) {
+            // The policy itself was read.
+            logger?.WriteVerbose("Organizational domain of {0} could not be determined: {1}", domain, ex.Message);
+        }
+        return OrganizationalDomain != null;
     }
 
     private void AddPolicyWarning(string code, string message) => Assessments.Add(new Assessment {

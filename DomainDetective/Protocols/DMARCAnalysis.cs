@@ -408,9 +408,12 @@ namespace DomainDetective {
             EffectivePolicyShort = IsPolicyValid ? PolicyShort : DmarcPolicyTags.HasReportingFallback(parsedTags) ? "none" : string.Empty;
             // set the default value for the pct tag if it is not present
             Pct ??= 100;
-            // This can also find the organizational domain, which decides whether sp= counts.
             await CheckReportingAuthorizationAsync(domainName, getOrgDomain, getOrgDomainAsync, logger, cancellationToken).ConfigureAwait(false);
-            EvaluatePolicyStrength(domainName != null && !string.Equals(domainName, PolicyDomain, StringComparison.OrdinalIgnoreCase));
+            bool subjectIsSubdomain = domainName != null && !string.Equals(domainName, PolicyDomain, StringComparison.OrdinalIgnoreCase);
+            EvaluatePolicyStrength(subjectIsSubdomain);
+            if (await FindOrganizationalDomainAsync(domainName, getOrgDomain, getOrgDomainAsync, logger, cancellationToken).ConfigureAwait(false)) {
+                EvaluatePolicyStrength(subjectIsSubdomain);
+            }
             // Info-level positives (posture signals)
             if (DmarcRecordExists)
                 logger?.WriteInformationCode(DmarcCodes.Present, "DMARC record present");

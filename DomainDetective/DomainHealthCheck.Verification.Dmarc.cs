@@ -46,17 +46,6 @@ namespace DomainDetective {
                         DmarcAnalysis.SubjectDomainExists = existence.Status == DnsResponseCode.NoError;
                     }
                     DmarcAnalysis.EvaluatePolicyStrength(UseSubdomainPolicy || policyDomainName != domainName);
-                    if (DmarcAnalysis.OrganizationalDomain == null && DmarcAnalysis.Assessments.Any(static item => item.Code == DmarcCodes.SubdomainPolicyNone)) {
-                        // Only the record of the organizational domain covers subdomains, and discovery stops at the first record.
-                        try {
-                            DmarcAnalysis.OrganizationalDomain = await discovery.FindOrganizationalDomainAsync(domainName, cancellationToken).ConfigureAwait(false);
-                            DmarcAnalysis.EvaluatePolicyStrength(UseSubdomainPolicy);
-                        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested
-                            && (ex is DnsQueryFailureException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException)) {
-                            // The policy itself was read.
-                            _logger.WriteVerbose("Organizational domain of {0} could not be determined: {1}", domainName, ex.Message);
-                        }
-                    }
                     using var diagnostics = AssessmentCollector.ForAnalysis(_logger, DmarcAnalysis, category: "DMARC", target: domainName);
                     foreach (var rejected in result.Rejected) {
                         int count = rejected.Answers.Count(answer => answer.Type == DnsRecordType.TXT && DmarcAnalysis.IsDmarcPolicyRecord(answer.TxtConcatenatedData));
