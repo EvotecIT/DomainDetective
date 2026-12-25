@@ -210,7 +210,7 @@ public partial class DomainHealthCheck {
             var actions = new Dictionary<HealthCheckType, Func<Task>> {
                 [HealthCheckType.DMARC] = () => VerifyDMARC(domainName, cancellationToken),
                 [HealthCheckType.SPF] = () => EnsureSpfAsync(domainName, cancellationToken),
-                [HealthCheckType.DKIM] = () => VerifyDkimCoreAsync(domainName, dkimSelectors ?? Definitions.DKIMSelectors.GuessSelectors().ToArray(), exec.IncludeMissingDkimSelectors, cancellationToken, discoverDkim),
+                [HealthCheckType.DKIM] = () => VerifyDkimCoreAsync(domainName, dkimSelectors ?? Definitions.DKIMSelectors.GuessSelectors().ToArray(), exec.IncludeMissingDkimSelectors, cancellationToken, discoverDkim, guessed: dkimSelectors == null),
                 [HealthCheckType.MX] = () => VerifyMX(domainName, cancellationToken),
                 [HealthCheckType.REVERSEDNS] = () => VerifyReverseDnsAsync(domainName, cancellationToken),
                 [HealthCheckType.FCRDNS] = () => VerifyFcrDnsAsync(domainName, cancellationToken),

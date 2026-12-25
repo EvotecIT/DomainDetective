@@ -48,7 +48,8 @@ public class ContactInfoAnalysis : IHasAssessments {
             return;
         }
 
-        var recordList = dnsResults.ToList();
+        // An aliased name answers with the CNAME records as well; only the TXT data is the contact record.
+        var recordList = dnsResults.Where(static record => record.Type != DnsRecordType.CNAME).ToList();
         RecordExists = recordList.Any();
         if (!RecordExists) {
             logger?.WriteVerbose("No contact record found.");

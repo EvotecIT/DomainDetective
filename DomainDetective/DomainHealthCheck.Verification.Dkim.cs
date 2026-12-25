@@ -42,7 +42,7 @@ namespace DomainDetective {
             VerifyDkimCoreAsync(domainName, selectors, includeMissingSelectors, cancellationToken, false);
 
         private async Task VerifyDkimCoreAsync(string domainName, string[] selectors, bool includeMissingSelectors,
-            CancellationToken cancellationToken, bool discoverWellKnown) {
+            CancellationToken cancellationToken, bool discoverWellKnown, bool guessed = false) {
             DKIMAnalysis.Reset();
             if (string.IsNullOrWhiteSpace(domainName)) {
                 throw new ArgumentNullException(nameof(domainName));
@@ -82,12 +82,13 @@ namespace DomainDetective {
             var queries = normalizedSelectors.Select(async (selector, index) => {
                 await concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try {
-                    results[index] = await DnsConfiguration.QueryPolicyDNS(
+                    var answers = await DnsConfiguration.QueryPolicyDNS(
                         name: DkimDnsName.Lookup(domainName, selector),
                         recordType: DnsRecordType.TXT,
-                        filter: explicitSelectors.Contains(selector) ? string.Empty : "DKIM1",
+                        filter: string.Empty,
                         includeAliasesInFilter: true,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
+                    results[index] = !guessed && explicitSelectors.Contains(selector) ? answers : DkimAnalysis.SelectKeyRecords(answers);
                 } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (ex is DnsQueryFailureException || ex is TaskCanceledException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException)) {
                     errors[index] = ex;
                 } finally {

@@ -22,8 +22,8 @@
         },
         {
             "Domain": "badconf.rhsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "bip.virusfree.cz",
@@ -82,8 +82,8 @@
         },
         {
             "Domain": "block.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "bogons.cymru.com",
@@ -107,8 +107,8 @@
         },
         {
             "Domain": "combined.rbl.msrbl.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "db.wpbl.info",
@@ -142,8 +142,8 @@
         },
         {
             "Domain": "dnsbl.cyberlogic.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "dnsbl.dronebl.org",
@@ -192,8 +192,8 @@
         },
         {
             "Domain": "dul.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "dul.ru",
@@ -212,8 +212,8 @@
         },
         {
             "Domain": "escalations.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "exploit.mail.abusix.zone",
@@ -222,8 +222,8 @@
         },
         {
             "Domain": "hbl.spamhaus.org",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "hostkarma.junkemailfilter.com",
@@ -251,8 +251,8 @@
         },
         {
             "Domain": "images.rbl.msrbl.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "ips.backscatterer.org",
@@ -286,8 +286,8 @@
         },
         {
             "Domain": "new.spam.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "nod.mail.abusix.zone",
@@ -296,8 +296,8 @@
         },
         {
             "Domain": "nomail.rhsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "noptr.spamrats.com",
@@ -306,23 +306,23 @@
         },
         {
             "Domain": "noservers.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "ohps.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "old.spam.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "omrs.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "orvedb.aupads.org",
@@ -331,23 +331,23 @@
         },
         {
             "Domain": "osps.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "osrs.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "owfs.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "owps.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "pbl.spamhaus.org",
@@ -356,23 +356,23 @@
         },
         {
             "Domain": "phishing.rbl.msrbl.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "probes.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "proxy.bl.gweep.ca",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "proxy.block.transip.nl",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "psbl.surriel.com",
@@ -396,53 +396,53 @@
         },
         {
             "Domain": "rdts.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "recent.spam.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "relays.bl.gweep.ca",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "relays.bl.kundenserver.de",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "relays.nether.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "residential.block.transip.nl",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "rhsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "ricn.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "rmst.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "safe.dnsbl.sorbs.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "sbl.spamhaus.org",
@@ -451,8 +451,8 @@
         },
         {
             "Domain": "short.rbl.jp",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "shorthash.mail.abusix.zone",
@@ -491,8 +491,8 @@
         },
         {
             "Domain": "spam.rbl.msrbl.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "spam.spamrats.com",
@@ -521,8 +521,8 @@
         },
         {
             "Domain": "t3direct.dnsbl.net.au",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "ubl.lashback.com",
@@ -531,23 +531,23 @@
         },
         {
             "Domain": "ubl.unsubscore.com",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "virbl.bit.nl",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "virus.rbl.jp",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "virus.rbl.msrbl.net",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Zone no longer exists (NXDOMAIN), checked 2026-12-25"
         },
         {
             "Domain": "web.dnsbl.sorbs.net",

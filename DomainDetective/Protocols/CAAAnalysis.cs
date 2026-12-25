@@ -145,8 +145,8 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                     analysis.Flag = flag.ToString();
                     if (flag < 0 || flag > 255) {
                         analysis.InvalidFlag = true;
-                    } else if ((flag & 0x7F) != 0 && flag != 128) {
-                        analysis.InvalidFlag = true;
+                    } else if ((flag & 0x7F) != 0) {
+                        // RFC 8659 section 4.1: a CA ignores reserved bits, so the record still authorizes its issuer.
                         logger.WriteWarningCode(CaaCodes.ReservedFlagBits, $"CAA record uses reserved flag bits: {flag}");
                     }
                     analysis.Critical = (flag & 0x80) == 0x80;

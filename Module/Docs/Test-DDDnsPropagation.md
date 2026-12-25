@@ -11,7 +11,7 @@ Checks how DNS records propagate across public resolvers.
 ## SYNTAX
 ### Builtin (Default)
 ```powershell
-Test-DDDnsPropagation [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-ExportFormat <ReportFormat[]>] [-ExportPath <string>] [-OpenInBrowser] [-ExportArtifacts] [-ArtifactsDirectory <string>] [-DisableParallel] [-ThrottleLimit <Int32>] [-MaxParallelism <Int32>] [-DnsParallelism <Int32>] [-DnsEndpoints <DnsEndpoint[]>] [-MultiResolverStrategy <MultiResolverStrategy>] [-MultiResolverMaxParallelism <Int32>] [-Country <CountryId>] [-Location <LocationId>] [-Take <Int32>] [-CountryCount <hashtable>] [-CompareResults] [-AsView] [-MaxResultsToKeep <int>] [-SnapshotPath <string>] [-Diff] [<CommonParameters>]
+Test-DDDnsPropagation [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-AllServers] [-ExportFormat <ReportFormat[]>] [-ExportPath <string>] [-OpenInBrowser] [-ExportArtifacts] [-ArtifactsDirectory <string>] [-DisableParallel] [-ThrottleLimit <Int32>] [-MaxParallelism <Int32>] [-DnsParallelism <Int32>] [-DnsEndpoints <DnsEndpoint[]>] [-MultiResolverStrategy <MultiResolverStrategy>] [-MultiResolverMaxParallelism <Int32>] [-Country <CountryId>] [-Location <LocationId>] [-Take <Int32>] [-CountryCount <hashtable>] [-CompareResults] [-AsView] [-MaxResultsToKeep <int>] [-SnapshotPath <string>] [-Diff] [<CommonParameters>]
 ```
 
 ### ServersFile
@@ -37,6 +37,22 @@ Test-DDDnsPropagation -DomainName example.com -RecordType A -CountryCount @{PL=3
 
 
 ## PARAMETERS
+
+### -AllServers
+Ask every server in the built-in list (about 9,400, most no longer answer) instead of the default set.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: Builtin
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
 
 ### -ArtifactsDirectory
 Destination directory for artifacts when emitted.
@@ -391,7 +407,7 @@ Accept wildcard characters: False
 ```
 
 ### -Take
-Limit the number of servers queried.
+Limit the number of servers queried. A number above the size of the default set draws from the full built-in list.
 
 ```yaml
 Type: Int32

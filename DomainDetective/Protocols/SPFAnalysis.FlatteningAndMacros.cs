@@ -233,6 +233,12 @@ namespace DomainDetective {
             return string.Join(".", parts);
         }
 
+        /// <summary>Formats an address for the <c>%{i}</c> macro. RFC 7208 section 7.4: IPv6 is written as dot-separated nibbles.</summary>
+        private static string FormatMacroAddress(IPAddress ip) =>
+            ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+                ? string.Join(".", ip.GetAddressBytes().SelectMany(static value => new[] { (value >> 4).ToString("x"), (value & 0xF).ToString("x") }))
+                : ip.ToString();
+
         private async Task<string> ExpandMacrosAsync(string text, IPAddress ip, string sender, string helo, string domain, InternalLogger? logger)
         {
             var result = new System.Text.StringBuilder();
@@ -310,7 +316,7 @@ namespace DomainDetective {
                     'l' => sender.Split('@')[0],
                     'o' => sender.Contains('@') ? sender.Split('@')[1] : domain,
                     'd' => domain,
-                    'i' => ip.ToString(),
+                    'i' => FormatMacroAddress(ip),
                     'h' => helo,
                     'v' => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? "in-addr" : "ip6",
                     'c' => ip.ToString(),

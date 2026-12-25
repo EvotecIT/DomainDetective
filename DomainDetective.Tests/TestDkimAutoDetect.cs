@@ -99,5 +99,25 @@ public class TestDkimAutoDetect
             // Expect a key reuse warning assessment
             Assert.Contains(dkim.Assessments, a => a?.Code == DomainDetective.DkimCodes.KeyReused);
         }
+
+        [Theory]
+        [InlineData("k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A", true)]
+        [InlineData("v=spf1 -all", false)]
+        [InlineData("v=DMARC1; p=reject", false)]
+        public async Task GuessedSelectorsAcceptKeysWithoutAVersionAndIgnoreWildcardText(string record, bool isKey)
+        {
+            Task<DnsClientX.DnsAnswer[]> Answer(string name, DnsClientX.DnsRecordType type) => Task.FromResult(
+                type == DnsClientX.DnsRecordType.TXT && name == "selector1._domainkey.example.com"
+                    ? new[] { new DnsClientX.DnsAnswer { Type = type, DataRaw = record } }
+                    : System.Array.Empty<DnsClientX.DnsAnswer>());
+            var direct = new DomainDetective.DkimAnalysis();
+            var found = await direct.QueryWellKnownSelectors("example.com", new DomainDetective.DnsConfiguration { QueryDnsOverride = Answer }, new DomainDetective.InternalLogger(false));
+            var healthCheck = new DomainDetective.DomainHealthCheck();
+            healthCheck.DnsConfiguration.QueryDnsOverride = Answer;
+            await healthCheck.Verify("example.com", new[] { DomainDetective.HealthCheckType.DKIM });
+
+            Assert.Equal(isKey ? "selector1" : null, found);
+            Assert.Equal(isKey, healthCheck.DKIMAnalysis.AnalysisResults.TryGetValue("selector1", out var result) && result.DkimRecordExists);
+        }
     }
 }

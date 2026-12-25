@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 namespace DomainDetective;
 
 public partial class MXAnalysis {
+    private const int RotationRounds = 3;
     private readonly Func<string, string, DnsRecordType, CancellationToken, Task<DnsResponse?>> _queryAuthoritative;
 
     /// <summary>Creates MX analysis using native authoritative DNS probes.</summary>
@@ -65,11 +66,32 @@ public partial class MXAnalysis {
 
         var byOwner = responses.Where(item => item.Type != DnsRecordType.MX).ToLookup(item => item.Owner, StringComparer.OrdinalIgnoreCase);
         TargetAddressComparisonIncomplete = false;
+        string ownDomain = CertificateTransparencyNameUtility.GetRegistrableDomainOrSelf(NormalizeHost(domain));
         foreach (string host in targets) {
             var families = byOwner[host].GroupBy(item => item.Server, StringComparer.OrdinalIgnoreCase).Select(server => (
                 A: server.First(item => item.Type == DnsRecordType.A).Response,
-                Aaaa: server.First(item => item.Type == DnsRecordType.AAAA).Response));
-            RecordTargetAddressEvidence(host, families, logger, collector, authorities[host].Incomplete);
+                Aaaa: server.First(item => item.Type == DnsRecordType.AAAA).Response)).ToArray();
+            bool managedElsewhere = !host.Equals(ownDomain, StringComparison.OrdinalIgnoreCase) && !host.EndsWith("." + ownDomain, StringComparison.OrdinalIgnoreCase);
+            Task<bool> RotatesAsync(DnsRecordType type, IEnumerable<DnsResponse?> answers) => managedElsewhere || SameAddresses(answers, type)
+                ? Task.FromResult(false)
+                : RotatesAddressesAsync(host, type, byOwner[host].Where(item => item.Type == type).Select(item => (item.Server, item.Response)).ToArray(), concurrency, cancellationToken);
+            bool rotatesA = await RotatesAsync(DnsRecordType.A, families.Select(row => row.A)).ConfigureAwait(false);
+            bool rotatesAaaa = await RotatesAsync(DnsRecordType.AAAA, families.Select(row => row.Aaaa)).ConfigureAwait(false);
+            RecordTargetAddressEvidence(host, families, logger, collector, authorities[host].Incomplete, managedElsewhere, rotatesA, rotatesAaaa);
         }
+    }
+
+    /// <summary>Asks the same servers again. A server that contradicts itself rotates its answers, so a difference between servers proves nothing.</summary>
+    private async Task<bool> RotatesAddressesAsync(string host, DnsRecordType type, IReadOnlyList<(string Server, DnsResponse? Response)> earlier,
+        int concurrency, CancellationToken cancellationToken) {
+        for (int round = 0; round < RotationRounds; round++) {
+            using var observations = Helpers.ScanObservations.AskAgain();
+            bool[] changed = (await Helpers.AuthoritativeDnsProbes.RunAsync(earlier, async item => {
+                var again = await _queryAuthoritative(item.Server, host, type, cancellationToken).ConfigureAwait(false);
+                return !SameAddresses(new[] { item.Response, again }, type);
+            }, concurrency, cancellationToken).ConfigureAwait(false)).ToArray();
+            if (changed.Any(static value => value)) { return true; }
+        }
+        return false;
     }
 }

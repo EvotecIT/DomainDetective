@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 namespace DomainDetective.PowerShell {
     /// <summary>Checks how DNS records propagate across public resolvers.</summary>
     /// <para>Part of the DomainDetective project.</para>
+    /// <para>Asks a small set of well-known public resolvers. Filters by country or location, and -AllServers, use the full built-in list, where most servers no longer answer.</para>
     /// <example>
     ///   <summary>Test propagation of an A record.</summary>
     ///   <code>$file = Join-Path (Split-Path ([System.Reflection.Assembly]::GetExecutingAssembly().Location)) 'Data/DNS/PublicDNS.json'; Test-DDDnsPropagation -DomainName example.com -RecordType A -ServersFile $file</code>
@@ -44,6 +45,10 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = true, Position = 2, ParameterSetName = "ServersFile")]
         public string ServersFile = string.Empty;
 
+        /// <summary>Ask every server in the built-in list (about 9,400, most no longer answer) instead of the default set.</summary>
+        [Parameter(Mandatory = false, ParameterSetName = "Builtin")]
+        public SwitchParameter AllServers;
+
         /// <summary>Filter servers by country.</summary>
         [Parameter(Mandatory = false)]
         public CountryId? Country;
@@ -52,7 +57,7 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false)]
         public LocationId? Location;
 
-        /// <summary>Limit the number of servers queried.</summary>
+        /// <summary>Limit the number of servers queried. A number above the size of the default set draws from the full built-in list.</summary>
         [Parameter(Mandatory = false)]
         public int? Take;
 
@@ -93,7 +98,10 @@ namespace DomainDetective.PowerShell {
 	                            ServersFile);
 	                    analysis.LoadServers(path, clearExisting: true);
 	                } else {
-	                    analysis.LoadBuiltinServers();
+	                    analysis.LoadDefaultServers();
+	                    if (AllServers.IsPresent || Country.HasValue || Location.HasValue || CountryCount?.Count > 0 || Take > analysis.Servers.Count) {
+	                        analysis.LoadBuiltinServers();
+	                    }
 	                }
 	                if (!string.IsNullOrEmpty(SnapshotPath)) {
                     analysis.SnapshotDirectory = SnapshotPath;

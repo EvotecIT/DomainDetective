@@ -630,7 +630,7 @@ public partial class MailTlsAnalysis : IHasAssessments {
             if (result.OcspStaplingPresent == true) {
                 logger?.WriteInformationCode(TlsCodes.OcspStaplingPresent, "Server stapled an OCSP response on {0}:{1}", host, port);
             } else {
-                logger?.WriteWarningCode(TlsCodes.OcspStaplingMissing, "OCSP stapling not detected on {0}:{1}", host, port);
+                Helpers.OcspStaplingEvidence.ReportMissing(result.Certificate, host, port, logger);
             }
         } catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch { }

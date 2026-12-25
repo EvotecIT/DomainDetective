@@ -128,6 +128,67 @@ public sealed class CtCertificateRecordTests {
         Assert.Contains("api.hydrate.example.test", hydrated.DnsNames, StringComparer.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("1.3.132.0.33", true)]
+    [InlineData("1.3.132.0.8", true)]
+    [InlineData("1.3.132.0.8", true, true)]
+    [InlineData("1.2.840.10045.3.1.7", false)]
+    [InlineData("1.3.101.112", false)]
+    public void FromDer_JudgesCurveKeysLikeTheCertificateInventory(string oid, bool weak, bool explicitCurve = false) {
+        // Built with BouncyCastle because some platforms cannot create P-224 and Ed25519 certificates.
+        var random = new Org.BouncyCastle.Security.SecureRandom();
+        Org.BouncyCastle.Crypto.IAsymmetricCipherKeyPairGenerator generator;
+        if (oid == "1.3.101.112") {
+            generator = new Org.BouncyCastle.Crypto.Generators.Ed25519KeyPairGenerator();
+            generator.Init(new Org.BouncyCastle.Crypto.Parameters.Ed25519KeyGenerationParameters(random));
+        } else {
+            generator = new Org.BouncyCastle.Crypto.Generators.ECKeyPairGenerator();
+            var curve = new Org.BouncyCastle.Asn1.DerObjectIdentifier(oid);
+            generator.Init(explicitCurve
+                ? new Org.BouncyCastle.Crypto.Parameters.ECKeyGenerationParameters(new Org.BouncyCastle.Crypto.Parameters.ECDomainParameters(Org.BouncyCastle.Asn1.X9.ECNamedCurveTable.GetByOid(curve)), random)
+                : new Org.BouncyCastle.Crypto.Parameters.ECKeyGenerationParameters(curve, random));
+        }
+        var pair = generator.GenerateKeyPair();
+        var name = new Org.BouncyCastle.Asn1.X509.X509Name("CN=curve.example.test");
+        var builder = new Org.BouncyCastle.X509.X509V3CertificateGenerator();
+        builder.SetSerialNumber(Org.BouncyCastle.Math.BigInteger.One);
+        builder.SetIssuerDN(name);
+        builder.SetSubjectDN(name);
+        builder.SetNotBefore(DateTime.UtcNow.AddDays(-1));
+        builder.SetNotAfter(DateTime.UtcNow.AddDays(1));
+        builder.SetPublicKey(pair.Public);
+        byte[] der = builder.Generate(new Org.BouncyCastle.Crypto.Operators.Asn1SignatureFactory(
+            oid == "1.3.101.112" ? "Ed25519" : "SHA256WITHECDSA", pair.Private, random)).GetEncoded();
+        using X509Certificate2 certificate = CertificateLoaderCompat.LoadCertificate(der);
+
+        CertificateInventoryEntry inventory = CertificateInventoryCapture.ToInventoryEntry(
+            new CertificateInventoryCapture.FtpTlsEndpointTarget { Host = "curve.example.test", Port = 21 },
+            new FtpTlsResult { Certificate = certificate, TlsNegotiated = true });
+
+        Assert.Equal(weak, CtCertificateRecord.FromDer("test", der).WeakKey);
+        Assert.Equal(weak, inventory.WeakKey);
+    }
+
+    [Fact]
+    public void FromDer_AcceptsACertificateWithAnImpossibleCurve() {
+        // A binary field of degree 2^31, which does not fit the integer the curve parser reads it into.
+        var field = new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerObjectIdentifier("1.2.840.10045.1.2"),
+            new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerInteger(Org.BouncyCastle.Math.BigInteger.One.ShiftLeft(31)),
+                new Org.BouncyCastle.Asn1.DerObjectIdentifier("1.2.840.10045.1.2.3.2"), Org.BouncyCastle.Asn1.DerInteger.ValueOf(1)));
+        var element = new Org.BouncyCastle.Asn1.DerOctetString(new byte[] { 1 });
+        byte[] curve = new Org.BouncyCastle.Asn1.DerSequence(Org.BouncyCastle.Asn1.DerInteger.ValueOf(1), field,
+            new Org.BouncyCastle.Asn1.DerSequence(element, element), new Org.BouncyCastle.Asn1.DerOctetString(new byte[] { 4, 1, 1 }),
+            Org.BouncyCastle.Asn1.DerInteger.ValueOf(7)).GetEncoded();
+        var key = new PublicKey(new Oid("1.2.840.10045.2.1"), new AsnEncodedData(curve), new AsnEncodedData(new byte[] { 4, 1, 1 }));
+        var name = new X500DistinguishedName("CN=curve.example.test");
+        using RSA issuer = RSA.Create(2048);
+        using X509Certificate2 certificate = new CertificateRequest(name, key, HashAlgorithmName.SHA256).Create(name,
+            X509SignatureGenerator.CreateForRSA(issuer, RSASignaturePadding.Pkcs1), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), new byte[] { 1 });
+
+        Assert.Equal("CN=curve.example.test", CtCertificateRecord.FromDer("test", certificate.RawData).Subject);
+        Assert.Equal(0, CertificateKeyDescription.FromCertificate(certificate).KeySizeBits);
+    }
+
     private static byte[] CreateCertificateDer(string commonName, string sanName) {
         using RSA rsa = RSA.Create(2048);
         var request = new CertificateRequest(

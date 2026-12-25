@@ -15,5 +15,17 @@ namespace DomainDetective.Tests {
             Assert.Contains(healthCheck.ContactInfoAnalysis.Assessments, a => a.Code == ContactCodes.RecordFound);
             Assert.Contains(healthCheck.ContactInfoAnalysis.Assessments, a => a.Code == ContactCodes.FieldsWellFormed);
         }
+
+        [Fact]
+        public async Task AliasAnswersAreNotPartOfTheRecord() {
+            var analysis = new ContactInfoAnalysis();
+            await analysis.AnalyzeContactRecords(new[] {
+                new DnsAnswer { Type = DnsRecordType.CNAME, DataRaw = "contact.provider.example." },
+                new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "email=admin@example.com; phone=12345" }
+            }, new InternalLogger());
+
+            Assert.Equal("email=admin@example.com; phone=12345", analysis.ContactRecord);
+            Assert.Equal("admin@example.com", analysis.Fields["email"]);
+        }
     }
 }

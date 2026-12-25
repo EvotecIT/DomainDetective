@@ -35,8 +35,8 @@ namespace DomainDetective.PowerShell {
         public DnsRecordType RecordType;
 
         /// <summary>
-        /// Path to JSON file with DNS servers. If omitted the file
-        /// <c>Data/DNS/PublicDNS.json</c> in the module directory is used when present.
+        /// Path to JSON file with DNS servers. If omitted a small set of well-known public resolvers is used,
+        /// or the full built-in list when Country or Location is given.
         /// </summary>
         [Parameter(Mandatory = false, ParameterSetName = "File")]
         public string? ServersFile;
@@ -73,7 +73,6 @@ namespace DomainDetective.PowerShell {
             var moduleBase = this.MyInvocation.MyCommand.Module?.ModuleBase
                 ?? Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)
                 ?? string.Empty;
-            var defaultFile = Path.Combine(moduleBase, "Data", "DNS", "PublicDNS.json");
             var parsedServers = new List<PublicDnsEntry>();
             if (ParameterSetName == "Custom") {
                 foreach (var ip in DnsServer) {
@@ -101,10 +100,8 @@ namespace DomainDetective.PowerShell {
                         ? ServersFile
                         : Path.Combine(moduleBase, ServersFile);
                     monitor.LoadServers(path);
-                } else if (File.Exists(defaultFile)) {
-                    monitor.LoadServers(defaultFile);
                 } else {
-                    monitor.LoadBuiltinServers();
+                    monitor.LoadServers(null);
                 }
 
                 if (ParameterSetName == "Custom" && parsedServers.Count > 0) {
