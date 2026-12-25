@@ -107,6 +107,17 @@ public class TestHttpsRecords {
     }
 
     [Fact]
+    public async Task EchThatRequiresAnUnknownParameterIsNotUsable() {
+        DomainHealthCheck health = Create(new() {
+            ["example.com HTTPS"] = new[] { $"1 . mandatory=key777 ech={Ech} key777=x" }, ["example.com A"] = new[] { "10.0.0.1" }
+        });
+        await health.VerifyHttpsRecordsAsync("example.com");
+        HttpsRecordsInfo info = Converters.Convert(health.HttpsRecordsAnalysis);
+        Assert.Equal((true, false), (info.EchPublished, info.EchUsable));
+        Assert.Equal(new[] { "HTTPSRECORDS.Malformed" }, info.Assessments.Select(static item => item.Code));
+    }
+
+    [Fact]
     public async Task EchNextToAnAliasIsNotUsable() {
         DomainHealthCheck health = Create(new() {
             ["example.com HTTPS"] = new[] { "0 a.example.net.", $"1 . ech={Ech}" }, ["a.example.net A"] = new[] { "10.0.0.1" }

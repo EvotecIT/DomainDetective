@@ -99,6 +99,7 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         record.UsesTcp = !data.Parameters.ContainsKey(2) || record.Alpn.Any(static protocol => protocol != "h3" && !protocol.StartsWith("h3-", StringComparison.Ordinal));
         record.AddressHints = data.Ipv4Hints.Concat(data.Ipv6Hints).Select(static address => address.ToString()).ToArray();
         if (data.MandatoryKeys.Any(static key => key > LastKnownParameter)) {
+            record.Ignored = true;
             Add(AssessmentSeverity.Warning, HttpsRecordCodes.Malformed, "An HTTPS record requires a parameter that browsers do not know, so they ignore the record", name);
         }
         if (data.Parameters.TryGetValue(5, out SvcbParameter? ech)) {

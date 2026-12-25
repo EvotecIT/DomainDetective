@@ -8,7 +8,7 @@ public sealed class HttpsServiceRecord {
     /// <summary>Name that was asked about.</summary>
     public string Name { get; internal set; } = string.Empty;
 
-    /// <summary>Whether the record is published next to an alias, so that browsers ignore it.</summary>
+    /// <summary>Whether browsers ignore the record because it is published next to an alias or requires a parameter they do not know.</summary>
     public bool Ignored { get; internal set; }
 
     /// <summary>The record as published.</summary>
