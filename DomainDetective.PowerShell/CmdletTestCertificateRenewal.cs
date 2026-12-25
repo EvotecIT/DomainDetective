@@ -66,7 +66,7 @@ namespace DomainDetective.PowerShell {
                     WriteWarning($"Certificate transparency history for {domain} is unavailable: {analysis.FailureReason}");
                     return;
                 }
-                if (analysis.ResultsCapped || analysis.PartialResults) {
+                if (analysis.ResultsCapped || analysis.PartialResults || analysis.CurrentCertificatesFailureReason != null) {
                     WriteWarning($"Certificate transparency history for {domain} is capped or partial; some series may show fewer renewals than they had.");
                 }
                 Write(analysis.RenewalSeries);

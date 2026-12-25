@@ -30,6 +30,7 @@ public class TestCtTimelineAnalysis
         var analysis = new CertificateTransparencyTimelineAnalysis
         {
             CrtShExactUrlTemplate = string.Empty,
+            UseCertSpotterFallback = false,
             QueryOverride = (_, _) => Task.FromResult(json)
         };
 
@@ -104,6 +105,7 @@ public class TestCtTimelineAnalysis
         var json = "[" + RealPrecertificateRow + "," + RealFinalCertificateRow + "]";
         var analysis = new CertificateTransparencyTimelineAnalysis
         {
+            UseCertSpotterFallback = false,
             QueryOverride = (_, _) => Task.FromResult(json)
         };
 
@@ -130,6 +132,7 @@ public class TestCtTimelineAnalysis
         var analysis = new CertificateTransparencyTimelineAnalysis
         {
             MaxUniqueCertificates = 1,
+            UseCertSpotterFallback = false,
             QueryOverride = (_, _) => Task.FromResult(json)
         };
 
@@ -219,6 +222,8 @@ public class TestCtTimelineAnalysis
         await analysis.AnalyzeAsync("example.com", new InternalLogger(), CancellationToken.None);
 
         Assert.True(analysis.QuerySucceeded);
+        // Cert Spotter has no expired certificates, so the history is incomplete.
+        Assert.True(analysis.PartialResults);
         Assert.Equal(1, analysis.CertificateObservationCount);
         Assert.Equal(1, analysis.UniqueCertificateCount);
         Assert.Equal(1, analysis.ActiveCertificateCount);
@@ -282,5 +287,101 @@ public class TestCtTimelineAnalysis
         Assert.False(analysis.ResultsCapped);
         Assert.Equal(3, analysis.UniqueCertificateCount);
         Assert.Equal(1, analysis.IssuedLast30Days);
+    }
+
+    private static string CrtShRow(DateTimeOffset start, int days) =>
+        FormattableString.Invariant($@"[{{ ""id"": 1, ""issuer_name"": ""C=US, O=Example CA, CN=R1"", ""serial_number"": ""0a"", ""not_before"": ""{start:yyyy-MM-ddTHH:mm:ss}"", ""not_after"": ""{start.AddDays(days):yyyy-MM-ddTHH:mm:ss}"", ""common_name"": ""example.com"", ""name_value"": ""example.com"" }}]");
+
+    private static string CertSpotterRow(int id, DateTimeOffset start, int days, string name = "example.com", string issuer = "C=US, O=Example CA, CN=R1") =>
+        FormattableString.Invariant($@"{{ ""id"": ""{id}"", ""tbs_sha256"": ""{id:x64}"", ""dns_names"": [""{name}"", ""www.example.com""], ""issuer"": {{ ""name"": ""{issuer}"" }}, ""not_before"": ""{start:yyyy-MM-ddTHH:mm:ssZ}"", ""not_after"": ""{start.AddDays(days):yyyy-MM-ddTHH:mm:ssZ}"" }}");
+
+    private static CertificateTransparencyTimelineAnalysis TwoSources(string crtSh, Func<string, string> certSpotter) => new()
+    {
+        QueryOverride = (url, _) => Task.FromResult(url.Contains("crt.sh", StringComparison.Ordinal) ? crtSh : certSpotter(url))
+    };
+
+    // One page, then the empty one that ends the list.
+    private static Func<string, string> OnePage(params string[] rows) => url => url.Contains("&after=", StringComparison.Ordinal) ? "[]" : "[" + string.Join(",", rows) + "]";
+
+    [Fact]
+    public async Task CertificatesMissingFromCrtShAreAddedOnce()
+    {
+        var now = DateTimeOffset.UtcNow;
+        // Both sources list the first certificate; only Cert Spotter has the renewal.
+        var analysis = TwoSources(CrtShRow(now.AddDays(-80), 90), OnePage(CertSpotterRow(7, now.AddDays(-80), 90), CertSpotterRow(8, now.AddDays(-3), 90)));
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.Equal((2, 2, 1), (analysis.UniqueCertificateCount, analysis.ActiveCertificateCount, analysis.IssuedLast7Days));
+        Assert.Equal("crt.sh", analysis.Source);
+        Assert.Null(analysis.CurrentCertificatesFailureReason);
+        // The shared certificate keeps the crt.sh entry.
+        Assert.Equal(new[] { "1" }, analysis.RecentCertificates[1].EntryIds);
+    }
+
+    [Theory]
+    [InlineData(true, AssessmentSeverity.Warning)]
+    [InlineData(false, AssessmentSeverity.Info)]
+    public async Task NoActiveCertificatesIsAWarningOnlyWhenBothSourcesAgree(bool answers, AssessmentSeverity expected)
+    {
+        var analysis = TwoSources(CrtShRow(DateTimeOffset.UtcNow.AddDays(-200), 90), _ => answers ? "[]" : throw new HttpRequestException("429"));
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.True(analysis.QuerySucceeded);
+        Assert.Equal(expected, Assert.Single(analysis.Assessments, static a => a.Code == CtTimelineCodes.NoActiveCertificates).Severity);
+        Assert.Equal(answers, analysis.CurrentCertificatesFailureReason == null);
+    }
+
+    [Fact]
+    public async Task CertSpotterIsReadPastItsFirstPage()
+    {
+        var start = DateTimeOffset.UtcNow.AddDays(-3);
+        var analysis = TwoSources("[]", url => url.EndsWith("&after=1", StringComparison.Ordinal) ? "[" + CertSpotterRow(2, start, 90) + "]"
+            : url.EndsWith("&after=2", StringComparison.Ordinal) ? "[]"
+            : "[" + CertSpotterRow(1, start, 90) + "]");
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.Equal((2, "certspotter"), (analysis.UniqueCertificateCount, analysis.Source));
+        Assert.Null(analysis.CurrentCertificatesFailureReason);
+    }
+
+    [Fact]
+    public async Task ACertificateFromAnotherIssuerIsNotTakenForTheKnownOne()
+    {
+        var start = DateTimeOffset.UtcNow.AddDays(-3);
+        var analysis = TwoSources(CrtShRow(start, 90), OnePage(CertSpotterRow(7, start, 90, issuer: "C=US, O=DigiCert Inc, CN=DigiCert TLS RSA SHA256 2020 CA1")));
+        analysis.ExpectedIssuers.Add("Example CA");
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.Equal("DigiCert", Assert.Single(analysis.UnexpectedCertificates).Issuer);
+    }
+
+    [Theory]
+    [InlineData(2, 100)] // The rows of crt.sh reach the limit before Cert Spotter is asked.
+    [InlineData(3, 100)] // The limit falls exactly at the end of the first page.
+    [InlineData(100, 1)] // No room for a certificate crt.sh does not list.
+    public async Task ALimitThatLeavesOutCurrentCertificatesIsReported(int maxRows, int maxCertificates)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var analysis = TwoSources(CrtShRow(now.AddDays(-200), 90), OnePage(CertSpotterRow(7, now.AddDays(-100), 90)));
+        analysis.MaxCtRowsToProcess = maxRows;
+        analysis.MaxUniqueCertificates = maxCertificates;
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.True(analysis.ResultsCapped);
+        Assert.NotNull(analysis.CurrentCertificatesFailureReason);
+        Assert.Equal(AssessmentSeverity.Info, Assert.Single(analysis.Assessments, static a => a.Code == CtTimelineCodes.NoActiveCertificates).Severity);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACertSpotterListThatDoesNotEndIsIncomplete(bool newPages)
+    {
+        int page = 0;
+        var analysis = TwoSources("[]", _ => "[" + CertSpotterRow(newPages ? ++page : 1, DateTimeOffset.UtcNow.AddDays(-3), 90) + "]");
+        await analysis.AnalyzeAsync("example.com");
+
+        Assert.True(newPages ? analysis.ResultsCapped : analysis.PartialResults);
+        Assert.NotNull(analysis.CurrentCertificatesFailureReason);
     }
 }

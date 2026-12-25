@@ -48,6 +48,9 @@ namespace DomainDetective.PowerShell {
                 if (analysis.ResultsCapped || analysis.PartialResults) {
                     WriteWarning($"Certificate transparency history for {domain} is capped or partial; some certificates may be missing.");
                 }
+                if (analysis.CurrentCertificatesFailureReason != null) {
+                    WriteWarning($"Recent certificates for {domain} may be missing. {analysis.CurrentCertificatesFailureReason}");
+                }
                 if (analysis.CaaComparisonFailureReason != null) {
                     WriteWarning($"Not every certificate for {domain} could be compared with the CAA policy: {analysis.CaaComparisonFailureReason}");
                 }

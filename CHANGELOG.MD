@@ -51,6 +51,7 @@
 - The CLI and module now use ConsoleMonster instead of Spectre.Console
 
 ### Unexpected certificates
+- The CT timeline adds the unexpired certificates Cert Spotter knows to the crt.sh history. crt.sh can be months behind, which hid recent certificates and reported "No currently active certificates" for domains that had them. When Cert Spotter cannot confirm this, the finding is information and `CurrentCertificatesFailureReason` says why
 - The CT timeline compares valid certificates with the CAA policy of their names and lists those from an authority the policy does not allow (`UnexpectedCertificates`). New ones are a warning and appear under what to fix first; older ones can predate the policy and are information
 - Added `Find-DDUnexpectedCertificate`, which can also compare with a list of expected issuers
 - Issuers with "acme" in their name are no longer taken for Let's Encrypt

@@ -26,10 +26,13 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     /// <summary>CT query template for exact-name query (covers apex-only certificates).</summary>
     public string CrtShExactUrlTemplate { get; set; } = "https://crt.sh/?q={0}&output=json";
 
-    /// <summary>Fallback CT query template used when crt.sh queries fail.</summary>
+    /// <summary>Cert Spotter query template, used next to crt.sh and when crt.sh queries fail.</summary>
     public string CertSpotterUrlTemplate { get; set; } = "https://api.certspotter.com/v1/issuances?domain={0}&include_subdomains=true&expand=dns_names&expand=issuer";
 
-    /// <summary>When true (default), queries Cert Spotter if all crt.sh queries fail.</summary>
+    /// <summary>
+    /// When true (default), Cert Spotter adds the unexpired certificates that crt.sh does not list yet, and supplies the
+    /// timeline when crt.sh fails. It is not asked when <see cref="Provider"/> answered.
+    /// </summary>
     public bool UseCertSpotterFallback { get; set; } = true;
 
     /// <summary>
@@ -232,30 +235,48 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
                 }
             }
 
-            // Some crt.sh queries answered and some did not: what was read is real, but it is not the whole history.
+            // crt.sh has the long history but can be months behind; Cert Spotter lists only unexpired certificates.
+            bool crtShAnswered = anyPayloadParsed && urls.Count > 0;
+            if (UseCertSpotterFallback && crtShAnswered && RowLimitReached)
+            {
+                ResultsCapped = true;
+                CurrentCertificatesFailureReason = "The CT row limit was reached before Cert Spotter was asked.";
+            }
+
+            if (UseCertSpotterFallback && (!anyPayloadParsed || (crtShAnswered && !RowLimitReached)))
+            {
+                try
+                {
+                    int known = certs.Count;
+                    bool parsed = await ReadCertSpotterAsync(certs, logger, cancellationToken).ConfigureAwait(false);
+                    if (parsed && (!crtShAnswered || (known == 0 && certs.Count > 0)))
+                    {
+                        Source = "certspotter";
+                    }
+
+                    if (crtShAnswered && !parsed && !string.IsNullOrWhiteSpace(CertSpotterUrlTemplate))
+                    {
+                        CurrentCertificatesFailureReason = "Cert Spotter did not answer.";
+                    }
+
+                    anyPayloadParsed |= parsed;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    if (crtShAnswered)
+                    {
+                        CurrentCertificatesFailureReason = $"Cert Spotter did not answer: {ex.Message}";
+                    }
+
+                    lastFailure = lastFailure == null ? ex.Message : $"{lastFailure}; fallback failed: {ex.Message}";
+                    logger?.WriteVerbose("Cert Spotter failed for {0}: {1}", Subject, ex.Message);
+                }
+            }
+
+            // A crt.sh query failed while another one or Cert Spotter answered: what was read is real, but it is not the whole history.
             if (anyPayloadParsed && failedQueries > 0)
             {
                 PartialResults = true;
-            }
-
-            if (!anyPayloadParsed && UseCertSpotterFallback)
-            {
-                var fallbackUrl = BuildCertSpotterUrl(Subject!);
-                if (!string.IsNullOrWhiteSpace(fallbackUrl))
-                {
-                    try
-                    {
-                        var fallbackJson = await FetchJsonAsync(fallbackUrl!, cancellationToken).ConfigureAwait(false);
-                        bool parsed = ParseCtJson(fallbackJson, certs, logger);
-                        if (parsed) Source = "certspotter";
-                        anyPayloadParsed |= parsed;
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-                    {
-                        lastFailure = lastFailure == null ? ex.Message : $"{lastFailure}; fallback failed: {ex.Message}";
-                        logger?.WriteVerbose("Fallback CT source failed for {0}: {1}", Subject, ex.Message);
-                    }
-                }
             }
 
             if (!anyPayloadParsed)
@@ -343,11 +364,14 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         {
             Assessments.Add(new Assessment
             {
-                Severity = AssessmentSeverity.Warning,
+                // Without the second source this can also mean that crt.sh is behind.
+                Severity = CurrentCertificatesFailureReason == null ? AssessmentSeverity.Warning : AssessmentSeverity.Info,
                 Category = "CT Timeline",
                 Code = CtTimelineCodes.NoActiveCertificates,
                 Target = Subject,
-                Message = "No currently active certificates were observed in CT results."
+                Message = CurrentCertificatesFailureReason == null
+                    ? "No currently active certificates were observed in CT results."
+                    : $"It is not known whether the domain has active certificates: crt.sh lists none, but it can be months behind. {CurrentCertificatesFailureReason}"
             });
         }
 
@@ -445,6 +469,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
         ResultsCapped = false;
         TimelineTruncated = false;
         PartialResults = false;
+        CurrentCertificatesFailureReason = null;
         Timeline = Array.Empty<CtTimelineBucket>();
         RecentCertificates = Array.Empty<CtCertificateSample>();
         RenewalSeries = Array.Empty<CertificateRenewalSeries>();
@@ -527,7 +552,8 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     private bool ParseCtJson(
         string json,
         Dictionary<string, CtCertificateAggregate> certs,
-        InternalLogger? logger)
+        InternalLogger? logger,
+        KnownCertificates? known = null)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -542,7 +568,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
 
         foreach (var item in doc.RootElement.EnumerateArray())
         {
-            if (!ProcessRow(ReadCtRow(item), certs))
+            if (!ProcessRow(ReadCtRow(item), certs, known))
             {
                 break;
             }
@@ -553,11 +579,16 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
     }
 
     // Returns false once the row limit is reached. Statistics are computed afterwards from the merged certificates.
-    private bool ProcessRow(CtRow row, Dictionary<string, CtCertificateAggregate> certs)
+    private bool ProcessRow(CtRow row, Dictionary<string, CtCertificateAggregate> certs, KnownCertificates? known = null)
     {
         if (!TryStartNextCtObservation())
         {
             return false;
+        }
+
+        if (known?.TryMerge(row) == true)
+        {
+            return true;
         }
 
         UpdateFirstAndLastSeen(row.EntryTimestampUtc);
