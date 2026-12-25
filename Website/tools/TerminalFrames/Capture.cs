@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -11,7 +12,9 @@ namespace TerminalFrames;
 /// <summary>Runs every scene in a real terminal of a fixed size with ConsoleMonster's session recorder.</summary>
 internal sealed partial class Capture(Site site) {
     private const long Readable = 250; // milliseconds
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(60);
+    private static readonly TimeSpan NoAnswer = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(3);
 
     /// <summary>Records scenes. A recording that looks the same as the committed one, apart from dates, is left alone.</summary>
     internal Task RunAsync(string[] ids) => EachAsync(ids, static _ => true, (scene, name, recorded, committed) => {
@@ -86,30 +89,42 @@ internal sealed partial class Capture(Site site) {
         }) {
             options.Environment[key] = value;
         }
-        using SessionRecorder recorder = SessionRecorder.Start(options);
-        foreach (string key in scene.Keys ?? Array.Empty<string>()) {
-            if (key.StartsWith("type:", StringComparison.Ordinal)) {
-                foreach (char letter in key[5..]) {
-                    recorder.SendInputAfter(TimeSpan.FromMilliseconds(70), letter.ToString());
-                }
-                continue;
-            }
-            if (key.StartsWith("pause:", StringComparison.Ordinal)) {
-                recorder.SendInputAfter(TimeSpan.FromMilliseconds(int.Parse(key[6..], CultureInfo.InvariantCulture)), string.Empty);
-                continue;
-            }
-            recorder.SendInputAfter(TimeSpan.FromMilliseconds(scene.KeyDelay), key switch {
-                "down" => "\u001b[B", "up" => "\u001b[A", "tab" => "\t", "enter" => "\r", "escape" => "\u001b", "space" => " ",
-                _ => throw new InvalidOperationException($"{scene.Id} presses the unknown key '{key}'.")
-            });
-        }
+        long drawn = 0;
+        using SessionRecorder recorder = SessionRecorder.Start(options, _ => Interlocked.Exchange(ref drawn, Stopwatch.GetTimestamp()));
+        long pressed = 0;
         try {
+            foreach (string key in scene.Keys ?? Array.Empty<string>()) {
+                if (key.StartsWith("wait:", StringComparison.Ordinal)) {
+                    recorder.WaitForOutput(key[5..], Limit);
+                } else if (key.StartsWith("type:", StringComparison.Ordinal)) {
+                    foreach (char letter in key[5..]) {
+                        Press(70, letter.ToString());
+                    }
+                } else {
+                    Press(scene.KeyDelay, key switch {
+                        "down" => "\u001b[B", "up" => "\u001b[A", "tab" => "\t", "enter" => "\r", "escape" => "\u001b", "space" => " ",
+                        _ => throw new InvalidOperationException($"{scene.Id} presses the unknown key '{key}'.")
+                    });
+                }
+            }
             recorder.WaitForExit();
         } catch (TimeoutException exception) {
-            throw new InvalidOperationException($"{scene.Id} did not end by itself. Its last screen:\n{SessionRecording.Read(path).FinalFrame().ToPlainText()}", exception);
+            throw new InvalidOperationException($"{scene.Id} took too long. Its last screen:\n{SessionRecording.Read(path).FinalFrame().ToPlainText()}", exception);
         }
         if (recorder.ExitCode != 0) {
             throw new InvalidOperationException($"{scene.Id} ended with exit code {recorder.ExitCode}:\n{SessionRecording.Read(path).ToText()}");
+        }
+
+        // The next key waits until the last one has been drawn, so a slow computer shows the same screens as a fast one.
+        void Press(int delay, string input) {
+            var waited = Stopwatch.StartNew();
+            while (waited.Elapsed < NoAnswer && !recorder.HasExited
+                && (Interlocked.Read(ref drawn) <= pressed || Stopwatch.GetElapsedTime(Interlocked.Read(ref drawn)) < Quiet)) {
+                Thread.Sleep(10);
+            }
+            recorder.SendInputAfter(TimeSpan.FromMilliseconds(delay), string.Empty);
+            pressed = Stopwatch.GetTimestamp();
+            recorder.SendInput(input);
         }
     }
 

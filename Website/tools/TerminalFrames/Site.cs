@@ -16,7 +16,7 @@ internal sealed class Scene {
     public bool Home { get; set; }
     /// <summary>Runs the PowerShell text with the released DnsClientX module; shown on the DnsClientX page.</summary>
     public bool DnsClientX { get; set; }
-    /// <summary>Keys pressed one after another, "type:" and text, or "pause:" and milliseconds; the scene is then a replay.</summary>
+    /// <summary>Keys pressed one after another, "type:" and text, or "wait:" and text the screen shows first; the scene is then a replay.</summary>
     public string[]? Keys { get; set; }
     /// <summary>Milliseconds before each key.</summary>
     public int KeyDelay { get; set; } = 1500;

@@ -14,7 +14,7 @@
       "text": "Add --browse to open the report: checks on one side, the verdict, the advice and the records behind the selected one on the other.",
       "cli": "check contoso.example --checks MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA --browse",
       "powershell": "Test-DDDomainOverallHealth -DomainName contoso.example -HealthCheckType MX,SPF,DKIM,DMARC,TLSRPT,CAA,SOA |\n    Show-DDSecurityReport -Browse",
-      "keys": ["down", "down", "down", "down", "down", "escape"]
+      "keys": ["wait:type to filter", "down", "down", "down", "down", "down", "escape"]
     },
     {
       "id": "wizard",
@@ -23,7 +23,7 @@
       "cli": "wizard --interactive",
       "powershell": "Invoke-DDDomainWizard",
       "delay": 250,
-      "keys": ["pause:1500", "type:contoso.example", "enter", "down", "down", "enter", "space", "down", "space", "down", "down", "space", "down", "down", "down", "down", "down", "space", "down", "space", "down", "space", "down", "space", "down", "down", "down", "space", "enter", "enter", "enter", "pause:7000", "down", "enter"],
+      "keys": ["wait:Another domain", "type:contoso.example", "enter", "wait:What should be checked?", "down", "down", "enter", "wait:OPENRESOLVER", "space", "down", "space", "down", "down", "space", "down", "down", "down", "down", "down", "space", "down", "space", "down", "space", "down", "space", "down", "down", "down", "space", "enter", "enter", "enter", "wait:What next?", "down", "enter"],
       "keyDelay": 320,
       "narrowRows": 60
     },
