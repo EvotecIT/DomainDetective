@@ -236,7 +236,7 @@ namespace DomainDetective {
             ExpValue = null;
             RedirectValue = null;
             AllMechanism = null;
-            OpenPolicyReason = null;
+            OpenPolicyReason = _broadRanges = null;
             SpfPartAnalyses = new List<SpfPartAnalysis>();
             SpfTestResults = new List<SpfTestResult>();
             _warnings.Clear();
@@ -395,6 +395,9 @@ namespace DomainDetective {
                 }
             } catch { /* best-effort */ }
 
+            if (SpfRecordExists && StartsCorrectly && !MultipleSpfRecords && !ExceedsDnsLookups && !ExceedsVoidLookups && !PermError) {
+                await EvaluateSenderCoverageAsync(cancellationToken);
+            }
             UpdateAdvisory(logger);
 
             // Detect deny-all posture: no allow mechanisms and terminal -all.

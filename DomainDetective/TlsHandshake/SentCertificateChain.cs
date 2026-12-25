@@ -15,10 +15,10 @@ internal static class SentCertificateChain {
     /// <summary>Follows the issuers from the server certificate and names the intermediate that the server left out.</summary>
     /// <param name="sent">Certificates as the server sent them, server certificate first.</param>
     /// <param name="built">The chain this machine built, which may hold the certificates that were not sent.</param>
-    /// <param name="isTrustedRoot">Whether clients already have a root with this name.</param>
+    /// <param name="isTrustedRoot">Whether clients already have a root with the name and key of this certificate.</param>
     /// <returns>Subject of the missing certificate, or null when nothing is missing or it cannot be told.</returns>
     internal static string? FindMissingIntermediate(IReadOnlyList<byte[]> sent, IReadOnlyList<X509Certificate2> built,
-        Func<X500DistinguishedName, bool> isTrustedRoot) {
+        Func<X509Certificate2, bool> isTrustedRoot) {
         var certificates = new List<X509Certificate2>();
         try {
             foreach (byte[] encoded in sent) certificates.Add(CertificateLoaderCompat.LoadCertificate(encoded));
@@ -26,14 +26,14 @@ internal static class SentCertificateChain {
             X509Certificate2 top = certificates[0];
             // Each step goes one issuer up, so more steps than certificates means a loop.
             for (int step = 0; step < certificates.Count; step++) {
-                if (IsNamed(top, top.IssuerName)) return null;
-                X509Certificate2? issuer = certificates.Skip(1).FirstOrDefault(candidate => IsNamed(candidate, top.IssuerName));
+                if (CertificateChainKeyInspector.IsSelfSigned(top)) return null;
+                X509Certificate2? issuer = certificates.Skip(1).FirstOrDefault(candidate => candidate != top && CertificateChainKeyInspector.IsIssuedBy(top, candidate));
                 if (issuer == null) break;
                 top = issuer;
             }
-            X509Certificate2? next = built.FirstOrDefault(candidate => IsNamed(candidate, top.IssuerName));
+            X509Certificate2? next = built.FirstOrDefault(candidate => CertificateChainKeyInspector.IsIssuedBy(top, candidate));
             // A root is never sent. The same root may also exist as a cross-signed intermediate.
-            if (next == null || IsNamed(next, next.IssuerName) || isTrustedRoot(next.SubjectName)) return null;
+            if (next == null || CertificateChainKeyInspector.IsSelfSigned(next) || isTrustedRoot(next)) return null;
             return next.Subject;
         } catch (CryptographicException) {
             return null;
@@ -41,7 +41,4 @@ internal static class SentCertificateChain {
             foreach (X509Certificate2 certificate in certificates) certificate.Dispose();
         }
     }
-
-    private static bool IsNamed(X509Certificate2 certificate, X500DistinguishedName name) =>
-        certificate.SubjectName.RawData.SequenceEqual(name.RawData);
 }

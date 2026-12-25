@@ -37,7 +37,19 @@ public sealed class TestSentCertificateChain : IDisposable {
 
     [Fact]
     public void CrossSignedCertificateOfATrustedRootIsNotMissing() =>
-        Assert.Null(SentCertificateChain.FindMissingIntermediate(Encode("leaf lower"), new[] { _leaf, _lower, _upper, _root }, name => name.Name == _upper.Subject));
+        Assert.Null(SentCertificateChain.FindMissingIntermediate(Encode("leaf lower"), new[] { _leaf, _lower, _upper, _root }, certificate => certificate.Subject == _upper.Subject));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RenewedCaKeyUnderTheSameNameIsNotTakenForARoot(bool sendsRenewed) {
+        using X509Certificate2 previous = Issue("Test Rollover CA", _root);
+        using X509Certificate2 renewed = Issue("Test Rollover CA", previous);
+        using X509Certificate2 leaf = Issue("www.example.test", renewed);
+        byte[][] sent = sendsRenewed ? new[] { leaf.RawData, renewed.RawData } : new[] { leaf.RawData };
+        Assert.Equal("CN=Test Rollover CA", SentCertificateChain.FindMissingIntermediate(sent, new[] { leaf, renewed, previous, _root }, _ => false));
+        Assert.Null(SentCertificateChain.FindMissingIntermediate(new[] { leaf.RawData, renewed.RawData, previous.RawData }, new[] { leaf, renewed, previous, _root }, _ => false));
+    }
 
     [Fact]
     public void NothingIsClaimedWithoutEvidence() {
@@ -114,9 +126,16 @@ public sealed class TestSentCertificateChain : IDisposable {
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest("CN=" + name, key, HashAlgorithmName.SHA256);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(!name.StartsWith("www"), false, 0, true));
+        var keyId = new X509SubjectKeyIdentifierExtension(request.PublicKey, false);
+        request.CertificateExtensions.Add(keyId);
+        if (issuer != null) {
+            // AuthorityKeyIdentifier with only the key identifier, [0] IMPLICIT.
+            byte[] id = issuer.Extensions.OfType<X509SubjectKeyIdentifierExtension>().Single().RawData.Skip(2).ToArray();
+            request.CertificateExtensions.Add(new X509Extension("2.5.29.35", new byte[] { 0x30, (byte)(id.Length + 2), 0x80, (byte)id.Length }.Concat(id).ToArray(), false));
+        }
         DateTimeOffset now = DateTimeOffset.UtcNow;
         if (issuer == null) return request.CreateSelfSigned(now.AddDays(-1), now.AddDays(30));
-        using X509Certificate2 certificate = request.Create(issuer, issuer.NotBefore, issuer.NotAfter, BitConverter.GetBytes(name.GetHashCode()));
+        using X509Certificate2 certificate = request.Create(issuer, issuer.NotBefore, issuer.NotAfter, Guid.NewGuid().ToByteArray());
         return certificate.CopyWithPrivateKey(key);
     }
 }

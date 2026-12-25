@@ -270,9 +270,11 @@ namespace DomainDetective {
 
             // Positive posture: DS present at parent for the subject
             try {
-                if (DsRecords != null && DsRecords.Count > 0)
+                // An unsigned name below a signed zone, such as github.io below io, has no DS record of its own.
+                if (DsRecords != null && DsRecords.Count > 0
+                    && (ChainValid || string.Equals(ValidatedZone, domainName.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)))
                 {
-                    effectiveLogger.WriteInformationCode(DnssecCodes.DsPresent, "DS record present at parent");
+                    effectiveLogger.WriteInformationCode(DnssecCodes.DsPresent, "DS record for {0} present at its parent zone", ValidatedZone ?? domainName);
                 }
             } catch (Exception ex) when (IsNonFatalDnssecProbeException(ex, ct)) { /* non-fatal */ }
 

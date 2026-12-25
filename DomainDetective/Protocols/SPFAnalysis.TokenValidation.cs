@@ -54,13 +54,12 @@ namespace DomainDetective {
                 return;
             }
 
-            string? broadRanges = EvaluateSenderCoverage();
             if (OpenPolicyReason != null) {
                 Advisory = $"SPF record does not limit who may send: {OpenPolicyReason}.";
                 logger?.WriteErrorCode(SpfCodes.PolicyOpen, "{0}", Advisory);
             } else {
                 Advisory = "SPF record passed basic checks.";
-                if (broadRanges != null) logger?.WriteWarningCode(SpfCodes.RangeBroad, "SPF record lets a very large number of servers send: {0}.", broadRanges);
+                if (_broadRanges != null) logger?.WriteWarningCode(SpfCodes.RangeBroad, "SPF record lets a very large number of servers send: {0}.", _broadRanges);
             }
             logger?.WriteInformationCode(SpfCodes.Present, "SPF record present");
             logger?.WriteInformationCode(SpfCodes.StartsV1, "SPF starts with v=spf1");

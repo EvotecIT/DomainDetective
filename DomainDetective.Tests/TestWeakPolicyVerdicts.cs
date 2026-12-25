@@ -16,7 +16,10 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 ip4:64.0.0.0/2 ip4:128.0.0.0/3 ip4:192.0.0.0/3 ~all")]
     [InlineData("v=spf1 ip6:::/0 -all")]
     [InlineData("v=spf1 ip6:2000::/3 -all")]
-    [InlineData("v=spf1 a/0 -all")]
+    [InlineData("v=spf1 ip6:2000::/5 ip6:2800::/5 -all")]
+    [InlineData("v=spf1 a:mail.test/0 -all")]
+    [InlineData("v=spf1 mx:mail.test/0 -all")]
+    [InlineData("v=spf1 -ip4:192.0.0.0/8 +all")]
     [InlineData("v=spf1 include:open.test -all")]
     [InlineData("v=spf1 redirect=open.test")]
     public async Task SpfThatLetsAlmostAnyServerSendIsAnError(string record) {
@@ -34,6 +37,9 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 ip4:192.0.2.0/24 -all")]
     [InlineData("v=spf1 ip4:10.0.0.0/8 ip4:10.0.0.0/8 ip6:2001:db8::/32 -all")] // The same range twice is one range.
     [InlineData("v=spf1 -include:open.test ~all")]
+    [InlineData("v=spf1 -ip4:0.0.0.0/0 ip4:0.0.0.0/0 -all")]
+    [InlineData("v=spf1 -ip4:0.0.0.0/0 -ip6:::/0 include:open.test -all")]
+    [InlineData("v=spf1 a:empty.test/0 mx:mail.test//0 -all")] // Without an address of that kind, the term matches nobody.
     [InlineData("v=spf1 ?ip4:0.0.0.0/0 -all")]
     [InlineData("v=spf1 -all ip4:0.0.0.0/0")]
     [InlineData("v=spf1 include:closed.test -all")]
@@ -115,6 +121,26 @@ public class TestWeakPolicyVerdicts {
         Assert.Equal(published == "_dmarc.example.com", check.DmarcAnalysis.Assessments.Any(item => item.Code == "DMARC.Policy.Recommendation"));
     }
 
+    [Fact]
+    public async Task DmarcSubdomainWarningWaitsForTheOrganizationalDomain() {
+        var dmarc = new DmarcAnalysis { QueryDnsOverride = (_, _) => Task.FromResult(Array.Empty<DnsAnswer>()) };
+        await dmarc.AnalyzeDmarcRecords(new[] { new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=DMARC1; p=reject; sp=none; rua=mailto:reports@example.com" } },
+            new InternalLogger(), "mail.example.com", _ => "example.com");
+        Assert.DoesNotContain(dmarc.Assessments, item => item.Code == "DMARC.SubdomainPolicy.None");
+    }
+
+    [Fact]
+    public async Task DmarcPolicyStaysWhenTheOrganizationalDomainCannotBeRead() {
+        var check = Check(new() { ["_dmarc.example.com"] = "v=DMARC1; p=reject; sp=none" });
+        var answer = check.DnsConfiguration.QueryDnsResponseOverride!;
+        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, token) =>
+            name.TrimEnd('.') == "_dmarc.com" ? throw new TimeoutException("no answer") : answer(name, type, token);
+        await check.VerifyDMARC("example.com");
+        Assert.Equal("reject", check.DmarcAnalysis.EffectivePolicyShort);
+        Assert.False(check.DmarcAnalysis.DnsQueryFailed);
+        Assert.Contains(check.DmarcAnalysis.Assessments, item => item.Code == "DMARC.SubdomainPolicy.None");
+    }
+
     [Theory]
     [InlineData("0 issue \"ca.example.net; validationmethods=bogus-01\"", "CAA.ValidationMethods.Unknown", "bogus-01")]
     [InlineData("0 issuewild \"ca.example.net; ValidationMethods=dns-01,bogus-01\"", "CAA.ValidationMethods.Unknown", "bogus-01")]
@@ -167,6 +193,23 @@ public class TestWeakPolicyVerdicts {
         Assert.Equal(domain, check.DnsSecAnalysis.Subject);
     }
 
+    [Theory]
+    [InlineData("io", true)]
+    [InlineData("github.io", false)]
+    public async Task DsRecordOfTheZoneAboveIsNotCreditedToTheName(string domain, bool expected) {
+        var check = new DomainHealthCheck();
+        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse {
+            Status = DnsResponseCode.NoError,
+            Answers = name.TrimEnd('.') != "io" ? Array.Empty<DnsAnswer>()
+                : type == DnsRecordType.DNSKEY ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "257 3 8 AwEAAQ==" } }
+                : type == DnsRecordType.DS ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "57355 8 2 95A57C3BAB7849DBCDDF7C72ADA71A88146B141110318CA5BE672057E865C3E2" } }
+                : Array.Empty<DnsAnswer>()
+        });
+        await check.VerifyDNSSEC(domain);
+        Assert.Equal("io", check.DnsSecAnalysis.ValidatedZone);
+        Assert.Equal(expected, check.DnsSecAnalysis.Assessments.Any(item => item.Code == "DNSSEC.DS.Present"));
+    }
+
     private static async Task<SpfAnalysis> Spf(string record) {
         var check = Check(new() {
             ["open.test"] = "v=spf1 +all", ["closed.test"] = "v=spf1 ip4:192.0.2.0/24 ~all"
@@ -193,6 +236,8 @@ public class TestWeakPolicyVerdicts {
             Status = DnsResponseCode.NoError,
             Answers = type == DnsRecordType.TXT && txt != null && txt.TryGetValue(name.TrimEnd('.'), out string? value)
                 ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = value } }
+                : name.StartsWith("empty.", StringComparison.Ordinal) ? Array.Empty<DnsAnswer>()
+                : type == DnsRecordType.MX ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "10 mail.test" } }
                 : type == DnsRecordType.A ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "192.0.2.1" } } : Array.Empty<DnsAnswer>()
         });
         return check;

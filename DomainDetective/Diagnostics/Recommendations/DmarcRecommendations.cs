@@ -308,14 +308,14 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
         map[DmarcCodes.SubdomainPolicyNone] = new RecommendationAdvice {
             Code = DmarcCodes.SubdomainPolicyNone,
             Title = "Protect subdomains with DMARC",
-            Why = "The domain itself is protected, but sp= or np= tells receivers to deliver failing mail from subdomains.",
-            How = "Remove sp=none and np=none so that subdomains follow p=, or set them to quarantine or reject. Give a subdomain that still needs monitoring its own DMARC record.",
+            Why = "The domain itself is protected, but the policy that applies to subdomains is none, through sp=none, np=none or a weaker subdomain policy in test mode (t=y).",
+            How = "Remove sp=none and np=none so that subdomains follow p=, or set them to quarantine or reject. Remove t=y when testing is done, because it turns quarantine into none. Give a subdomain that still needs monitoring its own DMARC record.",
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc", "subdomain", "policy" },
             Impact = "Forged mail that uses a subdomain, such as billing.example.com, reaches inboxes.",
             Effort = RecommendationEffort.Medium,
             Links = new [] { "https://www.rfc-editor.org/rfc/rfc9989.html" },
-            Verify = "The DMARC record has no sp=none or np=none, and legitimate mail from subdomains still passes."
+            Verify = "The policy for subdomains is quarantine or reject without t=y, and legitimate mail from subdomains still passes."
         };
 
         map[DmarcCodes.ProviderEnforcementRecommended] = new RecommendationAdvice {

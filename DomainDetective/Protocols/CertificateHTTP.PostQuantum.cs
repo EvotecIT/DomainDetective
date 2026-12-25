@@ -50,7 +50,7 @@ public partial class CertificateAnalysis {
                 endpoint);
         }
         if (pq.SentCertificates != null) {
-            MissingIntermediate = SentCertificateChain.FindMissingIntermediate(pq.SentCertificates, Chain, CertificateChainKeyInspector.HasTrustedRootNamed);
+            MissingIntermediate = SentCertificateChain.FindMissingIntermediate(pq.SentCertificates, Chain, CertificateChainKeyInspector.HasTrustedRootFor);
         }
         PostQuantumKeyExchange = pq.WithSentCertificates(null).WithCertificateKey(ChainKeys.FirstOrDefault()?.Key);
         LogPostQuantumKeyExchange(logger, PostQuantumKeyExchange, endpoint);

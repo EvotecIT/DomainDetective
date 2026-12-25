@@ -51,7 +51,9 @@ namespace DomainDetective {
                         try {
                             DmarcAnalysis.OrganizationalDomain = await discovery.FindOrganizationalDomainAsync(domainName, cancellationToken).ConfigureAwait(false);
                             DmarcAnalysis.EvaluatePolicyStrength(UseSubdomainPolicy);
-                        } catch (DnsQueryFailureException ex) {
+                        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+                            && (ex is DnsQueryFailureException || ex is TimeoutException || ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException)) {
+                            // The policy itself was read.
                             _logger.WriteVerbose("Organizational domain of {0} could not be determined: {1}", domainName, ex.Message);
                         }
                     }
