@@ -26,8 +26,8 @@ public static class AssessmentComparer {
         "Event summaries", "Queried names", "Queried ports", "Queried service types", "Failed DNS queries", "Metadata query failures"
     };
 
-    // A number that stands on its own, with its unit. Numbers in host names and addresses tell problems apart.
-    private static readonly Regex MovingNumber = new(@"(?<![\w.:-])\d+([.,]\d+)?\s?(ms|s|min|h|d|%)?(?![\w:-]|\.\w)", RegexOptions.CultureInvariant);
+    // Only a time passes by itself. Another number, such as a TLS version or a key length, tells problems apart.
+    private static readonly Regex MovingNumber = new(@"(?<![\w.:-])\d+([.,]\d+)?\s?(ms|milliseconds?|s|sec|seconds?|min|minutes?|h|hours?|d|days?)(?![\w:-]|\.\w)", RegexOptions.CultureInvariant);
 
     private static readonly Regex DayCount = new(@"^-?\d+ days?$", RegexOptions.CultureInvariant);
 

@@ -262,6 +262,7 @@ public class TestAssessmentComparer {
     [InlineData("Potential typosquat detected: examp1e.com (Homoglyph)", "Potential typosquat detected: exampl3.com (Homoglyph)", 2)]
     [InlineData("Answered in 120 ms", "Answered in 98 ms", 0)]
     [InlineData("Expires in 12 days.", "Expires in 11 days.", 0)]
+    [InlineData("Server offers legacy TLS (1.1)", "Server offers legacy TLS (1.0)", 2)]
     [InlineData("Listed: 192.0.2.1", "Listed: 192.0.2.2", 2)]
     public void OnlyMovingNumbersAreIgnoredInAFinding(string before, string after, int details) {
         static CheckAssessment With(string message) {
