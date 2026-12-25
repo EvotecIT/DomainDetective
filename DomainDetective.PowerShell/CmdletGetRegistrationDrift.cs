@@ -40,7 +40,7 @@ public sealed class CmdletGetRegistrationDrift : PSCmdlet
             return;
         }
 
-        var store = new RegistrationTimeSeriesStore(StorePath);
+        var store = new RegistrationTimeSeriesStore(FileSystemPathResolver.Resolve(this, StorePath));
         DateTimeOffset? since = null;
         if (SinceUtc.HasValue)
         {

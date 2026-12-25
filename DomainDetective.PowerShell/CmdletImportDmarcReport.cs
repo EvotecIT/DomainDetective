@@ -25,7 +25,7 @@ namespace DomainDetective.PowerShell {
         /// Parses the DMARC report archive and outputs each summary.
         /// </summary>
         protected override void ProcessRecord() {
-            var report = DmarcReportParser.Parse(Path, null, (long)MaxUncompressedMb * 1024L * 1024L);
+            var report = DmarcReportParser.Parse(FileSystemPathResolver.Resolve(this, Path), null, (long)MaxUncompressedMb * 1024L * 1024L);
             foreach (var summary in report.Records) {
                 WriteObject(summary);
             }

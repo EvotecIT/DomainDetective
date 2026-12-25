@@ -38,7 +38,7 @@ public sealed class CmdletGetDmarcAggregateTimeSeries : PSCmdlet
     /// <summary>Executes the cmdlet.</summary>
     protected override void ProcessRecord()
     {
-        var store = new DmarcAggregateTimeSeriesStore(StorePath);
+        var store = new DmarcAggregateTimeSeriesStore(FileSystemPathResolver.Resolve(this, StorePath));
         DateTimeOffset? since = null;
         if (Days > 0)
         {

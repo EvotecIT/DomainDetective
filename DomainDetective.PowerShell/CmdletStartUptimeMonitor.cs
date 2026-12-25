@@ -57,7 +57,7 @@ namespace DomainDetective.PowerShell {
         /// </summary>
         /// <returns>A completed task.</returns>
         protected override Task BeginProcessingAsync() {
-            _monitor = new UptimeMonitor(Url, TimeSpan.FromSeconds(Math.Max(1, IntervalSeconds)), SnapshotDirectory) {
+            _monitor = new UptimeMonitor(Url, TimeSpan.FromSeconds(Math.Max(1, IntervalSeconds)), FileSystemPathResolver.ResolveOptional(this, SnapshotDirectory)) {
                 SlowTtfbMsThreshold = Math.Max(1, SlowTtfbMs)
             };
             if (!string.IsNullOrWhiteSpace(WebhookUrl)) {

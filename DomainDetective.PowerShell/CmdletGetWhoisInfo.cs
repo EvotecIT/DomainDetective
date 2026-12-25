@@ -44,6 +44,7 @@ namespace DomainDetective.PowerShell {
         /// </summary>
         /// <returns>A task that represents the asynchronous operation.</returns>
         protected override async Task ProcessRecordAsync() {
+            string snapshotDirectory = FileSystemPathResolver.Resolve(this, SnapshotPath);
             async Task ProcessDomainAsync(string domain) {
                 var logger = new InternalLogger(false);
                 var internalLoggerPowerShell = new InternalLoggerPowerShell(
@@ -62,8 +63,8 @@ namespace DomainDetective.PowerShell {
                 healthCheck.WhoisAnalysis.FollowReferral = FollowReferral.IsPresent;
                 healthCheck.WhoisAnalysis.MaxReferralDepth = MaxReferralDepth <= 0 ? 2 : MaxReferralDepth;
                 await healthCheck.CheckWHOIS(domain, cancellationToken: CancelToken);
-                if (!string.IsNullOrEmpty(SnapshotPath)) {
-                    healthCheck.WhoisAnalysis.SnapshotDirectory = SnapshotPath;
+                if (!string.IsNullOrEmpty(snapshotDirectory)) {
+                    healthCheck.WhoisAnalysis.SnapshotDirectory = snapshotDirectory;
                     var changes = Diff.IsPresent ? healthCheck.WhoisAnalysis.GetWhoisChanges().ToList() : null;
                     healthCheck.WhoisAnalysis.SaveSnapshot();
                     if (Diff.IsPresent && changes != null && changes.Count > 0) {

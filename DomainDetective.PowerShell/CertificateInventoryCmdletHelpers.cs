@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Management.Automation;
 
 namespace DomainDetective.PowerShell;
 
@@ -7,9 +8,9 @@ namespace DomainDetective.PowerShell;
 /// Shared helpers used by certificate inventory PowerShell cmdlets.
 /// </summary>
 internal static class CertificateInventoryCmdletHelpers {
-    internal static string ResolveCacheDirectory(string? configured) {
+    internal static string ResolveCacheDirectory(PSCmdlet cmdlet, string? configured) {
         if (!string.IsNullOrWhiteSpace(configured)) {
-            return configured!;
+            return FileSystemPathResolver.Resolve(cmdlet, configured!);
         }
 
         return Path.Combine(Path.GetTempPath(), "DomainDetective", "cert-monitor");

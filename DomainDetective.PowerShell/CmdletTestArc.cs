@@ -59,7 +59,7 @@ namespace DomainDetective.PowerShell {
         /// <returns>A task that represents the asynchronous operation.</returns>
         protected override async Task ProcessRecordAsync() {
             var text = ParameterSetName == "File"
-                ? System.IO.File.ReadAllText(File)
+                ? System.IO.File.ReadAllText(FileSystemPathResolver.Resolve(this, File))
                 : HeaderText;
             var result = await _healthCheck.VerifyARCAsync(text, CancelToken);
             var view = DomainDetective.Views.Converters.Convert(result);
