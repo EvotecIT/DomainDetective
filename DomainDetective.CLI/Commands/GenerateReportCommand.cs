@@ -216,7 +216,14 @@ internal sealed class GenerateReportCommand {
             EnsureSeparateResult(settings, result.Reports.Select(static report => (report.Format, (string?)report.FilePath)));
             string path = Path.GetFullPath(settings.ResultPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
+            // An earlier result stays as it is until the new one is written completely.
+            string partial = $"{path}.{Guid.NewGuid():N}.tmp";
+            try {
+                await File.WriteAllTextAsync(partial, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
+                File.Move(partial, path, overwrite: true);
+            } finally {
+                File.Delete(partial);
+            }
         }
         return result;
     }

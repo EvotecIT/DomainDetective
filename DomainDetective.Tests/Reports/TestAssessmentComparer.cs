@@ -185,7 +185,7 @@ public class TestAssessmentComparer {
 
     [Fact]
     public void APolicyThatWasNotFetchedWasNotWithdrawn() {
-        static CheckAssessment MtaSts(bool fetched, string id = "1") {
+        static CheckAssessment MtaSts(bool fetched, string id = "1", bool invalid = false) {
             var view = new DomainDetective.Views.MtastsInfo { Check = HealthCheckType.MTASTS, Subject = "example.com", DnsRecordPresent = true, PolicyId = id, PolicyFetchSkipped = !fetched };
             if (fetched) {
                 view.PolicyValid = true;
@@ -193,8 +193,13 @@ public class TestAssessmentComparer {
                 view.PolicyText = "mode: testing";
                 view.Assessments = new[] { new Assessment { Severity = AssessmentSeverity.Warning, Code = "MTASTS.NotEnforcing", Message = "Not enforcing" } };
             }
+            if (invalid) {
+                view.Assessments = new[] { new Assessment { Severity = AssessmentSeverity.Warning, Code = "MTASTS.Policy.Invalid", Message = "Invalid" } };
+            }
             return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
         }
+        Assert.Equal(ChangeDirection.Worse, AssessmentComparer.CompareCheck(MtaSts(fetched: true), MtaSts(fetched: false, invalid: true))!.Direction);
+        Assert.Equal(ChangeDirection.Unknown, AssessmentComparer.CompareCheck(MtaSts(fetched: true, invalid: true), MtaSts(fetched: false))!.Direction);
         CheckChange change = AssessmentComparer.CompareCheck(MtaSts(fetched: true), MtaSts(fetched: false))!;
         Assert.Equal((ChangeDirection.Unknown, "Policy file: read → not read"), (change.Direction, change.Summary));
         Assert.Equal("Policy file: not read → read", AssessmentComparer.CompareCheck(MtaSts(fetched: false), MtaSts(fetched: true))!.Summary);
@@ -205,9 +210,9 @@ public class TestAssessmentComparer {
 
     [Fact]
     public void ANewKeySigningKeyIsReportedUnlessALookupFailed() {
-        static CheckAssessment Dnssec(string? ds, bool read = true) {
+        static CheckAssessment Dnssec(string? ds, bool read = true, string zone = "example.com", DnssecValidationStatus status = DnssecValidationStatus.Secure) {
             var view = new DomainDetective.Views.DnssecStatusInfo {
-                Check = HealthCheckType.DNSSEC, Subject = "example.com", ValidationStatus = DnssecValidationStatus.Secure,
+                Check = HealthCheckType.DNSSEC, Subject = "example.com", ValidationStatus = status, ValidatedZone = zone,
                 DsRecords = ds == null ? Array.Empty<string>() : new[] { ds }, DsRecordsRead = read, MetadataQueryFailures = new[] { "NSEC3: timed out" }
             };
             return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] { view }).Domains).Checks);
@@ -215,6 +220,8 @@ public class TestAssessmentComparer {
         Assert.Contains("2371 13 2 AA → 4242 13 2 BB", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("4242 13 2 BB"))!.Summary);
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("2371 13 2 aa")));
         Assert.Null(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null, read: false)));
+        Assert.DoesNotContain(AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec("4242 13 2 BB", zone: "com"))?.Details ?? new(), static detail => detail.Label == "DS records");
+        Assert.Equal("Could not be checked this time", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null, status: DnssecValidationStatus.NotChecked))!.Summary);
         Assert.Contains("removed 2371", AssessmentComparer.CompareCheck(Dnssec("2371 13 2 AA"), Dnssec(null))!.Summary);
     }
 
@@ -229,6 +236,20 @@ public class TestAssessmentComparer {
         CheckChange change = AssessmentComparer.CompareCheck(Dane(25, 443), Dane(25))!;
         Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
         Assert.Null(AssessmentComparer.CompareCheck(Dane(25, 443), Dane(443, 25)));
+    }
+
+    [Fact]
+    public async Task DkimResultsForOtherSelectorsAreNotCompared() {
+        async Task<CheckAssessment> Dkim(params string[] selectors) {
+            var health = new DomainHealthCheck();
+            health.DnsConfiguration.QueryDnsOverride = static (name, type) => Task.FromResult(type == DnsClientX.DnsRecordType.TXT && !name.StartsWith("_adsp", StringComparison.Ordinal)
+                ? new[] { new DnsClientX.DnsAnswer { Name = name, Type = type, DataRaw = "v=DKIM1; k=ed25519; p=" + Convert.ToBase64String(new byte[32]) } } : Array.Empty<DnsClientX.DnsAnswer>());
+            await health.VerifyDKIM("example.com", selectors);
+            return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(DomainDetective.Views.Converters.Convert(health.DKIMAnalysis).ToArray()).Domains).Checks);
+        }
+        Assert.Null(AssessmentComparer.CompareCheck(await Dkim("s1", "s2"), await Dkim("S2", "s1")));
+        CheckChange change = AssessmentComparer.CompareCheck(await Dkim("s1", "s2"), await Dkim("s2"))!;
+        Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
     }
 
     [Theory]

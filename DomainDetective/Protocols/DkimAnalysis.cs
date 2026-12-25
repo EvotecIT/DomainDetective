@@ -32,6 +32,8 @@ namespace DomainDetective {
         public TimeSpan KeyAgeWarningThreshold { get; set; } = TimeSpan.FromDays(365);
         /// <summary>Gets the ADSP record text when present.</summary>
         public string? AdspRecord { get; private set; }
+        /// <summary>Which selectors were looked up, for example "Common selectors and s2024"; null when a record was given directly.</summary>
+        public string? SelectorScope { get; private set; }
         /// <summary>Gets a value indicating whether an ADSP record exists.</summary>
         public bool AdspRecordExists { get; private set; }
 
@@ -51,6 +53,7 @@ namespace DomainDetective {
         /// <summary>Clears <see cref="AnalysisResults"/>.</summary>
         public void Reset() {
             Assessments.Clear();
+            SelectorScope = null;
             AnalysisResults = new Dictionary<string, DkimRecordAnalysis>();
             AdspRecord = null;
             AdspRecordExists = false;
@@ -324,6 +327,15 @@ namespace DomainDetective {
             logger?.WriteWarningCode(DkimCodes.AdspObsolete, "ADSP record found but ADSP is obsolete.");
         }
 
+        /// <summary>Notes which selectors are looked up, so that results of different lookups are not compared with each other.</summary>
+        internal void SetSelectorScope(IReadOnlyCollection<string> selectors) {
+            string[] common = DKIMSelectors.GuessSelectors().ToArray();
+            bool hasCommon = !common.Except(selectors, StringComparer.OrdinalIgnoreCase).Any();
+            string named = string.Join(", ", selectors.Except(hasCommon ? common : Array.Empty<string>(), StringComparer.OrdinalIgnoreCase)
+                .Select(static selector => selector.ToLowerInvariant()).OrderBy(static selector => selector, StringComparer.Ordinal));
+            SelectorScope = !hasCommon ? named : named.Length == 0 ? "Common selectors" : $"Common selectors and {named}";
+        }
+
         /// <summary>
         /// Queries well known selector names and analyses any discovered records.
         /// </summary>
@@ -348,6 +360,7 @@ namespace DomainDetective {
             string? firstFound = null;
             var found = new List<string>();
             var selectors = DKIMSelectors.GuessSelectors().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            SetSelectorScope(selectors);
             var results = new DnsAnswer[selectors.Length][];
             var failures = new DnsQueryFailureException?[selectors.Length];
             using var concurrency = new SemaphoreSlim(Math.Max(1, SelectorQueryConcurrency));

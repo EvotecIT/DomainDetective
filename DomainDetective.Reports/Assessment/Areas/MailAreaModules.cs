@@ -187,6 +187,7 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
                 s.KeyFingerprint is { Length: > 16 } hash ? hash.Substring(0, 16) : s.KeyFingerprint,
                 OtherSettings(s.DkimRecord)
             }), maxRows);
+        Fact(check, "Selectors checked", selectors[0].SelectorScope);
         List(check, "Selectors checked without a record", selectors.Where(static s => !s.DkimRecordExists).Select(static s => s.Selector), maxRows);
         return true;
     }

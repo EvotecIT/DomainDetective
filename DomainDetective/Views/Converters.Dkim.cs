@@ -22,6 +22,7 @@ public static partial class Converters
                 Area = AreaForKind(HealthCheckType.DKIM),
                 Subject = analysis.Subject ?? string.Empty,
                 Selector = kvp.Key,
+                SelectorScope = analysis.SelectorScope,
                 Name = result.Name ?? string.Empty,
                 DnsRecordTtl = result.DnsRecordTtl,
                 CnameTtl = result.CnameTtl,
@@ -85,6 +86,8 @@ public class DkimRecordInfo
     public string Subject { get; set; } = string.Empty;
     /// <summary>Selector value.</summary>
     public string Selector { get; set; } = string.Empty;
+    /// <summary>Which selectors were looked up in the same run, for example "Common selectors".</summary>
+    public string? SelectorScope { get; set; }
     /// <summary>DNS name queried (selector._domainkey.domain).</summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>DNS TTL (seconds) of the selector TXT record.</summary>

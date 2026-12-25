@@ -75,6 +75,7 @@ namespace DomainDetective {
                 normalizedSelectors = normalizedSelectors.Concat(Definitions.DKIMSelectors.GuessSelectors())
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }
+            DKIMAnalysis.SetSelectorScope(normalizedSelectors);
             var results = new DnsAnswer[normalizedSelectors.Length][];
             var errors = new Exception?[normalizedSelectors.Length];
             using var concurrency = new SemaphoreSlim(Math.Max(1, DKIMAnalysis.SelectorQueryConcurrency));
