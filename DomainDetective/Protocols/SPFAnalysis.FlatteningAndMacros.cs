@@ -226,7 +226,7 @@ namespace DomainDetective {
                 string domain = mechanism.Substring(include ? 8 : 9);
                 if (domain.Length == 0 || domain.IndexOf('%') >= 0 || !visited.Add(domain)) continue;
                 try {
-                    if (!TryTakeLookup(budget, depth, token, logger)) return;
+                    if (!TryTakeLookup(budget, depth, token, logger)) continue;
                     var record = (await ReadPolicyAsync(domain, logger, include ? "include" : "redirect", cancellationToken)).Record;
                     if (!string.IsNullOrEmpty(record)) await BuildTree(TokenizeSpfRecord(record!), visited, depth + 1, lines, budget, logger, cancellationToken);
                 } finally {

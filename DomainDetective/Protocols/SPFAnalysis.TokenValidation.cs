@@ -80,7 +80,7 @@ namespace DomainDetective {
                 if (!include && !redirect && !exists && !IsDnsLookupMechanism(token)) {
                     continue;
                 }
-                if (!budget.TryTake(path.Count)) {
+                if (!budget.TryTake(include || redirect ? path.Count : 0)) {
                     return dnsLookups;
                 }
                 dnsLookups++;

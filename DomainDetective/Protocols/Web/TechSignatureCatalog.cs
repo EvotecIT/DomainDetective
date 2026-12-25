@@ -82,7 +82,7 @@ internal static partial class TechSignatureCatalog
                     else if (low.Contains("jekyll")) name = "Jekyll";
                     else name = val.Split(' ')[0];
                     string? version = null;
-                    var vm = System.Text.RegularExpressions.Regex.Match(val, "([\\d]{1,9}(?:[.][\\d]{1,9}){1,9})");
+                    var vm = System.Text.RegularExpressions.Regex.Match(val, "(?<!\\d)(?<!\\d[.])(\\d{1,9}(?:[.]\\d{1,9}){1,9})(?![.]?\\d)");
                     if (vm.Success) version = vm.Groups[1].Value;
                     outTech.Add(name);
                     details?.Add(new TechDetectionDetail { Name = name, Version = version, SourceKind = TechEvidenceKind.Meta, Category = GetCategory(name), Evidence = val, Confidence = 100 });

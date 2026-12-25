@@ -25,7 +25,7 @@ public partial class WebStaticScanAnalysis
         var cap = Math.Max(1, (LinkConcurrency > 0 ? LinkConcurrency : Concurrency));
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var q = new Queue<(Uri url, int depth, string referrer)>();
-        foreach (var v in ReadAnchorTargets(body))
+        foreach (var v in ReadAnchorTargets(body!))
         {
             ct.ThrowIfCancellationRequested();
             Uri abs; try { abs = new Uri(baseUri, v); } catch { continue; }

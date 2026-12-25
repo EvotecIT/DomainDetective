@@ -19,6 +19,16 @@ public class TestTechSignatureParsing
         Assert.Contains(details, d => d.Name == "PHP" && d.Version == "7.4.33");
     }
 
+    [Theory]
+    [InlineData("Hugo 0.145.0", "0.145.0")]
+    [InlineData("Hugo 0.1234567890", null)]
+    public void GeneratorVersionIsWholeOrMissing(string generator, string? version)
+    {
+        var details = new List<TechDetectionDetail>();
+        TechSignatureCatalog.ApplyHeadersCookiesMeta(new HttpResponseMessage(), $"<meta name='generator' content='{generator}'>", new HashSet<string>(), details);
+        Assert.Equal(version, Assert.Single(details).Version);
+    }
+
     [Fact]
     public void PathRules_Extracts_JQueryMigrate_Version()
     {

@@ -15,7 +15,8 @@ public partial class WebStaticScanAnalysis
     /// <summary>Provides robots rules functionality.</summary>
     public sealed class RobotsRules
     {
-        private const int MaxRules = 10_000;
+        private const int MaxRules = 50_000;
+        private bool _incomplete;
         private readonly List<string> _allow = new();
         private readonly List<string> _disallow = new();
         /// <summary>Gets the sitemaps value.</summary>
@@ -25,12 +26,20 @@ public partial class WebStaticScanAnalysis
         /// <summary>Adds disallow.</summary>
         public void AddDisallow(string raw) => Add(_disallow, raw);
 
-        /// <summary>Whether the rules allow a path. The longest matching rule wins, and Allow wins a tie (RFC 9309).</summary>
-        public bool IsAllowed(string path) => string.IsNullOrEmpty(path) || LongestMatch(_allow, path) >= LongestMatch(_disallow, path);
+        /// <summary>
+        /// Whether the rules allow a path. The longest matching rule wins, and Allow wins a tie (RFC 9309).
+        /// With more rules than are kept nothing is allowed, because the missing ones may forbid it.
+        /// </summary>
+        public bool IsAllowed(string path) => string.IsNullOrEmpty(path) || !_incomplete && LongestMatch(_allow, path) >= LongestMatch(_disallow, path);
 
         private void Add(List<string> rules, string raw)
         {
-            if (!string.IsNullOrWhiteSpace(raw) && _allow.Count + _disallow.Count < MaxRules) { rules.Add(raw); }
+            if (string.IsNullOrWhiteSpace(raw)) { return; }
+            if (_allow.Count + _disallow.Count < MaxRules) {
+                rules.Add(raw);
+            } else {
+                _incomplete = true;
+            }
         }
 
         private static int LongestMatch(List<string> rules, string path)

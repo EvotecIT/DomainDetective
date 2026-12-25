@@ -72,6 +72,32 @@ public class TestUntrustedInputLimits {
     }
 
     [Fact]
+    public async Task SpfCountsTheAddressLookupsOfTheDeepestPolicyThatIsFollowed() {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsOverride = (name, type) => type != DnsRecordType.TXT ? None()
+            : name == "p19.test" ? Txt("v=spf1 a:mail.test -all")
+            : Txt($"v=spf1 include:p{(name == "example.test" ? 0 : int.Parse(name.Substring(1, name.IndexOf('.') - 1)) + 1)}.test -all");
+
+        await health.VerifySPF("example.test");
+
+        Assert.Equal(21, health.SpfAnalysis.DnsLookupsCount);
+        Assert.Contains(health.SpfAnalysis.Warnings, static warning => warning.Contains("requires 21 DNS lookups"));
+    }
+
+    [Fact]
+    public async Task SpfTreeKeepsTheTermsAfterAnIncludeThatIsNotFollowed() {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsOverride = (name, type) => type != DnsRecordType.TXT ? None()
+            : name == "example.test" ? Txt("v=spf1 " + string.Join(" ", Enumerable.Range(0, 101).Select(static index => $"include:p{index}.test")) + " ip4:192.0.2.1 -all")
+            : Txt("v=spf1 -all");
+        await health.VerifySPF("example.test");
+
+        var tree = await health.SpfAnalysis.GetFlattenedSpfTree();
+
+        Assert.Equal(new[] { "ip4:192.0.2.1", "-all" }, tree.Skip(tree.Count - 2));
+    }
+
+    [Fact]
     public async Task CancellingStopsAnSpfIncludeLookup() {
         using var cancellation = new CancellationTokenSource();
         using var health = new DomainHealthCheck();
@@ -147,6 +173,13 @@ public class TestUntrustedInputLimits {
         Assert.Equal(allowed, WebStaticScanAnalysis.ParseRobotsRules("User-agent: *\n" + rules).IsAllowed(path));
 
     [Fact]
+    public void MoreRobotsRulesThanAreKeptAllowNothing() {
+        var rules = WebStaticScanAnalysis.ParseRobotsRules("User-agent: *\n" + string.Concat(Enumerable.Repeat("Allow: /public\n", 60_000)) + "Disallow: /");
+
+        Assert.False(rules.IsAllowed("/private"));
+    }
+
+    [Fact]
     public async Task RobotsRulesWithManyWildcardsMatchQuickly() {
         var rules = WebStaticScanAnalysis.ParseRobotsRules("User-agent: *\nDisallow: /" + string.Concat(Enumerable.Repeat("*a", 40)) + "*b");
 
@@ -171,13 +204,14 @@ public class TestUntrustedInputLimits {
             } catch (Exception ex) when (ex is IOException || ex is OperationCanceledException) { }
         });
         try {
-            var whois = new WhoisAnalysis { Timeout = TimeSpan.FromSeconds(20) };
+            var whois = new WhoisAnalysis { Timeout = TimeSpan.FromSeconds(20), WhoisData = "reply for the previous domain" };
             var servers = (Dictionary<string, string>)typeof(WhoisAnalysis).GetField("WhoisServers", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(whois)!;
             servers["flood"] = "127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
 
             await FinishesAsync(() => whois.QueryWhoisServer("example.flood"));
 
             Assert.Contains(whois.Assessments, item => item.Code == WhoisCodes.QueryFailed && item.Message.Contains("larger than"));
+            Assert.Empty(whois.WhoisData);
             Assert.InRange(sent, 1, 64 * 1024 * 1024);
         } finally {
             stop.Cancel();

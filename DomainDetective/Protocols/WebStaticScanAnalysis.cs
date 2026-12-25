@@ -155,6 +155,7 @@ public partial class WebStaticScanAnalysis : IHasAssessments
 
     private async Task AnalyzeCore(string url, InternalLogger logger, CancellationToken cancellationToken) {
         Subject = url;
+        PageTitle = null;
         Requests.Clear();
         Hosts.Clear();
         _cookiesSet = 0;

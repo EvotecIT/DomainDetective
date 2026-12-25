@@ -562,6 +562,7 @@ public partial class WhoisAnalysis : IHasAssessments {
         }
         AssessmentCollector.StartRun(this, cancellationToken);
         DomainName = domain;
+        WhoisData = string.Empty;
         var whoisServer = await GetWhoisServer(domain).ConfigureAwait(false);
         if (whoisServer == null) {
             throw new UnsupportedTldException(domain, TLD);
