@@ -169,6 +169,26 @@ public sealed class CtCertificateRecordTests {
         Assert.Equal(weak, inventory.WeakKey);
     }
 
+    [Fact]
+    public void FromDer_AcceptsACertificateWithAnImpossibleCurve() {
+        // A binary field of degree 2^31, which does not fit the integer the curve parser reads it into.
+        var field = new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerObjectIdentifier("1.2.840.10045.1.2"),
+            new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerInteger(Org.BouncyCastle.Math.BigInteger.One.ShiftLeft(31)),
+                new Org.BouncyCastle.Asn1.DerObjectIdentifier("1.2.840.10045.1.2.3.2"), Org.BouncyCastle.Asn1.DerInteger.ValueOf(1)));
+        var element = new Org.BouncyCastle.Asn1.DerOctetString(new byte[] { 1 });
+        byte[] curve = new Org.BouncyCastle.Asn1.DerSequence(Org.BouncyCastle.Asn1.DerInteger.ValueOf(1), field,
+            new Org.BouncyCastle.Asn1.DerSequence(element, element), new Org.BouncyCastle.Asn1.DerOctetString(new byte[] { 4, 1, 1 }),
+            Org.BouncyCastle.Asn1.DerInteger.ValueOf(7)).GetEncoded();
+        var key = new PublicKey(new Oid("1.2.840.10045.2.1"), new AsnEncodedData(curve), new AsnEncodedData(new byte[] { 4, 1, 1 }));
+        var name = new X500DistinguishedName("CN=curve.example.test");
+        using RSA issuer = RSA.Create(2048);
+        using X509Certificate2 certificate = new CertificateRequest(name, key, HashAlgorithmName.SHA256).Create(name,
+            X509SignatureGenerator.CreateForRSA(issuer, RSASignaturePadding.Pkcs1), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), new byte[] { 1 });
+
+        Assert.Equal("CN=curve.example.test", CtCertificateRecord.FromDer("test", certificate.RawData).Subject);
+        Assert.Equal(0, CertificateKeyDescription.FromCertificate(certificate).KeySizeBits);
+    }
+
     private static byte[] CreateCertificateDer(string commonName, string sanName) {
         using RSA rsa = RSA.Create(2048);
         var request = new CertificateRequest(

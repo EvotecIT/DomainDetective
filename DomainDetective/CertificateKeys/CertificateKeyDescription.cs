@@ -95,7 +95,7 @@ public sealed class CertificateKeyDescription {
                 case Ed448Oid:
                     return new CertificateKeyDescription { Family = CertificateKeyFamily.EdwardsCurve, AlgorithmOid = oid, CurveName = "Ed448", KeySizeBits = 456 };
             }
-        } catch (Exception ex) when (ex is ArgumentException or InvalidCastException or System.IO.IOException) {
+        } catch (Exception ex) when (ex is ArgumentException or ArithmeticException or InvalidCastException or System.IO.IOException) {
             // A malformed key still reports its family.
         }
         if (PostQuantumAlgorithm(oid) is { } pq) {
