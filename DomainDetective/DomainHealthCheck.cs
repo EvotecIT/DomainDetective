@@ -418,6 +418,10 @@ namespace DomainDetective {
         /// <value>How a set of recursive resolvers answer for the domain, with blocked, failed and missing replies.</value>
         public DnsResolverAssessmentAnalysis DnsResolverAssessment { get; private set; } = new DnsResolverAssessmentAnalysis();
 
+        /// <summary>Gets the HTTPS record analysis.</summary>
+        /// <value>The HTTPS records of the website and its Encrypted Client Hello settings, compared with what the servers do.</value>
+        public HttpsRecordsAnalysis HttpsRecordsAnalysis { get; private set; } = new HttpsRecordsAnalysis();
+
         /// <summary>Gets the cached mail domain classification result.</summary>
         /// <value>Best-effort classification of the domain's mail posture.</value>
         public MailDomainClassificationResult? MailDomainClassification { get; private set; }

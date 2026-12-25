@@ -35,7 +35,8 @@ internal static class AssessmentAreaModules {
         new BimiAreaModule(),
         new SmimeaAreaModule(),
         new Microsoft365AreaModule(),
-        new DnsResolverAreaModule());
+        new DnsResolverAreaModule(),
+        new HttpsRecordsAreaModule());
 
     // Views that name no check are filed under a key of their own.
     private static readonly Dictionary<string, IAssessmentAreaModule> KeyedModules = new(StringComparer.Ordinal) {

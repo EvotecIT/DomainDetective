@@ -17510,6 +17510,7 @@ issuer is not allowed by the CAA policy, or is not one of the expected issuers. 
             <command:parameterValue required="false" variableLength="false">SITEMAP</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">AGENTREADINESS</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">DNSRESOLVERS</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">HTTPSRECORDS</command:parameterValue>
           </command:parameterValueGroup>
           <dev:type>
             <maml:name>HealthCheckType[]</maml:name>
@@ -17611,6 +17612,7 @@ issuer is not allowed by the CAA policy, or is not one of the expected issuers. 
           <command:parameterValue required="false" variableLength="false">SITEMAP</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">AGENTREADINESS</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">DNSRESOLVERS</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">HTTPSRECORDS</command:parameterValue>
         </command:parameterValueGroup>
         <dev:type>
           <maml:name>HealthCheckType[]</maml:name>
@@ -18411,6 +18413,7 @@ issuer is not allowed by the CAA policy, or is not one of the expected issuers. 
             <command:parameterValue required="false" variableLength="false">SITEMAP</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">AGENTREADINESS</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">DNSRESOLVERS</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">HTTPSRECORDS</command:parameterValue>
           </command:parameterValueGroup>
           <dev:type>
             <maml:name>HealthCheckType[]</maml:name>
@@ -18500,6 +18503,7 @@ issuer is not allowed by the CAA policy, or is not one of the expected issuers. 
           <command:parameterValue required="false" variableLength="false">SITEMAP</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">AGENTREADINESS</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">DNSRESOLVERS</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">HTTPSRECORDS</command:parameterValue>
         </command:parameterValueGroup>
         <dev:type>
           <maml:name>HealthCheckType[]</maml:name>
@@ -65065,6 +65069,7 @@ Notes:&#xD;
             <command:parameterValue required="false" variableLength="false">SITEMAP</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">AGENTREADINESS</command:parameterValue>
             <command:parameterValue required="false" variableLength="false">DNSRESOLVERS</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">HTTPSRECORDS</command:parameterValue>
           </command:parameterValueGroup>
           <dev:type>
             <maml:name>HealthCheckType[]</maml:name>
@@ -65492,6 +65497,7 @@ Notes:&#xD;
           <command:parameterValue required="false" variableLength="false">SITEMAP</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">AGENTREADINESS</command:parameterValue>
           <command:parameterValue required="false" variableLength="false">DNSRESOLVERS</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">HTTPSRECORDS</command:parameterValue>
         </command:parameterValueGroup>
         <dev:type>
           <maml:name>HealthCheckType[]</maml:name>
