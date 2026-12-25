@@ -178,7 +178,8 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
 
         Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes", "Fingerprint", "Other settings" },
             found.Select(static s => (IReadOnlyList<string?>)new[] {
-                s.Selector,
+                // DNS ignores case, so a selector typed in another way is still the same one.
+                s.Selector.ToLowerInvariant(),
                 KeyLabel(s),
                 s.CreationDate.HasValue ? Day(s.CreationDate.Value) : null,
                 NullIfEmpty(s.Flags),
