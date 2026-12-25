@@ -43,6 +43,45 @@ internal sealed class CaaRecommendations : IRecommendationProvider {
             Verify = "List unique issuers; remove duplicates."
         };
 
+        map[CaaCodes.ValidationMethodsUnknown] = new RecommendationAdvice {
+            Code = CaaCodes.ValidationMethodsUnknown,
+            Title = "Correct the CAA validation methods",
+            Why = "A certificate authority issues only when it can use one of the listed methods. It skips a name it does not know.",
+            How = "List methods that your certificate authority supports, such as validationmethods=dns-01,http-01.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8657#section-4" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "caa", "tls" },
+            Impact = "Renewal fails when no listed method is known.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Query CAA and compare each method with the documentation of the certificate authority."
+        };
+
+        map[CaaCodes.AccountUriInvalid] = new RecommendationAdvice {
+            Code = CaaCodes.AccountUriInvalid,
+            Title = "Correct the CAA account address",
+            Why = "A certificate authority issues only to the account named in accounturi. No account matches a value that is not a URI, or two values at once.",
+            How = "Publish the full account URL from your ACME client once per CAA record. Use a separate record for each account.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8657#section-3" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "caa", "tls" },
+            Impact = "The certificate authority refuses to issue or renew certificates.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Query CAA and compare accounturi with the account URL in your ACME client."
+        };
+
+        map[CaaCodes.IodefInvalid] = new RecommendationAdvice {
+            Code = CaaCodes.IodefInvalid,
+            Title = "Correct the CAA report address",
+            Why = "Certificate authorities send reports about refused requests only to a URL.",
+            How = "Write an email address as mailto:security@example.com, or use an https: address.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8659#section-4.4" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "caa", "reporting" },
+            Impact = "You do not hear about refused certificate requests.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Query CAA and confirm that iodef starts with mailto: or https:."
+        };
+
         map[CaaCodes.RecordPresent] = new RecommendationAdvice {
             Code = CaaCodes.RecordPresent,
             Title = "CAA record present",

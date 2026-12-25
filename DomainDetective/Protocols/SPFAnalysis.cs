@@ -236,6 +236,7 @@ namespace DomainDetective {
             ExpValue = null;
             RedirectValue = null;
             AllMechanism = null;
+            OpenPolicyReason = null;
             SpfPartAnalyses = new List<SpfPartAnalysis>();
             SpfTestResults = new List<SpfTestResult>();
             _warnings.Clear();
@@ -410,7 +411,7 @@ namespace DomainDetective {
                 if (SpfRecordExists && !HasRedirect) {
                     logger?.WriteWarningCode(SpfCodes.AllMissing, "No terminal '-all' mechanism present; consider adding '-all'.");
                 }
-            } else if (!AllMechanism!.Equals("-all", StringComparison.OrdinalIgnoreCase)) {
+            } else if (OpenPolicyReason == null && !AllMechanism!.Equals("-all", StringComparison.OrdinalIgnoreCase)) {
                 logger?.WriteWarningCode(SpfCodes.AllSoft, $"SPF's first all mechanism is '{AllMechanism}'. Consider '-all' once senders are validated.");
             }
 

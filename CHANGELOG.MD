@@ -1,6 +1,12 @@
 ## Unreleased
 
 ### Correct verdicts
+- SPF records that let almost any server send are errors (`SPF.Policy.Open`, `SpfAnalysis.OpenPolicyReason`): `+all`, `all` and address ranges that cover half of the IPv4 or public IPv6 addresses, also inside included records. They got the same warning as `~all`, or praise when they ended in `-all`. Ranges of 33 million IPv4 addresses or more get a warning (`SPF.Range.Broad`)
+- **Changed:** a DMARC policy that only monitors (`p=none`, or `p=quarantine` with `t=y`) is a warning instead of information, and says when no reports are collected either
+- DMARC records that protect the domain but not its subdomains (`sp=none`, `np=none`) get a warning (`DMARC.SubdomainPolicy.None`)
+- Websites that do not send their intermediate certificate get a warning (`CERTHTTP.Chain.MissingIntermediate`, `CertificateAnalysis.MissingIntermediate`), at most grade B, and no longer count as a complete chain in the certificate monitor. This needs a server that accepts TLS 1.2; TLS 1.3 hides the certificates
+- CAA records with unknown validation methods, an account address that is not a URI or a report address that is not a `mailto:`, `https:` or `http:` URL get a warning. Such report addresses are no longer listed in `ReportViolationEmail`
+- DNSSEC is checked for top-level domains and other public suffixes such as `nl` and `co.uk`. They were skipped without a message
 - Domain availability reports "unknown" with a reason when no RDAP server is responsible for the top-level domain or the lookup fails (`IsConclusive`, `InconclusiveReason`), instead of "available"
 - Failed DNS lookups are reported as failed checks instead of missing records. Direct calls such as `VerifyMX` now throw the public `DnsQueryFailureException`; overviews, reports and desired state keep the completed checks
 - Email address validation reports "unknown" instead of "invalid" when the MX or fallback address lookup fails

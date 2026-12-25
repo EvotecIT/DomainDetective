@@ -160,7 +160,14 @@ public static class CertificateChainKeyInspector {
     /// <param name="root">Root certificate.</param>
     public static bool IsInSystemTrustStore(X509Certificate2 root) {
         if (root == null) throw new ArgumentNullException(nameof(root));
-        if (!IsSelfIssued(root)) return false;
+        return IsSelfIssued(root) && AnyTrustedRoot(roots => roots.Find(X509FindType.FindByThumbprint, root.Thumbprint, false).Count > 0);
+    }
+
+    /// <summary>Whether the system trust store holds a root with this name.</summary>
+    internal static bool HasTrustedRootNamed(X500DistinguishedName subject) =>
+        AnyTrustedRoot(roots => roots.Cast<X509Certificate2>().Any(root => root.SubjectName.RawData.SequenceEqual(subject.RawData)));
+
+    private static bool AnyTrustedRoot(Func<X509Certificate2Collection, bool> matches) {
         foreach ((StoreName name, StoreLocation location) in new[] {
             (StoreName.Root, StoreLocation.CurrentUser),
             (StoreName.Root, StoreLocation.LocalMachine),
@@ -169,7 +176,7 @@ public static class CertificateChainKeyInspector {
             try {
                 using var store = new X509Store(name, location);
                 store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
-                if (store.Certificates.Find(X509FindType.FindByThumbprint, root.Thumbprint, false).Count > 0) {
+                if (matches(store.Certificates)) {
                     return true;
                 }
             } catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or PlatformNotSupportedException) {

@@ -16,7 +16,7 @@ namespace DomainDetective {
     /// The analysis inspects CAA tags to determine which certificate
     /// authorities are permitted to issue certificates for the domain.
     /// </remarks>
-    public class CAAAnalysis : IHasAssessments {
+    public partial class CAAAnalysis : IHasAssessments {
         /// <summary>Gets or sets the subject value.</summary>
         public string? Subject { get; set; }
         /// <summary>Gets or sets the domain name that provided the record.</summary>
@@ -206,6 +206,7 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                         // Parse additional parameters. Parameters on an empty issuer do not
                         // authorize issuance, but remain syntactically inspectable.
                         var parameters = new Dictionary<string, string>();
+                        bool repeatedAccount = false;
                         if (parts.Length > 1) {
                             var paramParts = parts[1].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
                             for (int i = 0; i < paramParts.Length; i++) {
@@ -215,6 +216,8 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                                 }
                                 var keyValue = trimmedPart.Split(new[] { '=' }, 2);
                                 if (keyValue.Length == 2 && keyValue[0].Trim().Length > 0) {
+                                    repeatedAccount |= keyValue[0].Trim().Equals("accounturi", StringComparison.OrdinalIgnoreCase)
+                                        && FindParameter(parameters, "accounturi") != null;
                                     parameters[keyValue[0].Trim()] = keyValue[1].Trim();
                                 } else {
                                     analysis.InvalidValueWrongParameters = true;
@@ -222,6 +225,9 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                             }
                         }
                         analysis.Parameters = parameters;
+                        if (analysis.Issuer != null && tagType != CAATagType.IssueMail) {
+                            CheckIssuanceParameters(analysis.Issuer, parameters, repeatedAccount, logger);
+                        }
                     }
                     analysis.Value = value;
                 } else {
@@ -258,6 +264,9 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                     }
                 } else if (analysis.Tag == CAATagType.Iodef) {
                     analysis.IsContactRecord = true;
+                    if (!analysis.Invalid && !IsReportUrl(analysis.Value)) {
+                        logger.WriteWarningCode(CaaCodes.IodefInvalid, "CAA iodef value '{0}' is not a mailto:, https: or http: URL, so no certificate authority can report to it.", analysis.Value);
+                    }
                 }
 
                 AnalysisResults.Add(analysis);
@@ -292,7 +301,7 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                 .ToList();
 
             var emails = AnalysisResults
-                .Where(a => a.IsContactRecord)
+                .Where(a => a.IsContactRecord && IsReportUrl(a.Value))
                 .Select(a => a.Value)
                 .ToList();
 

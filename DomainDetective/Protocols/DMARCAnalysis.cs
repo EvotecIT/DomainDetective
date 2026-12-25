@@ -605,18 +605,14 @@ namespace DomainDetective {
             }
             WeakPolicy = string.Equals(EffectivePolicyShort, "none", StringComparison.OrdinalIgnoreCase);
             PolicyRecommendation = WeakPolicy ? "Consider quarantine or reject." : string.Empty;
-            Assessments.RemoveAll(assessment => assessment.Code == DmarcCodes.PolicyReject || assessment.Code == DmarcCodes.PolicyQuarantine
-                || assessment.Code == "DMARC.Policy.Recommendation");
+            RemovePolicyFindings();
             string? code = EffectivePolicyShort == "reject" ? DmarcCodes.PolicyReject
                 : EffectivePolicyShort == "quarantine" ? DmarcCodes.PolicyQuarantine : null;
             if (code != null && !MultipleRecords) Assessments.Add(new Assessment {
                 Severity = AssessmentSeverity.Info, Category = "DMARC", Target = Subject, Code = code,
                 Message = $"DMARC policy {EffectivePolicyShort} in effect"
             });
-            if (WeakPolicy) Assessments.Add(new Assessment {
-                Severity = AssessmentSeverity.Info, Category = "DMARC", Target = Subject,
-                Code = "DMARC.Policy.Recommendation", Message = PolicyRecommendation
-            });
+            if (!MultipleRecords) AddUnprotectedPolicyFinding(checkSubdomainPolicy);
             UpdateAdvisory();
         }
 

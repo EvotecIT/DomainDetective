@@ -219,7 +219,7 @@ namespace DomainDetective {
                             ExpiryDate = analysis.Certificate?.NotAfter ?? DateTime.MinValue,
                             Valid = analysis.IsValid,
                             Expired = analysis.IsExpired,
-                            ChainComplete = analysis.Chain.Count > 1 && analysis.IsValid,
+                            ChainComplete = analysis.Chain.Count > 1 && analysis.IsValid && analysis.MissingIntermediate == null,
                             Protocol = analysis.TlsProtocol,
                             Analysis = analysis
                         };

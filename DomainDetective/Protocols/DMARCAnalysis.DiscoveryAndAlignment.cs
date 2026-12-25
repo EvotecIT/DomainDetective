@@ -37,8 +37,7 @@ public partial class DmarcAnalysis {
         EffectivePolicyShort = string.Empty;
         WeakPolicy = false;
         PolicyRecommendation = string.Empty;
-        Assessments.RemoveAll(assessment => assessment.Code == DmarcCodes.PolicyReject || assessment.Code == DmarcCodes.PolicyQuarantine
-            || assessment.Code == "DMARC.Policy.Recommendation");
+        RemovePolicyFindings();
         Advisory = "DMARC policy discovery failed; policy absence was not established.";
         using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "DMARC", target: Subject);
         logger.WriteWarningCode(DmarcCodes.QueryFailed, "DMARC DNS query failed for {0}: {1}", Subject ?? string.Empty, exception.Message);

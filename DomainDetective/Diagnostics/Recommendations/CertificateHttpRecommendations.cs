@@ -83,6 +83,18 @@ internal sealed class CertificateHttpRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Low,
             Verify = "Run openssl s_client -showcerts and confirm the chain verifies without errors."
         };
+        map[CertificateHttpCodes.MissingIntermediate] = new RecommendationAdvice {
+            Code = CertificateHttpCodes.MissingIntermediate,
+            Title = "Send the intermediate certificate",
+            Why = "Clients need every certificate between the server certificate and a root they trust. Some browsers fetch or remember a missing one, which hides the problem.",
+            How = "Install the full chain file from the certificate authority (often called fullchain) instead of the server certificate alone, then reload the server.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc5246#section-7.4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "https", "certificate" },
+            Impact = "Scripts, API clients, mobile apps and monitoring tools may refuse to connect.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Run openssl s_client -showcerts and confirm that the intermediate certificate is listed."
+        };
         map[CertificateHttpCodes.ContentTypeValid] = new RecommendationAdvice {
             Code = CertificateHttpCodes.ContentTypeValid,
             Title = "Serves certificate with correct content type",

@@ -69,6 +69,7 @@ public partial class CertificateAnalysis {
         OcspMustStaple = false;
         OcspStaplingPresent = null;
         PostQuantumKeyExchange = PostQuantumKeyExchange.NotEvaluated;
+        MissingIntermediate = null;
     }
 
     /// <summary>Releases certificates created by this analysis; externally supplied certificates remain caller-owned.</summary>

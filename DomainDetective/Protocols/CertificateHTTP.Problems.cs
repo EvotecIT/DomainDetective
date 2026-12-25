@@ -27,6 +27,8 @@ public partial class CertificateAnalysis {
         // An expired or revoked certificate fails the chain check as well; one finding for one cause.
         if (ChainValidationPerformed && !ChainTrusted && !IsExpired && !revoked) {
             AddProblem(CertificateHttpCodes.Untrusted, IsSelfSigned ? "The certificate is self-signed, so clients do not trust it." : "The certificate chain is incomplete or not trusted.", host);
+        } else if (MissingIntermediate != null) {
+            AddProblem(CertificateHttpCodes.MissingIntermediate, $"The server does not send the intermediate certificate {MissingIntermediate}. Browsers may find it on their own; many other clients cannot connect.", host, AssessmentSeverity.Warning);
         }
     }
 
@@ -36,7 +38,7 @@ public partial class CertificateAnalysis {
         IsExpired = Certificate.NotAfter < DateTime.Now;
     }
 
-    private void AddProblem(string code, string message, string? host) => Assessments.Add(new Assessment {
-        Severity = AssessmentSeverity.Error, Code = code, Message = message, Category = "CERT", Target = host
+    private void AddProblem(string code, string message, string? host, AssessmentSeverity severity = AssessmentSeverity.Error) => Assessments.Add(new Assessment {
+        Severity = severity, Code = code, Message = message, Category = "CERT", Target = host
     });
 }
