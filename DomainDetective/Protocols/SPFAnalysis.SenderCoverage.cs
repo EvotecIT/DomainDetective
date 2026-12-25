@@ -14,8 +14,9 @@ public partial class SpfAnalysis {
     /// <summary>Gets why almost any server may send as this domain, or null when the policy limits who may send.</summary>
     public string? OpenPolicyReason { get; private set; }
     private string? _broadRanges;
-    // A lookup failed or broke a limit. Receivers stop there with an error, so the terms behind it decide nothing.
-    private bool _coverageStopped;
+    // A lookup failed or broke a rule. Receivers stop there with an error, so the terms behind it decide nothing. IPv4 and
+    // IPv6 senders ask for different records, so one kind can go on without the other.
+    private bool _ipv4Stopped, _ipv6Stopped;
 
     /// <summary>
     /// Works out which addresses pass, in the order receivers evaluate the policy and the ones it includes, and records
@@ -39,7 +40,6 @@ public partial class SpfAnalysis {
             var passed = new SenderRanges();
             string? redirect = null;
             foreach (string part in ReachableSpfTerms(TokenizeSpfRecord(record ?? string.Empty))) {
-                if (_coverageStopped) return passed;
                 string term = part.Trim('"').Trim();
                 if (TryGetSpfModifier(term, out string modifier, out string target)) {
                     if (modifier.Equals("redirect", StringComparison.OrdinalIgnoreCase)) redirect = target;
@@ -47,10 +47,8 @@ public partial class SpfAnalysis {
                 }
                 bool passes = term.Length > 0 && "-~?".IndexOf(term[0]) < 0;
                 term = term.TrimStart('+', '-', '~', '?');
-                if (AddressTerm(term, domain) is { } lookup && _failedAddressTerms.Contains(lookup)) {
-                    _coverageStopped = true;
-                    return passed;
-                }
+                if (AddressTerm(term, domain) is { } lookup && _failedAddressTerms.TryGetValue(lookup, out var failed)) StopCoverage(failed.Ipv4, failed.Ipv6);
+                remaining.Drop(_ipv4Stopped, _ipv6Stopped);
                 SenderRanges? matched = null;
                 if (term.Equals("all", StringComparison.OrdinalIgnoreCase)) {
                     matched = remaining.TakeAll();
@@ -69,33 +67,44 @@ public partial class SpfAnalysis {
                 } else if (term.StartsWith("exists:", StringComparison.OrdinalIgnoreCase)) {
                     // The answer is the same for every sender unless a macro depends on the sender. Such a term matches few of them.
                     string name = ExpandDomainMacro(term.Substring(7), domain);
-                    if (name.IndexOf('%') < 0 && (await AddressesAsync(name, DnsRecordType.A, cancellationToken).ConfigureAwait(false)).Count > 0) {
+                    var found = name.IndexOf('%') < 0 ? await AddressesAsync(name, DnsRecordType.A, cancellationToken).ConfigureAwait(false) : new List<IPAddress>();
+                    if (found == null) {
+                        StopCoverage(ipv4: true, ipv6: true);
+                    } else if (found.Count > 0) {
                         matched = remaining.TakeAll();
                         if (passes) openTerm ??= $"\"{term}\"{source} matches every server";
                     }
                 } else if (IsAddressMechanism(term)) {
                     matched = new SenderRanges();
-                    foreach (var (address, prefix) in await AddressRangesAsync(term, domain, cancellationToken).ConfigureAwait(false)) {
+                    var addressRanges = await AddressRangesAsync(term, domain, cancellationToken).ConfigureAwait(false);
+                    remaining.Drop(_ipv4Stopped, _ipv6Stopped); // Addresses found before a failure do not count.
+                    foreach (var (address, prefix) in addressRanges) {
                         remaining.Take(address, prefix, matched);
                         if (passes && prefix == 0) openTerm ??= $"\"{term}\"{source} covers every address";
                     }
                 }
                 if (passes && matched != null) passed.Add(matched);
             }
-            if (redirect != null && !_coverageStopped) passed.Add(await FollowTarget(redirect, remaining, depth, parents).ConfigureAwait(false));
+            remaining.Drop(_ipv4Stopped, _ipv6Stopped);
+            if (redirect != null) passed.Add(await FollowTarget(redirect, remaining, depth, parents).ConfigureAwait(false));
             return passed;
         }
 
         async Task<SenderRanges> FollowTarget(string name, SenderRanges remaining, int depth, HashSet<string> parents) {
             if (!budget.TryTake(depth) || !_policyRecords.TryGetValue(name, out var policy)) return new SenderRanges();
-            if (string.IsNullOrWhiteSpace(policy.Record) || !parents.Add(name)) {
-                _coverageStopped = true;
+            if (string.IsNullOrWhiteSpace(policy.Record) || !TryValidateSpfSyntax(policy.Record!, out _, out _, out _) || !parents.Add(name)) {
+                StopCoverage(ipv4: true, ipv6: true);
                 return new SenderRanges();
             }
             SenderRanges passed = await Follow(policy.Record, name, " in " + name, remaining, depth + 1, parents).ConfigureAwait(false);
             parents.Remove(name);
             return passed;
         }
+    }
+
+    private void StopCoverage(bool ipv4, bool ipv6) {
+        _ipv4Stopped |= ipv4;
+        _ipv6Stopped |= ipv6;
     }
 
     private static string Percent(double share) => (share * 100).ToString("0.#", CultureInfo.InvariantCulture);
@@ -122,23 +131,31 @@ public partial class SpfAnalysis {
         if (mechanism == "mx") {
             var mx = await QuerySpfAddressDns(domain, DnsRecordType.MX, cancellationToken).ConfigureAwait(false);
             if (mx.Error != null || mx.Answers?.Count(answer => answer.Type == DnsRecordType.MX) > 10) {
-                _coverageStopped = true;
+                StopCoverage(ipv4: true, ipv6: true);
                 return ranges;
             }
             hosts = CertificateAnalysis.ExtractMxHosts(mx.Answers ?? Array.Empty<DnsAnswer>());
         }
         foreach (string host in hosts) {
-            if (_coverageStopped) break;
-            if (ipv4Prefix < 32) ranges.AddRange((await AddressesAsync(host, DnsRecordType.A, cancellationToken).ConfigureAwait(false)).Select(address => (address, ipv4Prefix)));
-            if (ipv6Prefix <= 64) ranges.AddRange((await AddressesAsync(host, DnsRecordType.AAAA, cancellationToken).ConfigureAwait(false)).Select(address => (address, ipv6Prefix)));
+            if (ipv4Prefix < 32 && !_ipv4Stopped) {
+                var addresses = await AddressesAsync(host, DnsRecordType.A, cancellationToken).ConfigureAwait(false);
+                if (addresses == null) StopCoverage(ipv4: true, ipv6: false);
+                else ranges.AddRange(addresses.Select(address => (address, ipv4Prefix)));
+            }
+            if (ipv6Prefix <= 64 && !_ipv6Stopped) {
+                var addresses = await AddressesAsync(host, DnsRecordType.AAAA, cancellationToken).ConfigureAwait(false);
+                if (addresses == null) StopCoverage(ipv4: false, ipv6: true);
+                else ranges.AddRange(addresses.Select(address => (address, ipv6Prefix)));
+            }
         }
         return ranges;
     }
 
-    private async Task<List<IPAddress>> AddressesAsync(string host, DnsRecordType type, CancellationToken cancellationToken) {
+    /// <summary>The addresses of a name, or null when the lookup failed.</summary>
+    private async Task<List<IPAddress>?> AddressesAsync(string host, DnsRecordType type, CancellationToken cancellationToken) {
         var result = await QuerySpfAddressDns(host, type, cancellationToken).ConfigureAwait(false);
+        if (result.Error != null) return null;
         var addresses = new List<IPAddress>();
-        if (result.Error != null) _coverageStopped = true;
         foreach (DnsAnswer answer in result.Answers ?? Array.Empty<DnsAnswer>()) {
             if (answer.Type == type && IPAddress.TryParse(answer.Data, out IPAddress? address)) addresses.Add(address);
         }
@@ -177,6 +194,11 @@ public partial class SpfAnalysis {
         internal void Add(SenderRanges other) {
             _ipv4.AddRange(other._ipv4);
             _ipv6.AddRange(other._ipv6);
+        }
+
+        internal void Drop(bool ipv4, bool ipv6) {
+            if (ipv4) _ipv4.Clear();
+            if (ipv6) _ipv6.Clear();
         }
 
         internal SenderRanges TakeAll() {

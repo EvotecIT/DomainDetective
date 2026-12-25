@@ -12,11 +12,18 @@ public partial class DmarcAnalysis {
 
     /// <summary>Warns when mail that fails the checks is still delivered, for the domain itself or for its subdomains.</summary>
     private void AddUnprotectedPolicyFinding(bool subjectIsSubdomain) {
+        if (WeakPolicy && subjectIsSubdomain && IsPolicyValid && !IsNone(PolicyShort)) {
+            // Changing p= would not help here.
+            bool nonexistentDecides = SubjectDomainExists == false && !string.IsNullOrWhiteSpace(NonexistentPolicyShort);
+            AddPolicyWarning(DmarcCodes.SubdomainPolicyNone, $"The policy for subdomains ({(nonexistentDecides ? "np=" + NonexistentPolicyShort : "sp=" + SubPolicyShort)}"
+                + $"{(IsTestMode ? " in test mode" : string.Empty)}) applies here: mail that fails the checks is still delivered.");
+            return;
+        }
         if (WeakPolicy) {
             string reason = IsTestMode && IsPolicyValid && !PolicyShort.Equals("none", StringComparison.OrdinalIgnoreCase) ? "The DMARC policy is in test mode (t=y)" : "The DMARC policy only monitors (none)";
             bool reports = MailtoRua?.Count > 0 || HttpRua?.Count > 0;
             AddPolicyWarning(DmarcCodes.PolicyNone, reason + ": mail that fails the checks is still delivered."
-                + (reports ? string.Empty : " Without a report address (rua) the record has no effect at all."));
+                + (reports ? string.Empty : " Without a report address (rua) this policy does not even report it."));
             return;
         }
         // Receivers read sp= and np= only from the record of the organizational domain.

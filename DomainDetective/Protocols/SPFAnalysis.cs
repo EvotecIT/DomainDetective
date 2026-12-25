@@ -237,7 +237,7 @@ namespace DomainDetective {
             RedirectValue = null;
             AllMechanism = null;
             OpenPolicyReason = _broadRanges = null;
-            _coverageStopped = false;
+            _ipv4Stopped = _ipv6Stopped = false;
             SpfPartAnalyses = new List<SpfPartAnalysis>();
             SpfTestResults = new List<SpfTestResult>();
             _warnings.Clear();

@@ -19,6 +19,8 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 ip6:2000::/5 ip6:2800::/5 -all")]
     [InlineData("v=spf1 a:mail.test/0 -all")]
     [InlineData("v=spf1 a:mail.test/1 -all")]
+    [InlineData("v=spf1 a:v4only.test/1 -all")] // Only the AAAA lookup fails, and IPv4 senders do not need it.
+    [InlineData("v=spf1 a:v4only.test ip4:0.0.0.0/1 -all")]
     [InlineData("v=spf1 exists:mail.test -all")]
     [InlineData("v=spf1 mx:mail.test/0 -all")]
     [InlineData("v=spf1 -ip4:192.0.0.0/8 +all")]
@@ -43,6 +45,9 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 -ip4:0.0.0.0/0 -ip6:::/0 include:open.test -all")]
     [InlineData("v=spf1 exists:empty.test exists:%{i}.mail.test -all")]
     [InlineData("v=spf1 -exists:mail.test +all")]
+    [InlineData("v=spf1 include:broken.test -all")] // A permanent error.
+    [InlineData("v=spf1 a:v4only.test ip6:2000::/3 -all")]
+    [InlineData("v=spf1 mx:partly.test/1 ip4:0.0.0.0/1 -all")] // The second mail server cannot be looked up.
     [InlineData("v=spf1 mx:many.test/1 -all")] // More than 10 mail servers are a permanent error.
     [InlineData("v=spf1 a:empty.test/0 mx:mail.test//0 -all")] // Without an address of that kind, the term matches nobody.
     [InlineData("v=spf1 ?ip4:0.0.0.0/0 -all")]
@@ -75,9 +80,9 @@ public class TestWeakPolicyVerdicts {
     }
 
     [Theory]
-    [InlineData("p=none; rua=mailto:dmarc@example.com", "still delivered", "no effect")]
-    [InlineData("p=none", "no effect", "test mode")]
-    [InlineData("p=quarantine; t=y; rua=mailto:dmarc@example.com", "test mode", "no effect")]
+    [InlineData("p=none; rua=mailto:dmarc@example.com", "still delivered", "does not even report")]
+    [InlineData("p=none", "does not even report", "test mode")]
+    [InlineData("p=quarantine; t=y; rua=mailto:dmarc@example.com", "test mode", "does not even report")]
     public async Task DmarcThatOnlyMonitorsIsAWarning(string tags, string expected, string absent) {
         DmarcAnalysis dmarc = await Dmarc(tags);
 
@@ -122,8 +127,8 @@ public class TestWeakPolicyVerdicts {
             [published] = "v=DMARC1; p=reject; sp=none" + (published == "_dmarc.example.com" ? "; psd=n" : string.Empty)
         });
         await check.VerifyDMARC(domain);
-        Assert.DoesNotContain(check.DmarcAnalysis.Assessments, item => item.Code == "DMARC.SubdomainPolicy.None");
-        Assert.Equal(published == "_dmarc.example.com", check.DmarcAnalysis.Assessments.Any(item => item.Code == "DMARC.Policy.Recommendation"));
+        Assert.DoesNotContain(check.DmarcAnalysis.Assessments, item => item.Code == "DMARC.Policy.Recommendation");
+        Assert.Equal(published == "_dmarc.example.com", check.DmarcAnalysis.Assessments.Any(item => item.Code == "DMARC.SubdomainPolicy.None"));
     }
 
     [Theory]
@@ -146,9 +151,6 @@ public class TestWeakPolicyVerdicts {
     [InlineData("v=spf1 ip4:0.0.0.0/0 include:down.test -all", true)]
     public async Task SpfTermsBehindAFailedLookupDecideNothing(string record, bool open) {
         var check = Check();
-        var answer = check.DnsConfiguration.QueryDnsResponseOverride!;
-        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, token) =>
-            name.TrimEnd('.') == "down.test" ? throw new TimeoutException("no answer") : answer(name, type, token);
         await check.CheckSPF(record);
         Assert.Equal(open, check.SpfAnalysis.OpenPolicyReason != null);
         Assert.DoesNotContain(check.SpfAnalysis.Assessments, item => item.Code == "SPF.All.Enforced");
@@ -163,6 +165,25 @@ public class TestWeakPolicyVerdicts {
         var check = Check(new() { ["example.com"] = record });
         await check.VerifySPF("example.com");
         Assert.Equal(open, check.SpfAnalysis.OpenPolicyReason != null);
+    }
+
+    [Fact]
+    public async Task SpfStopsWhenTheDomainOfThePolicyHasNoReadableAddress() {
+        var check = Check(new() { ["example.com"] = "v=spf1 a:%{d} ip4:0.0.0.0/1 -all" });
+        var answer = check.DnsConfiguration.QueryDnsResponseOverride!;
+        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, token) => type is DnsRecordType.A or DnsRecordType.AAAA
+            ? throw new TimeoutException("no answer") : answer(name, type, token);
+        await check.VerifySPF("example.com");
+        Assert.Null(check.SpfAnalysis.OpenPolicyReason);
+    }
+
+    [Theory]
+    [InlineData("p=reject; sp=none", "DMARC.SubdomainPolicy.None")]
+    [InlineData("p=none; sp=none", "DMARC.Policy.Recommendation")]
+    public async Task DmarcInheritedPolicyNamesTheTagToChange(string tags, string expected) {
+        var check = Check(new() { ["_dmarc.example.com"] = "v=DMARC1; " + tags });
+        await check.VerifyDMARC("mail.example.com");
+        Assert.Equal(expected, Assert.Single(check.DmarcAnalysis.Assessments, item => item.Code is "DMARC.SubdomainPolicy.None" or "DMARC.Policy.Recommendation").Code);
     }
 
     [Fact]
@@ -277,7 +298,7 @@ public class TestWeakPolicyVerdicts {
 
     private static async Task<SpfAnalysis> Spf(string record) {
         var check = Check(new() {
-            ["open.test"] = "v=spf1 +all", ["closed.test"] = "v=spf1 ip4:192.0.2.0/24 ~all"
+            ["open.test"] = "v=spf1 +all", ["broken.test"] = "v=spf1 bogus +all", ["closed.test"] = "v=spf1 ip4:192.0.2.0/24 ~all"
         });
         await check.CheckSPF(record);
         return check.SpfAnalysis;
@@ -297,13 +318,17 @@ public class TestWeakPolicyVerdicts {
 
     private static DomainHealthCheck Check(Dictionary<string, string>? txt = null) {
         var check = new DomainHealthCheck();
-        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse {
+        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) =>
+            name.StartsWith("down.", StringComparison.Ordinal) || name.StartsWith("v4only.", StringComparison.Ordinal) && type == DnsRecordType.AAAA
+            ? throw new TimeoutException("no answer") : Task.FromResult(new DnsResponse {
             Status = DnsResponseCode.NoError,
             Answers = type == DnsRecordType.TXT && txt != null && txt.TryGetValue(name.TrimEnd('.'), out string? value)
                 ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = value } }
                 : name.StartsWith("empty.", StringComparison.Ordinal) ? Array.Empty<DnsAnswer>()
                 : name.StartsWith("many.", StringComparison.Ordinal) && type == DnsRecordType.MX
                     ? Enumerable.Range(1, 11).Select(i => new DnsAnswer { Name = name, Type = type, DataRaw = $"10 mail{i}.test" }).ToArray()
+                : name.StartsWith("partly.", StringComparison.Ordinal) && type == DnsRecordType.MX
+                    ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "10 mail.test" }, new DnsAnswer { Name = name, Type = type, DataRaw = "20 down.test" } }
                 : type == DnsRecordType.MX ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "10 mail.test" } }
                 : type == DnsRecordType.A ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "192.0.2.1" } } : Array.Empty<DnsAnswer>()
         });

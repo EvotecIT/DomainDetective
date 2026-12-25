@@ -296,7 +296,7 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
             Code = DmarcCodes.PolicyNone,
             Title = "Move DMARC from monitoring to enforcement",
             Why = "With an effective policy of none, receivers deliver mail that fails DMARC as if there were no policy.",
-            How = "Publish a report address (rua), use the reports to fix legitimate senders, then change to p=quarantine and later p=reject. Remove t=y when testing is done.",
+            How = "Publish a report address (rua), use the reports to fix legitimate senders, then change to p=quarantine and later p=reject, and remove or raise sp= and np= as well. Remove t=y when testing is done.",
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc", "policy" },
             Impact = "Forged mail that uses this domain reaches inboxes.",
@@ -308,7 +308,7 @@ internal sealed class DmarcRecommendations : IRecommendationProvider {
         map[DmarcCodes.SubdomainPolicyNone] = new RecommendationAdvice {
             Code = DmarcCodes.SubdomainPolicyNone,
             Title = "Protect subdomains with DMARC",
-            Why = "The domain itself is protected, but the policy that applies to subdomains is none, through sp=none, np=none or a weaker subdomain policy in test mode (t=y).",
+            Why = "The policy of the organizational domain (p) is enforced, but the one that applies to subdomains is none, through sp=none, np=none or a weaker subdomain policy in test mode (t=y).",
             How = "Remove sp=none and np=none so that subdomains follow p=, or set them to quarantine or reject. Remove t=y when testing is done, because it turns quarantine into none. Give a subdomain that still needs monitoring its own DMARC record.",
             Domain = RecommendationDomain.Dmarc,
             Tags = new [] { "dmarc", "subdomain", "policy" },
