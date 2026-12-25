@@ -38,7 +38,7 @@ public sealed class CmdletGetTlsRptReportsTimeSeries : PSCmdlet
     /// <summary>Executes the cmdlet.</summary>
     protected override void ProcessRecord()
     {
-        var store = new TlsRptTimeSeriesStore(StorePath);
+        var store = new TlsRptTimeSeriesStore(FileSystemPathResolver.Resolve(this, StorePath));
         DateTimeOffset? since = null;
         if (Days > 0)
         {

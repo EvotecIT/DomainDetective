@@ -34,7 +34,7 @@ public sealed class CmdletGetCertificateInventorySummary : PSCmdlet {
     /// <summary>Executes the cmdlet.</summary>
     protected override void ProcessRecord() {
         var monitor = new CertificateMonitor {
-            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(CacheDirectory),
+            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(this, CacheDirectory),
             PersistInventorySnapshots = false
         };
 

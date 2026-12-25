@@ -78,7 +78,7 @@ public sealed class CmdletGetCertificateInventoryCtHealth : PSCmdlet {
         }
 
         var monitor = new CertificateMonitor {
-            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(CacheDirectory),
+            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(this, CacheDirectory),
             PersistInventorySnapshots = false
         };
         var query = new CertificateInventoryNativeCtDiagnosticsHealthQuery {

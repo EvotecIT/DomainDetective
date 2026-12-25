@@ -393,7 +393,7 @@ public sealed class CmdletInvokeCertificateInventory : PSCmdlet {
     protected override void EndProcessing() {
         var domains = new List<string>(_domains);
         if (!string.IsNullOrWhiteSpace(DomainsFile)) {
-            var fullPath = Path.GetFullPath(DomainsFile!);
+            var fullPath = Path.GetFullPath(FileSystemPathResolver.Resolve(this, DomainsFile!));
             if (!File.Exists(fullPath)) {
                 ThrowTerminatingError(new ErrorRecord(
                     new FileNotFoundException("Domains file was not found.", fullPath),
@@ -423,11 +423,11 @@ public sealed class CmdletInvokeCertificateInventory : PSCmdlet {
         }
 
         var options = new CertificateInventoryCaptureOptions {
-            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(CacheDirectory),
+            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(this, CacheDirectory),
             DnsEndpoint = DnsEndpoint,
             EnableEndpointAttribution = DetectServices.IsPresent,
             ProbeVantage = ProbeVantage,
-            AzureServiceTagsJsonPath = AzureServiceTagsJsonPath,
+            AzureServiceTagsJsonPath = FileSystemPathResolver.ResolveOptional(this, AzureServiceTagsJsonPath),
             DnsEnrichmentParallelism = DnsEnrichmentParallelism,
             IncludeApexHttps = !NoApexHttps.IsPresent,
             IncludeWwwHttps = !NoWwwHttps.IsPresent,
@@ -451,7 +451,7 @@ public sealed class CmdletInvokeCertificateInventory : PSCmdlet {
             NativeCtMaxEntriesPerLog = NativeCtMaxEntriesPerLog,
             NativeCtEntryBatchSize = NativeCtEntryBatchSize,
             NativeCtInitialBackfillEntriesPerLog = NativeCtInitialBackfillEntriesPerLog,
-            NativeCtCursorStatePath = NativeCtCursorStatePath,
+            NativeCtCursorStatePath = FileSystemPathResolver.ResolveOptional(this, NativeCtCursorStatePath),
             NativeCtIncludePendingLogs = NativeCtIncludePendingLogs.IsPresent,
             NativeCtRequestDelay = TimeSpan.FromMilliseconds(NativeCtRequestDelayMilliseconds),
             NativeCtRetryCount = NativeCtRetryCount,

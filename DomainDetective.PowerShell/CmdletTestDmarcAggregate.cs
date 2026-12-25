@@ -65,7 +65,7 @@ namespace DomainDetective.PowerShell {
         /// </summary>
         /// <returns>A completed task.</returns>
         protected override async Task ProcessRecordAsync() {
-            var files = ExpandPaths(Path);
+            var files = ExpandPaths(FileSystemPathResolver.Resolve(this, Path));
             var reports = new List<DmarcAggregateReport>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             IReadOnlyList<object> exportItems;

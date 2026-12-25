@@ -32,7 +32,7 @@ namespace DomainDetective.PowerShell {
         /// </summary>
         protected override void ProcessRecord() {
             var analysis = InputObject ?? new DNSBLAnalysis();
-            analysis.LoadDnsblConfig(Path, overwriteExisting: OverwriteExisting, clearExisting: ClearExisting);
+            analysis.LoadDnsblConfig(FileSystemPathResolver.Resolve(this, Path), overwriteExisting: OverwriteExisting, clearExisting: ClearExisting);
             WriteObject(analysis);
         }
     }

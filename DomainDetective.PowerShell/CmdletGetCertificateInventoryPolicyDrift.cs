@@ -67,14 +67,14 @@ public sealed class CmdletGetCertificateInventoryPolicyDrift : PSCmdlet {
         }
 
         var monitor = new CertificateMonitor {
-            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(CacheDirectory),
+            CacheDirectory = CertificateInventoryCmdletHelpers.ResolveCacheDirectory(this, CacheDirectory),
             PersistInventorySnapshots = false
         };
 
         CertificateInventoryPolicyOverrides? policyOverrides = null;
         if (!string.IsNullOrWhiteSpace(PolicyOverridesPath)) {
             try {
-                policyOverrides = CertificateInventoryPolicyOverrides.Load(PolicyOverridesPath!);
+                policyOverrides = CertificateInventoryPolicyOverrides.Load(FileSystemPathResolver.Resolve(this, PolicyOverridesPath!));
             } catch (Exception ex) {
                 ThrowTerminatingError(new ErrorRecord(
                     ex,

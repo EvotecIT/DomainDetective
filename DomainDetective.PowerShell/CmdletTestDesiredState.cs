@@ -65,7 +65,7 @@ public sealed class CmdletTestDesiredState : ExportableAsyncPSCmdlet {
             config = Configuration;
         } else {
             try {
-                config = DesiredStateConfiguration.Load(DesiredStatePath);
+                config = DesiredStateConfiguration.Load(FileSystemPathResolver.Resolve(this, DesiredStatePath));
             } catch (Exception ex) {
                 WriteError(new ErrorRecord(ex, "DesiredStateLoadFailed", ErrorCategory.InvalidData, DesiredStatePath));
                 return;

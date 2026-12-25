@@ -25,7 +25,7 @@ namespace DomainDetective.PowerShell {
         /// Reads a TLS-RPT JSON report and outputs the parsed summaries.
         /// </summary>
         protected override void ProcessRecord() {
-            var summaries = TlsRptJsonParser.ParseReport(Path, (long)MaxUncompressedMb * 1024L * 1024L);
+            var summaries = TlsRptJsonParser.ParseReport(FileSystemPathResolver.Resolve(this, Path), (long)MaxUncompressedMb * 1024L * 1024L);
             WriteObject(summaries, true);
         }
     }
