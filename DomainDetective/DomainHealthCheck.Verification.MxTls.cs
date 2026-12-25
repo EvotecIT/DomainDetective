@@ -78,7 +78,7 @@ namespace DomainDetective {
         private Task VerifySMTPTLSDirectCore(string domainName, CancellationToken cancellationToken = default)
             => VerifySMTPTLS(domainName, 25, cancellationToken);
 
-        private void EvaluateDaneAlignment(string domainName, IEnumerable<string> mxHosts) {
+        internal void EvaluateDaneAlignment(string domainName, IEnumerable<string> mxHosts) {
             var hosts = mxHosts?.ToArray() ?? Array.Empty<string>();
             if (hosts.Length == 0) {
                 return;
@@ -88,12 +88,36 @@ namespace DomainDetective {
                 _logger.WriteWarningCode(DaneCodes.AlignmentMissingForMx, "No TLSA coverage for MX hosts on {0}", domainName);
                 return;
             }
-            // If TLSA exists, ensure TLS posture is not weak
-            var weak = SmtpTlsAnalysis?.ServerResults?.Values?.Any(r =>
-                r == null || r.LegacyEnabled || !r.CertificateValid || !r.ChainValid || !r.HostnameMatch || r.GradeLevel.IsBelow(GradeLevel.B)) == true;
-            if (weak) {
+            if (SmtpTlsAnalysis.ServerResults.Values.Any(IsWeakUnderDane)) {
                 _logger.WriteWarningCode(DaneCodes.AlignmentTlsWeak, "TLSA present but negotiated TLS is weak on some MX hosts");
             }
+        }
+
+        /// <summary>
+        /// Whether the TLS of a mail host undermines its TLSA records. The certificate rules depend on the TLSA usage (RFC 7671 section 5
+        /// and RFC 7672 section 3.1): DANE-EE pins the certificate itself, so its issuer, names and dates do not matter; DANE-TA replaces the
+        /// public trust store, so names and dates still do. Whether the certificate matches the record is reported by the DANE check.
+        /// </summary>
+        private bool IsWeakUnderDane(MailTlsAnalysis.TlsResult result) {
+            if (result == null || IsMailTlsUnverified(result)) {
+                return false; // Nothing was negotiated, so there is nothing to judge.
+            }
+            if (result.LegacyEnabled || !(result.Tls13Used || result.Protocol == System.Security.Authentication.SslProtocols.Tls12)) {
+                return true;
+            }
+            string owner = $"_{result.Connection.Port}._tcp.{result.Connection.HostName}";
+            var records = DaneAnalysis.AnalysisResults
+                .Where(record => record.ValidDANERecord && string.Equals(record.DomainName.TrimEnd('.'), owner, StringComparison.OrdinalIgnoreCase)).ToArray();
+            // A record for another certificate, such as the next one during a rollover, says nothing about the certificate in use.
+            var matching = records.Where(static record => record.CertificateMatches).ToArray();
+            var usages = (matching.Length > 0 ? matching : records).Select(static record => record.CertificateUsage).ToArray();
+            if (usages.Length == 0 || usages.Contains(TlsaUsage.DaneEe)) {
+                return false;
+            }
+            if (usages.Contains(TlsaUsage.DaneTa)) {
+                return !result.HostnameMatch || result.IsExpired || result.CertificateNotBefore > DateTime.Now;
+            }
+            return !result.CertificateValid || !result.ChainValid || !result.HostnameMatch;
         }
 
         /// <summary>

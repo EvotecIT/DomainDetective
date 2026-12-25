@@ -19,7 +19,7 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
     /// <summary>Record type tested across resolvers.</summary>
     public DnsRecordType RecordType { get; private set; }
 
-    /// <summary>True when at least one successful answer was observed.</summary>
+    /// <summary>True when at least one server answered, including with "no such records".</summary>
     public bool QuerySucceeded { get; private set; }
 
     /// <summary>Total servers queried.</summary>
@@ -28,13 +28,16 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
     /// <summary>Number of servers that returned at least one answer.</summary>
     public int SuccessCount { get; private set; }
 
-    /// <summary>Number of servers that failed or returned no answers.</summary>
+    /// <summary>Number of servers that answered, including those that have no such records.</summary>
+    public int AnsweredCount { get; private set; }
+
+    /// <summary>Number of servers that did not answer.</summary>
     public int ErrorCount { get; private set; }
 
-    /// <summary>Number of distinct answer sets observed.</summary>
+    /// <summary>Number of distinct answer sets observed; "no such records" counts as one.</summary>
     public int DistinctAnswerSets { get; private set; }
 
-    /// <summary>Normalized majority answer set key (joined by comma).</summary>
+    /// <summary>Normalized majority answer set key (joined by comma); null when most servers that answered have no such records.</summary>
     public string? MajorityAnswerSet { get; private set; }
 
     /// <summary>Minimum observed query duration.</summary>
@@ -102,9 +105,10 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
         }
 
         SuccessCount = safe.Count(r => r != null && r.Success);
-        ErrorCount = ServerCount - SuccessCount;
+        AnsweredCount = safe.Count(r => r != null && r.Answered);
+        ErrorCount = ServerCount - AnsweredCount;
 
-        QuerySucceeded = SuccessCount > 0;
+        QuerySucceeded = AnsweredCount > 0;
         if (!QuerySucceeded)
         {
             Assessments.Add(new Assessment
@@ -113,7 +117,7 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
                 Category = "DNS Propagation",
                 Code = DnsPropagationCodes.QueryFailed,
                 Target = Subject,
-                Message = "All propagation queries failed or returned no answers."
+                Message = $"None of the {ServerCount} server(s) answered."
             });
         }
         else
@@ -124,7 +128,7 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
                 Category = "DNS Propagation",
                 Code = DnsPropagationCodes.ResultsPresent,
                 Target = Subject,
-                Message = $"Propagation results collected from {ServerCount} server(s)."
+                Message = $"{AnsweredCount} of {ServerCount} server(s) answered."
             });
         }
 
@@ -136,19 +140,19 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
                 Category = "DNS Propagation",
                 Code = DnsPropagationCodes.ErrorsPresent,
                 Target = Subject,
-                Message = $"{ErrorCount} server(s) failed or returned no answers."
+                Message = $"{ErrorCount} of {ServerCount} server(s) did not answer."
             });
         }
 
         try
         {
             var groups = DnsPropagationAnalysis.CompareResults(safe);
-            DistinctAnswerSets = groups.Count;
-            MajorityAnswerSet = groups
+            DistinctAnswerSets = groups.Count + (AnsweredCount > SuccessCount ? 1 : 0);
+            var largest = groups
                 .OrderByDescending(kv => kv.Value?.Count ?? 0)
                 .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(kv => kv.Key)
                 .FirstOrDefault();
+            MajorityAnswerSet = (largest.Value?.Count ?? 0) >= AnsweredCount - SuccessCount ? largest.Key : null;
 
             if (DistinctAnswerSets > 1)
             {
@@ -169,7 +173,9 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
                     Category = "DNS Propagation",
                     Code = DnsPropagationCodes.ConsistentAnswers,
                     Target = Subject,
-                    Message = "All successful resolvers returned the same answer set."
+                    Message = SuccessCount == 0
+                        ? $"All {AnsweredCount} server(s) that answered have no {RecordType} records."
+                        : $"All {AnsweredCount} server(s) that answered returned the same records."
                 });
             }
         }
@@ -261,6 +267,7 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
         QuerySucceeded = false;
         ServerCount = 0;
         SuccessCount = 0;
+        AnsweredCount = 0;
         ErrorCount = 0;
         DistinctAnswerSets = 0;
         MajorityAnswerSet = null;

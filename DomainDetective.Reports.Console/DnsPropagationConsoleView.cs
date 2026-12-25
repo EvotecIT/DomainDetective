@@ -23,25 +23,35 @@ public static class DnsPropagationConsoleView {
     public static IWidget Build(string? domain, DnsRecordType recordType, IReadOnlyCollection<DnsPropagationResult> results) {
         if (results == null) throw new ArgumentNullException(nameof(results));
         List<string> Sent(DnsComparisonEntry server) =>
-            results.First(result => result.Success && result.Server.IPAddress.ToString() == server.IPAddress).Records.OrderBy(static record => record, StringComparer.Ordinal).ToList();
+            results.First(result => result.Answered && result.Server.IPAddress.ToString() == server.IPAddress).Records.OrderBy(static record => record, StringComparer.Ordinal).ToList();
         // The comparison ignores case, which is right for names and addresses. A text record that differs in case is another answer.
         List<KeyValuePair<string, List<DnsComparisonEntry>>> answers = DnsPropagationAnalysis.CompareResults(results)
             .SelectMany(answer => recordType == DnsRecordType.TXT
                 ? answer.Value.GroupBy(server => string.Join("\n", Sent(server)), StringComparer.Ordinal).Select(static group => new KeyValuePair<string, List<DnsComparisonEntry>>(group.Key, group.ToList()))
                 : new[] { answer })
+            .Concat(NoRecords(results))
             .OrderByDescending(static answer => answer.Value.Count).ThenBy(static answer => answer.Key, StringComparer.Ordinal).ToList();
         int answered = answers.Sum(static answer => answer.Value.Count);
         int silent = results.Count - answered;
         int same = answers.Count == 0 ? 0 : answers[0].Value.Count;
-        StatusKind status = answered == 0 ? StatusKind.Fail : answers.Count == 1 ? StatusKind.Pass : StatusKind.Warn;
+        // Agreement among a minority says little about the rest, so it must not read as a clean result.
+        bool mostAnswered = answered * 2 > results.Count;
+        string coverage = $"{ViewParts.Number(answered)} of {ViewParts.Plural(results.Count, "server")} answered";
+        StatusKind status = answered == 0 ? StatusKind.Fail : answers.Count == 1 && mostAnswered ? StatusKind.Pass : StatusKind.Warn;
         var page = new Rows { Gap = 1 };
-        page.Add(new HeaderBar(string.IsNullOrEmpty(domain) ? recordType.ToString() : $"{domain} {recordType}") { Subtitle = "DNS propagation", Detail = ViewParts.Plural(results.Count, "server") });
+        page.Add(new HeaderBar(string.IsNullOrEmpty(domain) ? recordType.ToString() : $"{domain} {recordType}") { Subtitle = "DNS propagation", Detail = coverage });
 
         var agreement = new Rows { Gap = 1 };
-        // Rounded down, so 100 always means every server that answered.
-        agreement.Add(ViewParts.Figure(ViewParts.Number(answered == 0 ? 0 : same * 100 / answered), status));
-        agreement.Add(TextBlock.Plain(answered == 0 ? "No server answered."
-            : answers.Count == 1 ? "Every server that answered agrees." : "percent of the servers that answered give the same answer"));
+        if (answered == 0 || mostAnswered) {
+            // Rounded down, so 100 always means every server that answered.
+            agreement.Add(ViewParts.Figure(ViewParts.Number(answered == 0 ? 0 : same * 100 / answered), status));
+            agreement.Add(TextBlock.Plain(answered == 0 ? "No server answered."
+                : answers.Count == 1 ? $"percent agreement: {coverage}, all the same." : $"percent of the servers that answered give the same answer; {coverage}."));
+        } else {
+            agreement.Add(ViewParts.Figure(ViewParts.Number(answered * 100 / results.Count), status));
+            agreement.Add(TextBlock.Plain($"percent of the servers answered: only {coverage}, which is too few to judge the rest. "
+                + (answers.Count == 1 ? "Those that did agree." : "Those that did gave different answers.")));
+        }
         agreement.Add(ViewParts.Counts(
             ("Most common answer", same, ThemeToken.Pass),
             ("Another answer", answered - same, ThemeToken.Warn),
@@ -77,7 +87,7 @@ public static class DnsPropagationConsoleView {
 
         if (silent > 0) {
             var missing = new Rows();
-            foreach (DnsPropagationResult result in results.Where(static result => !result.Success).Take(MaxSilent)) {
+            foreach (DnsPropagationResult result in results.Where(static result => !result.Answered).Take(MaxSilent)) {
                 string place = result.Server.Country is { } country ? $"({country.ToName()}) " : string.Empty;
                 missing.Add(ViewParts.Finding(StatusKind.Skip, result.Server.IPAddress.ToString(), place + (string.IsNullOrWhiteSpace(result.Error) ? "no records" : result.Error), string.Empty));
             }
@@ -92,13 +102,23 @@ public static class DnsPropagationConsoleView {
         return page;
     }
 
+    /// <summary>The servers that answered that there are no such records. That is an answer of its own, not silence.</summary>
+    private static IEnumerable<KeyValuePair<string, List<DnsComparisonEntry>>> NoRecords(IEnumerable<DnsPropagationResult> results) {
+        List<DnsComparisonEntry> servers = results.Where(static result => result.Answered && !result.Success).Select(static result => new DnsComparisonEntry {
+            IPAddress = result.Server.IPAddress.ToString(), Country = result.Server.Country, Location = result.Server.Location
+        }).ToList();
+        if (servers.Count > 0) {
+            yield return new KeyValuePair<string, List<DnsComparisonEntry>>(string.Empty, servers);
+        }
+    }
+
     /// <summary>How far each country agrees, lowest first; left out when there is only one country.</summary>
     private static IWidget? Countries(IEnumerable<DnsPropagationResult> results, KeyValuePair<string, List<DnsComparisonEntry>>? common) {
         var agreeing = new HashSet<string>(common?.Value.Select(static server => server.IPAddress) ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         var countries = results.Where(static result => result.Server.Country != null)
             .GroupBy(static result => result.Server.Country!.Value.ToName())
-            .Select(group => (Name: group.Key, Total: group.Count(), Answered: group.Count(static result => result.Success),
-                Same: group.Count(result => result.Success && agreeing.Contains(result.Server.IPAddress.ToString()))))
+            .Select(group => (Name: group.Key, Total: group.Count(), Answered: group.Count(static result => result.Answered),
+                Same: group.Count(result => result.Answered && agreeing.Contains(result.Server.IPAddress.ToString()))))
             .OrderBy(static country => country.Answered == 0 ? 2 : (double)country.Same / country.Answered)
             .ThenByDescending(static country => country.Total).ThenBy(static country => country.Name, StringComparer.Ordinal).ToList();
         if (countries.Count < 2) {

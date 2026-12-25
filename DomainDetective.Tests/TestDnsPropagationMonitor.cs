@@ -16,6 +16,27 @@ public class TestDnsPropagationMonitor {
     }
 
     [Fact]
+    public async Task FiltersSetAfterLoadingStillFindServers() {
+        var asked = new List<PublicDnsEntry>();
+        var monitor = new DnsPropagationMonitor {
+            Domain = "example.com",
+            QueryOverride = (servers, _) => { asked = servers.ToList(); return Task.FromResult(new List<DnsPropagationResult>()); }
+        };
+        monitor.LoadServers(null);
+        await monitor.RunAsync();
+        int defaults = asked.Count;
+
+        monitor.Country = CountryId.Poland;
+        await monitor.RunAsync();
+        Assert.NotEmpty(asked);
+        Assert.All(asked, static server => Assert.Equal(CountryId.Poland, server.Country));
+
+        monitor.Country = null;
+        await monitor.RunAsync();
+        Assert.Equal(defaults, asked.Count);
+    }
+
+    [Fact]
     public async Task SendsNotificationOnDiscrepancy() {
         var notifier = new CaptureNotifier();
         var monitor = new DnsPropagationMonitor {

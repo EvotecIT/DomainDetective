@@ -47,6 +47,15 @@ namespace DomainDetective {
             }
         }
 
+        /// <summary>Number of servers asked at the same time when the caller sets no limit.</summary>
+        public const int DefaultMaxParallelism = 32;
+
+        /// <summary>How long one server may take to answer. A distant resolver needs a few hundred milliseconds, more when it has to look the name up first.</summary>
+        private const int TimeoutMilliseconds = 2000;
+
+        /// <summary>Port the servers are asked on; tests use a local server.</summary>
+        internal int QueryPort { get; set; } = 53;
+
         /// <summary>Override DNS queries for testing.</summary>
         internal Func<string, DnsRecordType, PublicDnsEntry, CancellationToken, Task<IEnumerable<string>>>? DnsQueryOverride { get; set; }
 
@@ -94,6 +103,50 @@ namespace DomainDetective {
                 throw new InvalidDataException("DNS server list is empty or invalid.");
             }
 
+            AddLoadedServers(servers);
+        }
+
+        /// <summary>
+        /// Loads every DNS server from the embedded list of about 9,400 addresses. Many of them no longer answer;
+        /// use <see cref="LoadDefaultServers"/> unless you need a server in a particular country.
+        /// </summary>
+        /// <param name="clearExisting">Whether to clear existing entries.</param>
+        public void LoadBuiltinServers(bool clearExisting = true) =>
+            LoadEmbeddedServers("DomainDetective.DNS.PublicDNS.json", clearExisting);
+
+        /// <summary>
+        /// Loads the small set of well-known public resolvers used by default. They are run for public use in several
+        /// countries and do not filter names, so a missing answer means something.
+        /// </summary>
+        /// <param name="clearExisting">Whether to clear existing entries.</param>
+        public void LoadDefaultServers(bool clearExisting = true) =>
+            LoadEmbeddedServers("DomainDetective.DNS.DefaultDNS.json", clearExisting);
+
+        private void LoadEmbeddedServers(string resourceName, bool clearExisting) {
+            if (clearExisting) {
+                lock (_serversLock) {
+                    _servers.Clear();
+                }
+            }
+
+            using var stream = typeof(DnsPropagationAnalysis).Assembly.GetManifestResourceStream(resourceName);
+            if (stream == null) {
+                return;
+            }
+
+            using var reader = new StreamReader(stream);
+            var json = reader.ReadToEnd();
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            options.Converters.Add(new IPAddressJsonConverter());
+            options.Converters.Add(new CountryIdJsonConverter());
+            options.Converters.Add(new LocationIdJsonConverter());
+            var servers = JsonSerializer.Deserialize<List<PublicDnsEntry>>(json, options);
+            if (servers != null) {
+                AddLoadedServers(servers);
+            }
+        }
+
+        private void AddLoadedServers(IEnumerable<PublicDnsEntry> servers) {
             foreach (var entry in servers) {
                 var ip = NormalizeIpAddress(entry.IPAddress);
                 var canonical = GetCanonicalIp(ip);
@@ -119,57 +172,6 @@ namespace DomainDetective {
             }
         }
 
-        /// <summary>
-        /// Loads DNS servers from the embedded resource.
-        /// </summary>
-        /// <param name="clearExisting">Whether to clear existing entries.</param>
-        public void LoadBuiltinServers(bool clearExisting = true) {
-            if (clearExisting) {
-                lock (_serversLock) {
-                    _servers.Clear();
-                }
-            }
-
-            using var stream = typeof(DnsPropagationAnalysis).Assembly.GetManifestResourceStream("DomainDetective.DNS.PublicDNS.json");
-            if (stream == null) {
-                return;
-            }
-
-            using var reader = new StreamReader(stream);
-            var json = reader.ReadToEnd();
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            options.Converters.Add(new IPAddressJsonConverter());
-            options.Converters.Add(new CountryIdJsonConverter());
-            options.Converters.Add(new LocationIdJsonConverter());
-            var servers = JsonSerializer.Deserialize<List<PublicDnsEntry>>(json, options);
-            if (servers == null) {
-                return;
-            }
-
-            foreach (var entry in servers) {
-                var ip = NormalizeIpAddress(entry.IPAddress);
-                var canonical = GetCanonicalIp(ip);
-                if (!string.Equals(canonical, entry.IPAddress.ToString(), StringComparison.OrdinalIgnoreCase) && !entry.IPAddress.IsIPv4MappedToIPv6) {
-                    throw new FormatException($"Invalid IP address '{entry.IPAddress}'");
-                }
-
-                var trimmed = new PublicDnsEntry {
-                    Country = entry.Country,
-                    IPAddress = ip,
-                  HostName = entry.HostName?.Trim() ?? string.Empty,
-                  Location = entry.Location,
-                  ASN = entry.ASN,
-                  ASNName = entry.ASNName?.Trim() ?? string.Empty,
-                    Enabled = entry.Enabled
-                };
-
-                lock (_serversLock) {
-                    if (_servers.All(s => !s.IPAddress.Equals(trimmed.IPAddress))) {
-                        _servers.Add(trimmed);
-                    }
-                }
-            }
-        }
 
         /// <summary>
         /// Adds the specified DNS server to the list of known servers if it is
@@ -427,7 +429,7 @@ namespace DomainDetective {
         /// <param name="servers">Servers to query.</param>
         /// <param name="cancellationToken">Token used to cancel the operation.</param>
         /// <param name="progress">Optional progress reporter (0..100).</param>
-        /// <param name="maxParallelism">Maximum concurrent queries (0 uses number of servers).</param>
+        /// <param name="maxParallelism">Maximum concurrent queries (0 uses <see cref="DefaultMaxParallelism"/>).</param>
         /// <param name="includeGeo">When true, performs GeoIP lookups for returned IPs.</param>
         /// <returns>A list of query results.</returns>
         public async Task<List<DnsPropagationResult>> QueryAsync(
@@ -443,7 +445,7 @@ namespace DomainDetective {
                 progress?.Report(100);
                 return new List<DnsPropagationResult>();
             }
-            maxParallelism = maxParallelism <= 0 ? serverList.Count : Math.Min(maxParallelism, serverList.Count);
+            maxParallelism = Math.Min(maxParallelism <= 0 ? DefaultMaxParallelism : maxParallelism, serverList.Count);
 
             using var semaphore = new SemaphoreSlim(maxParallelism);
             var tasks = serverList
@@ -476,14 +478,22 @@ namespace DomainDetective {
             var sw = Stopwatch.StartNew();
             try {
                 IEnumerable<string> records;
+                DnsResponseCode? status = null;
+                string error = string.Empty;
                 if (DnsQueryOverride != null) {
                     records = await DnsQueryOverride(domain, recordType, server, cancellationToken).ConfigureAwait(false);
                 } else {
-                    using var client = new ClientX(server.IPAddress.ToString(), DnsRequestFormat.DnsOverUDP, 53);
+                    using var client = new ClientX(server.IPAddress.ToString(), DnsRequestFormat.DnsOverUDP, timeOutMilliseconds: TimeoutMilliseconds);
+                    client.EndpointConfiguration.Port = QueryPort;
                     client.EndpointConfiguration.UserAgent = DnsConfiguration.DefaultUserAgent;
                     cancellationToken.ThrowIfCancellationRequested();
-                    var response = await client.Resolve(domain, recordType);
-                    records = response.Answers.Select(a => a.Data);
+                    var response = await client.Resolve(domain, recordType, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    records = (response.Answers ?? Array.Empty<DnsAnswer>()).Select(a => a.Data).ToArray();
+                    // A lookup that failed on this side carries an error and no code from the server.
+                    if (string.IsNullOrEmpty(response.Error) || response.Status != DnsResponseCode.NoError && response.Status != DnsResponseCode.ServerFailure) {
+                        status = response.Status;
+                    }
+                    error = DescribeFailure(domain, recordType, response, records.Any());
                 }
                 sw.Stop();
 
@@ -508,14 +518,12 @@ namespace DomainDetective {
                     Duration = sw.Elapsed,
                     Records = records,
                     Success = records.Any(),
+                    Status = status,
+                    Error = error,
                     Geo = geo
                 };
-            } catch (TaskCanceledException) {
-                sw.Stop();
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw new OperationCanceledException(cancellationToken);
-            } catch (OperationCanceledException) {
-                sw.Stop();
-                throw;
             } catch (Exception ex) {
                 sw.Stop();
                 return new DnsPropagationResult {
@@ -523,12 +531,29 @@ namespace DomainDetective {
                     Server = server,
                     RecordType = recordType,
                     Duration = sw.Elapsed,
-                    Error = ex.Message,
+                    Error = ex is OperationCanceledException ? "The server did not answer in time." : ex.Message,
                     Success = false,
                     Records = Array.Empty<string>(),
                     Geo = null
                 };
             }
+        }
+
+        /// <summary>Says why a response holds no records, so a failed lookup is not mistaken for a name without records.</summary>
+        private static string DescribeFailure(string domain, DnsRecordType recordType, DnsResponse response, bool hasRecords) {
+            if (hasRecords) {
+                return string.Empty;
+            }
+            if (!string.IsNullOrWhiteSpace(response.Error)) {
+                return response.Error;
+            }
+            return response.Status switch {
+                DnsResponseCode.NoError => $"The server has no {recordType} records for {domain}.",
+                DnsResponseCode.NXDomain => $"The server says {domain} does not exist (NXDOMAIN).",
+                DnsResponseCode.ServerFailure => "The server could not resolve the name (SERVFAIL).",
+                DnsResponseCode.Refused => "The server refused the query (REFUSED).",
+                _ => $"The server answered with {response.Status}."
+            };
         }
 
         /// <summary>

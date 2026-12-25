@@ -119,7 +119,8 @@ public partial class BimiAnalysis : IHasAssessments {
                 return;
             }
 
-            var recordList = dnsResults.ToList();
+            // An aliased name answers with the CNAME records as well; only the TXT data is the BIMI record.
+            var recordList = dnsResults.Where(static record => record.Type != DnsRecordType.CNAME).ToList();
             BimiRecordExists = recordList.Any();
             if (!BimiRecordExists) {
                 logger.WriteVerbose("No BIMI record found.");

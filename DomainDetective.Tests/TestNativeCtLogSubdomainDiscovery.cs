@@ -1725,6 +1725,26 @@ public class TestNativeCtLogSubdomainDiscovery {
         }
     }
 
+    [Fact]
+    public async Task DiscoverForDomainsAsync_DoesNotCallAnEllipticCurveKeyWeak() {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using X509Certificate2 certificate = new CertificateRequest("CN=portal.example.com", key, HashAlgorithmName.SHA256)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        string entries = BuildCtEntriesResponse((certificate, DateTimeOffset.UtcNow));
+        var source = new NativeCtLogSubdomainDiscovery {
+            QueryOverride = (url, _) => Task.FromResult(
+                url.Contains("logs.json", StringComparison.OrdinalIgnoreCase) ? @"{ ""operators"": [ { ""name"": ""Test"", ""logs"": [ { ""url"": ""ct.test.example/log1/"" } ] } ] }"
+                : url.Contains("get-sth", StringComparison.OrdinalIgnoreCase) ? @"{ ""tree_size"": 1 }" : entries)
+        };
+
+        var result = await source.DiscoverForDomainsAsync(new[] { "example.com" }, new NativeCtLogSubdomainDiscoveryOptions {
+            BaseDomain = "example.com", LogListUrl = "https://ct-log-list.example/logs.json", MaxCtRowsToProcess = 100, MaxSubdomains = 100,
+            MaxLogsToProcess = 1, MaxEntriesPerLog = 100, EntryBatchSize = 100, InitialBackfillEntriesPerLog = 100
+        }, new InternalLogger(), CancellationToken.None);
+
+        Assert.False(result.SubdomainsByDomain["example.com"]["portal.example.com"].LatestCertificateWeakKey);
+    }
+
     private static X509Certificate2 CreateSelfSigned(string cn) {
         using var rsa = RSA.Create(2048);
         var request = new CertificateRequest($"CN={cn}", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

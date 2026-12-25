@@ -117,7 +117,7 @@
                                 <td>@FormatLocation(result)</td>
                                 <td>
                                     <span class="status-badge @(result.Success ? "status-badge-pass" : "status-badge-warning")">
-                                        @(result.Success ? "Seen" : "Unavailable")
+                                        @(result.Success ? "Seen" : result.Answered ? "No records" : "Unavailable")
                                     </span>
                                 </td>
                                 <td>@FormatRecords(result.Records)</td>

@@ -145,8 +145,8 @@ Accept wildcard characters: False
 ```
 
 ### -ServersFile
-Path to JSON file with DNS servers. If omitted the file
-Data/DNS/PublicDNS.json in the module directory is used when present.
+Path to JSON file with DNS servers. If omitted a small set of well-known public resolvers is used,
+or the full built-in list when Country or Location is given.
 
 ```yaml
 Type: String

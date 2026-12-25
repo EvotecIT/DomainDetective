@@ -170,4 +170,31 @@ public class TestMtaStsCorrelation
             listener.Stop();
         }
     }
+
+    [Fact]
+    public async Task UnreachablePort25_IsNotReportedAsMissingStartTls()
+    {
+        Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
+        const string host = "mx1.example.com";
+        var (hc, _, listener) = CreateHealthCheckWithPolicyServer("example.com", new[] { host }, $"version: STSv1\nmode: enforce\nmax_age: 86400\nmx: {host}\n");
+        try
+        {
+            hc.SmtpTlsAnalysis.ServerResults[$"{host}:25"] = new MailTlsAnalysis.TlsResult
+            {
+                FailureKind = CertificateFailureKind.Timeout,
+                FailureReason = "Connection timed out"
+            };
+
+            await hc.VerifyMTASTS("example.com");
+
+            Assert.DoesNotContain(hc.MTASTSAnalysis.Assessments, a => a.Code == MtaStsCodes.MxStartTlsMissing || a.Code == MtaStsCodes.MxTlsModernAll);
+            var notVerified = Assert.Single(hc.MTASTSAnalysis.Assessments, a => a.Code == MtaStsCodes.MxTlsNotVerified);
+            Assert.Equal(AssessmentSeverity.Info, notVerified.Severity);
+            Assert.Contains("Connection timed out", notVerified.Message);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
 }

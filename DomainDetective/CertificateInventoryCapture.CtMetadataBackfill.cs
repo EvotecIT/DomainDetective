@@ -1034,10 +1034,9 @@ public sealed partial class CertificateInventoryCapture {
             thumbprint = NormalizeCtMetadataThumbprint(certificate.Thumbprint);
             CertificateExtendedKeyUsageInfo eku = CertificateExtendedKeyUsageAnalyzer.Analyze(certificate);
             string? signatureOid = certificate.SignatureAlgorithm?.Value;
-            int keySize = GetPublicKeySize(certificate);
 
             isSelfSigned = IsSelfSigned(certificate);
-            weakKey = keySize > 0 && keySize < 2048;
+            weakKey = Helpers.PublicKeyStrength.IsWeak(certificate);
             sha1Signature = IsSha1Signature(signatureOid);
             hasServerAuthentication = eku.AllowsServerAuthentication;
             hasClientAuthentication = eku.AllowsClientAuthentication;
@@ -1270,9 +1269,8 @@ public sealed partial class CertificateInventoryCapture {
 
         CertificateExtendedKeyUsageInfo eku = CertificateExtendedKeyUsageAnalyzer.Analyze(certificate);
         string? signatureOid = certificate.SignatureAlgorithm?.Value;
-        int keySize = GetPublicKeySize(certificate);
         bool isSelfSigned = IsSelfSigned(certificate);
-        bool weakKey = keySize > 0 && keySize < 2048;
+        bool weakKey = Helpers.PublicKeyStrength.IsWeak(certificate);
         bool sha1Signature = IsSha1Signature(signatureOid);
         bool hasServerAuthentication = eku.AllowsServerAuthentication;
         bool hasClientAuthentication = eku.AllowsClientAuthentication;
@@ -1491,7 +1489,6 @@ public sealed partial class CertificateInventoryCapture {
                     using (embeddedCertificate) {
                         CertificateExtendedKeyUsageInfo eku = CertificateExtendedKeyUsageAnalyzer.Analyze(embeddedCertificate);
                         string? signatureOid = embeddedCertificate.SignatureAlgorithm?.Value;
-                        int keySize = GetPublicKeySize(embeddedCertificate);
                         latestCertificateThumbprint = NormalizeCtMetadataThumbprint(embeddedCertificate.Thumbprint) ?? latestCertificateThumbprint;
                         latestCertificateSubject = embeddedCertificate.Subject;
                         latestCertificateIssuer = embeddedCertificate.Issuer;
@@ -1499,7 +1496,7 @@ public sealed partial class CertificateInventoryCapture {
                         latestCertificateNotBeforeUtc = new DateTimeOffset(embeddedCertificate.NotBefore.ToUniversalTime());
                         latestCertificateNotAfterUtc = new DateTimeOffset(embeddedCertificate.NotAfter.ToUniversalTime());
                         latestCertificateIsSelfSigned = IsSelfSigned(embeddedCertificate);
-                        latestCertificateWeakKey = keySize > 0 && keySize < 2048;
+                        latestCertificateWeakKey = Helpers.PublicKeyStrength.IsWeak(embeddedCertificate);
                         latestCertificateSha1Signature = IsSha1Signature(signatureOid);
                         latestCertificateHasServerAuthentication = eku.AllowsServerAuthentication;
                         latestCertificateHasClientAuthentication = eku.AllowsClientAuthentication;
