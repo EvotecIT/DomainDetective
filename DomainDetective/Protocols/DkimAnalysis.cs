@@ -285,7 +285,7 @@ namespace DomainDetective {
                     .GroupBy(kvp => kvp.Value!.KeyFingerprint!, StringComparer.OrdinalIgnoreCase)
                     .Where(g => g.Count() > 1);
                 foreach (var g in duplicates) {
-                    var sels = string.Join(", ", g.Select(x => x.Key));
+                    var sels = string.Join(", ", g.Select(x => x.Key.ToLowerInvariant()).OrderBy(x => x, StringComparer.Ordinal));
                     logger?.WriteWarningCode(DkimCodes.KeyReused, "DKIM key reused by selectors: {0}", sels);
                 }
             } catch { }
