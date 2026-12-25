@@ -18,8 +18,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="MailKit" Version="5.1.0" />
-        <PackageReference Include="MimeKit.Cryptography" Version="5.1.0" />
+        <PackageReference Include="MailKit" Version="5.1.1" />
+        <PackageReference Include="MimeKit.Cryptography" Version="5.1.1" />
         <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
         <!-- Keep the security floor when ASP.NET consumers prune the in-box XML package. -->
         <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" Condition="'$(TargetFramework)' != 'net472'" />
