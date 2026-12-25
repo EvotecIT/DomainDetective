@@ -106,14 +106,16 @@ namespace DomainDetective {
                 return true;
             }
             string owner = $"_{result.Connection.Port}._tcp.{result.Connection.HostName}";
-            var usages = DaneAnalysis.AnalysisResults
-                .Where(record => record.ValidDANERecord && string.Equals(record.DomainName.TrimEnd('.'), owner, StringComparison.OrdinalIgnoreCase))
-                .Select(static record => record.CertificateUsage).ToArray();
+            var records = DaneAnalysis.AnalysisResults
+                .Where(record => record.ValidDANERecord && string.Equals(record.DomainName.TrimEnd('.'), owner, StringComparison.OrdinalIgnoreCase)).ToArray();
+            // A record for another certificate, such as the next one during a rollover, says nothing about the certificate in use.
+            var matching = records.Where(static record => record.CertificateMatches).ToArray();
+            var usages = (matching.Length > 0 ? matching : records).Select(static record => record.CertificateUsage).ToArray();
             if (usages.Length == 0 || usages.Contains(TlsaUsage.DaneEe)) {
                 return false;
             }
             if (usages.Contains(TlsaUsage.DaneTa)) {
-                return !result.HostnameMatch || result.IsExpired;
+                return !result.HostnameMatch || result.IsExpired || result.CertificateNotBefore > DateTime.Now;
             }
             return !result.CertificateValid || !result.ChainValid || !result.HostnameMatch;
         }

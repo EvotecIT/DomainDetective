@@ -13,14 +13,24 @@ internal static class PublicKeyStrength {
             return false;
         }
         string algorithm = keyAlgorithm ?? string.Empty;
+        if (algorithm.StartsWith("Ed", StringComparison.OrdinalIgnoreCase) || algorithm is "1.3.101.112" or "1.3.101.113") {
+            return false; // Ed25519 and Ed448 have a fixed strength.
+        }
         // Covers the names platforms use for the same key type: ECC, ECDSA and ecPublicKey.
         bool ellipticCurve = algorithm == EllipticCurveOid || algorithm.IndexOf("EC", StringComparison.OrdinalIgnoreCase) >= 0;
         return keySize < (ellipticCurve ? 256 : 2048);
     }
 
-    /// <summary>Whether the key of <paramref name="certificate"/>, whose size is already known, is weak.</summary>
-    internal static bool IsWeak(X509Certificate2? certificate, int keySize) {
-        var oid = certificate?.PublicKey?.Oid;
-        return IsWeak(oid?.Value ?? oid?.FriendlyName, keySize);
+    /// <summary>
+    /// Whether the key of <paramref name="certificate"/> is weak. Reads the encoded key, so the answer does not depend on which curves the platform can load.
+    /// </summary>
+    internal static bool IsWeak(X509Certificate2? certificate) {
+        if (certificate == null) {
+            return false;
+        }
+        var key = CertificateKeyDescription.FromCertificate(certificate);
+        // The size rules are for RSA, DSA and elliptic curves; Ed25519, Ed448 and post-quantum keys have a fixed strength.
+        return key.Family is CertificateKeyFamily.Rsa or CertificateKeyFamily.Dsa or CertificateKeyFamily.EllipticCurve &&
+            IsWeak(key.AlgorithmOid, key.KeySizeBits);
     }
 }

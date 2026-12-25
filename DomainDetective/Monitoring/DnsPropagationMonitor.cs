@@ -58,6 +58,8 @@ namespace DomainDetective.Monitoring {
         public int MaxParallelism { get; set; }
 
         private readonly DnsPropagationAnalysis _analysis = new();
+        private bool _automaticServers;
+        private bool _automaticServersFiltered;
         private PeriodicTimer? _timer;
         private CancellationTokenSource? _cts;
         private Task? _loopTask;
@@ -97,21 +99,36 @@ namespace DomainDetective.Monitoring {
         /// <param name="filePath">Path to server list. If null or empty the default set of well-known resolvers is loaded, or the whole builtin list when <see cref="Country"/> or <see cref="Location"/> is set.</param>
         public void LoadServers(string? filePath) {
             if (filePath == null || string.IsNullOrWhiteSpace(filePath)) {
-                if (Country.HasValue || Location.HasValue) {
-                    _analysis.LoadBuiltinServers();
-                } else {
-                    _analysis.LoadDefaultServers();
-                }
+                _automaticServers = true;
+                LoadAutomaticServers();
             } else {
+                _automaticServers = false;
                 _analysis.LoadServers(filePath, clearExisting: true);
             }
         }
 
         /// <summary>Loads DNS servers from the embedded list.</summary>
-        public void LoadBuiltinServers() => _analysis.LoadBuiltinServers();
+        public void LoadBuiltinServers() {
+            _automaticServers = false;
+            _analysis.LoadBuiltinServers();
+        }
+
+        // The filters can change after the servers were loaded, and the default set covers only a few countries.
+        private void LoadAutomaticServers() {
+            bool filtered = Country.HasValue || Location.HasValue;
+            if (filtered) {
+                _analysis.LoadBuiltinServers();
+            } else {
+                _analysis.LoadDefaultServers();
+            }
+            _automaticServersFiltered = filtered;
+        }
 
         /// <summary>Runs a single propagation check.</summary>
         public async Task RunAsync(CancellationToken ct = default) {
+            if (_automaticServers && _automaticServersFiltered != (Country.HasValue || Location.HasValue)) {
+                LoadAutomaticServers();
+            }
             IEnumerable<PublicDnsEntry> servers = _analysis.FilterServers(Country, Location);
             servers = servers.Concat(CustomServers.Where(s => s.Enabled));
             var serverList = servers.ToList();

@@ -37,7 +37,7 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
     /// <summary>Number of distinct answer sets observed; "no such records" counts as one.</summary>
     public int DistinctAnswerSets { get; private set; }
 
-    /// <summary>Normalized majority answer set key (joined by comma).</summary>
+    /// <summary>Normalized majority answer set key (joined by comma); null when most servers that answered have no such records.</summary>
     public string? MajorityAnswerSet { get; private set; }
 
     /// <summary>Minimum observed query duration.</summary>
@@ -148,11 +148,11 @@ public sealed class DnsPropagationReportAnalysis : IHasAssessments
         {
             var groups = DnsPropagationAnalysis.CompareResults(safe);
             DistinctAnswerSets = groups.Count + (AnsweredCount > SuccessCount ? 1 : 0);
-            MajorityAnswerSet = groups
+            var largest = groups
                 .OrderByDescending(kv => kv.Value?.Count ?? 0)
                 .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(kv => kv.Key)
                 .FirstOrDefault();
+            MajorityAnswerSet = (largest.Value?.Count ?? 0) >= AnsweredCount - SuccessCount ? largest.Key : null;
 
             if (DistinctAnswerSets > 1)
             {

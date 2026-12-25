@@ -5676,4 +5676,13 @@ public class TestCertificateInventoryCapture {
         Assert.Equal(weak, embedded!.LatestCertificateWeakKey);
         Assert.Equal(weak, downloaded.LatestCertificateWeakKey);
     }
+
+    [Theory]
+    [InlineData("ECDSA", 256, false)]
+    [InlineData("ECC", 224, true)]
+    [InlineData("Ed25519", 256, false)]
+    [InlineData("RSA", 1024, true)]
+    [InlineData("RSA", 2048, false)]
+    public void KeyStrengthFollowsTheNamedAlgorithm(string algorithm, int size, bool weak) =>
+        Assert.Equal(weak, Helpers.PublicKeyStrength.IsWeak(algorithm, size));
 }

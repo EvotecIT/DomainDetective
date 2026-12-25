@@ -223,7 +223,7 @@
 
     private static ResultCard.ResultStatus GetSelectorStatus(DomainDetective.DkimRecordAnalysis result) {
         if (!result.DkimRecordExists ||
-            !result.StartsCorrectly ||
+            !result.VersionValid ||
             !result.ValidPublicKey ||
             !result.ValidRsaKeyLength ||
             !result.ValidKeyType ||

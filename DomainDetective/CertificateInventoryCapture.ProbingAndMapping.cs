@@ -509,7 +509,7 @@ public sealed partial class CertificateInventoryCapture {
             Protocol = result.Protocol.ToString(),
             KeyAlgorithm = keyAlgorithm,
             KeySize = keySize,
-            WeakKey = Helpers.PublicKeyStrength.IsWeak(certificate, keySize),
+            WeakKey = certificate != null ? Helpers.PublicKeyStrength.IsWeak(certificate) : Helpers.PublicKeyStrength.IsWeak(keyAlgorithm, keySize),
             Sha1Signature = sha1Signature,
             RsaPssSignature = rsaPssSignature,
             HasEnhancedKeyUsageExtension = eku.HasEnhancedKeyUsageExtension,

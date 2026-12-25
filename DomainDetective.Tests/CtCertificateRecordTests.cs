@@ -128,6 +128,42 @@ public sealed class CtCertificateRecordTests {
         Assert.Contains("api.hydrate.example.test", hydrated.DnsNames, StringComparer.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("1.3.132.0.33", true)]
+    [InlineData("1.2.840.10045.3.1.7", false)]
+    [InlineData("1.3.101.112", false)]
+    public void FromDer_JudgesCurveKeysLikeTheCertificateInventory(string oid, bool weak) {
+        // Built with BouncyCastle because some platforms cannot create P-224 and Ed25519 certificates.
+        var random = new Org.BouncyCastle.Security.SecureRandom();
+        Org.BouncyCastle.Crypto.IAsymmetricCipherKeyPairGenerator generator;
+        if (oid == "1.3.101.112") {
+            generator = new Org.BouncyCastle.Crypto.Generators.Ed25519KeyPairGenerator();
+            generator.Init(new Org.BouncyCastle.Crypto.Parameters.Ed25519KeyGenerationParameters(random));
+        } else {
+            generator = new Org.BouncyCastle.Crypto.Generators.ECKeyPairGenerator();
+            generator.Init(new Org.BouncyCastle.Crypto.Parameters.ECKeyGenerationParameters(new Org.BouncyCastle.Asn1.DerObjectIdentifier(oid), random));
+        }
+        var pair = generator.GenerateKeyPair();
+        var name = new Org.BouncyCastle.Asn1.X509.X509Name("CN=curve.example.test");
+        var builder = new Org.BouncyCastle.X509.X509V3CertificateGenerator();
+        builder.SetSerialNumber(Org.BouncyCastle.Math.BigInteger.One);
+        builder.SetIssuerDN(name);
+        builder.SetSubjectDN(name);
+        builder.SetNotBefore(DateTime.UtcNow.AddDays(-1));
+        builder.SetNotAfter(DateTime.UtcNow.AddDays(1));
+        builder.SetPublicKey(pair.Public);
+        byte[] der = builder.Generate(new Org.BouncyCastle.Crypto.Operators.Asn1SignatureFactory(
+            oid == "1.3.101.112" ? "Ed25519" : "SHA256WITHECDSA", pair.Private, random)).GetEncoded();
+        using X509Certificate2 certificate = CertificateLoaderCompat.LoadCertificate(der);
+
+        CertificateInventoryEntry inventory = CertificateInventoryCapture.ToInventoryEntry(
+            new CertificateInventoryCapture.FtpTlsEndpointTarget { Host = "curve.example.test", Port = 21 },
+            new FtpTlsResult { Certificate = certificate, TlsNegotiated = true });
+
+        Assert.Equal(weak, CtCertificateRecord.FromDer("test", der).WeakKey);
+        Assert.Equal(weak, inventory.WeakKey);
+    }
+
     private static byte[] CreateCertificateDer(string commonName, string sanName) {
         using RSA rsa = RSA.Create(2048);
         var request = new CertificateRequest(

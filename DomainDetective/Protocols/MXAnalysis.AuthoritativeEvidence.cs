@@ -86,21 +86,23 @@ public partial class MXAnalysis {
         return true;
     }
 
-    internal void RecordTargetAddressEvidence(string host, IEnumerable<(DnsResponse? A, DnsResponse? Aaaa)> responses, InternalLogger logger, AssessmentCollector? collector = null, bool discoveryIncomplete = false, bool managedElsewhere = false, bool rotates = false) {
+    internal void RecordTargetAddressEvidence(string host, IEnumerable<(DnsResponse? A, DnsResponse? Aaaa)> responses, InternalLogger logger, AssessmentCollector? collector = null, bool discoveryIncomplete = false, bool managedElsewhere = false, bool rotatesA = false, bool rotatesAaaa = false) {
         var rows = responses.Select(row => (
             A: Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(row.A) ? row.A : null,
             Aaaa: Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(row.Aaaa) ? row.Aaaa : null)).ToArray();
         bool incomplete = discoveryIncomplete || rows.Length == 0 || rows.Any(row => row.A == null || row.Aaaa == null);
         TargetAddressComparisonIncomplete |= incomplete;
-        bool consistent = SameAddresses(rows.Select(row => row.A), DnsRecordType.A) && SameAddresses(rows.Select(row => row.Aaaa), DnsRecordType.AAAA);
+        bool differsA = !SameAddresses(rows.Select(row => row.A), DnsRecordType.A);
+        bool differsAaaa = !SameAddresses(rows.Select(row => row.Aaaa), DnsRecordType.AAAA);
+        bool contradicts = !managedElsewhere && (differsA && !rotatesA || differsAaaa && !rotatesAaaa);
         using var ownedCollector = collector == null ? AssessmentCollector.ForAnalysis(logger, this, category: "MX") : null;
         using var scope = (collector ?? ownedCollector!).PushTarget(host);
-        if (!consistent && (managedElsewhere || rotates)) {
+        if ((differsA || differsAaaa) && !contradicts) {
             // Load balancing answers with another subset each time, so the servers do not disagree about the zone.
             logger.WriteInformationCode("MX.TargetAddress.Varies", managedElsewhere
                 ? "The operator of {0} answers with varying addresses, which is normal for a hosted mail service."
                 : "The name servers of {0} rotate its addresses between queries.", host);
-        } else if (!consistent) {
+        } else if (contradicts) {
             TargetAddressConsistentAcrossNs = false;
             logger.WriteWarningCode(MxCodes.TargetAddressInconsistentAcrossNs, "A/AAAA differs across name servers");
         }

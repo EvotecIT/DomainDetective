@@ -301,7 +301,6 @@ internal sealed partial class NativeCtLogSubdomainDiscovery {
         if (shouldUpdateLatestMetadata) {
             var eku = CertificateExtendedKeyUsageAnalyzer.Analyze(certificate);
             string? signatureOid = certificate.SignatureAlgorithm?.Value;
-            int keySize = GetPublicKeySize(certificate);
             IReadOnlyList<string> subjectAlternativeNames = ExtractCandidateNames(certificate)
                 .Where(static name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -317,7 +316,7 @@ internal sealed partial class NativeCtLogSubdomainDiscovery {
             observation.LatestCertificateNotAfterUtc = new DateTimeOffset(certificate.NotAfter.ToUniversalTime());
             observation.LatestCertificateSubjectAlternativeNames = subjectAlternativeNames;
             observation.LatestCertificateIsSelfSigned = IsSelfSigned(certificate);
-            observation.LatestCertificateWeakKey = Helpers.PublicKeyStrength.IsWeak(certificate, keySize);
+            observation.LatestCertificateWeakKey = Helpers.PublicKeyStrength.IsWeak(certificate);
             observation.LatestCertificateSha1Signature = IsSha1Signature(signatureOid);
             observation.LatestCertificateHasServerAuthentication = eku.AllowsServerAuthentication;
             observation.LatestCertificateHasClientAuthentication = eku.AllowsClientAuthentication;
@@ -491,38 +490,6 @@ internal sealed partial class NativeCtLogSubdomainDiscovery {
                oid == "1.3.14.3.2.29";
     }
 
-    private static int GetPublicKeySize(X509Certificate2 certificate) {
-        if (certificate == null) {
-            return 0;
-        }
-
-        try {
-            using RSA? rsa = certificate.GetRSAPublicKey();
-            if (rsa != null) {
-                return rsa.KeySize;
-            }
-        } catch {
-        }
-
-        try {
-            using ECDsa? ecdsa = certificate.GetECDsaPublicKey();
-            if (ecdsa != null) {
-                return ecdsa.KeySize;
-            }
-        } catch {
-        }
-
-        try {
-            using DSA? dsa = certificate.GetDSAPublicKey();
-            if (dsa != null) {
-                return dsa.KeySize;
-            }
-        } catch {
-        }
-
-        return 0;
-    }
-
     private static bool TryParseLeaf(byte[] leafBytes, out DateTimeOffset? timestampUtc, out int entryType, out byte[]? x509LeafCertificate) {
         timestampUtc = null;
         entryType = -1;
@@ -663,5 +630,4 @@ internal sealed partial class NativeCtLogSubdomainDiscovery {
 
         public long TreeSize { get; }
     }
-
 }

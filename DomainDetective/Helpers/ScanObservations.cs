@@ -41,6 +41,18 @@ internal sealed class ScanObservations : IDisposable {
         Slot.Value = this;
     }
 
+    private ScanObservations(ScanObservations parent) {
+        DirectDnsAdmission = parent.DirectDnsAdmission;
+        _previous = parent;
+        Slot.Value = this;
+    }
+
+    /// <summary>
+    /// Starts a scope that asks the network again instead of repeating earlier answers of this scan. The limit on direct
+    /// queries still applies. Returns null when no scan is active, because nothing is shared then.
+    /// </summary>
+    internal static ScanObservations? AskAgain() => Slot.Value is { } current ? new ScanObservations(current) : null;
+
     internal Task<T> ShareAsync<T>(object key, Func<Task<T>> operation) =>
         (Task<T>)_operations.GetOrAdd((typeof(T), key), _ =>
             new Lazy<object>(() => operation(), LazyThreadSafetyMode.ExecutionAndPublication)).Value;

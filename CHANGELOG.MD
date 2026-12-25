@@ -22,7 +22,7 @@
 - DNS propagation gives each server two seconds instead of 53 milliseconds, keeps the reason when one does not answer (`Status`, `Error`) and says how many answered. "No such record" counts as an answer
 - **Changed:** DNS propagation asks 38 well-known public resolvers in 10 countries by default, at most 32 at a time, and stops promptly when canceled. The full list of about 9,400 servers, most of which no longer answer, is available with `--all-servers`, `-AllServers`, `LoadBuiltinServers` or `DnsPropagationMaxServers = 0`
 - Mail hosts that answer with rotating addresses, such as Microsoft 365, no longer get the warning that name servers disagree
-- 256-bit elliptic curve keys are no longer reported as weak in the certificate inventory and certificate transparency data
+- 256-bit elliptic curve keys are no longer reported as weak in the certificate inventory and certificate transparency data; keys on smaller curves, such as P-224, are reported as weak everywhere
 - Missing OCSP stapling is a warning only when the certificate names an OCSP responder
 - Guessed DKIM selectors are found when the key has no `v=DKIM1` tag, and wildcard TXT records are no longer taken for DKIM keys
 - BIMI and contact records behind a CNAME are read without the alias text

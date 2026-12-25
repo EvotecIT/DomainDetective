@@ -60,5 +60,10 @@ public sealed class TestDnsPropagationReportAnalysis
         Assert.Equal(2, report.ErrorCount);
         Assert.Equal(1, report.DistinctAnswerSets);
         Assert.Contains(report.Assessments, a => a.Message.Contains("2 of 4 server(s) did not answer"));
+
+        report.Load("example.com", DnsRecordType.A, new[] { Result(1, DnsResponseCode.NXDomain), Result(2, DnsResponseCode.NoError), Result(3, DnsResponseCode.NoError, "192.0.2.80") });
+        Assert.Equal(2, report.DistinctAnswerSets);
+        Assert.Null(report.MajorityAnswerSet);
+        Assert.Equal(3, DomainDetective.Views.Converters.Convert(report).Results.Count(static result => result.Answered));
     }
 }

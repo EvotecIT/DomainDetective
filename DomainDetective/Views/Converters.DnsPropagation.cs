@@ -114,6 +114,7 @@ public static partial class Converters
             Records = result.Records?.ToArray() ?? Array.Empty<string>(),
             Duration = result.Duration,
             Success = result.Success,
+            Answered = result.Answered,
             Error = result.Error ?? string.Empty
         };
     }
@@ -142,7 +143,7 @@ public sealed class DnsPropagationInfo
     public int ServerErrorCount { get; set; }
     /// <summary>Gets or sets the distinct answer sets value.</summary>
     public int DistinctAnswerSets { get; set; }
-    /// <summary>Gets or sets the majority answer set value.</summary>
+    /// <summary>Gets or sets the majority answer set value; null when most servers that answered have no such records.</summary>
     public string? MajorityAnswerSet { get; set; }
     /// <summary>Gets or sets the min duration value.</summary>
     public TimeSpan? MinDuration { get; set; }
@@ -198,6 +199,8 @@ public sealed class DnsPropagationResultInfo
     public TimeSpan Duration { get; set; }
     /// <summary>Gets or sets the success value.</summary>
     public bool Success { get; set; }
+    /// <summary>Gets or sets whether the server answered, including that there are no such records.</summary>
+    public bool Answered { get; set; }
     /// <summary>Gets or sets the error value.</summary>
     public string Error { get; set; } = string.Empty;
 }

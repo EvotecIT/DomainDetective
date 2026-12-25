@@ -230,7 +230,7 @@ public sealed class CtCertificateRecord
             NotAfterUtc = new DateTimeOffset(certificate.NotAfter.ToUniversalTime()),
             DnsNames = ExtractDnsNames(certificate, parsedCertificate.SubjectDN),
             IsSelfSigned = IsSelfSignedCertificate(certificate),
-            WeakKey = IsWeakPublicKey(certificate),
+            WeakKey = Helpers.PublicKeyStrength.IsWeak(certificate),
             Sha1Signature = IsSha1Signature(signatureOid),
             AllowsServerAuthentication = eku.AllowsServerAuthentication,
             AllowsClientAuthentication = eku.AllowsClientAuthentication,
@@ -501,55 +501,6 @@ public sealed class CtCertificateRecord
         bool isLowerHexLetter = character >= 'a' && character <= 'f';
         bool isUpperHexLetter = character >= 'A' && character <= 'F';
         return isDecimalDigit || isLowerHexLetter || isUpperHexLetter;
-    }
-
-    private static bool IsWeakPublicKey(X509Certificate2 certificate)
-    {
-        if (certificate == null)
-        {
-            return false;
-        }
-
-        try
-        {
-            using RSA? rsa = certificate.GetRSAPublicKey();
-            if (rsa != null)
-            {
-                return rsa.KeySize < 2048;
-            }
-        }
-        catch (Exception ex) when (!ExceptionHelper.IsFatal(ex))
-        {
-            // Some platform providers throw for unsupported key algorithms; fall through to the next algorithm probe.
-        }
-
-        try
-        {
-            using ECDsa? ecdsa = certificate.GetECDsaPublicKey();
-            if (ecdsa != null)
-            {
-                return ecdsa.KeySize < 224;
-            }
-        }
-        catch (Exception ex) when (!ExceptionHelper.IsFatal(ex))
-        {
-            // Some platform providers throw for unsupported key algorithms; fall through to the next algorithm probe.
-        }
-
-        try
-        {
-            using DSA? dsa = certificate.GetDSAPublicKey();
-            if (dsa != null)
-            {
-                return dsa.KeySize < 2048;
-            }
-        }
-        catch (Exception ex) when (!ExceptionHelper.IsFatal(ex))
-        {
-            // Some platform providers throw for unsupported key algorithms; treat unknown algorithms as not weak.
-        }
-
-        return false;
     }
 
     private static IEnumerable<string> ParseDnsNamesFromSanText(string? formattedSan)
