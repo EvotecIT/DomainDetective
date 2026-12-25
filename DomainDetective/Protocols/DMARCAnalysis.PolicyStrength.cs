@@ -21,7 +21,7 @@ public partial class DmarcAnalysis {
         }
         // Receivers read sp= and np= only from the record of the organizational domain.
         if (!IsPolicyValid || subjectIsSubdomain || OrganizationalDomain != null && PolicyDomain != null
-            && !string.Equals(OrganizationalDomain, PolicyDomain, StringComparison.OrdinalIgnoreCase)) {
+            && !SameDomain(OrganizationalDomain, PolicyDomain)) {
             return;
         }
         string existing = string.IsNullOrWhiteSpace(SubPolicyShort) ? PolicyShort : SubPolicyShort;
@@ -49,6 +49,9 @@ public partial class DmarcAnalysis {
         }
         return OrganizationalDomain != null;
     }
+
+    private static bool SameDomain(string first, string second) =>
+        string.Equals(first.TrimEnd('.'), second.TrimEnd('.'), StringComparison.OrdinalIgnoreCase);
 
     private void AddPolicyWarning(string code, string message) => Assessments.Add(new Assessment {
         Severity = AssessmentSeverity.Warning, Category = "DMARC", Target = Subject, Code = code, Message = message

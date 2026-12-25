@@ -63,7 +63,7 @@ namespace DomainDetective {
             }
             logger?.WriteInformationCode(SpfCodes.Present, "SPF record present");
             logger?.WriteInformationCode(SpfCodes.StartsV1, "SPF starts with v=spf1");
-            if (OpenPolicyReason == null && AllMechanism?.Equals("-all", StringComparison.OrdinalIgnoreCase) == true)
+            if (OpenPolicyReason == null && !_coverageStopped && AllMechanism?.Equals("-all", StringComparison.OrdinalIgnoreCase) == true)
                 logger?.WriteInformationCode(SpfCodes.AllEnforced, "SPF ends with -all (enforced)");
             if (!ExceedsDnsLookups)
                 logger?.WriteInformationCode(SpfCodes.LookupsWithinLimit, $"DNS lookups within limit: {DnsLookupsCount}/10");

@@ -409,7 +409,7 @@ namespace DomainDetective {
             // set the default value for the pct tag if it is not present
             Pct ??= 100;
             await CheckReportingAuthorizationAsync(domainName, getOrgDomain, getOrgDomainAsync, logger, cancellationToken).ConfigureAwait(false);
-            bool subjectIsSubdomain = domainName != null && !string.Equals(domainName, PolicyDomain, StringComparison.OrdinalIgnoreCase);
+            bool subjectIsSubdomain = domainName != null && PolicyDomain != null && !SameDomain(domainName, PolicyDomain);
             EvaluatePolicyStrength(subjectIsSubdomain);
             if (await FindOrganizationalDomainAsync(domainName, getOrgDomain, getOrgDomainAsync, logger, cancellationToken).ConfigureAwait(false)) {
                 EvaluatePolicyStrength(subjectIsSubdomain);

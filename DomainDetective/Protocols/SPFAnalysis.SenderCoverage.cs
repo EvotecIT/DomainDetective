@@ -14,6 +14,8 @@ public partial class SpfAnalysis {
     /// <summary>Gets why almost any server may send as this domain, or null when the policy limits who may send.</summary>
     public string? OpenPolicyReason { get; private set; }
     private string? _broadRanges;
+    // A lookup failed or broke a limit. Receivers stop there with an error, so the terms behind it decide nothing.
+    private bool _coverageStopped;
 
     /// <summary>
     /// Works out which addresses pass, in the order receivers evaluate the policy and the ones it includes, and records
@@ -37,6 +39,7 @@ public partial class SpfAnalysis {
             var passed = new SenderRanges();
             string? redirect = null;
             foreach (string part in ReachableSpfTerms(TokenizeSpfRecord(record ?? string.Empty))) {
+                if (_coverageStopped) return passed;
                 string term = part.Trim('"').Trim();
                 if (TryGetSpfModifier(term, out string modifier, out string target)) {
                     if (modifier.Equals("redirect", StringComparison.OrdinalIgnoreCase)) redirect = target;
@@ -75,12 +78,14 @@ public partial class SpfAnalysis {
                 }
                 if (passes && matched != null) passed.Add(matched);
             }
-            if (redirect != null) passed.Add(await FollowTarget(redirect, remaining, depth, parents).ConfigureAwait(false));
+            if (redirect != null && !_coverageStopped) passed.Add(await FollowTarget(redirect, remaining, depth, parents).ConfigureAwait(false));
             return passed;
         }
 
         async Task<SenderRanges> FollowTarget(string name, SenderRanges remaining, int depth, HashSet<string> parents) {
-            if (!budget.TryTake(depth) || !_policyRecords.TryGetValue(name, out var policy) || string.IsNullOrWhiteSpace(policy.Record) || !parents.Add(name)) {
+            if (!budget.TryTake(depth) || !_policyRecords.TryGetValue(name, out var policy)) return new SenderRanges();
+            if (string.IsNullOrWhiteSpace(policy.Record) || !parents.Add(name)) {
+                _coverageStopped = true;
                 return new SenderRanges();
             }
             SenderRanges passed = await Follow(policy.Record, name, " in " + name, remaining, depth + 1, parents).ConfigureAwait(false);
@@ -106,9 +111,14 @@ public partial class SpfAnalysis {
         IEnumerable<string> hosts = new[] { domain };
         if (mechanism == "mx") {
             var mx = await QuerySpfAddressDns(domain, DnsRecordType.MX, cancellationToken).ConfigureAwait(false);
-            hosts = CertificateAnalysis.ExtractMxHosts(mx.Answers ?? Array.Empty<DnsAnswer>()).Take(10);
+            if (mx.Error != null || mx.Answers?.Count(answer => answer.Type == DnsRecordType.MX) > 10) {
+                _coverageStopped = true;
+                return ranges;
+            }
+            hosts = CertificateAnalysis.ExtractMxHosts(mx.Answers ?? Array.Empty<DnsAnswer>());
         }
         foreach (string host in hosts) {
+            if (_coverageStopped) break;
             if (ipv4Prefix < 32) ranges.AddRange((await AddressesAsync(host, DnsRecordType.A, cancellationToken).ConfigureAwait(false)).Select(address => (address, ipv4Prefix)));
             if (ipv6Prefix <= 64) ranges.AddRange((await AddressesAsync(host, DnsRecordType.AAAA, cancellationToken).ConfigureAwait(false)).Select(address => (address, ipv6Prefix)));
         }
@@ -118,6 +128,7 @@ public partial class SpfAnalysis {
     private async Task<List<IPAddress>> AddressesAsync(string host, DnsRecordType type, CancellationToken cancellationToken) {
         var result = await QuerySpfAddressDns(host, type, cancellationToken).ConfigureAwait(false);
         var addresses = new List<IPAddress>();
+        if (result.Error != null) _coverageStopped = true;
         foreach (DnsAnswer answer in result.Answers ?? Array.Empty<DnsAnswer>()) {
             if (answer.Type == type && IPAddress.TryParse(answer.Data, out IPAddress? address)) addresses.Add(address);
         }
