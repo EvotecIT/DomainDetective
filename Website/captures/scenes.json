@@ -24,7 +24,8 @@
       "powershell": "Invoke-DDDomainWizard",
       "delay": 250,
       "keys": ["pause:1500", "type:contoso.example", "enter", "down", "down", "enter", "space", "down", "space", "down", "down", "space", "down", "down", "down", "down", "down", "space", "down", "space", "down", "space", "down", "space", "down", "down", "down", "space", "enter", "enter", "enter", "pause:7000", "down", "enter"],
-      "keyDelay": 320
+      "keyDelay": 320,
+      "narrowRows": 60
     },
     {
       "id": "compare",

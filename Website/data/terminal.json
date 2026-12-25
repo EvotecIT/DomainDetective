@@ -87,7 +87,7 @@
         "narrow_dark": {
           "image": "/terminal/wizard-narrow-dark.svg",
           "width": 482,
-          "height": 516,
+          "height": 952,
           "replay": "/terminal/wizard-narrow-dark.json"
         }
       },

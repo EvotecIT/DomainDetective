@@ -20,8 +20,12 @@ internal static partial class ExampleData {
     /// <summary>Makes the CLI answer from the example data instead of the network.</summary>
     internal static void Use(string folder, TimeSpan delay) {
         Dictionary<string, DnsAnswer[]> zone = ReadZone(Path.Combine(folder, "zone.json"));
-        CliDataSources.HealthCheck = health => Answer(health, zone, delay);
-        CliDataSources.Registration = analysis => SetRegistration(analysis, _ => File.ReadAllTextAsync(Path.Combine(folder, "registration.json")));
+        void Register(RdapAnalysis analysis) => SetRegistration(analysis, _ => File.ReadAllTextAsync(Path.Combine(folder, "registration.json")));
+        CliDataSources.HealthCheck = health => {
+            Answer(health, zone, delay);
+            Register(health.RdapAnalysis);
+        };
+        CliDataSources.Registration = Register;
     }
 
     /// <summary>Writes the files the commands read into a folder, with every date set relative to today.</summary>

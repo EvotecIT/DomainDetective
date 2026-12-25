@@ -3,13 +3,15 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ConsoleMonster.Canvas;
+using ConsoleMonster.Export;
 using ConsoleMonster.Sessions;
 
 namespace TerminalFrames;
 
 /// <summary>Runs every scene in a real terminal of a fixed size with ConsoleMonster's session recorder.</summary>
 internal sealed partial class Capture(Site site) {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    private const long Readable = 250; // milliseconds
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(90);
 
     /// <summary>Records scenes. A recording that looks the same as the committed one, apart from dates, is left alone.</summary>
     internal Task RunAsync(string[] ids) => EachAsync(ids, static _ => true, (scene, name, recorded, committed) => {
@@ -44,7 +46,7 @@ internal sealed partial class Capture(Site site) {
             await ExampleData.PrepareAsync(site.Inputs, data).ConfigureAwait(false);
             var jobs = (from scene in site.Scenes
                        where include(scene) && (ids.Length == 0 || ids.Contains(scene.Id))
-                       from shape in Site.Shapes
+                       from shape in Site.ShapesOf(scene)
                        from theme in scene.Themes
                        select (scene, shape, theme)).ToList();
             using ExampleDnsServer? server = jobs.Exists(static job => job.scene.DnsClientX) ? new ExampleDnsServer(Path.Combine(data, "zone.json")) : null;
@@ -122,8 +124,28 @@ internal sealed partial class Capture(Site site) {
 
     /// <summary>The first row that differs in text or style once dates and times are left out, or null.</summary>
     private static string? Difference(Scene scene, string committed, string recorded) {
-        CellBuffer before = Render.Picture(scene, SessionRecording.Read(committed));
-        CellBuffer after = Render.Picture(scene, SessionRecording.Read(recorded));
+        SessionRecording was = SessionRecording.Read(committed);
+        SessionRecording now = SessionRecording.Read(recorded);
+        return Difference(Render.Picture(scene, was), Render.Picture(scene, now)) ?? (scene.IsReplay ? MissingScreen(was, now) : null);
+    }
+
+    /// <summary>
+    /// A screen that stays up long enough to read in the committed replay but never appears in the new one, or null. How
+    /// long screens stay, and the ones that only flash by, depend on the computer and are not compared.
+    /// </summary>
+    private static string? MissingScreen(SessionRecording committed, SessionRecording recorded) {
+        HashSet<string> seen = Render.Frames(recorded).Select(static item => Screen(item.Frame)).ToHashSet();
+        foreach (RecordedFrame item in Render.Frames(committed)) {
+            if (item.Duration >= Readable && !seen.Contains(Screen(item.Frame))) {
+                return $"this screen, {item.Start / 1000.0:0.0} s in, no longer appears:\n{item.Frame.ToPlainText().TrimEnd()}";
+            }
+        }
+        return null;
+    }
+
+    private static string Screen(CellBuffer frame) => Date().Replace(string.Join("\n", Enumerable.Range(0, frame.Height).Select(y => Row(frame, y).TrimEnd())), "date");
+
+    private static string? Difference(CellBuffer before, CellBuffer after) {
         if (before.Width != after.Width || before.Height != after.Height) {
             return $"the size changed from {before.Width}x{before.Height} to {after.Width}x{after.Height}";
         }

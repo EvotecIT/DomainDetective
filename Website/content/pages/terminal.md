@@ -12,6 +12,6 @@ Each picture and replay is a recording of the real command line tool. It was giv
 
 - **Your window decides the layout.** The views use the width they get. On a phone this page shows recordings made in a narrow terminal, not the wide ones scaled down.
 - **Nothing depends on color.** Every state has a symbol and a word as well.
-- **Pipes stay clean.** Redirect the output and you get plain text. Use `--json` when a script should read it.
+- **Pipes stay clean.** Redirect the output and you get plain text. `check` and `compare` also have `--json` for scripts.
 
 Next: the [CLI guide](/docs/cli-usage/), the [PowerShell guide](/docs/powershell-cmdlets/), or [Resolve-Dns in DnsClientX](/dnsclientx/#terminal). The views are drawn with [ConsoleMonster](https://consolemonster.dev/).

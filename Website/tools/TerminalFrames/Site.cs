@@ -23,6 +23,9 @@ internal sealed class Scene {
     /// <summary>Milliseconds each DNS answer takes, for scenes about progress; the scene is then a replay.</summary>
     public int Delay { get; set; }
 
+    /// <summary>Rows of the narrow terminal when a replay ends with more than fits the usual one.</summary>
+    public int? NarrowRows { get; set; }
+
     internal bool IsReplay => Keys != null || Delay > 0;
 
     /// <summary>Replays play in a dark window on both site themes; printed output has a recording for each.</summary>
@@ -50,6 +53,8 @@ internal sealed class Site {
     internal string Recordings => Path.Combine(Captures, "recordings");
     internal string Inputs => Path.Combine(Captures, "inputs");
     private string Captures => Path.Combine(Root, "captures");
+
+    internal static Shape[] ShapesOf(Scene scene) => Array.ConvertAll(Shapes, shape => shape.Name == "narrow" && scene.NarrowRows is { } rows ? shape with { Rows = rows } : shape);
 
     internal static string Name(Scene scene, Shape shape, string theme) => $"{scene.Id}-{shape.Name}-{theme}";
 

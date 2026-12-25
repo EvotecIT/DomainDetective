@@ -22,7 +22,7 @@ internal static partial class Render {
         var scenes = new List<object>();
         foreach (Scene scene in site.Scenes) {
             var shapes = new Dictionary<string, object>();
-            foreach (Shape shape in Site.Shapes) {
+            foreach (Shape shape in Site.ShapesOf(scene)) {
                 foreach (string theme in scene.Themes) {
                     SessionRecording recording = SessionRecording.Read(Path.Combine(site.Recordings, Site.Name(scene, shape, theme) + ".cast"));
                     shapes[$"{shape.Name}_{theme}"] = Write(output, scene, shape, theme, recording);
@@ -62,9 +62,12 @@ internal static partial class Render {
         if (scene.Keys == null) {
             return recording.Transcript();
         }
-        List<RecordedFrame> frames = recording.CaptureFrames(new RecordingExportOptions { Width = recording.Width, Height = recording.Height, Pace = RecordingPace.Source });
-        return frames.Select(static item => item.Frame).Last(static frame => ConsoleExporter.MeasureContentRows(frame) > frame.Height / 2);
+        return Frames(recording).Select(static item => item.Frame).Last(static frame => ConsoleExporter.MeasureContentRows(frame) > frame.Height / 2);
     }
+
+    /// <summary>Every screen of a recording with the time it was drawn.</summary>
+    internal static List<RecordedFrame> Frames(SessionRecording recording) =>
+        recording.CaptureFrames(new RecordingExportOptions { Width = recording.Width, Height = recording.Height, Pace = RecordingPace.Source });
 
     private static CellBuffer Trim(CellBuffer frame) {
         int rows = Math.Max(1, ConsoleExporter.MeasureContentRows(frame));

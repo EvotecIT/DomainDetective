@@ -23,7 +23,8 @@ dotnet run --project Website/tools/TerminalFrames -c Release -- render Website
 pwsh ./Website/build/Test-TerminalFrames.ps1
 ```
 
-`capture` leaves a recording alone when only its dates changed. Recording works on Linux and macOS.
+`capture` leaves a recording alone when only its dates changed. For a replay, every screen that stays up for a quarter of
+a second has to appear again; timing is not compared, so delete the `.cast` file to record new pacing. Recording works on Linux and macOS.
 
 The CLI runs unchanged. `CliDataSources` lets the tool answer its DNS and registration questions from `inputs/`, so a
 recording needs no network. Use only reserved names (`.example`) and documentation addresses.

@@ -225,7 +225,7 @@ try {
         Assert-SiteOutput -SiteRoot (Join-Path $PSScriptRoot '_site')
         Write-Host "Starting dev server on http://localhost:$Port ..." -ForegroundColor Cyan
 
-        $serveArgs = @($PowerForgeArgs + @('serve', '--path', '_site', '--port', $Port))
+        $serveArgs = @(@($PowerForgeArgs | ForEach-Object { "`"$_`"" }) + @('serve', '--path', '_site', '--port', $Port))
         $serveProcess = Start-Process -FilePath $PowerForge -ArgumentList $serveArgs -NoNewWindow -PassThru
         try {
             if ($Watch) {

@@ -7,6 +7,14 @@ if (args.Length < 2) {
     return 2;
 }
 
+// ConsoleMonster draws differently in CI and follows color settings, and recorded commands inherit this environment.
+foreach (string name in Environment.GetEnvironmentVariables().Keys.Cast<string>().ToList()) {
+    if (name.StartsWith("CONSOLEMONSTER_", StringComparison.Ordinal) && args[0] != "cli"
+        || name is "CI" or "GITHUB_ACTIONS" or "TF_BUILD" or "BUILD_BUILDID" or "JENKINS_URL" or "GITLAB_CI" or "TEAMCITY_VERSION" or "NO_COLOR" or "COLORFGBG") {
+        Environment.SetEnvironmentVariable(name, null);
+    }
+}
+
 switch (args[0]) {
     case "capture":
         await new Capture(new Site(args[1])).RunAsync(args[2..]);
