@@ -103,7 +103,7 @@ public static class DomainAssessmentBuilder {
             if (item is DomainDetective.Views.CtTimelineInfo { QuerySucceeded: true, Raw: { } analysis } timeline) {
                 renewalEvaluated = true;
                 renewalSeries.AddRange(analysis.RenewalSeries);
-                renewalHistoryPartial |= timeline.ResultsCapped || timeline.PartialResults;
+                renewalHistoryPartial |= timeline.ResultsCapped || timeline.PartialResults || analysis.CurrentCertificatesFailureReason != null;
             }
         }
 

@@ -18,7 +18,7 @@ internal static partial class CommandUtilities {
             .ToList();
         if (runs.Count < 2 || timelines.Count == 0) return;
         CertificateRenewalSummary summary = CertificateRenewalSummary.Summarize(timelines.SelectMany(static analysis => analysis.RenewalSeries), DateTimeOffset.UtcNow);
-        summary.HistoryPartial = timelines.Any(static analysis => analysis.ResultsCapped || analysis.PartialResults);
+        summary.HistoryPartial = timelines.Any(static analysis => analysis.ResultsCapped || analysis.PartialResults || analysis.CurrentCertificatesFailureReason != null);
         WriteRenewalCadenceSummary(summary);
     }
 

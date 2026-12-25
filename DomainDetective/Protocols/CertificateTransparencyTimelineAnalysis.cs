@@ -239,6 +239,7 @@ public sealed partial class CertificateTransparencyTimelineAnalysis : IHasAssess
             bool crtShAnswered = anyPayloadParsed && urls.Count > 0;
             if (UseCertSpotterFallback && crtShAnswered && RowLimitReached)
             {
+                ResultsCapped = true;
                 CurrentCertificatesFailureReason = "The CT row limit was reached before Cert Spotter was asked.";
             }
 

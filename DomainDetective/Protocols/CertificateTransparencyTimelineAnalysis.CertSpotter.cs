@@ -47,15 +47,29 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
 
                 // Only an empty page ends the list; how long a page can be is not documented.
                 pageId = LastId(json);
-                if (pageId == null || pageId == lastId)
+                if (pageId == null)
                 {
                     return true;
                 }
 
+                if (pageId == lastId)
+                {
+                    throw new InvalidOperationException("the same page was returned again.");
+                }
+
+                bool cappedBefore = ResultsCapped;
+                ResultsCapped = false;
                 ParseCtJson(json, certs, logger, known);
+                if (ResultsCapped)
+                {
+                    CurrentCertificatesFailureReason = "A CT limit was reached before every Cert Spotter certificate was read.";
+                }
+
+                ResultsCapped |= cappedBefore;
             }
             catch (Exception ex) when (page > 1 && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
             {
+                PartialResults = true;
                 CurrentCertificatesFailureReason = $"Cert Spotter did not return every page: {ex.Message}";
                 return true;
             }
@@ -63,12 +77,13 @@ public sealed partial class CertificateTransparencyTimelineAnalysis
             if (RowLimitReached)
             {
                 ResultsCapped = true;
-                CurrentCertificatesFailureReason = "The CT row limit was reached before every Cert Spotter certificate was read.";
+                CurrentCertificatesFailureReason = "A CT limit was reached before every Cert Spotter certificate was read.";
                 return true;
             }
 
             if (page == MaxCertSpotterPages)
             {
+                ResultsCapped = true;
                 CurrentCertificatesFailureReason = $"Cert Spotter has more certificates than the {MaxCertSpotterPages} pages that were read.";
                 return true;
             }
