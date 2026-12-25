@@ -23,6 +23,7 @@ public static partial class Converters
                 Subject = analysis.Subject ?? string.Empty,
                 Selector = kvp.Key,
                 SelectorScope = analysis.SelectorScope,
+                SelectorsNotAnswered = analysis.SelectorsNotAnswered,
                 Name = result.Name ?? string.Empty,
                 DnsRecordTtl = result.DnsRecordTtl,
                 CnameTtl = result.CnameTtl,
@@ -88,6 +89,8 @@ public class DkimRecordInfo
     public string Selector { get; set; } = string.Empty;
     /// <summary>Which selectors were looked up in the same run, for example "Common selectors".</summary>
     public string? SelectorScope { get; set; }
+    /// <summary>Selectors whose lookup failed in the same run, so whether they have a record is not known.</summary>
+    public IReadOnlyList<string> SelectorsNotAnswered { get; set; } = Array.Empty<string>();
     /// <summary>DNS name queried (selector._domainkey.domain).</summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>DNS TTL (seconds) of the selector TXT record.</summary>

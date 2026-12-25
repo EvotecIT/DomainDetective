@@ -409,8 +409,16 @@ public static class AssessmentComparer {
     /// <summary>Whether two results are about other ports, services or DKIM selectors, which a caller can choose.</summary>
     private static bool OtherScope(CheckAssessment previous, CheckAssessment current) => current.Check == HealthCheckType.DKIM
         ? FactValue(previous, "Selectors checked") is { } selectors && FactValue(current, "Selectors checked") is { } now && selectors != now
+            || SelectorNotAnswered(previous, current) || SelectorNotAnswered(current, previous)
         : current.Check == HealthCheckType.DANE && new[] { "Queried ports", "Queried service types" }.Any(title => Listed(previous, title) is { Count: > 0 } before
             && Listed(current, title) is { Count: > 0 } after && !before.SetEquals(after));
+
+    /// <summary>Whether a DKIM selector that the other result found could not be looked up here, so that it was not withdrawn.</summary>
+    private static bool SelectorNotAnswered(CheckAssessment check, CheckAssessment other) {
+        string[] names = (FactValue(check, "Selectors without an answer") ?? string.Empty).Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+        return names.Length > 0 && other.Evidence.Where(static evidence => evidence.Title == "Selectors")
+            .Any(evidence => evidence.Omitted > 0 || evidence.Rows.Any(row => names.Contains(row[0], StringComparer.OrdinalIgnoreCase)));
+    }
 
     private static HashSet<string> Listed(CheckAssessment check, string title) =>
         new(check.Evidence.Where(evidence => evidence.Title == title).SelectMany(static evidence => evidence.Items), StringComparer.OrdinalIgnoreCase);

@@ -96,6 +96,7 @@ namespace DomainDetective {
             }).ToArray();
             await Task.WhenAll(queries).ConfigureAwait(false);
 
+            DKIMAnalysis.SelectorsNotAnswered = normalizedSelectors.Where((_, index) => errors[index] != null).ToArray();
             for (var index = 0; index < normalizedSelectors.Length; index++) {
                 var trimmedSelector = normalizedSelectors[index];
                 if (errors[index] == null) {

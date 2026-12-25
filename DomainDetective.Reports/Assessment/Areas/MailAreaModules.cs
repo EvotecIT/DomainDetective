@@ -189,6 +189,7 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
                 OtherSettings(s.DkimRecord)
             }), maxRows);
         Fact(check, "Selectors checked", selectors[0].SelectorScope);
+        Fact(check, "Selectors without an answer", string.Join(", ", selectors[0].SelectorsNotAnswered));
         List(check, "Selectors checked without a record", selectors.Where(static s => !s.DkimRecordExists).Select(static s => s.Selector), maxRows);
         return true;
     }

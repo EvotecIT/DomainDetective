@@ -240,16 +240,22 @@ public class TestAssessmentComparer {
 
     [Fact]
     public async Task DkimResultsForOtherSelectorsAreNotCompared() {
-        async Task<CheckAssessment> Dkim(params string[] selectors) {
+        async Task<CheckAssessment> Dkim(string[] selectors, string? failing = null) {
             var health = new DomainHealthCheck();
-            health.DnsConfiguration.QueryDnsOverride = static (name, type) => Task.FromResult(type == DnsClientX.DnsRecordType.TXT && !name.StartsWith("_adsp", StringComparison.Ordinal)
+            health.DnsConfiguration.QueryDnsOverride = (name, type) => failing != null && name.StartsWith(failing + ".", StringComparison.Ordinal) ? throw new TimeoutException()
+                : Task.FromResult(type == DnsClientX.DnsRecordType.TXT && !name.StartsWith("_adsp", StringComparison.Ordinal) && !name.StartsWith("none.", StringComparison.Ordinal)
                 ? new[] { new DnsClientX.DnsAnswer { Name = name, Type = type, DataRaw = "v=DKIM1; k=ed25519; p=" + Convert.ToBase64String(new byte[32]) } } : Array.Empty<DnsClientX.DnsAnswer>());
             await health.VerifyDKIM("example.com", selectors);
             return Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(DomainDetective.Views.Converters.Convert(health.DKIMAnalysis).ToArray()).Domains).Checks);
         }
-        Assert.Null(AssessmentComparer.CompareCheck(await Dkim("s1", "s2"), await Dkim("S2", "s1")));
-        CheckChange change = AssessmentComparer.CompareCheck(await Dkim("s1", "s2"), await Dkim("s2"))!;
-        Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
+        Assert.Null(AssessmentComparer.CompareCheck(await Dkim(new[] { "s1", "s2" }), await Dkim(new[] { "S2", "s1" })));
+        string[] all = { "s1", "s2", "none" };
+        foreach (CheckAssessment other in new[] { await Dkim(new[] { "s2" }), await Dkim(all, failing: "s1") }) {
+            CheckChange change = AssessmentComparer.CompareCheck(await Dkim(all), other)!;
+            Assert.Equal((ChangeDirection.Unknown, 0), (change.Direction, change.Details.Count));
+        }
+        // Neither result has a record for this one, so its failed lookup changes nothing.
+        Assert.Null(AssessmentComparer.CompareCheck(await Dkim(all), await Dkim(all, failing: "none")));
     }
 
     [Theory]

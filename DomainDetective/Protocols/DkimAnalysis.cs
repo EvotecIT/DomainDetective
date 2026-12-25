@@ -34,6 +34,8 @@ namespace DomainDetective {
         public string? AdspRecord { get; private set; }
         /// <summary>Which selectors were looked up, for example "Common selectors and s2024"; null when a record was given directly.</summary>
         public string? SelectorScope { get; private set; }
+        /// <summary>Selectors whose lookup failed, so whether they have a record is not known.</summary>
+        public IReadOnlyList<string> SelectorsNotAnswered { get; internal set; } = Array.Empty<string>();
         /// <summary>Gets a value indicating whether an ADSP record exists.</summary>
         public bool AdspRecordExists { get; private set; }
 
@@ -54,6 +56,7 @@ namespace DomainDetective {
         public void Reset() {
             Assessments.Clear();
             SelectorScope = null;
+            SelectorsNotAnswered = Array.Empty<string>();
             AnalysisResults = new Dictionary<string, DkimRecordAnalysis>();
             AdspRecord = null;
             AdspRecordExists = false;
@@ -394,6 +397,7 @@ namespace DomainDetective {
             }
 
             var failed = failures.Where(static failure => failure != null).ToArray();
+            SelectorsNotAnswered = selectors.Where((_, index) => failures[index] != null).ToArray();
             if (found.Count == 0 && failed.Length > 0) {
                 using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "DKIM", target: domainName);
                 logger.WriteWarningCode(DkimCodes.QueryFailed, "DKIM DNS queries failed for {0} of {1} built-in selectors on {2}: {3}",
