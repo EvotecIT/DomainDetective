@@ -113,9 +113,9 @@ public static class DomainAssessmentBuilder {
             if (check.Check.HasValue && item is not DomainDetective.Views.CheckFailureInfo
                 && missingDomains.TryGetValue(assessment, out HashSet<CheckAssessment>? newer)) {
                 if (newer.Add(check)) check.Sources.RemoveRange(0, check.Sources.Count - 1);
-                if (IsConclusive(item)) {
+                if (IsConclusive(item, check.Check)) {
                     // A later answer also makes up for a lookup that failed.
-                    check.Sources.RemoveAll(static view => !IsConclusive(view));
+                    check.Sources.RemoveAll(view => !IsConclusive(view, check.Check));
                     // A name can be registered and still be missing from DNS, for example while it is on hold.
                     if (check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP)) assessment.NotFound = false;
                 }
@@ -203,10 +203,10 @@ public static class DomainAssessmentBuilder {
     }
 
     // Whether a view shows what DNS holds. A published SPF or DMARC record does, even when a lookup it leads to failed.
-    private static bool IsConclusive(object view) {
+    private static bool IsConclusive(object view, HealthCheckType? check) {
         DomainAssessmentViewReader reader = DomainAssessmentViewReader.For(view.GetType());
         return reader.EvidenceComplete(view)
-            && (reader.Check(view) is HealthCheckType.SPF or HealthCheckType.DMARC || !reader.Assessments(view).Any(static a => a.Severity >= AssessmentSeverity.Warning && DescribesFailedLookup(a.Code, a.Message)));
+            && (check is HealthCheckType.SPF or HealthCheckType.DMARC || !reader.Assessments(view).Any(static a => a.Severity >= AssessmentSeverity.Warning && DescribesFailedLookup(a.Code, a.Message)));
     }
 
     private static CheckAssessment AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {

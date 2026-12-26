@@ -144,6 +144,15 @@ public class TestReportResultAccuracy {
     }
 
     [Fact]
+    public void AFailedLookupInAViewWithoutItsCheckDoesNotShowThatTheDomainIsBack() {
+        // Views built by hand often leave Check at its default, DMARC.
+        var caa = new CaaInfo { Subject = "example.com", Assessments = new[] {
+            new Assessment { Severity = AssessmentSeverity.Warning, Code = "CAA.QueryFailed", Message = "The CAA lookup failed" }
+        } };
+        Assert.True(Assert.Single(DomainAssessmentBuilder.Build(new object[] { new DomainNotFoundInfo("example.com"), caa }).Domains).NotFound);
+    }
+
+    [Fact]
     public void FindingsFromBeforeTheDomainWasMissingDoNotCountAgainstNewerResults() {
         AssessmentEvidenceInfo Finding(string message) => new("example.com", new[] {
             new Assessment { Severity = AssessmentSeverity.Error, Category = "SPF", Code = "SPF.Test", Message = message }
