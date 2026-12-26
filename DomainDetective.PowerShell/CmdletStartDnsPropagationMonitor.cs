@@ -57,7 +57,7 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false)]
         public int IntervalSeconds = 300;
 
-        /// <summary>Webhook URL for notifications.</summary>
+        /// <summary>Webhook URL for notifications. Without it, notifications are written to the console.</summary>
         [Parameter(Mandatory = false)]
         public string? WebhookUrl;
 
@@ -89,7 +89,7 @@ namespace DomainDetective.PowerShell {
                 var monitor = new DnsPropagationMonitor {
                     Domain = domain,
                     RecordType = RecordType,
-                    Interval = TimeSpan.FromSeconds(IntervalSeconds),
+                    Interval = TimeSpan.FromSeconds(Math.Max(1, IntervalSeconds)),
                     Country = Country,
                     Location = Location,
                     MaxParallelism = MaxParallelism
@@ -113,6 +113,11 @@ namespace DomainDetective.PowerShell {
                 if (!string.IsNullOrWhiteSpace(WebhookUrl)) {
                     var url = WebhookUrl!; // guarded by IsNullOrWhiteSpace
                     monitor.Notifier = NotificationSenderFactory.CreateWebhook(url);
+                } else {
+                    monitor.UseCustom((message, _) => {
+                        Console.WriteLine(message);
+                        return Task.CompletedTask;
+                    });
                 }
 
                 monitor.Start();

@@ -79,18 +79,25 @@ public class TestDnsPropagationMonitor {
     }
 
     [Fact]
+    public void AnswersWithCommasOrEmptyRecordsStayDifferent() {
+        var keys = new[] { Array.Empty<string>(), new[] { "" }, new[] { "x,y" }, new[] { "x", "y" } }.Select(DnsPropagationAnalysis.AnswerKey).ToArray();
+
+        Assert.Equal(4, keys.Distinct().Count());
+        Assert.Equal(DnsPropagationAnalysis.AnswerKey(new[] { "B", "a" }), DnsPropagationAnalysis.AnswerKey(new[] { "a", "b" }));
+    }
+
+    [Fact]
     public void CanStartAndStopMultipleTimes() {
         var monitor = new DnsPropagationMonitor {
             Domain = "example.com",
             RecordType = DnsClientX.DnsRecordType.A,
             QueryOverride = (_, _) => Task.FromResult(new List<DnsPropagationResult>())
         };
-        var timerField = typeof(DnsPropagationMonitor).GetField("_timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         for (int i = 0; i < 3; i++) {
             monitor.Start();
-            Assert.NotNull(timerField.GetValue(monitor));
+            Assert.True(monitor.IsRunning);
             monitor.Stop();
-            Assert.Null(timerField.GetValue(monitor));
+            Assert.False(monitor.IsRunning);
         }
     }
 }

@@ -26,7 +26,7 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false)]
         public string? SnapshotDirectory { get; set; }
 
-        /// <summary>Optional webhook URL for alerts (DOWN/SLOW).</summary>
+        /// <summary>Optional webhook URL for alerts. One message is sent when a URL goes DOWN, becomes SLOW or is UP again.</summary>
         [Parameter(Mandatory = false)]
         public string? WebhookUrl { get; set; }
 

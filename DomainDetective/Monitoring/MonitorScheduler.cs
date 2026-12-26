@@ -14,7 +14,8 @@ namespace DomainDetective.Monitoring;
 /// <para>Part of the DomainDetective project.</para>
 /// <remarks>
 /// The scheduler orchestrates several monitoring components and raises
-/// notifications when their state changes between executions.
+/// notifications when their state changes between executions. A certificate that is
+/// about to expire is reported 30, 14, 7, 3 and 1 days before and once it has expired.
 /// </remarks>
 public class MonitorScheduler
 {
@@ -35,17 +36,30 @@ public class MonitorScheduler
     /// <summary>Override BGP prefix query for testing.</summary>
     public Func<string, CancellationToken, Task<Dictionary<string, int>>>? BgpOverride { private get; set; }
 
-    private readonly ConcurrentDictionary<string, MonitoredState> _previous = new();
-    private readonly ConcurrentDictionary<string, Dictionary<string, int>> _bgpPrevious = new();
+    private static readonly int[] CertificateWarningDays = { 1, 3, 7, 14, 30 };
+    private readonly ConcurrentDictionary<string, MonitoredState> _previous = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, BgpPrefixTracker> _bgp = new(StringComparer.OrdinalIgnoreCase);
+    // Servers behind one name can present different certificates, so the warnings are kept for each expiry date.
+    private readonly ConcurrentDictionary<(string Domain, DateTime Expiry), int> _certificateWarnings = new();
     private readonly SemaphoreSlim _runLock = new(1, 1);
     private readonly SemaphoreSlim _notifyLock = new(1, 1);
     private readonly PeriodicAnalysisLoop _periodic = new();
 
-    /// <summary>Starts the scheduler.</summary>
-    public void Start()
+    /// <summary>Indicates whether the scheduler is active.</summary>
+    public bool IsRunning => _periodic.IsRunning;
+
+    /// <summary>Failure of the most recent background run, or null when it succeeded.</summary>
+    public Exception? LastError => _periodic.LastError;
+
+    /// <summary>Called when a background run fails. The monitor continues with the next run.</summary>
+    public Action<Exception>? OnError
     {
-        _periodic.Start(Interval, ct => RunAsync(ct));
+        get => _periodic.OnError;
+        set => _periodic.OnError = value;
     }
+
+    /// <summary>Starts the scheduler. A scheduler that is already running starts again.</summary>
+    public void Start() => _periodic.Start(Interval, RunAsync);
 
     /// <summary>Cancels and drains the scheduler. Call outside callbacks of this run.</summary>
     public void Stop() => StopAsync().GetAwaiter().GetResult();
@@ -53,7 +67,7 @@ public class MonitorScheduler
     /// <summary>Cancels and drains the scheduler's active analyses.</summary>
     public Task StopAsync() => _periodic.StopAsync();
 
-    /// <summary>Runs all analyses once.</summary>
+    /// <summary>Runs all analyses once. When some fail, the others still complete before the failures are thrown.</summary>
     public async Task RunAsync(CancellationToken ct = default)
     {
         if (!await _runLock.WaitAsync(0, ct))
@@ -75,6 +89,7 @@ public class MonitorScheduler
             var parallelism = Math.Max(1, MaxDomainParallelism);
             var gate = new SemaphoreSlim(parallelism, parallelism);
             var tasks = new List<Task>(domains.Count);
+            var failures = new ConcurrentQueue<Exception>();
             var schedulingCanceled = false;
             try
             {
@@ -109,11 +124,13 @@ public class MonitorScheduler
                 ct.ThrowIfCancellationRequested();
             }
 
+            PeriodicAnalysisLoop.ThrowIfAny(failures);
+
             async Task ProcessDomainAsync(string domain)
             {
                 try
                 {
-                    await RunDomainAsync(domain, ct).ConfigureAwait(false);
+                    await RunDomainAsync(domain, failures, ct).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -127,72 +144,89 @@ public class MonitorScheduler
         }
     }
 
-    private async Task RunDomainAsync(string domain, CancellationToken ct)
+    private async Task RunDomainAsync(string domain, ConcurrentQueue<Exception> failures, CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
+        foreach (Func<string, CancellationToken, Task> check in new Func<string, CancellationToken, Task>[] { WatchSummaryAsync, WatchCertificateAsync, WatchPrefixesAsync })
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await check(domain, ct).ConfigureAwait(false);
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested)
+            {
+                failures.Enqueue(error);
+            }
+        }
+    }
+
+    private async Task WatchSummaryAsync(string domain, CancellationToken ct)
+    {
         var summary = SummaryOverride != null
             ? await SummaryOverride(domain).WaitWithCancellation(ct).ConfigureAwait(false)
             : await BuildSummaryAsync(domain, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
-        _previous.TryGetValue(domain, out var prev);
-        var current = MonitoredState.From(summary, prev);
-        if (prev != null && current.DiffersFrom(prev))
+        _previous.TryGetValue(domain, out var previous);
+        var current = MonitoredState.From(summary, previous);
+        string changes = previous == null ? string.Empty : string.Join(", ", current.ChangesSince(previous));
+        if (changes.Length > 0)
         {
-            await SendNotificationAsync($"Changes detected for {domain}", ct).ConfigureAwait(false);
+            await SendNotificationAsync($"Changes detected for {domain}: {changes}", ct).ConfigureAwait(false);
         }
         ct.ThrowIfCancellationRequested();
         _previous[domain] = current;
+    }
 
-        ct.ThrowIfCancellationRequested();
+    private async Task WatchCertificateAsync(string domain, CancellationToken ct)
+    {
         var cert = CertificateOverride != null
             ? await CertificateOverride(domain).WaitWithCancellation(ct).ConfigureAwait(false)
             : await CheckCertificateAsync(domain, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
-        if (cert.Expired)
+        if (!cert.Expired && cert.ExpiryDate == DateTime.MinValue)
         {
-            await SendNotificationAsync($"Certificate expired for {domain}", ct).ConfigureAwait(false);
-        }
-        else if (!cert.Expired && (cert.ExpiryDate - DateTime.UtcNow).TotalDays <= 30)
-        {
-            await SendNotificationAsync($"Certificate for {domain} expires on {cert.ExpiryDate:yyyy-MM-dd}", ct).ConfigureAwait(false);
+            // No certificate was received, which says nothing about its dates.
+            return;
         }
 
-        ct.ThrowIfCancellationRequested();
-        var prefixes = BgpOverride != null
-            ? await BgpOverride(domain, ct).ConfigureAwait(false)
-            : await BgpPrefixMonitor.QueryPrefixesAsync(domain, ct).ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
-        if (_bgpPrevious.TryGetValue(domain, out var prevPrefixes))
-        {
-            foreach (var kv in prefixes)
-            {
-                if (prevPrefixes.TryGetValue(kv.Key, out var prevAsn))
-                {
-                    if (prevAsn != kv.Value)
-                    {
-                        await SendNotificationAsync($"Prefix {kv.Key} for {domain} changed from AS{prevAsn} to AS{kv.Value}", ct).ConfigureAwait(false);
-                    }
-                }
-                else
-                {
-                    await SendNotificationAsync($"Prefix {kv.Key} for {domain} announced by AS{kv.Value}", ct).ConfigureAwait(false);
-                }
-            }
-        }
-        ct.ThrowIfCancellationRequested();
-        _bgpPrevious[domain] = prefixes;
-    }
-
-    private async Task SendNotificationAsync(string message, CancellationToken ct)
-    {
-        var notifier = Notifier;
-        if (notifier == null)
+        double daysLeft = (cert.ExpiryDate.ToUniversalTime() - DateTime.UtcNow).TotalDays;
+        bool expired = cert.Expired || daysLeft <= 0;
+        int stage = expired ? 0 : CertificateWarningDays.FirstOrDefault(days => daysLeft <= days);
+        if (!expired && stage == 0)
         {
             return;
         }
 
+        var warning = (domain.ToLowerInvariant(), cert.ExpiryDate);
+        // Without a notifier nobody was told, so one that is set later still gets the warning.
+        var notifier = Notifier;
+        if (notifier == null || (_certificateWarnings.TryGetValue(warning, out int reported) && reported <= stage))
+        {
+            return;
+        }
+        await SendNotificationAsync(expired
+            ? $"Certificate expired for {domain}"
+            : $"Certificate for {domain} expires on {cert.ExpiryDate:yyyy-MM-dd}", notifier, ct).ConfigureAwait(false);
+        _certificateWarnings[warning] = stage;
+    }
+
+    private async Task WatchPrefixesAsync(string domain, CancellationToken ct)
+    {
+        BgpPrefixLookup prefixes = BgpOverride != null
+            ? BgpPrefixLookup.From(await BgpOverride(domain, ct).ConfigureAwait(false))
+            : await BgpPrefixMonitor.QueryPrefixesAsync(domain, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        await _bgp.GetOrAdd(domain, static _ => new BgpPrefixTracker()).UpdateAsync(domain, prefixes, SendNotificationAsync, ct).ConfigureAwait(false);
+        PeriodicAnalysisLoop.ThrowIfAny(prefixes.Failures);
+    }
+
+    private Task SendNotificationAsync(string message, CancellationToken ct) =>
+        Notifier is { } notifier ? SendNotificationAsync(message, notifier, ct) : Task.CompletedTask;
+
+    private async Task SendNotificationAsync(string message, INotificationSender notifier, CancellationToken ct)
+    {
         await _notifyLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -206,16 +240,34 @@ public class MonitorScheduler
         }
     }
 
-    /// <summary>The compared part of a summary. MX is null until a lookup has succeeded.</summary>
-    private sealed record MonitoredState(bool HasSpf, bool SpfFailed, bool HasDmarc, bool DmarcFailed, bool? HasMx, string? ExpiryDate)
+    /// <summary>The compared part of a summary. A value is null until its lookup has succeeded.</summary>
+    private sealed record MonitoredState(bool? HasSpf, bool? HasDmarc, bool? HasMx, string? ExpiryDate)
     {
-        /// <summary>An unanswered MX lookup is not a change, so the last known value stays the baseline.</summary>
-        internal static MonitoredState From(DomainSummary summary, MonitoredState? previous) => new(
-            summary.HasSpfRecord, summary.SpfDnsQueryFailed, summary.HasDmarcRecord, summary.DmarcDnsQueryFailed,
-            summary.AssessedChecks == null || summary.AssessedChecks.Contains(HealthCheckType.MX) ? summary.HasMxRecord : previous?.HasMx,
-            summary.ExpiryDate);
+        /// <summary>A failed lookup is not a change, so the last known value stays the baseline.</summary>
+        internal static MonitoredState From(DomainSummary summary, MonitoredState? previous)
+        {
+            bool Assessed(HealthCheckType check) => summary.AssessedChecks == null || summary.AssessedChecks.Contains(check);
+            return new(
+                Assessed(HealthCheckType.SPF) && !summary.SpfDnsQueryFailed ? summary.HasSpfRecord : previous?.HasSpf,
+                Assessed(HealthCheckType.DMARC) && !summary.DmarcDnsQueryFailed ? summary.HasDmarcRecord : previous?.HasDmarc,
+                Assessed(HealthCheckType.MX) ? summary.HasMxRecord : previous?.HasMx,
+                string.IsNullOrEmpty(summary.ExpiryDate) ? previous?.ExpiryDate : summary.ExpiryDate);
+        }
 
-        internal bool DiffersFrom(MonitoredState previous) => this != (previous.HasMx == null ? previous with { HasMx = HasMx } : previous);
+        internal IEnumerable<string> ChangesSince(MonitoredState previous)
+        {
+            foreach (var (name, before, now) in new[] { ("SPF", previous.HasSpf, HasSpf), ("DMARC", previous.HasDmarc, HasDmarc), ("MX", previous.HasMx, HasMx) })
+            {
+                if (before != null && before != now)
+                {
+                    yield return $"{name} record {(now == true ? "added" : "removed")}";
+                }
+            }
+            if (previous.ExpiryDate != null && previous.ExpiryDate != ExpiryDate)
+            {
+                yield return $"domain registration expiry changed from {previous.ExpiryDate} to {ExpiryDate}";
+            }
+        }
     }
 
     private static async Task<DomainSummary> BuildSummaryAsync(string domain, CancellationToken ct)

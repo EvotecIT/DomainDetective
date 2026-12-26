@@ -20,6 +20,7 @@ public class TestMonitorScheduler
     public async Task TriggersNotificationsOnChange()
     {
         var notifier = new CaptureNotifier();
+        var expiry = System.DateTime.UtcNow.AddDays(-1);
         var scheduler = new MonitorScheduler
         {
             Notifier = notifier,
@@ -28,7 +29,7 @@ public class TestMonitorScheduler
             {
                 Host = "example.com",
                 Expired = true,
-                ExpiryDate = System.DateTime.UtcNow.AddDays(-1),
+                ExpiryDate = expiry,
                 Analysis = new CertificateAnalysis()
             }),
             BgpOverride = (_, _) => Task.FromResult(new System.Collections.Generic.Dictionary<string, int>())
@@ -47,13 +48,13 @@ public class TestMonitorScheduler
         scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { AssessedChecks = new[] { HealthCheckType.SPF }, HasSpfRecord = true, ExpiryDate = "2025" });
         await scheduler.RunAsync();
         Assert.Single(notifier.Messages, m => m.Contains("Changes detected"));
-        notifier.Messages.Clear();
+        notifier.Messages.RemoveAll(m => m.Contains("Changes detected"));
 
         // next run with different summary should trigger notification
         scheduler.SummaryOverride = _ => Task.FromResult(new DomainSummary { HasMxRecord = false, ExpiryDate = "2025" });
         await scheduler.RunAsync();
 
-        Assert.Contains(notifier.Messages, m => m.Contains("Certificate expired"));
+        Assert.Single(notifier.Messages, m => m.Contains("Certificate expired"));
         Assert.Contains(notifier.Messages, m => m.Contains("Changes detected"));
     }
 

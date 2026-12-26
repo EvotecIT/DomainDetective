@@ -5,14 +5,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using PeriodicTimer = System.Threading.PeriodicTimer;
 
 namespace DomainDetective.Monitoring {
     /// <summary>Monitors DNS propagation discrepancies over time.</summary>
     /// <para>Part of the DomainDetective project.</para>
     /// <remarks>
     /// Regular queries against a set of public resolvers track how quickly
-    /// records spread and highlight inconsistent answers.
+    /// records spread and highlight inconsistent answers. One notification is sent
+    /// when the answers start to differ and one when they agree again.
     /// </remarks>
     public class DnsPropagationMonitor {
         /// <summary>Domain to query.</summary>
@@ -60,9 +60,23 @@ namespace DomainDetective.Monitoring {
         private readonly DnsPropagationAnalysis _analysis = new();
         private bool _automaticServers;
         private bool _automaticServersFiltered;
-        private PeriodicTimer? _timer;
-        private CancellationTokenSource? _cts;
-        private Task? _loopTask;
+        private readonly PeriodicAnalysisLoop _periodic = new();
+        private readonly SemaphoreSlim _runLock = new(1, 1);
+        private readonly Dictionary<string, string> _lastAnswers = new(StringComparer.Ordinal);
+        private (string Domain, DnsRecordType Type) _question;
+        private bool _discrepancyReported;
+
+        /// <summary>Indicates whether monitoring is active.</summary>
+        public bool IsRunning => _periodic.IsRunning;
+
+        /// <summary>Failure of the most recent background run, or null when it succeeded.</summary>
+        public Exception? LastError => _periodic.LastError;
+
+        /// <summary>Called when a background run fails. The monitor continues with the next run.</summary>
+        public Action<Exception>? OnError {
+            get => _periodic.OnError;
+            set => _periodic.OnError = value;
+        }
 
         /// <summary>Adds a custom DNS server.</summary>
         /// <param name="entry">Server entry.</param>
@@ -72,28 +86,14 @@ namespace DomainDetective.Monitoring {
             }
         }
 
-        /// <summary>Starts the monitor.</summary>
-        public void Start() {
-            Stop();
-            _cts = new CancellationTokenSource();
-            _timer = new PeriodicTimer(Interval);
-            _loopTask = Task.Run(async () => {
-                await RunAsync().ConfigureAwait(false);
-                while (_timer != null && await _timer.WaitForNextTickAsync(_cts.Token).ConfigureAwait(false)) {
-                    await RunAsync().ConfigureAwait(false);
-                }
-            });
-        }
+        /// <summary>Starts the monitor. A monitor that is already running starts again.</summary>
+        public void Start() => _periodic.Start(Interval, RunAsync, () => _discrepancyReported = false);
 
-        /// <summary>Stops the monitor.</summary>
-        public void Stop() {
-            _cts?.Cancel();
-            _timer?.Dispose();
-            _timer = null;
-            _cts?.Dispose();
-            _cts = null;
-            _loopTask = null;
-        }
+        /// <summary>Requests cancellation of the running check without waiting for it. A notification handler can call it.</summary>
+        public void Stop() => _periodic.RequestStop();
+
+        /// <summary>Cancels the running check and waits for it to end. Call outside notification handlers.</summary>
+        public Task StopAsync() => _periodic.StopAsync();
 
         /// <summary>Loads DNS servers from JSON file.</summary>
         /// <param name="filePath">Path to server list. If null or empty the default set of well-known resolvers is loaded, or the whole builtin list when <see cref="Country"/> or <see cref="Location"/> is set.</param>
@@ -126,23 +126,55 @@ namespace DomainDetective.Monitoring {
 
         /// <summary>Runs a single propagation check.</summary>
         public async Task RunAsync(CancellationToken ct = default) {
+            await _runLock.WaitAsync(ct).ConfigureAwait(false);
+            try {
+                await CheckAsync(ct).ConfigureAwait(false);
+            } finally {
+                _runLock.Release();
+            }
+        }
+
+        private async Task CheckAsync(CancellationToken ct) {
             if (_automaticServers && _automaticServersFiltered != (Country.HasValue || Location.HasValue)) {
                 LoadAutomaticServers();
             }
             IEnumerable<PublicDnsEntry> servers = _analysis.FilterServers(Country, Location);
             servers = servers.Concat(CustomServers.Where(s => s.Enabled));
             var serverList = servers.ToList();
-            var results = QueryOverride != null
-                ? await QueryOverride(serverList, ct)
-                : await _analysis.QueryAsync(Domain, RecordType, serverList, ct, null, MaxParallelism);
-            var groups = DnsPropagationAnalysis.CompareResults(results);
-            if (groups.Count > 1) {
-                var message = $"Propagation discrepancy for {Domain} ({RecordType})";
-                Console.WriteLine(message);
-                if (Notifier != null) {
-                    await Notifier.SendAsync(message, ct);
-                }
+            var question = (Domain, RecordType);
+            if (_question != question) {
+                // What was seen and reported belongs to the previous question.
+                _question = question;
+                _lastAnswers.Clear();
+                _discrepancyReported = false;
             }
+            var results = QueryOverride != null
+                ? await QueryOverride(serverList, ct).ConfigureAwait(false)
+                : await _analysis.QueryAsync(question.Domain, question.RecordType, serverList, ct, null, MaxParallelism).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            // "No such record" is an answer too: while a new record spreads, some servers have it and others do not.
+            var answers = results.Where(result => result.Answered)
+                .Select(result => (Server: result.Server.IPAddress.ToString(), Records: DnsPropagationAnalysis.AnswerKey(result.Records ?? Array.Empty<string>()))).ToList();
+            int different = answers.Select(answer => answer.Records).Distinct(StringComparer.Ordinal).Count();
+            bool discrepancy = different > 1;
+            // A server that stopped answering counts with its last answer: silence does not show that it agrees now.
+            var asked = new HashSet<string>(results.Select(result => result.Server.IPAddress.ToString()), StringComparer.Ordinal);
+            foreach (string removed in _lastAnswers.Keys.Where(server => !asked.Contains(server)).ToArray()) {
+                _lastAnswers.Remove(removed);
+            }
+            foreach (var (server, records) in answers) {
+                _lastAnswers[server] = records;
+            }
+            bool consistent = different == 1 && _lastAnswers.Count > 1
+                && _lastAnswers.Values.Distinct(StringComparer.Ordinal).Count() == 1;
+            if (Notifier is not { } notifier || !(_discrepancyReported ? consistent : discrepancy)) {
+                return;
+            }
+            await notifier.SendAsync(discrepancy
+                ? $"Propagation discrepancy for {question.Domain} ({question.RecordType})"
+                : $"Propagation consistent again for {question.Domain} ({question.RecordType})", ct).ConfigureAwait(false);
+            // Set only after the message was sent, so a failed notification is sent again.
+            _discrepancyReported = discrepancy;
         }
     }
 }

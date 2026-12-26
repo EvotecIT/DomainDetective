@@ -36,6 +36,9 @@ public sealed class UptimeProbeAnalysis : IHasAssessments
     /// <summary>Represents the recommendations value.</summary>
     public IReadOnlyList<RecommendationAdvice> Recommendations => RecommendationEngine.From(Assessments);
 
+    /// <summary>Time after which a probe that got no answer has failed. Without it the limit of the shared HTTP client applies.</summary>
+    internal TimeSpan? Timeout { get; set; }
+
     /// <summary>
     /// Performs a HEAD probe, falls back to a header-only GET for 405/501 responses, and records timing and posture.
     /// </summary>
@@ -54,17 +57,22 @@ public sealed class UptimeProbeAnalysis : IHasAssessments
         var sw = Stopwatch.StartNew();
         var requestStopwatch = Stopwatch.StartNew();
         HttpResponseMessage? response = null;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (Timeout is { } timeout)
+        {
+            limit.CancelAfter(timeout);
+        }
         try
         {
             using var headRequest = new HttpRequestMessage(HttpMethod.Head, Url);
-            response = await client.SendAsync(headRequest, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            response = await client.SendAsync(headRequest, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.MethodNotAllowed || response.StatusCode == HttpStatusCode.NotImplemented)
             {
                 response.Dispose();
                 response = null;
                 using var getRequest = new HttpRequestMessage(HttpMethod.Get, Url);
                 requestStopwatch.Restart();
-                response = await client.SendAsync(getRequest, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                response = await client.SendAsync(getRequest, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             }
 
             TtfbMilliseconds = requestStopwatch.ElapsedMilliseconds;

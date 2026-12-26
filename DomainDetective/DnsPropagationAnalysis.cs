@@ -568,13 +568,7 @@ namespace DomainDetective {
         public static Dictionary<string, List<DnsComparisonEntry>> CompareResults(IEnumerable<DnsPropagationResult> results) {
             var comparison = new Dictionary<string, List<DnsComparisonEntry>>(StringComparer.OrdinalIgnoreCase);
             foreach (var res in results.Where(r => r.Success && r.Records != null)) {
-                var normalizedRecords = res.Records
-                    .Select(r =>
-                        IPAddress.TryParse(r, out var ip)
-                            ? GetCanonicalIp(NormalizeIpAddress(ip)).ToLowerInvariant()
-                            : r.ToLowerInvariant())
-                    .OrderBy(r => r);
-                var key = string.Join(",", normalizedRecords);
+                var key = string.Join(",", NormalizeRecords(res.Records));
                 if (!comparison.TryGetValue(key, out var list)) {
                     list = new List<DnsComparisonEntry>();
                     comparison[key] = list;
@@ -587,6 +581,15 @@ namespace DomainDetective {
             }
             return comparison;
         }
+
+        /// <summary>Writes the records of one answer in a form that is equal only for equal answers, also when a record contains commas.</summary>
+        internal static string AnswerKey(IEnumerable<string> records) => string.Concat(NormalizeRecords(records).Select(r => $"{r.Length}:{r}"));
+
+        private static IEnumerable<string> NormalizeRecords(IEnumerable<string> records) => records
+            .Select(r => IPAddress.TryParse(r, out var ip)
+                ? GetCanonicalIp(NormalizeIpAddress(ip)).ToLowerInvariant()
+                : r.ToLowerInvariant())
+            .OrderBy(r => r);
 
         /// <summary>
         /// Flattens comparison results into <see cref="DnsComparisonDetail"/> objects.

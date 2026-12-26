@@ -104,6 +104,15 @@ namespace DomainDetective {
         /// <summary>Indicates whether monitoring is active.</summary>
         public bool IsRunning => _periodic.IsRunning;
 
+        /// <summary>Failure of the most recent background run, or null when it succeeded.</summary>
+        public Exception? LastError => _periodic.LastError;
+
+        /// <summary>Called when a background run fails. The monitor continues with the next run.</summary>
+        public Action<Exception>? OnError {
+            get => _periodic.OnError;
+            set => _periodic.OnError = value;
+        }
+
         /// <summary>Threshold in days for considering a certificate expiring soon.</summary>
         public int ExpiryWarningDays { get; set; } = 30;
         /// <summary>Maximum number of hosts analyzed in parallel per run.</summary>

@@ -48,13 +48,12 @@ public class TestBgpPrefixMonitor
             Domain = "example.com",
             QueryOverride = _ => Task.FromResult(new Dictionary<string, int>())
         };
-        var timerField = typeof(BgpPrefixMonitor).GetField("_timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         for (int i = 0; i < 3; i++)
         {
             monitor.Start();
-            Assert.NotNull(timerField.GetValue(monitor));
+            Assert.True(monitor.IsRunning);
             monitor.Stop();
-            Assert.Null(timerField.GetValue(monitor));
+            Assert.False(monitor.IsRunning);
         }
     }
 
@@ -65,11 +64,11 @@ public class TestBgpPrefixMonitor
             "ParsePrefixes",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         using var doc = JsonDocument.Parse(
-            "{\"data\":{\"resource\":\"1.1.1.0/24\",\"asns\":[{\"asn\":65000}]}}"
+            "{\"data\":{\"resource\":\"1.1.1.0/24\",\"asns\":[{\"asn\":65001},{\"asn\":65000}]}}"
         );
-        var result = (Dictionary<string, int>)method.Invoke(null, new object?[] { doc })!;
+        var result = (Dictionary<string, int[]>)method.Invoke(null, new object?[] { doc })!;
         Assert.Single(result);
-        Assert.Equal(65000, result["1.1.1.0/24"]);
+        Assert.Equal(new[] { 65001, 65000 }, result["1.1.1.0/24"]);
     }
      
     [Fact]
