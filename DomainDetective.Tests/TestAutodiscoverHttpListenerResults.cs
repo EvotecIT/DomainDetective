@@ -90,7 +90,7 @@ public class TestAutodiscoverHttpListenerResults {
             $"https://localhost:{port}/autodiscover/autodiscover.xml",
             $"http://autodiscover.localhost:{port}/autodiscover/autodiscover.xml",
             $"http://localhost:{port}/autodiscover/autodiscover.xml",
-            $"https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/localhost:{port}?Protocol=AutodiscoverV1"
+            $"https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/autodiscover%40localhost%3A{port}?Protocol=AutodiscoverV1"
         };
         Assert.Equal(expectedUrls, analysis.Endpoints.Select(e => e.Url).ToArray());
         Assert.Equal(

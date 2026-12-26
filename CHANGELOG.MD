@@ -80,6 +80,8 @@
 ### New cmdlets for existing checks
 - Added `Test-DDDnsTrace`, `Get-DDDnsInventory`, `Test-DDDnsHttpsRecord`, `Test-DDDnsResolver` (`-DnsEndpoints` chooses the resolvers to compare), `Get-DDMicrosoft365Info`, `Get-DDNetworkIpInfo`, `Test-DDNetworkNtp` and `Test-DDNetworkSnmp`. These checks could only be run through `Test-DDDomainOverallHealth` or .NET
 - Autodiscover says that a connection timed out instead of "The operation was canceled"
+- Autodiscover recognizes a service that asks for a sign-in (`AuthenticationRequired`), which is how Microsoft 365 and Exchange answer. Every Microsoft 365 domain was reported as not answering. The JSON lookup sends an address as Microsoft expects, and no longer always fails
+- Autodiscover is judged by its outcome. Clients try several addresses in turn, and one DNS record is enough, so an address that does not answer or a missing record is no longer reported. There is one warning when DNS sends clients to a service that does not answer, or when the DNS lookup itself fails. `Get-DDMicrosoft365Info` no longer writes errors for these attempts
 
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library

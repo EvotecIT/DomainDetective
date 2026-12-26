@@ -85,7 +85,7 @@ public static class DnsBenchmarkConsoleView {
             DnsBenchmarkStanding.Slower when missing.Length > 0 => (StatusKind.Warn, "Faster, but it did not return every record",
                 $"{WithAddress(best)} returned no {string.Join(", ", missing)}, which the server you use now does."),
             DnsBenchmarkStanding.AsFast => (StatusKind.Pass, "No reason to change", "The server you use now is as fast as any of the others."),
-            DnsBenchmarkStanding.Slower => (StatusKind.Warn, "You could switch", $"{WithAddress(best)} typically answers {Time(current.MedianMs!.Value - best.MedianMs!.Value)} sooner than the server you use now. Names that only your network knows may not work there."),
+            DnsBenchmarkStanding.Slower => (StatusKind.Warn, "You could switch", $"{WithAddress(best)} typically answers {Time(current.MedianMs!.Value - best.MedianMs!.Value)} sooner than the server you use now. Names that only your network knows may not work there, and any filtering that your server does is lost."),
             _ => (StatusKind.Warn, "The server you use now is not reliable", $"It left {ViewParts.Number(current.Questions - current.Answered)} of {ViewParts.Number(current.Questions)} questions without a usable answer.")
         };
     }

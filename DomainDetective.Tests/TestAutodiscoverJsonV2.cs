@@ -18,7 +18,7 @@ public class TestAutodiscoverJsonV2 {
         mock.When("http://example.org/autodiscover/autodiscover.xml").Respond(HttpStatusCode.NotFound);
 
         // JSON v2 discovery success
-        var jsonUrl = "https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/example.org?Protocol=AutodiscoverV1";
+        var jsonUrl = "https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/autodiscover%40example.org?Protocol=AutodiscoverV1";
         mock.When(HttpMethod.Get, jsonUrl)
             .Respond("application/json", "{ \"Protocol\": \"AutodiscoverV1\", \"Url\": \"https://autodiscover-s.outlook.com/autodiscover/autodiscover.xml\" }");
 

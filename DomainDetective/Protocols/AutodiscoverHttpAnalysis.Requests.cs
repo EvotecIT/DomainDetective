@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
@@ -22,7 +24,7 @@ public partial class AutodiscoverHttpAnalysis {
         var requests = new List<AutodiscoverRequestAttempt>();
         int status = 0;
         string? finalUrl = null, contentType = null, snippet = null, error = null, jsonEndpoint = null;
-        bool html = false;
+        bool html = false, signIn = false;
         (bool Valid, string? Namespace, bool NamespaceValid, bool Recognized, string? Kind) xml = default;
         try {
             if (!TryHttpUrl(url, out var current)) throw new InvalidOperationException("Autodiscover endpoint must be an absolute HTTP(S) URL without user information.");
@@ -45,18 +47,20 @@ public partial class AutodiscoverHttpAnalysis {
                     if (json) jsonEndpoint = ParseJsonEndpoint(received.Body);
                     else xml = ParseXml(received.Body);
                 }
-                if (!json && !xml.Recognized && tryPost && current.Scheme == Uri.UriSchemeHttps) {
+                signIn = !json && received.SignIn;
+                if (!json && !signIn && !xml.Recognized && tryPost && current.Scheme == Uri.UriSchemeHttps) {
                     string email = string.IsNullOrWhiteSpace(EmailForPost) ? $"autodiscover@{domain}" : EmailForPost!;
                     received = await ReadRequestAsync(client, current, HttpMethod.Post, BuildAutodiscoverRequestXml(email), false,
                         requests, deadline.Token, caller).ConfigureAwait(false);
                     status = received.Status;
-                    if (!string.IsNullOrWhiteSpace(received.Body)) {
+                    if (received.SignIn || !string.IsNullOrWhiteSpace(received.Body)) {
                         contentType = received.ContentType;
                         snippet = Snippet(received.Body);
                         html = received.Body.TrimStart().StartsWith("<html", StringComparison.OrdinalIgnoreCase)
                             || contentType?.IndexOf("html", StringComparison.OrdinalIgnoreCase) >= 0;
                     }
                     xml = status >= 200 && status < 300 ? ParseXml(received.Body) : default;
+                    signIn = received.SignIn;
                 }
                 break;
             }
@@ -66,7 +70,8 @@ public partial class AutodiscoverHttpAnalysis {
             error = budget.IsCancellationRequested ? "Overall Autodiscover deadline exhausted."
                 : deadline.IsCancellationRequested ? "Endpoint request deadline exhausted."
                 : ex is OperationCanceledException ? "The connection timed out." : ex.Message;
-            logger.WriteErrorCode(AutodiscoverCodes.CheckFailed, "Autodiscover HTTP check failed for {0}: {1}", url, error);
+            // Clients try these addresses in turn, and most domains use only one of them. The whole search is judged, not one attempt.
+            logger.WriteVerbose("Autodiscover did not answer at {0}: {1}", url, error);
         }
         caller.ThrowIfCancellationRequested();
         var result = new AutodiscoverEndpointResult {
@@ -74,18 +79,27 @@ public partial class AutodiscoverHttpAnalysis {
             FinalHost = Uri.TryCreate(finalUrl, UriKind.Absolute, out var final) ? final.Host : null,
             ContentType = contentType, ContentSnippet = snippet, ContentLooksHtml = html,
             XmlValid = xml.Valid, XmlNamespace = xml.Namespace, XmlNamespaceValid = xml.NamespaceValid,
-            ServiceResponseRecognized = xml.Recognized, ServiceResponseType = xml.Kind,
+            AuthenticationRequired = signIn, ServiceResponseRecognized = xml.Recognized, ServiceResponseType = xml.Kind,
             JsonValid = jsonEndpoint != null, JsonEndpointUrl = jsonEndpoint,
             Error = error, BudgetExhausted = budget.IsCancellationRequested, ElapsedMilliseconds = watch.ElapsedMilliseconds, Requests = requests
         };
-        if (result.DiscoverySucceeded) {
+        if (result.AuthenticationRequired) {
+            logger.WriteInformationCode(AutodiscoverCodes.EndpointDiscovered, "Autodiscover service at {0} asks for a sign-in.", result.FinalHost ?? url);
+        } else if (result.DiscoverySucceeded) {
             logger.WriteInformationCode(AutodiscoverCodes.XmlValid, "Autodiscover endpoint returned a recognized {0} response.", result.ServiceResponseType);
             logger.WriteInformationCode(AutodiscoverCodes.EndpointDiscovered, "Autodiscover service discovered at {0}.", result.FinalHost ?? url);
         } else if (result.JsonValid) logger.WriteInformationCode(AutodiscoverCodes.JsonValid, "Autodiscover JSON returned candidate endpoint {0}; HTTP/XML confirmation follows.", jsonEndpoint!);
         return result;
     }
 
-    private async Task<(int Status, string? ContentType, Uri? Location, string Body)> ReadRequestAsync(HttpClient client,
+    /// <summary>A website can ask for a password on every page, so only a sign-in request with the headers of Exchange and Microsoft 365 counts.</summary>
+    private static bool AsksForSignIn(HttpResponseMessage response, Uri url) => response.StatusCode == HttpStatusCode.Unauthorized && url.Scheme == Uri.UriSchemeHttps
+        && url.AbsolutePath.EndsWith("/autodiscover/autodiscover.xml", StringComparison.OrdinalIgnoreCase)
+        && ExchangeHeaders.Any(response.Headers.Contains);
+
+    private static readonly string[] ExchangeHeaders = { "X-FEServer", "X-CalculatedBETarget", "X-SOAP-Enabled", "X-WSSecurity-Enabled" };
+
+    private async Task<(int Status, string? ContentType, Uri? Location, string Body, bool SignIn)> ReadRequestAsync(HttpClient client,
         Uri url, HttpMethod method, string? body, bool json, List<AutodiscoverRequestAttempt> attempts, CancellationToken token, CancellationToken caller) {
         var watch = Stopwatch.StartNew();
         int? status = null;
@@ -97,10 +111,11 @@ public partial class AutodiscoverHttpAnalysis {
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             status = (int)response.StatusCode; phase = "body";
             string text = string.Empty;
-            if (status < 300 || status >= 400) text = await ReadBodyAsync(response.Content, token).ConfigureAwait(false);
+            bool signIn = AsksForSignIn(response, url);
+            if (!signIn && (status < 300 || status >= 400)) text = await ReadBodyAsync(response.Content, token).ConfigureAwait(false);
             caller.ThrowIfCancellationRequested();
             attempts.Add(new AutodiscoverRequestAttempt { Url = url.AbsoluteUri, Method = method.Method, StatusCode = status, ElapsedMilliseconds = watch.ElapsedMilliseconds });
-            return (status.Value, response.Content?.Headers.ContentType?.MediaType, response.Headers.Location, text);
+            return (status.Value, response.Content?.Headers.ContentType?.MediaType, response.Headers.Location, text, signIn);
         } catch (Exception ex) when (!ExceptionHelper.IsFatal(ex)) {
             if (!caller.IsCancellationRequested) attempts.Add(new AutodiscoverRequestAttempt {
                 Url = url.AbsoluteUri, Method = method.Method, StatusCode = status, ElapsedMilliseconds = watch.ElapsedMilliseconds,

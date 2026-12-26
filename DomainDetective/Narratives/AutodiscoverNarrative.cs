@@ -57,7 +57,9 @@ public static class AutodiscoverNarrative
         var success = endpoints.FirstOrDefault(e => e.DiscoverySucceeded);
         if (success != null)
         {
-            hi.Add(success.XmlValid
+            hi.Add(success.AuthenticationRequired
+                ? $"The Autodiscover service at {success.FinalHost ?? success.Url} asks for a sign-in, as expected."
+                : success.XmlValid
                 ? $"Endpoint {success.FinalHost ?? success.Url} returned valid Autodiscover XML."
                 : "Outlook JSON discovery returned an Autodiscover endpoint.");
         }
@@ -72,6 +74,7 @@ public static class AutodiscoverNarrative
             var line = $"{e.Method}: {e.StatusCode}";
             if (e.XmlValid) line += " (valid XML)";
             if (e.JsonValid) line += " (valid JSON)";
+            if (e.AuthenticationRequired) line += " (asks for a sign-in)";
             if (!string.IsNullOrWhiteSpace(e.FinalHost))
             {
                 var rawUrl = e.FinalUrl ?? e.Url;

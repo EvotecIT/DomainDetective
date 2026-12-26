@@ -90,6 +90,9 @@ public static class EvidenceConsoleView {
             if (!string.IsNullOrWhiteSpace(endpoint.FinalUrl) && endpoint.FinalUrl != endpoint.Url) {
                 notes.Add($"Redirected to {endpoint.FinalUrl}");
             }
+            if (endpoint.AuthenticationRequired) {
+                notes.Add("Found: the service asks for a sign-in.");
+            }
             if (!string.IsNullOrWhiteSpace(endpoint.JsonEndpointUrl)) {
                 notes.Add($"Points to {endpoint.JsonEndpointUrl}");
             }

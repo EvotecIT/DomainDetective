@@ -7,6 +7,7 @@ namespace DomainDetective.Views;
 internal static class OverviewAssessmentFilter {
     private static readonly HashSet<string> InconclusiveCodes = new(StringComparer.OrdinalIgnoreCase) {
         "AUTODISC.Check.Failed",
+        "AUTODISC.DNS.LookupFailed",
         "AUTODISC.Office365.FlowFailed",
         "CERTHTTP.Fetch.Failed",
         "CERTHTTP.Connect.Failed",

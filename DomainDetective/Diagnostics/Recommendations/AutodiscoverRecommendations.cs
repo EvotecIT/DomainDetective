@@ -6,25 +6,25 @@ internal sealed class AutodiscoverRecommendations : IRecommendationProvider {
     public void Register(IDictionary<string, RecommendationAdvice> map) {
         map[AutodiscoverCodes.CheckFailed] = new RecommendationAdvice {
             Code = AutodiscoverCodes.CheckFailed,
-            Title = "Autodiscover check failed",
-            Why = "Network or protocol error prevented Autodiscover validation.",
-            How = "Verify endpoint availability and TLS; retry from a known-good vantage point.",
+            Title = "Autodiscover does not answer",
+            Why = "DNS sends mail clients to an Autodiscover service, but none of the addresses that clients try returned an Autodiscover response.",
+            How = "Check that the service runs and has a valid certificate, or remove the DNS records if it is no longer used.",
             Domain = RecommendationDomain.EmailAuth,
             Tags = new [] { "autodiscover", "http" },
-            Impact = "Uncertain posture; manual validation required.",
+            Impact = "Mail clients cannot find their settings and may wait or ask the user.",
             Effort = RecommendationEffort.Low,
-            Verify = "Re-run Autodiscover HTTP checks and confirm status 200 with valid XML/JSON."
+            Verify = "Run the check again and confirm that it finds the service. A sign-in request (401) from Exchange or Microsoft 365 is enough."
         };
-        map[AutodiscoverCodes.MissingSrv] = new RecommendationAdvice {
-            Code = AutodiscoverCodes.MissingSrv,
-            Title = "Publish _autodiscover._tcp SRV record",
-            Why = "An SRV record can guide clients to the correct Autodiscover endpoint.",
-            How = "Add an SRV record: _autodiscover._tcp IN SRV 0 0 443 autodiscover.example.com.",
+        map[AutodiscoverCodes.DnsLookupFailed] = new RecommendationAdvice {
+            Code = AutodiscoverCodes.DnsLookupFailed,
+            Title = "Autodiscover DNS lookup failed",
+            Why = "The DNS server returned an error instead of an answer, so nothing shows whether the domain has Autodiscover records.",
+            How = "Run the check again or use another DNS server. If the error stays, check the name servers of the domain.",
             Domain = RecommendationDomain.EmailAuth,
-            Tags = new [] { "autodiscover", "dns", "srv" },
-            Impact = "Clients may fail to locate Autodiscover automatically.",
+            Tags = new [] { "autodiscover", "dns" },
+            Impact = "Mail clients that get the same error cannot find their settings.",
             Effort = RecommendationEffort.Low,
-            Verify = "Query _autodiscover._tcp.<domain> SRV and confirm target/port."
+            Verify = "The lookup returns a record, or says that there is none."
         };
         map[AutodiscoverCodes.BadSrvTarget] = new RecommendationAdvice {
             Code = AutodiscoverCodes.BadSrvTarget,
@@ -36,28 +36,6 @@ internal sealed class AutodiscoverRecommendations : IRecommendationProvider {
             Impact = "Autodiscover resolution may fail.",
             Effort = RecommendationEffort.Low,
             Verify = "SRV target resolves and serves Autodiscover over HTTPS."
-        };
-        map[AutodiscoverCodes.MissingAutoconfigCname] = new RecommendationAdvice {
-            Code = AutodiscoverCodes.MissingAutoconfigCname,
-            Title = "Optionally add autoconfig CNAME",
-            Why = "Some clients consult autoconfig.<domain> for discovery.",
-            How = "Create CNAME autoconfig.<domain> to vendor or service endpoint when applicable.",
-            Domain = RecommendationDomain.EmailAuth,
-            Tags = new [] { "autodiscover", "dns", "cname" },
-            Impact = "Some clients may need manual config.",
-            Effort = RecommendationEffort.Low,
-            Verify = "CNAME resolves to a valid Autoconfig endpoint."
-        };
-        map[AutodiscoverCodes.MissingAutodiscoverCname] = new RecommendationAdvice {
-            Code = AutodiscoverCodes.MissingAutodiscoverCname,
-            Title = "Publish autodiscover CNAME or A/AAAA",
-            Why = "autodiscover.<domain> is commonly used by clients for discovery.",
-            How = "Create CNAME autodiscover.<domain> → service endpoint or provide A/AAAA records.",
-            Domain = RecommendationDomain.EmailAuth,
-            Tags = new [] { "autodiscover", "dns", "cname" },
-            Impact = "Clients may not find the service automatically.",
-            Effort = RecommendationEffort.Low,
-            Verify = "Lookup returns a valid target that serves Autodiscover."
         };
         map[AutodiscoverCodes.BadAutoconfigTarget] = new RecommendationAdvice {
             Code = AutodiscoverCodes.BadAutoconfigTarget,
@@ -84,18 +62,18 @@ internal sealed class AutodiscoverRecommendations : IRecommendationProvider {
         map[AutodiscoverCodes.Office365FlowFailed] = new RecommendationAdvice {
             Code = AutodiscoverCodes.Office365FlowFailed,
             Title = "Office 365 Autodiscover redirected but HTTP flow failed",
-            Why = "CNAME points to outlook.com indicating Microsoft 365, but the Autodiscover HTTP flow did not complete with valid XML.",
-            How = "Allow HTTPS with SNI to outlook.com endpoints; disable TLS interception or captive portals; verify redirects reach autodiscover-s.outlook.com and return XML.",
+            Why = "CNAME points to outlook.com indicating Microsoft 365, but the Autodiscover HTTP flow reached no service.",
+            How = "Allow HTTPS with SNI to outlook.com endpoints; disable TLS interception or captive portals; verify redirects reach autodiscover-s.outlook.com.",
             Domain = RecommendationDomain.EmailAuth,
             Tags = new [] { "autodiscover", "office365", "tls", "network" },
             Impact = "Outlook/clients may fail automatic configuration.",
             Effort = RecommendationEffort.Medium,
-            Verify = "GET https://autodiscover.<domain>/autodiscover/autodiscover.xml follows redirects and returns Autodiscover XML (200)."
+            Verify = "GET https://autodiscover.<domain>/autodiscover/autodiscover.xml follows redirects to outlook.com and gets a sign-in request (401) or Autodiscover XML (200)."
         };
         map[AutodiscoverCodes.EndpointDiscovered] = new RecommendationAdvice {
             Code = AutodiscoverCodes.EndpointDiscovered,
             Title = "Autodiscover endpoint discovered",
-            Why = "An anonymous request reached a recognized Autodiscover service response, including service errors or redirects.",
+            Why = "A request without an account reached the Autodiscover service. Asking for a sign-in is normal, and so are service errors and redirects.",
             How = "Maintain DNS hints and HTTPS availability so clients continue to reach the service.",
             Domain = RecommendationDomain.EmailAuth,
             Tags = new [] { "autodiscover", "http" },
@@ -123,7 +101,7 @@ internal sealed class AutodiscoverRecommendations : IRecommendationProvider {
             Tags = new [] { "autodiscover", "json" },
             Impact = "A candidate fallback was observed; service availability and authenticated client configuration remain unverified.",
             Effort = RecommendationEffort.Low,
-            Verify = "https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/<domain>?Protocol=AutodiscoverV1 returns endpoint URL."
+            Verify = "https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/user@<domain>?Protocol=AutodiscoverV1 returns endpoint URL."
         };
     }
 }

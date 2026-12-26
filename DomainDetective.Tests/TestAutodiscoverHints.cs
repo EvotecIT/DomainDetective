@@ -22,7 +22,7 @@ public class TestAutodiscoverHints {
             .Respond(HttpStatusCode.NotFound);
 
         // JSON v2 attempt returns 404 so flow can continue to CNAME target
-        mock.When("https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/example.com?Protocol=AutodiscoverV1")
+        mock.When("https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/autodiscover%40example.com?Protocol=AutodiscoverV1")
             .Respond(HttpStatusCode.NotFound);
 
         // CNAME target succeeds
@@ -55,7 +55,7 @@ public class TestAutodiscoverHints {
             .Respond(HttpStatusCode.NotFound);
 
         // JSON v2 attempt returns 404 so flow can continue to SRV target
-        mock.When("https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/example.net?Protocol=AutodiscoverV1")
+        mock.When("https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/autodiscover%40example.net?Protocol=AutodiscoverV1")
             .Respond(HttpStatusCode.NotFound);
 
         // SRV target: GET returns XML directly on a distinct host to avoid clashes with earlier rules
