@@ -126,6 +126,12 @@ public class TestReportResultAccuracy {
     public void AFailedLookupDoesNotShowThatAMissingDomainIsBack() {
         var failed = new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = "example.com", DnsQueryFailed = true };
         Assert.True(Assert.Single(DomainAssessmentBuilder.Build(new object[] { new DomainNotFoundInfo("example.com"), failed }).Domains).NotFound);
+
+        foreach (object[] retry in new[] { new object[] { failed, Spf("SPF published") }, new object[] { Spf("SPF published"), failed } }) {
+            DomainAssessment domain = Assert.Single(DomainAssessmentBuilder.Build(new object[] { new DomainNotFoundInfo("example.com") }.Concat(retry).ToArray()).Domains);
+            Assert.False(domain.NotFound);
+            Assert.Equal(retry[0] == failed ? CheckOutcome.Pass : CheckOutcome.Incomplete, Assert.Single(domain.Checks).Outcome);
+        }
     }
 
     [Fact]

@@ -97,7 +97,7 @@ namespace DomainDetective {
 
         /// <summary>Key for URLhaus of abuse.ch. Without it URLhaus is not asked.</summary>
         public string? UrlHausAuthKey {
-            get => _urlHausAuthKey ?? ThreatIntelAnalysis?.UrlHausAuthKey;
+            get => ThreatIntelAnalysis == null ? _urlHausAuthKey : ThreatIntelAnalysis.UrlHausAuthKey;
             set {
                 _urlHausAuthKey = value;
                 // A copy limited to other checks has no threat analysis.

@@ -261,6 +261,8 @@ public class TestWebResultAccuracy {
         Assert.Null(limited.UrlHausAuthKey);
         limited.UrlHausAuthKey = "secret-value";
         Assert.Equal("secret-value", limited.UrlHausAuthKey);
+        health.ThreatIntelAnalysis.UrlHausAuthKey = "newer";
+        Assert.Equal("newer", health.UrlHausAuthKey);
         health.UrlHausAuthKey = null;
         Assert.Null(health.ThreatIntelAnalysis.UrlHausAuthKey);
     }

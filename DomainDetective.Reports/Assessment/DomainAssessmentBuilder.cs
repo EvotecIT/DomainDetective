@@ -113,6 +113,12 @@ public static class DomainAssessmentBuilder {
             if (check.Check.HasValue && item is not DomainDetective.Views.CheckFailureInfo
                 && missingDomains.TryGetValue(assessment, out HashSet<CheckAssessment>? newer)) {
                 if (newer.Add(check)) check.Sources.RemoveRange(0, check.Sources.Count - 1);
+                if (IsConclusive(item)) {
+                    // A later answer also makes up for a lookup that failed.
+                    check.Sources.RemoveAll(static view => !IsConclusive(view));
+                    // A name can be registered and still be missing from DNS, for example while it is on hold.
+                    if (check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP)) assessment.NotFound = false;
+                }
             }
             if (WebsiteCertificate(item) is { } certificate) {
                 websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
@@ -142,9 +148,6 @@ public static class DomainAssessmentBuilder {
             DomainAssessment domain = domains[name];
             foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
             if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer)) {
-                // A failed lookup does not show that the domain is back. Neither does its registration: a name on hold is
-                // registered and still missing from DNS.
-                domain.NotFound = !newer.Any(static check => check.EvidenceComplete && check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP));
                 foreach (CheckAssessment check in domain.Checks) {
                     if (domain.NotFound || !newer.Contains(check)) SetAside(check);
                 }
@@ -197,6 +200,13 @@ public static class DomainAssessmentBuilder {
         bool quotedMailbox = value.StartsWith("\"", StringComparison.Ordinal) && value.IndexOf("\"@", StringComparison.Ordinal) > 0;
         if (value.Length == 0 || !quotedMailbox && value.Any(char.IsWhiteSpace)) return null;
         return value;
+    }
+
+    // Whether every lookup behind a view got its answer.
+    private static bool IsConclusive(object view) {
+        DomainAssessmentViewReader reader = DomainAssessmentViewReader.For(view.GetType());
+        return reader.EvidenceComplete(view)
+            && !reader.Assessments(view).Any(static a => a.Severity >= AssessmentSeverity.Warning && DescribesFailedLookup(a.Code, a.Message));
     }
 
     private static CheckAssessment AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {
