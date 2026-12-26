@@ -106,7 +106,9 @@ public static class EvidenceConsoleView {
     /// <summary>Whether someone else could take over the service a domain points to.</summary>
     public static IWidget Build(string domain, TakeoverCnameAnalysis takeover) {
         if (takeover == null) throw new ArgumentNullException(nameof(takeover));
-        (StatusKind status, string verdict) = takeover.IsTakeoverRisk ? (StatusKind.Fail, "Someone else could take over this name.")
+        (StatusKind status, string verdict) = takeover.Status == TakeoverStatus.Unclaimed ? (StatusKind.Fail, "Someone else can take over this name.")
+            : takeover.Status == TakeoverStatus.InUse ? (StatusKind.Pass, "The name at the provider is in use.")
+            : takeover.IsTakeoverRisk ? (StatusKind.Warn, "Check whether the name at the provider is still yours.")
             : takeover.CnameRecordExists ? (StatusKind.Pass, "No takeover risk was found.") : (StatusKind.Pass, "The name is not an alias, so there is nothing to take over.");
         return new Panel(ViewParts.Finding(status, verdict, string.Empty, takeover.Target == null ? string.Empty : $"It points to {takeover.Target}"),
             $"Takeover risk for {ConsoleMonster.Text.Markup.Escape(domain)}");

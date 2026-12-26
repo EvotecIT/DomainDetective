@@ -50,8 +50,32 @@
 - `MonitorScheduler` says what changed, no longer takes failed SPF, DMARC or WHOIS lookups for changes, and completes its other checks when one fails
 - **Changed:** the first check of `BgpPrefixMonitor` is the baseline and sends nothing. All networks that announce a prefix are compared, so an additional origin is reported and their order does not matter
 - Webhook notifications are tried up to three times after timeouts and temporary errors. A reply such as 404 is an error instead of a success, and URLs that are not HTTP or HTTPS are refused
+- Webhooks can be sent in the format of Slack or Microsoft Teams (`WebhookFormat`, `-WebhookFormat`). Slack addresses are recognized; both used to get plain text, which they reject
+- `Start-DDDnsPropagationMonitor` and `Start-DDUptimeMonitor` write failed checks and notifications to the console. Before, only `LastError` showed them
 - A notification that could not be sent is sent again at the next check, and an uptime snapshot that cannot be saved no longer hides an outage
 - **Changed:** `DnsPropagationMonitor` no longer writes to the console. `Start-DDDnsPropagationMonitor` still does when no webhook is given
+
+### DNSSEC on every name server
+- The DNSSEC check asks each authoritative name server of a signed zone. Servers with keys that do not match the DS record, expired signatures or no DNSSEC at all are errors that name the server (`DnsSecAnalysis.NameServers`), and different keys on different servers are a warning. Validation through a resolver finds such a server only by chance. Dates and key tags are compared; the signatures of each server are not verified
+- CDS and CDNSKEY records are read. Records that would break or remove DNSSEC once the parent zone follows them, that disagree with each other or that differ between name servers get a warning; a DS change that the parent zone has not applied yet is reported as information
+- NSEC3 with extra hash iterations gets a warning, as RFC 9276 requires none
+- A domain with broken DNSSEC shows its keys and name servers. Validating resolvers withhold them, so the check used to end with failed lookups
+
+### TLS cipher suites and subdomain takeover
+- Added `Test-DDTlsCipherSuite`, `TestTlsCiphers` and `TlsCipherSuiteAnalysis`, which list every TLS version and cipher suite a server accepts, from SSL 3.0 to TLS 1.3, and rate them after RFC 9325. Suites that the local computer refuses to use, such as RC4, are found too. The other checks show only the suite that was negotiated
+- `TakeoverCnameAnalysis` now checks whether the name at the provider is free (`Status`, `Evidence`). A free name is an error, a name in use is information, and the warning stays when the answers do not tell. Nothing is claimed at the provider. Also as `Test-DDDnsTakeoverCname` and `TestTakeover`
+- `HostDnsStateResolver` finds the CNAME records that the resolver left out of an address answer. Names behind an alias were reported as having no address, and missing targets as missing names
+
+### Certificates, cookies and HTTP/3
+- The CAA check reads `issuevmc`, which limits who may issue the certificate of a BIMI logo (`CanIssueVmc`, `VmcIssuanceDenied`)
+- Standing permissions at `_validation-persist` are listed (`CAAAnalysis.PersistentValidations`; `PersistentValidationsRead` is false when the lookup failed). With such a record a certificate authority can issue again without a new DNS challenge (ACME `dns-persist-01`). Records that have ended or cannot be read get a warning
+- The HTTP check lists cookies without their values and warns about cookies without `Secure`, login cookies without `HttpOnly` and cookies that browsers reject
+- The `HTTPSRECORDS` check asks over UDP whether a server that offers HTTP/3 answers (`QuicAnswered`), also on computers without HTTP/3 support
+- Canceling a BIMI, robots.txt, TLS-RPT, subdomain, IP address, email address, passive DNS or HPKP check stops it instead of logging a failure
+
+### New cmdlets for existing checks
+- Added `Test-DDDnsTrace`, `Get-DDDnsInventory`, `Test-DDDnsHttpsRecord`, `Test-DDDnsResolver` (`-DnsEndpoints` chooses the resolvers to compare), `Get-DDMicrosoft365Info`, `Get-DDNetworkIpInfo`, `Test-DDNetworkNtp` and `Test-DDNetworkSnmp`. These checks could only be run through `Test-DDDomainOverallHealth` or .NET
+- Autodiscover says that a connection timed out instead of "The operation was canceled"
 
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library

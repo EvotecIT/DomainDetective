@@ -102,6 +102,10 @@ As an illustration, a CAA record that is set on example.com is also applicable t
             CanIssueCertificatesForDomain = new List<string>();
             CanIssueWildcardCertificatesForDomain = new List<string>();
             CanIssueMail = new List<string>();
+            CanIssueVmc = new List<string>();
+            VmcIssuanceDenied = false;
+            PersistentValidations = Array.Empty<PersistentValidationRecord>();
+            PersistentValidationsRead = false;
             ReportViolationEmail = new List<string>();
             Conflicting = false;
             ConflictingMailIssuance = false;
@@ -156,7 +160,8 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                             { "issue", CAATagType.Issue },
                             { "issuewild", CAATagType.IssueWildcard },
                             { "iodef", CAATagType.Iodef },
-                            { "issuemail", CAATagType.IssueMail }
+                            { "issuemail", CAATagType.IssueMail },
+                            { "issuevmc", CAATagType.IssueVmc }
                         };
                     if (validTags.TryGetValue(tag, out var tagType)) {
                         analysis.Tag = tagType;
@@ -193,8 +198,8 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                         //continue;
                     }
 
-                    // Additional validation for issue, issuewild, and issuemail tags
-                    if (tagType == CAATagType.Issue || tagType == CAATagType.IssueWildcard || tagType == CAATagType.IssueMail) {
+                    // Additional validation for the tags that name an issuer
+                    if (tagType == CAATagType.Issue || tagType == CAATagType.IssueWildcard || tagType == CAATagType.IssueMail || tagType == CAATagType.IssueVmc) {
                         var parts = value.Split(new[] { ';' }, 2); // Split into issuer and parameters
                         var domainName = parts[0].Trim();
                         if (!string.IsNullOrEmpty(domainName) && !IsValidIssuerDomainName(domainName)) {
@@ -225,7 +230,7 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                             }
                         }
                         analysis.Parameters = parameters;
-                        if (analysis.Issuer != null && tagType != CAATagType.IssueMail) {
+                        if (analysis.Issuer != null && (tagType == CAATagType.Issue || tagType == CAATagType.IssueWildcard)) {
                             CheckIssuanceParameters(analysis.Issuer, parameters, repeatedAccount, logger);
                         }
                     }
@@ -320,6 +325,9 @@ As an illustration, a CAA record that is set on example.com is also applicable t
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             CanIssueMail = mailIssuers.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var vmcRecords = AnalysisResults.Where(static a => !a.Invalid && a.Tag == CAATagType.IssueVmc).ToList();
+            CanIssueVmc = vmcRecords.Where(static a => a.Issuer != null).Select(static a => a.Issuer!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            VmcIssuanceDenied = vmcRecords.Count > 0 && CanIssueVmc.Count == 0;
             ReportViolationEmail = emails.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             if (Valid && AnalysisResults.Count > 0) {

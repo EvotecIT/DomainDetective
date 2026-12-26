@@ -14,13 +14,15 @@ namespace DomainDetective;
 /// Detects CNAME records pointing to cloud providers prone to subdomain takeover.
 /// </summary>
 /// <para>Part of the DomainDetective project.</para>
-public class TakeoverCnameAnalysis : IHasAssessments
+public partial class TakeoverCnameAnalysis : IHasAssessments
 {
     /// <summary>DNS configuration for lookups.</summary>
     public DnsConfiguration DnsConfiguration { get; set; } = new();
     /// <summary>Override DNS query logic.</summary>
     public Func<string, DnsRecordType, Task<DnsAnswer[]>>? QueryDnsOverride { private get; set; }
 
+    /// <summary>Domain that was checked.</summary>
+    public string? Subject { get; private set; }
     /// <summary>Indicates whether a CNAME record exists.</summary>
     public bool CnameRecordExists { get; private set; }
     /// <summary>CNAME target if found.</summary>
@@ -100,6 +102,9 @@ public class TakeoverCnameAnalysis : IHasAssessments
     {
         AssessmentCollector.StartRun(this, ct);
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "TAKEOVER", target: domainName);
+        Subject = domainName;
+        Status = TakeoverStatus.NotChecked;
+        Evidence = null;
         CnameRecordExists = false;
         Target = null;
         IsTakeoverRisk = false;
@@ -119,7 +124,19 @@ public class TakeoverCnameAnalysis : IHasAssessments
         IsTakeoverRisk = Target != null && _providerDomains.Any(d => DomainHelper.IsDomainOrSubdomainOf(Target, d));
         if (IsTakeoverRisk)
         {
-            logger?.WriteWarningCode(TakeoverCnameCodes.RiskyProvider, "CNAME target {0} is hosted on a takeover prone provider", Target);
+            await ConfirmAsync(domainName, ct).ConfigureAwait(false);
+            switch (Status)
+            {
+                case TakeoverStatus.Unclaimed:
+                    logger?.WriteErrorCode(TakeoverCnameCodes.Unclaimed, "Others may be able to take over {0}: {1}", domainName, Evidence);
+                    break;
+                case TakeoverStatus.InUse:
+                    logger?.WriteInformationCode(TakeoverCnameCodes.InUse, "CNAME target {0} is in use", Target);
+                    break;
+                default:
+                    logger?.WriteWarningCode(TakeoverCnameCodes.RiskyProvider, "CNAME target {0} is hosted on a takeover prone provider", Target);
+                    break;
+            }
         }
     }
 

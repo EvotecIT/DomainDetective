@@ -433,7 +433,7 @@ public sealed partial class EmailAddressValidationAnalysis {
             if (hasApex) {
                 Mx.PrimaryHost = domain;
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             Mx.Error = ex.Message;
             logger.WriteVerbose("MX validation failed: {0}", ex.Message);
         }

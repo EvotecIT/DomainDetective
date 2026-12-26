@@ -17,6 +17,26 @@ internal sealed class CnameRecommendations : IRecommendationProvider {
             Verify = "Check target resource exists/owned; attempt to claim if missing (in non-prod)."
         };
 
+        map[TakeoverCnameCodes.Unclaimed] = new RecommendationAdvice {
+            Code = TakeoverCnameCodes.Unclaimed,
+            Title = "Nobody uses the target of the CNAME",
+            Why = "Anyone who creates a resource with that name at the provider can publish content on this subdomain, get certificates for it and read its cookies.",
+            How = "Remove the CNAME now, or create the resource again in your own account.",
+            Links = new [] { "https://github.com/EdOverflow/can-i-take-over-xyz" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "takeover", "cname" }
+        };
+
+        map[TakeoverCnameCodes.InUse] = new RecommendationAdvice {
+            Code = TakeoverCnameCodes.InUse,
+            Title = "The target of the CNAME is in use",
+            Why = "The provider lets anyone use a free name, but this one is taken.",
+            How = "Remove the CNAME before you delete the resource.",
+            Links = new [] { "https://github.com/EdOverflow/can-i-take-over-xyz" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "takeover", "cname" }
+        };
+
         map[DanglingCnameCodes.TargetDoesNotResolve] = new RecommendationAdvice {
             Code = DanglingCnameCodes.TargetDoesNotResolve,
             Title = "Dangling CNAME target",

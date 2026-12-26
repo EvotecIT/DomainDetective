@@ -24,6 +24,9 @@ public static partial class Converters
             ValidationMethod = analysis.ValidationMethod,
             DsRecords = analysis.DsRecords,
             DsRecordsRead = analysis.DsRecordsRead,
+            NameServers = analysis.NameServers,
+            CdsRecords = analysis.CdsRecords,
+            Nsec3Iterations = analysis.Nsec3Iterations,
             MetadataQueriesComplete = analysis.MetadataQueriesComplete,
             MetadataQueryFailures = analysis.MetadataQueryFailures,
             RootAnchorExpiration = analysis.RootAnchorExpiration,
@@ -69,6 +72,12 @@ public class DnssecStatusInfo
     public IReadOnlyList<string> DsRecords { get; set; } = System.Array.Empty<string>();
     /// <summary>Whether the DS lookup was answered, so that an empty list means that there are no records.</summary>
     public bool DsRecordsRead { get; set; }
+    /// <summary>DNSSEC data of each authoritative name server of the zone.</summary>
+    public IReadOnlyList<DnssecNameServerResult> NameServers { get; set; } = System.Array.Empty<DnssecNameServerResult>();
+    /// <summary>CDS records, which tell the parent zone which DS records to publish.</summary>
+    public IReadOnlyList<string> CdsRecords { get; set; } = System.Array.Empty<string>();
+    /// <summary>Extra NSEC3 hash iterations, or null when the zone does not announce NSEC3 parameters.</summary>
+    public int? Nsec3Iterations { get; set; }
     /// <summary>Evidence method used to classify the result.</summary>
     public string ValidationMethod { get; set; } = string.Empty;
     /// <summary>Gets or sets the root anchor expiration value.</summary>

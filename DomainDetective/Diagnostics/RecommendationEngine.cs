@@ -57,8 +57,14 @@ public static class RecommendationEngine {
     /// Returns recommendations for Info-level assessments (i.e., positive posture signals).
     /// </summary>
     public static IReadOnlyList<RecommendationAdvice> FromPositives(IEnumerable<Assessment> assessments)
-        => From(assessments?.Where(a => a != null && a.Severity == AssessmentSeverity.Info)
-                   ?? Array.Empty<Assessment>());
+        => From(assessments?.Where(IsPositive) ?? Array.Empty<Assessment>());
+
+    /// <summary>Whether a finding is good news. A check that could not be finished is no problem of the domain, but no good news either.</summary>
+    internal static bool IsPositive(Assessment? assessment) => assessment is { Severity: AssessmentSeverity.Info }
+        && !UnfinishedCodes.Any(ending => assessment.Code?.EndsWith(ending, StringComparison.OrdinalIgnoreCase) == true);
+
+    // Codes of checks without a result end in one of these.
+    private static readonly string[] UnfinishedCodes = { "NotChecked", "NotVerified", "Incomplete", "Unknown" };
 
     /// <summary>
     /// Groups assessments by code and returns a summary view of each recommendation

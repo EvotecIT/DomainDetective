@@ -12,8 +12,8 @@ namespace DomainDetective.Network;
 
 /// <summary>
 /// Classifies the DNS state of host names: public or internal addresses, missing names, aliases to missing targets,
-/// and resolver failures. Each name costs one A and one AAAA query; the CNAME chain and the response code come from
-/// those answers, so the classification relies on a recursive resolver that follows aliases.
+/// and resolver failures. Each name costs one A and one AAAA query. When their answers leave out the CNAME records,
+/// a missing name costs one more query and an alias one more for each link.
 /// </summary>
 public sealed class HostDnsStateResolver {
     private const int MaxHostNameLength = 253;
@@ -104,13 +104,43 @@ public sealed class HostDnsStateResolver {
         Task<QueryOutcome> aTask = QueryAsync(host, DnsRecordType.A, cancellationToken);
         Task<QueryOutcome> aaaaTask = QueryAsync(host, DnsRecordType.AAAA, cancellationToken);
         QueryOutcome[] outcomes = await Task.WhenAll(aTask, aaaaTask).ConfigureAwait(false);
-        return Classify(host, outcomes[0], outcomes[1]);
+        var (aliases, failure) = await ReadAliasesAsync(host, outcomes, cancellationToken).ConfigureAwait(false);
+        // With a part of the chain missing, nobody knows which name the address answers belong to.
+        return Classify(host, (failure ?? outcomes[0]).With(aliases), (failure ?? outcomes[1]).With(aliases));
+    }
+
+    /// <summary>
+    /// Follows the aliases of <paramref name="host"/> when an answer can only be explained by one that it does not contain:
+    /// addresses that belong to another name, or no addresses at all. Clients often return only the records of the requested type.
+    /// </summary>
+    private async Task<(DnsAnswer[] Aliases, QueryOutcome? Failure)> ReadAliasesAsync(string host, QueryOutcome[] outcomes, CancellationToken cancellationToken) {
+        DnsAnswer[] answers = outcomes.SelectMany(outcome => outcome.Answers).ToArray();
+        bool addressed = answers.Any(answer => answer.Type is DnsRecordType.A or DnsRecordType.AAAA && OwnedBy(answer, host, allowOwnerless: true));
+        if (addressed || answers.Any(answer => answer.Type == DnsRecordType.CNAME) || !outcomes.Any(Completed)) {
+            return (Array.Empty<DnsAnswer>(), null);
+        }
+        var aliases = new List<DnsAnswer>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // One more than allowed, so that a longer chain is seen as too long.
+        for (string cursor = host; visited.Count <= MaxCnameDepth && visited.Add(cursor);) {
+            QueryOutcome outcome = await QueryAsync(cursor, DnsRecordType.CNAME, cancellationToken).ConfigureAwait(false);
+            if (!Completed(outcome)) {
+                return (aliases.ToArray(), outcome);
+            }
+            DnsAnswer[] links = outcome.Answers.Where(answer => answer.Type == DnsRecordType.CNAME && OwnedBy(answer, cursor, allowOwnerless: true)).ToArray();
+            if (links.Length == 0) {
+                break;
+            }
+            aliases.AddRange(links.Select(link => new DnsAnswer { Name = cursor, Type = DnsRecordType.CNAME, TTL = link.TTL, DataRaw = link.DataRaw }));
+            cursor = Normalize(links[0].Data ?? links[0].DataRaw);
+        }
+        return (aliases.ToArray(), null);
     }
 
     private HostDnsStateResult Classify(string host, QueryOutcome a, QueryOutcome aaaa) {
         var errors = new List<string>();
         foreach (QueryOutcome outcome in new[] { a, aaaa }) {
-            if (outcome.Error != null) {
+            if (outcome.Error != null && !errors.Contains(outcome.Error)) {
                 errors.Add(outcome.Error);
             }
         }
@@ -119,8 +149,8 @@ public sealed class HostDnsStateResolver {
         // whose chain differs is reported and does not contribute addresses for a target it does not share.
         QueryOutcome primary = Completed(a) || !Completed(aaaa) ? a : aaaa;
         QueryOutcome secondary = ReferenceEquals(primary, a) ? aaaa : a;
-        ChainWalk chain = WalkChain(host, primary.Response, errors);
-        ChainWalk? secondaryChain = Completed(secondary) ? WalkChain(host, secondary.Response, null) : null;
+        ChainWalk chain = WalkChain(host, primary.Answers, errors);
+        ChainWalk? secondaryChain = Completed(secondary) ? WalkChain(host, secondary.Answers, null) : null;
         bool secondaryAgrees = secondaryChain == null || chain.Targets.SequenceEqual(secondaryChain.Targets, StringComparer.OrdinalIgnoreCase);
         if (!secondaryAgrees) {
             errors.Add($"The A and AAAA answers disagree on the CNAME chain; only the {primary.RecordType} chain is reported.");
@@ -135,7 +165,7 @@ public sealed class HostDnsStateResolver {
                 if (outcome.Kind != OutcomeKind.Answered || ReferenceEquals(outcome, secondary) && !secondaryAgrees) {
                     continue;
                 }
-                foreach (DnsAnswer answer in outcome.Response!.Answers ?? Array.Empty<DnsAnswer>()) {
+                foreach (DnsAnswer answer in outcome.Answers) {
                     if (answer.Type != outcome.RecordType || !OwnedBy(answer, chain.FinalTarget, allowOwnerless: true)) {
                         continue;
                     }
@@ -210,7 +240,7 @@ public sealed class HostDnsStateResolver {
     private static bool Completed(QueryOutcome outcome) =>
         outcome.Kind == OutcomeKind.Answered || outcome.Kind == OutcomeKind.NxDomain;
 
-    private ChainWalk WalkChain(string host, DnsResponse? response, List<string>? errors) {
+    private ChainWalk WalkChain(string host, DnsAnswer[] answers, List<string>? errors) {
         var targets = new List<string>();
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { host };
         string cursor = host;
@@ -218,7 +248,6 @@ public sealed class HostDnsStateResolver {
         bool tooLong = false;
         bool ambiguous = false;
         int? ttl = null;
-        DnsAnswer[] answers = response?.Answers ?? Array.Empty<DnsAnswer>();
 
         while (true) {
             DnsAnswer[] links = answers
@@ -368,10 +397,16 @@ public sealed class HostDnsStateResolver {
             Response = response;
             Kind = kind;
             Error = error;
+            Answers = response?.Answers ?? Array.Empty<DnsAnswer>();
         }
+
+        /// <summary>The same outcome with aliases that the answer left out.</summary>
+        internal QueryOutcome With(DnsAnswer[] aliases) => aliases.Length == 0 ? this
+            : new QueryOutcome(RecordType, Response, Kind, Error) { Answers = aliases.Concat(Answers).ToArray() };
 
         internal DnsRecordType RecordType { get; }
         internal DnsResponse? Response { get; }
+        internal DnsAnswer[] Answers { get; private set; }
         internal OutcomeKind Kind { get; }
         internal string? Error { get; }
     }

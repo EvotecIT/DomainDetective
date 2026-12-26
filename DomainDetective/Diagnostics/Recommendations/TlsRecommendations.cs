@@ -95,6 +95,56 @@ internal sealed class TlsRecommendations : IRecommendationProvider {
             Verify = "After changes, negotiated cipher suite should be modern and strong."
         };
 
+        map[TlsCodes.InsecureCipherAccepted] = new RecommendationAdvice {
+            Code = TlsCodes.InsecureCipherAccepted,
+            Title = "Server accepts insecure cipher suites",
+            Why = "A client that asks for one gets a connection that can be read or changed by others, even when modern browsers negotiate something better.",
+            How = "Remove the listed suites from the server configuration. ECDHE with AES-GCM or ChaCha20-Poly1305 covers every current client.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9325#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "cipher" }
+        };
+
+        map[TlsCodes.NoForwardSecrecyAccepted] = new RecommendationAdvice {
+            Code = TlsCodes.NoForwardSecrecyAccepted,
+            Title = "Server accepts cipher suites without forward secrecy",
+            Why = "Whoever obtains the private key of the server later can decrypt recorded connections that used these suites.",
+            How = "Remove suites that start with TLS_RSA_ or TLS_ECDH_ unless a known old client needs them.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9325#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "cipher" }
+        };
+
+        map[TlsCodes.OlderCipherAccepted] = new RecommendationAdvice {
+            Code = TlsCodes.OlderCipherAccepted,
+            Title = "Server accepts cipher suites for older clients",
+            Why = "CBC mode is only safe with the encrypt-then-MAC extension, and finite-field Diffie-Hellman is easy to configure badly. Current clients need neither.",
+            How = "Remove the listed suites when no client from before 2014 has to connect.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9325#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "cipher" }
+        };
+
+        map[TlsCodes.CipherScanClean] = new RecommendationAdvice {
+            Code = TlsCodes.CipherScanClean,
+            Title = "Server accepts only good cipher suites",
+            Why = "Every accepted suite uses forward secrecy and a cipher without known practical attacks.",
+            How = "No change needed.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9325#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "cipher" }
+        };
+
+        map[TlsCodes.CipherScanIncomplete] = new RecommendationAdvice {
+            Code = TlsCodes.CipherScanIncomplete,
+            Title = "Cipher suites could not be listed completely",
+            Why = "The server stopped answering or closed the connection without saying why, so it may accept more than the list shows.",
+            How = "Repeat the check. A firewall that limits connections can cause this.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9325#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "cipher" }
+        };
+
         map[TlsCodes.WeakKeyExchange] = new RecommendationAdvice {
             Code = TlsCodes.WeakKeyExchange,
             Title = "Weak key exchange parameters",

@@ -12,6 +12,7 @@ namespace DomainDetective;
 
 /// <summary>Builds ClientHello records for probes that only need the server's first flight (RFC 8446 section 4.1.2, RFC 5246 section 7.4.1.2).</summary>
 internal static class TlsClientHello {
+    internal const ushort Ssl3 = 0x0300;
     internal const ushort Tls10 = 0x0301;
     internal const ushort Tls11 = 0x0302;
     internal const ushort Tls12 = 0x0303;
@@ -70,16 +71,28 @@ internal static class TlsClientHello {
         return Build(serverName, version, offerTls13: false, ClassicGroups, Array.Empty<(int, byte[])>());
     }
 
+    /// <summary>Builds a ClientHello that offers one protocol version and only <paramref name="cipherSuites"/>.</summary>
+    internal static byte[] CipherSuites(string serverName, ushort version, IReadOnlyList<ushort> cipherSuites) {
+        if (version == Tls13) {
+            return Build(serverName, Tls12, offerTls13: true, ClassicGroups, new[] { (TlsNamedGroups.X25519, X25519PublicKey()) }, tls13Only: true, cipherSuites);
+        }
+        return Build(serverName, version, offerTls13: false, ClassicGroups, Array.Empty<(int, byte[])>(), cipherSuites: cipherSuites);
+    }
+
     private static byte[] Build(string serverName, ushort legacyVersion, bool offerTls13, IReadOnlyList<int> groups,
-        IReadOnlyList<(int Group, byte[] Key)> shares, bool tls13Only = false) {
+        IReadOnlyList<(int Group, byte[] Key)> shares, bool tls13Only = false, IReadOnlyList<ushort>? cipherSuites = null) {
         var body = new TlsWriter();
         body.U16(legacyVersion);
         body.Bytes(RandomBytes(32));
         body.U8(32);
         body.Bytes(RandomBytes(32));
         var suites = new List<ushort>();
-        if (offerTls13) { suites.AddRange(Tls13CipherSuites); }
-        if (!tls13Only) { suites.AddRange(ClassicCipherSuites); }
+        if (cipherSuites != null) {
+            suites.AddRange(cipherSuites);
+        } else {
+            if (offerTls13) { suites.AddRange(Tls13CipherSuites); }
+            if (!tls13Only) { suites.AddRange(ClassicCipherSuites); }
+        }
         suites.Add(0x00FF); // TLS_EMPTY_RENEGOTIATION_INFO_SCSV
         body.U16(suites.Count * 2);
         foreach (ushort suite in suites) { body.U16(suite); }

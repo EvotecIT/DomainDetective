@@ -11,7 +11,14 @@ public static class NotificationSenderFactory
     /// Creates a webhook notification sender.
     /// </summary>
     /// <param name="url">Absolute HTTP or HTTPS webhook URL.</param>
-    public static INotificationSender CreateWebhook(string url)
+    public static INotificationSender CreateWebhook(string url) => CreateWebhook(url, WebhookFormat.Auto);
+
+    /// <summary>
+    /// Creates a webhook notification sender for a receiver that expects a certain format.
+    /// </summary>
+    /// <param name="url">Absolute HTTP or HTTPS webhook URL.</param>
+    /// <param name="format">Format of the request.</param>
+    public static INotificationSender CreateWebhook(string url, WebhookFormat format)
     {
         if (string.IsNullOrWhiteSpace(url))
         {
@@ -23,7 +30,7 @@ public static class NotificationSenderFactory
             throw new ArgumentException("The webhook URL must be an absolute HTTP or HTTPS URL", nameof(url));
         }
 
-        return new WebhookNotificationSender(url);
+        return new WebhookNotificationSender(url, format);
     }
 
     /// <summary>

@@ -57,7 +57,7 @@ public class IPNeighborAnalysis : IHasAssessments
         return await DnsConfiguration.QueryDNS(name, type);
     }
 
-    private async Task<List<string>> QueryPassiveDns(string ip, InternalLogger logger)
+    private async Task<List<string>> QueryPassiveDns(string ip, InternalLogger logger, CancellationToken ct)
     {
         if (PassiveDnsLookupOverride != null)
         {
@@ -73,7 +73,7 @@ public class IPNeighborAnalysis : IHasAssessments
         {
             var client = SharedHttpClient.Instance;
             var url = $"https://api.hackertarget.com/reverseiplookup/?q={ip}";
-            using var resp = await client.GetAsync(url);
+            using var resp = await client.GetAsync(url, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 return new List<string>();
@@ -86,7 +86,7 @@ public class IPNeighborAnalysis : IHasAssessments
             _passiveDnsCache[ip] = (DateTime.UtcNow, domains);
             return domains;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger?.WriteErrorCode(IpNeighborCodes.PassiveDnsQueryFailed, "Passive DNS query failed for {0}: {1}", ip, ex.Message);
             return new List<string>();
@@ -141,7 +141,7 @@ public class IPNeighborAnalysis : IHasAssessments
                     list.Add(ptr[0].Data.TrimEnd('.'));
                 }
 
-                foreach (var dom in await QueryPassiveDns(ipStr, logger))
+                foreach (var dom in await QueryPassiveDns(ipStr, logger, ct))
                 {
                     list.Add(dom);
                 }
@@ -213,7 +213,7 @@ public class IPNeighborAnalysis : IHasAssessments
                 var list = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 try
                 {
-                    foreach (var dom in await QueryPassiveDns(ipStr, logger)) list.Add(dom);
+                    foreach (var dom in await QueryPassiveDns(ipStr, logger, ct)) list.Add(dom);
                     var rpkiState = await QueryRpki(ipStr, logger, ct);
                     lock (Results)
                     {

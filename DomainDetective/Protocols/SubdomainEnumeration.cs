@@ -250,6 +250,7 @@ public class SubdomainEnumeration
         }
         catch (Exception ex)
         {
+            ct.ThrowIfCancellationRequested();
             logger?.WriteErrorCode(SubdomainCodes.PassiveQueryFailed, "Passive enumeration failed: {0}", ex.Message);
         }
     }

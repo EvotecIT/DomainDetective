@@ -5,9 +5,9 @@ stored and explained. Internationalized names are looked up and reported in thei
 probing, and need to tell apart "the name is gone", "it only points at an internal network" and "it is an alias for
 something that no longer exists" without running a full domain health check.
 
-Each name costs one A and one AAAA query. The CNAME chain, the addresses and the response code all come from those
-two answers, so use a recursive resolver that follows aliases (the default system resolver and the public DoH
-providers do).
+Each name costs one A and one AAAA query. When the answers do not contain the CNAME records, a name without its own
+address costs one more query and an alias one more for each link. Use a recursive resolver that follows aliases (the
+default system resolver and the public DoH providers do).
 
 ## States
 

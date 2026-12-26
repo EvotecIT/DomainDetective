@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DomainDetective {
@@ -103,8 +104,14 @@ namespace DomainDetective {
         /// </summary>
         /// <param name="url">The URL to request.</param>
         /// <param name="logger">Logger used for error reporting.</param>
-        public async Task AnalyzeUrl(string url, InternalLogger logger) {
-            AssessmentCollector.StartRun(this);
+        public Task AnalyzeUrl(string url, InternalLogger logger) => AnalyzeUrl(url, logger, CancellationToken.None);
+
+        /// <summary>Requests the URL and evaluates its HPKP header.</summary>
+        /// <param name="url">URL to request.</param>
+        /// <param name="logger">Receives the findings.</param>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        public async Task AnalyzeUrl(string url, InternalLogger logger, CancellationToken cancellationToken) {
+            AssessmentCollector.StartRun(this, cancellationToken);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "HPKP", target: url);
             Subject = url;
             HeaderPresent = false;
@@ -124,7 +131,7 @@ namespace DomainDetective {
                     return;
                 }
 
-                using var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+                using var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 if (response.Headers.TryGetValues("Public-Key-Pins", out var values)) {
                     Header = string.Join(";", values);
                 }
@@ -137,7 +144,7 @@ namespace DomainDetective {
                 ParseHeader(logger);
 
                 _cache[url] = new CacheEntry(Header, DateTimeOffset.UtcNow.Add(CacheDuration));
-            } catch (Exception ex) {
+            } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 logger?.WriteErrorCode(HpkpCodes.CheckFailed, "HPKP check failed for {0}: {1}", url, ex.Message);
             }
         }

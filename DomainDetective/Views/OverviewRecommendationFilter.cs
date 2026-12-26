@@ -14,7 +14,7 @@ public static class OverviewRecommendationFilter {
     /// <summary>Executes the for positives operation.</summary>
     public static IReadOnlyList<RecommendationAdvice> ForPositives(IEnumerable<Assessment> assessments) {
         var grouped = RecommendationEngine.GroupByCode(
-            assessments?.Where(static assessment => assessment != null && assessment.Severity == AssessmentSeverity.Info)
+            assessments?.Where(RecommendationEngine.IsPositive)
             ?? Array.Empty<Assessment>());
 
         return grouped

@@ -37,6 +37,44 @@ public class TestHostDnsStateResolver {
         await AssertPublicAddressesResolve("WWW.Example.Test.");
     }
 
+    [Theory]
+    [InlineData(true, HostDnsState.Resolves)]
+    [InlineData(false, HostDnsState.DanglingCname)]
+    public async Task AliasesMissingFromTheAddressAnswerAreLookedUp(bool targetExists, HostDnsState expected) {
+        int aliasQueries = 0;
+        var resolver = Create((name, type) => {
+            if (type == DnsRecordType.CNAME) {
+                aliasQueries++;
+                return name == Host ? Response(DnsResponseCode.NoError, Record(name, type, "shop.example.net."))
+                    : Response(targetExists ? DnsResponseCode.NoError : DnsResponseCode.NXDomain);
+            }
+            // The answer has only the requested type, as DnsClientX returns it by default.
+            return !targetExists ? Response(DnsResponseCode.NXDomain)
+                : type == DnsRecordType.A ? Response(DnsResponseCode.NoError, Record("shop.example.net", type, "192.0.2.10"))
+                : Response(DnsResponseCode.NoError);
+        });
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(expected, result.State);
+        Assert.Equal(new[] { "shop.example.net" }, result.CnameChain);
+        Assert.Equal("shop.example.net", result.FinalTarget);
+        Assert.Equal(2, aliasQueries);
+    }
+
+    [Fact]
+    public async Task AFailedAliasLookupIsNotADanglingName() {
+        var resolver = Create((name, type) => type != DnsRecordType.CNAME ? Response(DnsResponseCode.NXDomain)
+            : name.StartsWith("app.", StringComparison.Ordinal) ? Response(DnsResponseCode.ServerFailure)
+            : Response(DnsResponseCode.NoError, Record(name, type, "app.azurewebsites.net")));
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.ServerFailure, result.State);
+        Assert.Equal("app.azurewebsites.net", result.FinalTarget);
+        Assert.Single(result.Errors);
+    }
+
     [Fact]
     public async Task UnicodeRootSeparatorIsDropped() {
         await AssertPublicAddressesResolve("www.example.test\u3002");

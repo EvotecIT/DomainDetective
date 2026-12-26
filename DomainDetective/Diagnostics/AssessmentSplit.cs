@@ -29,7 +29,10 @@ public static class AssessmentSplit
                 : adviceTitle;
             if (g.MaxSeverity == AssessmentSeverity.Info)
             {
-                positives.Add(title ?? string.Empty);
+                if (g.Instances.Any(RecommendationEngine.IsPositive))
+                {
+                    positives.Add(title ?? string.Empty);
+                }
             }
             else if (g.MaxSeverity == AssessmentSeverity.Warning)
             {

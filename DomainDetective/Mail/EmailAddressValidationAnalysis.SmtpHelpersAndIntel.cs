@@ -343,7 +343,7 @@ public sealed partial class EmailAddressValidationAnalysis {
                 }
             }
             return null;
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             logger.WriteVerbose("Gravatar check failed: {0}", ex.Message);
             return null;
         }
@@ -382,7 +382,7 @@ public sealed partial class EmailAddressValidationAnalysis {
                 return false;
             }
             return null;
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             logger.WriteVerbose("Have I Been Pwned check failed: {0}", ex.Message);
             return null;
         }

@@ -194,7 +194,7 @@ public class TLSRPTAnalysis : IHasAssessments {
                         logger.WriteWarningCode(TlsRptCodes.RuaHttpError, "TLSRPT HTTPS RUA responded with {0}: {1}", (int)resp.StatusCode, url);
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
                     RuaHttpStatus[url] = 0;
                     logger.WriteWarningCode(TlsRptCodes.RuaHttpUnreachable, "TLSRPT HTTPS RUA unreachable: {0} ({1})", url, ex.Message);

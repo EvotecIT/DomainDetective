@@ -49,7 +49,15 @@ namespace DomainDetective {
                 }
                 candidate = candidate.Substring(separator + 1);
             }
+            DnsAnswer[]? permissions = null;
+            try {
+                permissions = await DnsConfiguration.QueryPolicyDNS($"{CAAAnalysis.PersistentValidationLabel}.{domainName}", DnsRecordType.TXT, cancellationToken: cancellationToken);
+            } catch (Exception error) when (!cancellationToken.IsCancellationRequested && !DomainDetective.Helpers.ExceptionHelper.IsFatal(error)) {
+                // The CAA result stands without this record, which few domains have.
+                _logger.WriteVerbose("The standing certificate permissions of {0} could not be read: {1}", domainName, error.Message);
+            }
             await CAAAnalysis.AnalyzeCAARecords(caa, _logger);
+            CAAAnalysis.AnalyzePersistentValidations(permissions, domainName, DateTimeOffset.UtcNow, _logger);
         }
 
         /// <summary>

@@ -61,6 +61,10 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false)]
         public string? WebhookUrl;
 
+        /// <summary>What the webhook expects. Slack addresses are recognized; choose Teams for a Microsoft Teams workflow.</summary>
+        [Parameter(Mandatory = false)]
+        public WebhookFormat WebhookFormat;
+
         /// <summary>Maximum concurrent DNS queries.</summary>
         [Parameter(Mandatory = false)]
         public int MaxParallelism = 0;
@@ -112,7 +116,7 @@ namespace DomainDetective.PowerShell {
 
                 if (!string.IsNullOrWhiteSpace(WebhookUrl)) {
                     var url = WebhookUrl!; // guarded by IsNullOrWhiteSpace
-                    monitor.Notifier = NotificationSenderFactory.CreateWebhook(url);
+                    monitor.Notifier = NotificationSenderFactory.CreateWebhook(url, WebhookFormat);
                 } else {
                     monitor.UseCustom((message, _) => {
                         Console.WriteLine(message);
@@ -120,6 +124,8 @@ namespace DomainDetective.PowerShell {
                     });
                 }
 
+                // The monitor runs in the background, so a failed check or notification has no pipeline to report to.
+                monitor.OnError = error => Console.WriteLine($"DNS propagation monitor: {error.Message}");
                 monitor.Start();
                 WriteObject(monitor);
             }

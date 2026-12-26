@@ -320,7 +320,9 @@ namespace DomainDetective.Tests {
             var healthCheck = new DomainHealthCheck {
                 DnsConfiguration = {
                     QueryDnsOverride = (name, type) => {
-                        queries.Add(name);
+                        if (type == DnsRecordType.CAA) {
+                            queries.Add(name);
+                        }
                         if (type == DnsRecordType.CAA && name == "example.com") {
                             return Task.FromResult(new[] {
                                 new DnsAnswer { Name = name, Type = type, DataRaw = "0 issue \"letsencrypt.org\"" }

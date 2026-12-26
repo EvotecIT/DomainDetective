@@ -18,15 +18,15 @@ internal static class AuthoritativeDnsProbes {
     }
 
     internal static Task<DnsResponse?> QueryAsync(string address, string owner, DnsRecordType type,
-        int timeoutMs = 2000, CancellationToken cancellationToken = default, bool acceptRefused = false, bool acceptReferral = false) {
+        int timeoutMs = 2000, CancellationToken cancellationToken = default, bool acceptRefused = false, bool acceptReferral = false, bool requestDnsSec = false) {
         var key = ("authoritative", address, owner.TrimEnd('.').ToLowerInvariant(), type,
-            timeoutMs, cancellationToken, acceptRefused, acceptReferral);
-        Task<DnsResponse?> Query() => QueryCoreAsync(address, owner, type, timeoutMs, cancellationToken, acceptRefused, acceptReferral);
+            timeoutMs, cancellationToken, acceptRefused, acceptReferral, requestDnsSec);
+        Task<DnsResponse?> Query() => QueryCoreAsync(address, owner, type, timeoutMs, cancellationToken, acceptRefused, acceptReferral, requestDnsSec);
         return ScanObservations.Current?.ShareAsync(key, Query) ?? Query();
     }
 
     private static async Task<DnsResponse?> QueryCoreAsync(string address, string owner, DnsRecordType type,
-        int timeoutMs = 2000, CancellationToken cancellationToken = default, bool acceptRefused = false, bool acceptReferral = false) {
+        int timeoutMs = 2000, CancellationToken cancellationToken = default, bool acceptRefused = false, bool acceptReferral = false, bool requestDnsSec = false) {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var admission = ScanObservations.Current?.DirectDnsAdmission;
         bool admitted = false;
@@ -39,7 +39,7 @@ internal static class AuthoritativeDnsProbes {
             // The caller's whole-analysis deadline bounds queueing. This local
             // budget retains the original time allowed for the actual wire probe.
             deadline.CancelAfter(timeoutMs);
-            var query = new DnsMessage(owner, type, new DnsMessageOptions(RecursionDesired: false));
+            var query = new DnsMessage(owner, type, new DnsMessageOptions(RequestDnsSec: requestDnsSec, RecursionDesired: false));
             var result = await DnsWireQueryClient.QueryUdpAsync(address, 53, query, timeoutMs,
                 useTcpFallback: true, cancellationToken: deadline.Token).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();

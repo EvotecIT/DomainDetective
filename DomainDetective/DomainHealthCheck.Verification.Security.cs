@@ -14,7 +14,7 @@ namespace DomainDetective {
         }
 
         private Task VerifyHpkpAsync(string domainName, CancellationToken cancellationToken) {
-            return HPKPAnalysis.AnalyzeUrl($"http://{domainName}", _logger);
+            return HPKPAnalysis.AnalyzeUrl($"http://{domainName}", _logger, cancellationToken);
         }
 
         private async Task VerifyDnsTtlAsync(string domainName, CancellationToken cancellationToken) {

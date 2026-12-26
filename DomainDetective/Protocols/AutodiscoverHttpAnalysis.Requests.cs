@@ -64,7 +64,8 @@ public partial class AutodiscoverHttpAnalysis {
             throw new OperationCanceledException(caller);
         } catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or IOException) {
             error = budget.IsCancellationRequested ? "Overall Autodiscover deadline exhausted."
-                : deadline.IsCancellationRequested ? "Endpoint request deadline exhausted." : ex.Message;
+                : deadline.IsCancellationRequested ? "Endpoint request deadline exhausted."
+                : ex is OperationCanceledException ? "The connection timed out." : ex.Message;
             logger.WriteErrorCode(AutodiscoverCodes.CheckFailed, "Autodiscover HTTP check failed for {0}: {1}", url, error);
         }
         caller.ThrowIfCancellationRequested();
