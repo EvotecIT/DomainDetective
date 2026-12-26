@@ -1,6 +1,7 @@
 using System;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using MailKit;
 using MailKit.Net.Smtp;
 using MimeKit;
@@ -20,9 +21,22 @@ public interface INotificationSender
     Task SendAsync(string message, CancellationToken ct = default);
 }
 
+/// <summary>What the receiver of a webhook expects.</summary>
+public enum WebhookFormat
+{
+    /// <summary>Slack for addresses at Slack, plain text for all others.</summary>
+    Auto,
+    /// <summary>The message as plain text.</summary>
+    PlainText,
+    /// <summary>JSON for a Slack incoming webhook.</summary>
+    Slack,
+    /// <summary>An Adaptive Card for a Microsoft Teams workflow that starts when a webhook request is received.</summary>
+    Teams
+}
+
 /// <summary>Sends notifications via HTTP webhook.</summary>
 /// <remarks>
-/// The message payload is sent as UTF-8 plain text to the configured URL. Timeouts, connection
+/// The message is sent as UTF-8 in the format of the receiver. Timeouts, connection
 /// failures and temporary server errors are tried up to three times; a reply other than success is an error.
 /// </remarks>
 public class WebhookNotificationSender : INotificationSender
@@ -41,11 +55,47 @@ public class WebhookNotificationSender : INotificationSender
     /// <summary>Gets the url value.</summary>
     public string Url { get; }
 
+    /// <summary>Format of the request.</summary>
+    public WebhookFormat Format { get; }
+
     /// <summary>Initializes a new instance of the WebhookNotificationSender class.</summary>
-    public WebhookNotificationSender(string url)
+    public WebhookNotificationSender(string url) : this(url, WebhookFormat.Auto)
+    {
+    }
+
+    /// <summary>Creates a sender for a receiver that expects a certain format.</summary>
+    /// <param name="url">Webhook URL.</param>
+    /// <param name="format">Format of the request.</param>
+    public WebhookNotificationSender(string url, WebhookFormat format)
     {
         Url = url;
+        // Teams workflows share their host with other Azure workflows, so only Slack can be told by the address.
+        Format = format != WebhookFormat.Auto ? format
+            : Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host is "hooks.slack.com" or "hooks.slack-gov.com" ? WebhookFormat.Slack
+            : WebhookFormat.PlainText;
     }
+
+    internal HttpContent CreateContent(string message) => Format switch
+    {
+        // Slack reads &, < and > as markup.
+        WebhookFormat.Slack => Json(new { text = message.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;") }),
+        WebhookFormat.Teams => Json(new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    contentUrl = (string?)null,
+                    content = new { type = "AdaptiveCard", version = "1.2", body = new[] { new { type = "TextBlock", text = message, wrap = true } } }
+                }
+            }
+        }),
+        _ => new StringContent(message, Encoding.UTF8, "text/plain")
+    };
+
+    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
 
     /// <summary>Executes the send async operation.</summary>
     public async Task SendAsync(string message, CancellationToken ct = default)
@@ -61,7 +111,7 @@ public class WebhookNotificationSender : INotificationSender
                 timeout.CancelAfter(AttemptTimeout);
                 try
                 {
-                    using var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = new StringContent(message, Encoding.UTF8, "text/plain") };
+                    using var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = CreateContent(message) };
                     using var response = await Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
                     if (response.IsSuccessStatusCode)
                     {

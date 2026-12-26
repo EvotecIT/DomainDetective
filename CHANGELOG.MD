@@ -50,6 +50,7 @@
 - `MonitorScheduler` says what changed, no longer takes failed SPF, DMARC or WHOIS lookups for changes, and completes its other checks when one fails
 - **Changed:** the first check of `BgpPrefixMonitor` is the baseline and sends nothing. All networks that announce a prefix are compared, so an additional origin is reported and their order does not matter
 - Webhook notifications are tried up to three times after timeouts and temporary errors. A reply such as 404 is an error instead of a success, and URLs that are not HTTP or HTTPS are refused
+- Webhooks can be sent in the format of Slack or Microsoft Teams (`WebhookFormat`, `-WebhookFormat`). Slack addresses are recognized; both used to get plain text, which they reject
 - A notification that could not be sent is sent again at the next check, and an uptime snapshot that cannot be saved no longer hides an outage
 - **Changed:** `DnsPropagationMonitor` no longer writes to the console. `Start-DDDnsPropagationMonitor` still does when no webhook is given
 

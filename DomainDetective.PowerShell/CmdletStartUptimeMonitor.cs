@@ -30,6 +30,10 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false)]
         public string? WebhookUrl { get; set; }
 
+        /// <summary>What the webhook expects. Slack addresses are recognized; choose Teams for a Microsoft Teams workflow.</summary>
+        [Parameter(Mandatory = false)]
+        public WebhookFormat WebhookFormat { get; set; }
+
         /// <summary>Slow TTFB threshold in milliseconds (default 2000ms).</summary>
         [Parameter(Mandatory = false)]
         public int SlowTtfbMs { get; set; } = 2000;
@@ -61,7 +65,7 @@ namespace DomainDetective.PowerShell {
                 SlowTtfbMsThreshold = Math.Max(1, SlowTtfbMs)
             };
             if (!string.IsNullOrWhiteSpace(WebhookUrl)) {
-                _monitor.Notifier = NotificationSenderFactory.CreateWebhook(WebhookUrl!);
+                _monitor.Notifier = NotificationSenderFactory.CreateWebhook(WebhookUrl!, WebhookFormat);
             }
             // Map scriptblocks to callbacks that run in a fresh PowerShell instance.
             if (OnDown != null) {
