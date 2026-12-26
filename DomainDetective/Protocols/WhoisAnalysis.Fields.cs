@@ -1,3 +1,4 @@
+using DomainDetective.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -45,7 +46,12 @@ public partial class WhoisAnalysis {
         var section = string.Empty;
         var sectionField = WhoisField.None;
         void Set(WhoisField field, string value) {
-            if (value.Length > 0 && !values.ContainsKey(field)) values[field] = value;
+            if (value.Length == 0) return;
+            // A date counts even after a line that hides it, such as "REDACTED".
+            if (!values.TryGetValue(field, out var first) || (field == WhoisField.Expires
+                && !RegistryDate.TryParse(first, out _) && RegistryDate.TryParse(value, out _))) {
+                values[field] = value;
+            }
         }
 
         foreach (var raw in WhoisData.Split('\n')) {

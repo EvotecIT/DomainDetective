@@ -118,6 +118,16 @@ public class TestWhoisReplyFormats {
         } finally { listener.Stop(); }
     }
 
+    [Theory]
+    [InlineData("REDACTED", "2020-01-02T00:00:00Z", "2020-01-02T00:00:00Z")]
+    [InlineData("2020-01-02T00:00:00Z", "2021-01-02T00:00:00Z", "2020-01-02T00:00:00Z")]
+    [InlineData("REDACTED", "HIDDEN", "REDACTED")]
+    public void TheFirstReadableExpiryCounts(string first, string second, string expected) {
+        var whois = Parse("com", $"Domain Name: example.com\nRegistrar Registration Expiration Date: {first}\nRegistry Expiry Date: {second}\n");
+        Assert.Equal(expected, whois.ExpiryDate);
+        Assert.Equal(expected.StartsWith("2020", StringComparison.Ordinal), whois.IsExpired);
+    }
+
     private static WhoisAnalysis Parse(string tld, string reply) {
         var whois = new WhoisAnalysis { WhoisData = reply };
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
