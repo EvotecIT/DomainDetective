@@ -17,6 +17,7 @@ internal static partial class CommandBindings {
         yield return CreateSpfTestHost();
         yield return CreateAnalyzeDnsTunneling();
         yield return CreateDnsPropagation();
+        yield return CreateDnsBenchmark();
         yield return CreateTestOpenResolver();
         yield return CreateTestNtpServer();
         yield return CreateTestTlsCiphers();

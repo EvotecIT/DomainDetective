@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DnsClientX;
+
+namespace DomainDetective.Network;
+
+/// <summary>What a DNS benchmark says about which server to use.</summary>
+public enum DnsBenchmarkVerdict {
+    /// <summary>One server is clearly faster than the others.</summary>
+    Clear,
+    /// <summary>Several servers are equally fast: the differences are too small to notice or may be chance.</summary>
+    TooClose,
+    /// <summary>There are too few answers to compare the servers.</summary>
+    TooFewAnswers,
+    /// <summary>No server answered reliably.</summary>
+    NoneReliable
+}
+
+/// <summary>How one server did in a DNS benchmark.</summary>
+public enum DnsBenchmarkStanding {
+    /// <summary>Clearly faster than every other server.</summary>
+    Fastest,
+    /// <summary>One of several servers that are equally fast.</summary>
+    AsFast,
+    /// <summary>Clearly slower than the fastest.</summary>
+    Slower,
+    /// <summary>Left more than one question in twenty without a usable answer.</summary>
+    Unreliable
+}
+
+/// <summary>The result of one server in a DNS benchmark.</summary>
+public sealed class DnsBenchmarkServer {
+    /// <summary>Name of the server.</summary>
+    public string Name { get; internal set; } = string.Empty;
+    /// <summary>Address or host name that answered, when known.</summary>
+    public string? Address { get; internal set; }
+    /// <summary>Whether this computer uses the server now.</summary>
+    public bool IsCurrent { get; internal set; }
+    /// <summary>Number of questions asked.</summary>
+    public int Questions { get; internal set; }
+    /// <summary>Number of questions with a usable answer.</summary>
+    public int Answered { get; internal set; }
+    /// <summary>Time within which half of the answers arrived, in milliseconds.</summary>
+    public double? MedianMs { get; internal set; }
+    /// <summary>Time within which 95 percent of the answers arrived, in milliseconds.</summary>
+    public double? Percentile95Ms { get; internal set; }
+    /// <summary>How the server did compared with the others.</summary>
+    public DnsBenchmarkStanding Standing { get; internal set; }
+
+    internal double[] Times { get; set; } = Array.Empty<double>();
+    internal bool Reliable => Answered > 0 && Answered * 20 >= Questions * 19;
+}
+
+/// <summary>Ranks the servers of a DNS benchmark, and names a winner only when the measurements support one.</summary>
+public sealed class DnsBenchmarkSummary {
+    /// <summary>Fewer answers than this from a server are not enough to compare it.</summary>
+    internal const int MinimumAnswers = 10;
+    /// <summary>Nobody notices a smaller difference.</summary>
+    internal const double NoticeableMs = 5;
+    /// <summary>Standard deviations for 99 percent confidence. Several servers are compared, so 95 percent would name chance winners.</summary>
+    private const double Confidence = 2.58;
+
+    /// <summary>What the benchmark says.</summary>
+    public DnsBenchmarkVerdict Verdict { get; private set; }
+    /// <summary>The servers, reliable ones first, then by median time.</summary>
+    public IReadOnlyList<DnsBenchmarkServer> Servers { get; private set; } = Array.Empty<DnsBenchmarkServer>();
+
+    /// <summary>Ranks the servers of a finished benchmark.</summary>
+    /// <param name="report">The finished benchmark.</param>
+    /// <param name="current">Name of the target that this computer uses now, when it was part of the benchmark.</param>
+    public static DnsBenchmarkSummary Create(ResolverBenchmarkReport report, string? current = null) {
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        List<DnsBenchmarkServer> servers = report.Attempts.GroupBy(static attempt => (attempt.CandidateId, attempt.Target)).Select(group => {
+            double[] times = group.Where(IsAnswer).Select(static attempt => attempt.ElapsedMs).OrderBy(static time => time).ToArray();
+            return new DnsBenchmarkServer {
+                Name = group.Key.Target,
+                Address = report.Results.FirstOrDefault(result => result.CandidateId == group.Key.CandidateId && result.Target == group.Key.Target && result.Resolver is not (null or "" or "none"))?.Resolver,
+                IsCurrent = current != null && group.Key.Target == current,
+                Questions = group.Count(), Answered = times.Length, Times = times,
+                MedianMs = times.Length == 0 ? null : (times[(times.Length - 1) / 2] + times[times.Length / 2]) / 2,
+                Percentile95Ms = times.Length == 0 ? null : times[(int)Math.Ceiling(times.Length * 0.95) - 1],
+                Standing = DnsBenchmarkStanding.Unreliable
+            };
+        }).OrderByDescending(static server => server.Reliable).ThenBy(static server => server.MedianMs ?? double.MaxValue)
+            .ThenBy(static server => server.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        var summary = new DnsBenchmarkSummary { Servers = servers };
+        List<DnsBenchmarkServer> reliable = servers.Where(static server => server.Reliable).ToList();
+        if (reliable.Count == 0) {
+            summary.Verdict = DnsBenchmarkVerdict.NoneReliable;
+            return summary;
+        }
+        DnsBenchmarkServer first = reliable[0];
+        foreach (DnsBenchmarkServer server in reliable) {
+            server.Standing = server != first && ClearlySlower(server, first) ? DnsBenchmarkStanding.Slower : DnsBenchmarkStanding.AsFast;
+        }
+        if (reliable.Any(static server => server.Answered < MinimumAnswers)) {
+            summary.Verdict = DnsBenchmarkVerdict.TooFewAnswers;
+        } else if (reliable.Count(static server => server.Standing == DnsBenchmarkStanding.AsFast) > 1 || servers.Count == 1) {
+            summary.Verdict = DnsBenchmarkVerdict.TooClose;
+        } else {
+            summary.Verdict = DnsBenchmarkVerdict.Clear;
+            first.Standing = DnsBenchmarkStanding.Fastest;
+        }
+        return summary;
+    }
+
+    /// <summary>That a name does not exist is an answer too; a server failure or a refusal is not.</summary>
+    private static bool IsAnswer(ResolverBenchmarkAttemptReport attempt) =>
+        attempt.ErrorCode == DnsQueryErrorCode.None && attempt.ResponseCode is (DnsResponseCode.NoError or DnsResponseCode.NXDomain);
+
+    /// <summary>
+    /// Compares every answer of one server with every answer of the other (Mann-Whitney U test). A few very slow answers,
+    /// which are common over the internet, distort an average but not this.
+    /// </summary>
+    private static bool ClearlySlower(DnsBenchmarkServer server, DnsBenchmarkServer first) {
+        if (server.MedianMs - first.MedianMs < NoticeableMs) {
+            return false;
+        }
+        double n = server.Answered, m = first.Answered;
+        double slower = server.Times.Sum(time => first.Times.Sum(other => time > other ? 1 : time.Equals(other) ? 0.5 : 0));
+        return (slower - n * m / 2) / Math.Sqrt(n * m * (n + m + 1) / 12) >= Confidence;
+    }
+}

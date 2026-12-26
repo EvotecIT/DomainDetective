@@ -12,6 +12,10 @@ public class TestCommandLineContract {
     [InlineData("--domain", "DnsPropagation")]
     [InlineData("not-a-format", "report", "example.com", "--format", "not-a-format")]
     [InlineData("--file or --header", "AnalyzeARC", "--json")]
+    [InlineData("Cloudfare", "DnsBenchmark", "--servers", "Cloudfare")]
+    [InlineData("listed twice", "DnsBenchmark", "--servers", "Quad9,quad9")]
+    [InlineData("the limit is 5000", "DnsBenchmark", "--attempts", "5000")]
+    [InlineData("'NOPE' is not a record type", "DnsBenchmark", "--types", "A,NOPE")]
     public async Task MistakesInTheCommandAreRejectedBeforeAnythingRuns(string expected, params string[] args) {
         using var output = new ConsoleCapture();
         Assert.Equal(2, await Program.CreateApp().RunAsync(args));
@@ -48,6 +52,16 @@ public class TestCommandLineContract {
     [InlineData(false, "--version", "--version")]
     public void ScanOptionsWorkWithoutNamingTheCommand(bool interactive, string args, string expected) =>
         Assert.Equal(expected, string.Join(' ', Program.Normalize(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), interactive)));
+
+    [Fact]
+    public void BenchmarkServersAreAskedTheSameWayUnlessHttpsIsWanted() {
+        static string[] Describe(string? servers, bool https) => DnsBenchmarkCommand.Targets(servers, https)
+            .Select(static target => $"{target.DisplayName} {target.ExplicitEndpoint?.ToString() ?? target.BuiltInEndpoint.ToString()}").ToArray();
+
+        Assert.Equal(new[] { "Current server System", "Cloudflare 1.1.1.1:53", "Google 8.8.8.8:53", "Quad9 9.9.9.9:53", "OpenDNS 208.67.222.222:53", "AdGuard 94.140.14.14:53" }, Describe(null, https: false));
+        Assert.Equal(new[] { "Current server System", "Quad9 Quad9", "Office 192.0.2.53:53", "https://dns.example/q?a=b https://dns.example/q?a=b" },
+            Describe("quad9, Office=192.0.2.53, https://dns.example/q?a=b", https: true));
+    }
 
     [Fact]
     public void DmarcRecordLeavesOutUnansweredTags() {

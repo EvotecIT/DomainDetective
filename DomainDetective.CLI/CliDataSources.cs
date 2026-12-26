@@ -1,3 +1,6 @@
+using System.Threading;
+using DnsClientX;
+
 namespace DomainDetective.CLI;
 
 /// <summary>
@@ -10,6 +13,9 @@ internal static class CliDataSources {
 
     /// <summary>Prepares every registration lookup a command creates before it runs.</summary>
     internal static Action<RdapAnalysis>? Registration { get; set; }
+
+    /// <summary>Measures DNS servers in place of the network: servers, names, record types, attempts, progress.</summary>
+    internal static Func<IReadOnlyList<ResolverExecutionTarget>, string[], DnsRecordType[], int, Action<int, int>?, CancellationToken, Task<ResolverBenchmarkReport>>? DnsBenchmark { get; set; }
 
     internal static DomainHealthCheck Prepare(DomainHealthCheck health) {
         HealthCheck?.Invoke(health);
