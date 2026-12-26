@@ -62,6 +62,14 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
+        public async Task ARecordWithoutADomainIgnoresTheDomainCheckedBefore() {
+            var healthCheck = new DomainHealthCheck();
+            healthCheck.BimiAnalysis.Subject = "earlier.example";
+            await healthCheck.CheckBIMI("v=BIMI1; l=; a=;");
+            Assert.Null(healthCheck.BimiAnalysis.Subject);
+        }
+
+        [Fact]
         public async Task RecordsThatAreNotBimiAreNoBimiRecord() {
             var analysis = new BimiAnalysis();
             await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=spf1 -all", Type = DnsRecordType.TXT } }, new InternalLogger());

@@ -56,9 +56,12 @@ public class TestWhoisReplyFormats {
         await Assert.ThrowsAsync<UnsupportedTldException>(() => whois.QueryWhoisServer("example.noserver"));
     }
 
-    [Fact]
-    public async System.Threading.Tasks.Task NobodyAnsweringIsNotAMissingServer() {
-        var whois = new WhoisAnalysis { IanaQueryOverride = _ => System.Threading.Tasks.Task.FromResult<string>(null!) };
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("<html>Please try again later</html>")]
+    public async System.Threading.Tasks.Task NobodyAnsweringIsNotAMissingServer(string? reply) {
+        var whois = new WhoisAnalysis { IanaQueryOverride = _ => System.Threading.Tasks.Task.FromResult(reply!) };
         whois.DnsConfiguration.QueryDnsOverride = (_, _) => System.Threading.Tasks.Task.FromResult(Array.Empty<DnsClientX.DnsAnswer>());
         await whois.QueryWhoisServer("example.noanswer");
         Assert.Equal(WhoisCodes.QueryFailed, Assert.Single(whois.Assessments).Code);
@@ -81,15 +84,18 @@ public class TestWhoisReplyFormats {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => whois.QueryWhoisServer("example.slowlookup", cancelled.Token));
     }
 
-    [Fact]
-    public async System.Threading.Tasks.Task TheRegistrarsExpiryReplacesTheOneFromTheRegistry() {
+    [Theory]
+    [InlineData("example.referring", "Domain Name: example.referring", true)]
+    [InlineData("example.otherdomain", "Domain Name: other.otherdomain", false)]
+    [InlineData("example.nomatch", "No match", false)]
+    public async System.Threading.Tasks.Task TheRegistrarsExpiryReplacesTheOneFromTheRegistry(string domain, string registrarReply, bool replaces) {
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         listener.Start();
         var address = $"localhost:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}";
         var soon = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-ddTHH:mm:ssZ");
         var replies = new[] {
-            $"Domain Name: example.referring\nRegistrar: Example Registrar\nRegistry Expiry Date: {soon}\nRegistrar WHOIS Server: {address}\n",
-            "Domain Name: example.referring\nRegistrar: Example Registrar\nRegistrar Registration Expiration Date: 2040-10-26T15:00:00Z\n"
+            $"Domain Name: {domain}\nRegistrar: Example Registrar\nRegistry Expiry Date: {soon}\nRegistrar WHOIS Server: {address}\n",
+            $"{registrarReply}\nRegistrar: Example Registrar\nRegistrar Registration Expiration Date: 2040-10-26T15:00:00Z\n"
         };
         var server = System.Threading.Tasks.Task.Run(async () => {
             foreach (var reply in replies) {
@@ -103,9 +109,10 @@ public class TestWhoisReplyFormats {
         });
         try {
             var whois = new WhoisAnalysis { FollowReferral = true, MaxReferralDepth = 1, IanaQueryOverride = _ => System.Threading.Tasks.Task.FromResult($"whois: {address}\n") };
-            await whois.QueryWhoisServer("example.referring");
-            Assert.StartsWith("2040-10-26", whois.ExpiryDate);
-            Assert.DoesNotContain(whois.Assessments, static a => a.Code == WhoisCodes.ExpirySoon);
+            await whois.QueryWhoisServer(domain);
+            Assert.Equal(domain, whois.DomainName);
+            Assert.Equal(replaces, whois.ExpiryDate!.StartsWith("2040-10-26", StringComparison.Ordinal));
+            Assert.Equal(!replaces, whois.Assessments.Any(static a => a.Code == WhoisCodes.ExpirySoon));
             await server;
         } finally { listener.Stop(); }
     }

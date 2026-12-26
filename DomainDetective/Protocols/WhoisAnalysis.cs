@@ -160,6 +160,13 @@ public partial class WhoisAnalysis : IHasAssessments {
     private static readonly Regex _whoisServerRegex = new(
         "whois:[ \\t]*([A-Za-z0-9:._-]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    // IANA leaves the field empty for a registry without a server, and finds no object for an unknown top-level domain.
+    private static readonly Regex _noWhoisServerRegex = new(
+        "whois:[ \\t]*\\r?$|returned 0 objects",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
+    private static readonly Regex _replyDomainRegex = new(
+        "^[ \\t]*domain(?: name)?:[ \\t]*(\\S+)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
     private static readonly Regex _referralServerRegex1 = new(
         "Registrar\\s+WHOIS\\s+Server:\\s*([A-Za-z0-9:._-]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -515,9 +522,12 @@ public partial class WhoisAnalysis : IHasAssessments {
                 WhoisLookupSource = "IANA";
                 return server;
             }
-            _logger?.WriteVerbose("IANA lists no WHOIS server for TLD '{0}'", tld);
-            _registryHasNoServer = true;
-            return null;
+            if (_noWhoisServerRegex.IsMatch(response)) {
+                _logger?.WriteVerbose("IANA lists no WHOIS server for TLD '{0}'", tld);
+                _registryHasNoServer = true;
+                return null;
+            }
+            _logger?.WriteVerbose("IANA sent an unexpected answer for TLD '{0}'", tld);
         }
 
         var host = $"{tld}.whois-servers.net";
@@ -664,6 +674,13 @@ public partial class WhoisAnalysis : IHasAssessments {
             _logger?.WriteVerbose("Following referral to WHOIS server: {0}", current);
             string? nextResponse = await QueryWhoisRawAsyncInternal(current!, domain, ct, callerCancellationToken).ConfigureAwait(false);
             if (nextResponse == null || string.IsNullOrWhiteSpace(nextResponse)) break;
+            string replyDomain = _replyDomainRegex.Match(nextResponse).Groups[1].Value.TrimEnd('.');
+            if (!replyDomain.Equals(domain.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)
+                && !replyDomain.Equals(DomainName?.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+            {
+                _logger?.WriteVerbose("WHOIS server {0} did not answer for {1}; keeping the earlier reply", current, domain);
+                break;
+            }
 
             // Overwrite data with registrar WHOIS details
             WhoisServerUsed = current;

@@ -17,6 +17,8 @@ namespace DomainDetective {
 
         private async Task CheckBIMIDirectCore(string bimiRecord, bool skipIndicatorDownload = false, CancellationToken cancellationToken = default) {
             BimiAnalysis.SkipIndicatorDownload = skipIndicatorDownload;
+            // The record comes without a domain, so an earlier check's domain must not decide about its certificate.
+            BimiAnalysis.Subject = null;
             await BimiAnalysis.AnalyzeBimiRecords(new List<DnsAnswer> {
                 new DnsAnswer {
                     DataRaw = bimiRecord,
