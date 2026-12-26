@@ -124,6 +124,8 @@ namespace DomainDetective.PowerShell {
                     });
                 }
 
+                // The monitor runs in the background, so a failed check or notification has no pipeline to report to.
+                monitor.OnError = error => Console.WriteLine($"DNS propagation monitor: {error.Message}");
                 monitor.Start();
                 WriteObject(monitor);
             }

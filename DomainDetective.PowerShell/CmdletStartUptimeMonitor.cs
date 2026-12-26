@@ -80,6 +80,8 @@ namespace DomainDetective.PowerShell {
             if (OnAny != null) {
                 _monitor.OnAny = (probe, severity, ct) => InvokeScriptAsync(OnAny, probe, severity, ct);
             }
+            // The monitor runs in the background, so a failed check or notification has no pipeline to report to.
+            _monitor.OnError = error => Console.WriteLine($"Uptime monitor: {error.Message}");
             _monitor.Start();
             WriteObject(_monitor);
             return Task.CompletedTask;
