@@ -13,7 +13,18 @@ internal sealed class AutodiscoverRecommendations : IRecommendationProvider {
             Tags = new [] { "autodiscover", "http" },
             Impact = "Mail clients cannot find their settings and may wait or ask the user.",
             Effort = RecommendationEffort.Low,
-            Verify = "Re-run Autodiscover HTTP checks and confirm status 200 with valid XML/JSON."
+            Verify = "Run the check again and confirm that it finds the service. A sign-in request (401) from Exchange or Microsoft 365 is enough."
+        };
+        map[AutodiscoverCodes.DnsLookupFailed] = new RecommendationAdvice {
+            Code = AutodiscoverCodes.DnsLookupFailed,
+            Title = "Autodiscover DNS lookup failed",
+            Why = "The DNS server returned an error instead of an answer, so nothing shows whether the domain has Autodiscover records.",
+            How = "Run the check again or use another DNS server. If the error stays, check the name servers of the domain.",
+            Domain = RecommendationDomain.EmailAuth,
+            Tags = new [] { "autodiscover", "dns" },
+            Impact = "Mail clients that get the same error cannot find their settings.",
+            Effort = RecommendationEffort.Low,
+            Verify = "The lookup returns a record, or says that there is none."
         };
         map[AutodiscoverCodes.BadSrvTarget] = new RecommendationAdvice {
             Code = AutodiscoverCodes.BadSrvTarget,
@@ -51,13 +62,13 @@ internal sealed class AutodiscoverRecommendations : IRecommendationProvider {
         map[AutodiscoverCodes.Office365FlowFailed] = new RecommendationAdvice {
             Code = AutodiscoverCodes.Office365FlowFailed,
             Title = "Office 365 Autodiscover redirected but HTTP flow failed",
-            Why = "CNAME points to outlook.com indicating Microsoft 365, but the Autodiscover HTTP flow did not complete with valid XML.",
-            How = "Allow HTTPS with SNI to outlook.com endpoints; disable TLS interception or captive portals; verify redirects reach autodiscover-s.outlook.com and return XML.",
+            Why = "CNAME points to outlook.com indicating Microsoft 365, but the Autodiscover HTTP flow reached no service.",
+            How = "Allow HTTPS with SNI to outlook.com endpoints; disable TLS interception or captive portals; verify redirects reach autodiscover-s.outlook.com.",
             Domain = RecommendationDomain.EmailAuth,
             Tags = new [] { "autodiscover", "office365", "tls", "network" },
             Impact = "Outlook/clients may fail automatic configuration.",
             Effort = RecommendationEffort.Medium,
-            Verify = "GET https://autodiscover.<domain>/autodiscover/autodiscover.xml follows redirects and returns Autodiscover XML (200)."
+            Verify = "GET https://autodiscover.<domain>/autodiscover/autodiscover.xml follows redirects to outlook.com and gets a sign-in request (401) or Autodiscover XML (200)."
         };
         map[AutodiscoverCodes.EndpointDiscovered] = new RecommendationAdvice {
             Code = AutodiscoverCodes.EndpointDiscovered,

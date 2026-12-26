@@ -55,8 +55,16 @@ namespace DomainDetective {
             if (QueryDnsOverride != null) {
                 return await QueryDnsOverride(name, type).WaitWithCancellation(cancellationToken).ConfigureAwait(false);
             }
-            return await config.QueryDNS(name, type, cancellationToken: cancellationToken).ConfigureAwait(false);
+            try {
+                return await config.QueryPolicyDNS(name, type, cancellationToken: cancellationToken).ConfigureAwait(false);
+            } catch (DnsQueryFailureException) {
+                // The addresses can still be tried. Without an answer there, the failed lookup is reported.
+                lock (_failedLookups) _failedLookups.Add(name);
+                return Array.Empty<DnsAnswer>();
+            }
         }
+
+        private readonly HashSet<string> _failedLookups = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Gets the assessments value.</summary>
         public List<Assessment> Assessments { get; } = new();
@@ -74,6 +82,7 @@ namespace DomainDetective {
             SrvPort = 0;
             Assessments.Clear();
             _endpoints.Clear();
+            _failedLookups.Clear();
             var srvTask = QueryDns($"_autodiscover._tcp.{domainName}", DnsRecordType.SRV, config, cancellationToken);
             var acTask = QueryDns($"autoconfig.{domainName}", DnsRecordType.CNAME, config, cancellationToken);
             var adTask = QueryDns($"autodiscover.{domainName}", DnsRecordType.CNAME, config, cancellationToken);
@@ -147,7 +156,14 @@ namespace DomainDetective {
                     host = $"autodiscover.{Subject}";
                 }
             }
-            if (host != null) {
+            // autoconfig is another protocol, which these addresses do not use.
+            string[] failed = _failedLookups.Where(name => !name.StartsWith("autoconfig.", StringComparison.OrdinalIgnoreCase)).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            if (host == null && failed.Length > 0) {
+                logger.WriteWarningCode(AutodiscoverCodes.DnsLookupFailed, "The DNS lookup of {0} failed, so it is unknown whether the domain uses Autodiscover", string.Join(" and ", failed));
+            }
+            // A service that asks for a sign-in answers, even when nothing shows which software it is.
+            if (host != null && !http.Endpoints.Any(endpoint => endpoint.StatusCode == 401
+                && (string.Equals(endpoint.FinalHost, host, StringComparison.OrdinalIgnoreCase) || string.Equals(endpoint.FinalHost, $"autodiscover.{Subject}", StringComparison.OrdinalIgnoreCase)))) {
                 logger.WriteWarningCode(AutodiscoverCodes.CheckFailed, "DNS sends mail clients to {0} for Autodiscover, but no address returned an Autodiscover response", host);
             }
         }

@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
@@ -45,7 +47,7 @@ public partial class AutodiscoverHttpAnalysis {
                     if (json) jsonEndpoint = ParseJsonEndpoint(received.Body);
                     else xml = ParseXml(received.Body);
                 }
-                signIn = !json && AsksForSignIn(status, current, domain);
+                signIn = !json && received.SignIn;
                 if (!json && !signIn && !xml.Recognized && tryPost && current.Scheme == Uri.UriSchemeHttps) {
                     string email = string.IsNullOrWhiteSpace(EmailForPost) ? $"autodiscover@{domain}" : EmailForPost!;
                     received = await ReadRequestAsync(client, current, HttpMethod.Post, BuildAutodiscoverRequestXml(email), false,
@@ -58,7 +60,7 @@ public partial class AutodiscoverHttpAnalysis {
                             || contentType?.IndexOf("html", StringComparison.OrdinalIgnoreCase) >= 0;
                     }
                     xml = status >= 200 && status < 300 ? ParseXml(received.Body) : default;
-                    signIn = AsksForSignIn(status, current, domain);
+                    signIn = received.SignIn;
                 }
                 break;
             }
@@ -90,12 +92,14 @@ public partial class AutodiscoverHttpAnalysis {
         return result;
     }
 
-    /// <summary>A website can ask for a password on every page, so the domain itself does not count.</summary>
-    private static bool AsksForSignIn(int status, Uri url, string domain) => status == 401 && url.Scheme == Uri.UriSchemeHttps
+    /// <summary>A website can ask for a password on every page, so only a sign-in request with the headers of Exchange and Microsoft 365 counts.</summary>
+    private static bool AsksForSignIn(HttpResponseMessage response, Uri url) => response.StatusCode == HttpStatusCode.Unauthorized && url.Scheme == Uri.UriSchemeHttps
         && url.AbsolutePath.EndsWith("/autodiscover/autodiscover.xml", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(url.Host, domain, StringComparison.OrdinalIgnoreCase) && !string.Equals(url.Host, "www." + domain, StringComparison.OrdinalIgnoreCase);
+        && ExchangeHeaders.Any(response.Headers.Contains);
 
-    private async Task<(int Status, string? ContentType, Uri? Location, string Body)> ReadRequestAsync(HttpClient client,
+    private static readonly string[] ExchangeHeaders = { "X-FEServer", "X-CalculatedBETarget", "X-SOAP-Enabled", "X-WSSecurity-Enabled" };
+
+    private async Task<(int Status, string? ContentType, Uri? Location, string Body, bool SignIn)> ReadRequestAsync(HttpClient client,
         Uri url, HttpMethod method, string? body, bool json, List<AutodiscoverRequestAttempt> attempts, CancellationToken token, CancellationToken caller) {
         var watch = Stopwatch.StartNew();
         int? status = null;
@@ -107,10 +111,11 @@ public partial class AutodiscoverHttpAnalysis {
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             status = (int)response.StatusCode; phase = "body";
             string text = string.Empty;
-            if (status < 300 || status >= 400) text = await ReadBodyAsync(response.Content, token).ConfigureAwait(false);
+            bool signIn = AsksForSignIn(response, url);
+            if (!signIn && (status < 300 || status >= 400)) text = await ReadBodyAsync(response.Content, token).ConfigureAwait(false);
             caller.ThrowIfCancellationRequested();
             attempts.Add(new AutodiscoverRequestAttempt { Url = url.AbsoluteUri, Method = method.Method, StatusCode = status, ElapsedMilliseconds = watch.ElapsedMilliseconds });
-            return (status.Value, response.Content?.Headers.ContentType?.MediaType, response.Headers.Location, text);
+            return (status.Value, response.Content?.Headers.ContentType?.MediaType, response.Headers.Location, text, signIn);
         } catch (Exception ex) when (!ExceptionHelper.IsFatal(ex)) {
             if (!caller.IsCancellationRequested) attempts.Add(new AutodiscoverRequestAttempt {
                 Url = url.AbsoluteUri, Method = method.Method, StatusCode = status, ElapsedMilliseconds = watch.ElapsedMilliseconds,

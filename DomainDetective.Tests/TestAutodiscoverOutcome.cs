@@ -38,7 +38,7 @@ public class TestAutodiscoverOutcome {
     /// <summary>Microsoft 365 redirects over plain HTTP to a service that returns settings only after a sign-in.</summary>
     [Fact]
     public async Task AServiceThatAsksForASignInIsFound() {
-        var analysis = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new SignIn("autodiscover-s.outlook.com") };
+        var analysis = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new SignIn("autodiscover-s.outlook.com", exchange: true), MaxResponseBodyBytes = 10 };
         await analysis.Analyze(Domain, new InternalLogger());
 
         AutodiscoverEndpointResult found = analysis.Endpoints.Last();
@@ -48,21 +48,52 @@ public class TestAutodiscoverOutcome {
         Assert.Single(analysis.Assessments, finding => finding.Code == AutodiscoverCodes.EndpointDiscovered);
     }
 
-    [Fact]
-    public async Task AWebsiteWithAPasswordIsNoAutodiscoverService() {
-        var analysis = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new SignIn(Domain) };
+    /// <summary>A password on the whole website proves nothing, but it is an answer.</summary>
+    [Theory]
+    [InlineData(Domain, true)]
+    [InlineData("autodiscover." + Domain, false)]
+    public async Task ASignInWithoutExchangeIsNoAutodiscoverService(string host, bool warns) {
+        var analysis = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new SignIn(host, exchange: false) };
         await analysis.Analyze(Domain, new InternalLogger());
+        var dns = new AutodiscoverAnalysis { QueryDnsOverride = (name, type) => Task.FromResult(type == DnsRecordType.A
+            ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "192.0.2.10" } } : Array.Empty<DnsAnswer>()) };
+        await dns.Analyze(Domain, new DnsConfiguration(), new InternalLogger());
+        await dns.AssessServiceAsync(analysis, new DnsConfiguration(), new InternalLogger(), CancellationToken.None);
 
         Assert.DoesNotContain(analysis.Endpoints, endpoint => endpoint.DiscoverySucceeded);
+        Assert.Equal(warns, dns.Assessments.Any(finding => finding.Code == AutodiscoverCodes.CheckFailed));
+    }
+
+    /// <summary>A failed lookup is not a missing record, except for autoconfig, which Autodiscover does not use.</summary>
+    [Theory]
+    [InlineData("autodiscover.example.test", true)]
+    [InlineData("autoconfig.example.test", false)]
+    public async Task AFailedLookupIsReported(string failing, bool reported) {
+        var config = new DnsConfiguration {
+            QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse { Status = name == failing ? DnsResponseCode.ServerFailure : DnsResponseCode.NXDomain, Answers = Array.Empty<DnsAnswer>() })
+        };
+        var dns = new AutodiscoverAnalysis();
+        await dns.Analyze(Domain, config, new InternalLogger());
+        var http = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new Service(false) };
+        await http.Analyze(Domain, new InternalLogger());
+        await dns.AssessServiceAsync(http, config, new InternalLogger(), CancellationToken.None);
+
+        Assert.Equal(reported ? new[] { AutodiscoverCodes.DnsLookupFailed } : Array.Empty<string>(), dns.Assessments.Select(finding => finding.Code));
     }
 
     private sealed class SignIn : HttpMessageHandler {
         private readonly string _host;
-        internal SignIn(string host) => _host = host;
+        private readonly bool _exchange;
+        internal SignIn(string host, bool exchange) {
+            _host = host;
+            _exchange = exchange;
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
             var uri = request.RequestUri!;
             var response = new HttpResponseMessage(uri.Host == _host && uri.AbsolutePath.EndsWith(".xml", StringComparison.Ordinal) ? HttpStatusCode.Unauthorized : HttpStatusCode.NotFound);
+            if (response.StatusCode == HttpStatusCode.Unauthorized) response.Content = new StringContent("Sign in to continue");
+            if (response.StatusCode == HttpStatusCode.Unauthorized && _exchange) response.Headers.Add("X-FEServer", "WA0P291CA0004");
             if (uri.Scheme == Uri.UriSchemeHttp) {
                 response.StatusCode = HttpStatusCode.Redirect;
                 response.Headers.Location = new Uri($"https://{_host}/autodiscover/autodiscover.xml");
