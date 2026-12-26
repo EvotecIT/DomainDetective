@@ -109,6 +109,13 @@ public sealed class TestMonitorReliability {
         await monitor.RunAsync();
         Assert.Single(recorder.Messages);
 
+        // nor does it when the servers that still answer agree
+        answers = Answers("192.0.2.1", "192.0.2.1", "192.0.2.2");
+        await monitor.RunAsync();
+        answers[2] = new DnsPropagationResult { Server = answers[2].Server, RecordType = answers[2].RecordType, Success = false };
+        await monitor.RunAsync();
+        Assert.Single(recorder.Messages);
+
         answers = Answers("192.0.2.2", "192.0.2.2");
         await monitor.RunAsync();
         await monitor.RunAsync();
@@ -148,6 +155,30 @@ public sealed class TestMonitorReliability {
         await monitor.StopAsync();
         Assert.Equal(2, recorder.Messages.Count);
         Assert.Contains("UP", recorder.Messages[1]);
+    }
+
+    [Fact]
+    public async Task ASiteThatHangsDoesNotDelayAlertsAboutOthers() {
+        using var server = new StatusServer { Status = 503 };
+        var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        try {
+            string hanging = $"http://127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}/";
+            var alerted = Signal<string>();
+            using var monitor = new UptimeMonitor(new[] { hanging, server.Url }, TimeSpan.FromHours(1)) {
+                Notifier = NotificationSenderFactory.CreateCustom((message, _) => { alerted.TrySetResult(message); return Task.CompletedTask; })
+            };
+            monitor.Start();
+            Assert.Contains(server.Url, await Within(alerted.Task));
+            Task stopping = monitor.StopAsync();
+            Assert.Same(stopping, await Task.WhenAny(stopping, Task.Delay(TimeSpan.FromSeconds(10))));
+
+            var probe = new UptimeProbeAnalysis { Timeout = TimeSpan.FromMilliseconds(200) };
+            await probe.ProbeAsync(hanging);
+            Assert.False(probe.Success);
+        } finally {
+            silent.Stop();
+        }
     }
 
     [Fact]

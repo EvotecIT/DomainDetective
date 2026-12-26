@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,14 +11,18 @@ namespace DomainDetective.Monitoring;
 /// Minimal scheduler for uptime probes over HTTP(S) with optional notifications and JSON snapshots.
 /// </summary>
 /// <remarks>
-/// The notifier gets one message when a URL goes down, becomes slow or is up again. The callbacks run for every probe.
+/// The notifier gets one message when a URL goes down, becomes slow or is up again. The callbacks run for every probe,
+/// one at a time. URLs are probed side by side, and one that does not answer within 30 seconds is down.
 /// </remarks>
 public sealed class UptimeMonitor : IDisposable
 {
     private readonly List<string> _targets = new();
     private readonly PeriodicAnalysisLoop _periodic = new();
     private readonly Dictionary<string, string> _reported = new(StringComparer.Ordinal);
-    private volatile bool _disposed;
+    private readonly object _lifecycle = new();
+    private bool _disposed;
+    private const int MaxParallelProbes = 8;
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(30);
     private readonly TimeSpan _interval;
     private readonly string? _snapshotDirectory;
     /// <summary>Gets or sets the notifier value.</summary>
@@ -64,11 +69,15 @@ public sealed class UptimeMonitor : IDisposable
     /// <summary>Starts probing. A monitor that is already running continues.</summary>
     public void Start()
     {
-        if (_disposed)
+        // Dispose either prevents this run or finds it and cancels it.
+        lock (_lifecycle)
         {
-            throw new ObjectDisposedException(nameof(UptimeMonitor));
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(UptimeMonitor));
+            }
+            _periodic.Start(_interval, TickAsync, _reported.Clear, restart: false);
         }
-        _periodic.Start(_interval, TickAsync, _reported.Clear, restart: false);
     }
 
     /// <summary>Requests cancellation of the current run without waiting for callbacks to finish.</summary>
@@ -85,14 +94,55 @@ public sealed class UptimeMonitor : IDisposable
     {
         var logger = new InternalLogger();
         var failures = new List<Exception>();
-        foreach (var url in _targets)
+        using var slots = new SemaphoreSlim(MaxParallelProbes);
+        var pending = _targets.Select(ProbeAsync).ToList();
+        try
         {
-            var probe = new UptimeProbeAnalysis();
-            if (!await TryAsync(() => probe.ProbeAsync(url, logger, cancellation)).ConfigureAwait(false))
+            while (pending.Count > 0)
             {
-                continue;
+                var completed = await Task.WhenAny(pending).ConfigureAwait(false);
+                pending.Remove(completed);
+                var (url, probe, error) = await completed.ConfigureAwait(false);
+                cancellation.ThrowIfCancellationRequested();
+                if (error != null)
+                {
+                    failures.Add(error);
+                    continue;
+                }
+                await HandleAsync(url, probe).ConfigureAwait(false);
             }
+        }
+        finally
+        {
+            // Probes never throw, and they end promptly when the monitor stops.
+            await Task.WhenAll(pending).ConfigureAwait(false);
+        }
+        PeriodicAnalysisLoop.ThrowIfAny(failures);
 
+        async Task<(string Url, UptimeProbeAnalysis Probe, Exception? Error)> ProbeAsync(string url)
+        {
+            var probe = new UptimeProbeAnalysis { Timeout = ProbeTimeout };
+            try
+            {
+                await slots.WaitAsync(cancellation).ConfigureAwait(false);
+                try
+                {
+                    await probe.ProbeAsync(url, logger, cancellation).ConfigureAwait(false);
+                }
+                finally
+                {
+                    slots.Release();
+                }
+                return (url, probe, null);
+            }
+            catch (Exception error)
+            {
+                return (url, probe, error);
+            }
+        }
+
+        async Task HandleAsync(string url, UptimeProbeAnalysis probe)
+        {
             bool down = !probe.Success || probe.StatusCode < MinStatusCodeOk || probe.StatusCode > MaxStatusCodeOk;
             string severity = down ? "Down" : probe.TtfbMilliseconds >= SlowTtfbMsThreshold ? "Slow" : "Up";
 
@@ -123,7 +173,6 @@ public sealed class UptimeMonitor : IDisposable
                 await TryAsync(() => onAny(probe, severity, cancellation)).ConfigureAwait(false);
             }
         }
-        PeriodicAnalysisLoop.ThrowIfAny(failures);
 
         // One part that fails must not keep the others from running.
         async Task<bool> TryAsync(Func<Task> action)
@@ -151,7 +200,10 @@ public sealed class UptimeMonitor : IDisposable
     /// <summary>Executes the dispose operation.</summary>
     public void Dispose()
     {
-        _disposed = true;
+        lock (_lifecycle)
+        {
+            _disposed = true;
+        }
         Stop();
     }
 }

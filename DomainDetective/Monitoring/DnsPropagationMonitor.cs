@@ -62,6 +62,7 @@ namespace DomainDetective.Monitoring {
         private bool _automaticServersFiltered;
         private readonly PeriodicAnalysisLoop _periodic = new();
         private readonly SemaphoreSlim _runLock = new(1, 1);
+        private readonly Dictionary<string, string> _lastAnswers = new(StringComparer.Ordinal);
         private bool _discrepancyReported;
 
         /// <summary>Indicates whether monitoring is active.</summary>
@@ -145,8 +146,18 @@ namespace DomainDetective.Monitoring {
             ct.ThrowIfCancellationRequested();
             var groups = DnsPropagationAnalysis.CompareResults(results);
             bool discrepancy = groups.Count > 1;
-            // Servers that stopped answering do not show that the others agree.
-            bool consistent = groups.Count == 1 && groups.First().Value.Count > 1;
+            // A server that stopped answering counts with its last answer: silence does not show that it agrees now.
+            var asked = new HashSet<string>(results.Select(result => result.Server.IPAddress.ToString()), StringComparer.Ordinal);
+            foreach (string removed in _lastAnswers.Keys.Where(server => !asked.Contains(server)).ToArray()) {
+                _lastAnswers.Remove(removed);
+            }
+            foreach (var group in groups) {
+                foreach (DnsComparisonEntry server in group.Value) {
+                    _lastAnswers[server.IPAddress] = group.Key;
+                }
+            }
+            bool consistent = groups.Count == 1 && _lastAnswers.Count > 1
+                && _lastAnswers.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
             if (Notifier is not { } notifier || !(_discrepancyReported ? consistent : discrepancy)) {
                 return;
             }

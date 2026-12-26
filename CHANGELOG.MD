@@ -46,6 +46,7 @@
 - `Stop` on the DNS propagation and BGP monitors cancels the check that is running, `StopAsync` waits for it to end, and `IsRunning` tells whether they are active. `Stop-DDDnsPropagationMonitor` waits too
 - **Changed:** uptime and DNS propagation monitors notify once when a problem starts and once when it ends, instead of at every check. The uptime callbacks (`OnDown`, `OnAny` and so on) still run for every probe
 - **Changed:** `MonitorScheduler` reports a certificate 30, 14, 7, 3 and 1 days before it expires and once it has expired, instead of at every run. Hosts without a certificate are no longer reported as expiring on 0001-01-01
+- **Changed:** `UptimeMonitor` probes up to eight URLs at the same time, so a site that hangs no longer delays alerts about the others. A site that does not answer within 30 seconds is down; it used to take 100
 - `MonitorScheduler` says what changed, no longer takes failed SPF, DMARC or WHOIS lookups for changes, and completes its other checks when one fails
 - **Changed:** the first check of `BgpPrefixMonitor` is the baseline and sends nothing. All networks that announce a prefix are compared, so an additional origin is reported and their order does not matter
 - Webhook notifications are tried up to three times after timeouts and temporary errors. A reply such as 404 is an error instead of a success, and URLs that are not HTTP or HTTPS are refused
