@@ -102,8 +102,9 @@ internal sealed class PeriodicAnalysisLoop {
         }
 
         try {
-            token.ThrowIfCancellationRequested();
+            // The previous run has ended, so nothing else uses the state that is prepared here.
             prepare?.Invoke();
+            token.ThrowIfCancellationRequested();
             var clock = Stopwatch.StartNew();
             while (true) {
                 Exception? failure = null;

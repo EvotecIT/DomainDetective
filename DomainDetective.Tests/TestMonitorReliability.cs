@@ -124,6 +124,76 @@ public sealed class TestMonitorReliability {
     }
 
     [Fact]
+    public async Task PropagationCountsAServerWithoutTheRecord() {
+        var recorder = new Recorder();
+        var answers = Answers("192.0.2.1", "192.0.2.2");
+        var monitor = new DnsPropagationMonitor { Domain = "example.com", Notifier = recorder, QueryOverride = (_, _) => Task.FromResult(answers) };
+        await monitor.RunAsync();
+
+        // the second server lost the record, so its earlier answer no longer counts
+        answers = Answers("192.0.2.2", "192.0.2.2");
+        answers[1] = WithoutRecord(answers[1]);
+        await monitor.RunAsync();
+        Assert.Single(recorder.Messages);
+
+        answers[0] = WithoutRecord(answers[0]);
+        await monitor.RunAsync();
+        Assert.Equal(2, recorder.Messages.Count);
+
+        static DnsPropagationResult WithoutRecord(DnsPropagationResult answer) =>
+            new() { Server = answer.Server, RecordType = answer.RecordType, Success = false, Status = DnsClientX.DnsResponseCode.NXDomain };
+    }
+
+    [Fact]
+    public async Task PropagationStartsAfreshForAnotherDomain() {
+        var recorder = new Recorder();
+        var answers = Answers("192.0.2.1", "192.0.2.2");
+        var monitor = new DnsPropagationMonitor { Domain = "example.com", Notifier = recorder, QueryOverride = (_, _) => Task.FromResult(answers) };
+        await monitor.RunAsync();
+        monitor.Domain = "example.net";
+        await monitor.RunAsync();
+        Assert.Equal(2, recorder.Messages.Count);
+        Assert.Contains("discrepancy for example.net", recorder.Messages[1]);
+
+        monitor.Domain = "example.org";
+        answers = Answers("192.0.2.1", "192.0.2.1");
+        await monitor.RunAsync();
+        Assert.Equal(2, recorder.Messages.Count);
+    }
+
+    [Fact]
+    public async Task WebhooksOnOneHostDoNotShareCookies() {
+        using var server = new StatusServer { Headers = "Set-Cookie: tenant=one; Path=/\r\n" };
+        await NotificationSenderFactory.CreateWebhook(server.Url + "one").SendAsync("message");
+        await NotificationSenderFactory.CreateWebhook(server.Url + "two").SendAsync("message");
+        Assert.Contains("POST /two", server.LastRequest);
+        Assert.DoesNotContain("tenant=one", server.LastRequest);
+    }
+
+    [Fact]
+    public async Task WebhookWaitsUntilTheRequestedDate() {
+        using var server = new StatusServer { Status = 429, Headers = $"Retry-After: {DateTimeOffset.UtcNow.AddSeconds(5):R}\r\n" };
+        server.AfterRequest = () => server.Status = 200;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await NotificationSenderFactory.CreateWebhook(server.Url).SendAsync("message");
+        // the header has whole seconds; without it the retry comes after one second
+        Assert.InRange(clock.Elapsed.TotalSeconds, 2.5, 30);
+    }
+
+    [Fact]
+    public async Task ANotifierThatIsSetLaterStillGetsTheCertificateWarning() {
+        var recorder = new Recorder();
+        MonitorScheduler scheduler = Scheduler(recorder);
+        scheduler.CertificateOverride = _ => Task.FromResult(new CertificateMonitor.Entry { ExpiryDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc), Expired = true, Analysis = new CertificateAnalysis() });
+        scheduler.Notifier = null;
+        await scheduler.RunAsync();
+        scheduler.Notifier = recorder;
+        await scheduler.RunAsync();
+        await scheduler.RunAsync();
+        Assert.Contains("expired", Assert.Single(recorder.Messages));
+    }
+
+    [Fact]
     public async Task UptimeAlertsOnChangeAndRetriesAFailedAlert() {
         using var server = new StatusServer { Status = 503 };
         var recorder = new Recorder { Failure = new IOException("webhook down") };
@@ -361,6 +431,8 @@ public sealed class TestMonitorReliability {
         internal volatile int Status = 200;
         internal int Requests;
         internal Action? AfterRequest;
+        internal string Headers = string.Empty;
+        internal volatile string LastRequest = string.Empty;
         internal string Url { get; }
 
         internal StatusServer() {
@@ -383,7 +455,8 @@ public sealed class TestMonitorReliability {
                         text.Append(Encoding.ASCII.GetString(buffer, 0, read));
                     } while (read > 0 && text.ToString().StartsWith("POST", StringComparison.Ordinal) && !text.ToString().EndsWith("message", StringComparison.Ordinal));
                     if (text.Length == 0) { continue; }
-                    byte[] reply = Encoding.ASCII.GetBytes($"HTTP/1.1 {Status} Test\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    byte[] reply = Encoding.ASCII.GetBytes($"HTTP/1.1 {Status} Test\r\n{Headers}Content-Length: 0\r\nConnection: close\r\n\r\n");
+                    LastRequest = text.ToString();
                     Interlocked.Increment(ref Requests);
                     AfterRequest?.Invoke();
                     await stream.WriteAsync(reply, 0, reply.Length).ConfigureAwait(false);

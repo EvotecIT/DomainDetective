@@ -200,7 +200,8 @@ public class MonitorScheduler
         }
 
         var warning = (domain.ToLowerInvariant(), cert.ExpiryDate);
-        if (_certificateWarnings.TryGetValue(warning, out int reported) && reported <= stage)
+        // Without a notifier nobody was told, so one that is set later still gets the warning.
+        if (Notifier == null || (_certificateWarnings.TryGetValue(warning, out int reported) && reported <= stage))
         {
             return;
         }

@@ -129,8 +129,7 @@ namespace DomainDetective {
         public void Start(IEnumerable<string> hosts, TimeSpan interval, int port = 443, InternalLogger? logger = null) {
             var monitorHosts = hosts.ToList();
             var monitorLogger = logger ?? new InternalLogger();
-            CleanExpiredCacheEntries();
-            _periodic.Start(interval, ct => Analyze(monitorHosts, port, monitorLogger, ct));
+            _periodic.Start(interval, ct => Analyze(monitorHosts, port, monitorLogger, ct), CleanExpiredCacheEntries);
         }
 
         /// <summary>Cancels and drains periodic monitoring. Call outside callbacks of this run.</summary>

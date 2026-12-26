@@ -30,6 +30,14 @@ public class WebhookNotificationSender : INotificationSender
     private const int Attempts = 3;
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
+    // No cookies: one that a webhook sets must not reach another webhook on the same host.
+    private static readonly Lazy<HttpClient> Client = new(() =>
+    {
+        NetFrameworkTls.EnsureEnabled();
+        var client = new HttpClient(new HttpClientHandler { UseCookies = false });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(SharedHttpClient.Instance.DefaultRequestHeaders.UserAgent.ToString());
+        return client;
+    });
     /// <summary>Gets the url value.</summary>
     public string Url { get; }
 
@@ -54,7 +62,7 @@ public class WebhookNotificationSender : INotificationSender
                 try
                 {
                     using var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = new StringContent(message, Encoding.UTF8, "text/plain") };
-                    using var response = await SharedHttpClient.Instance.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                    using var response = await Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
                     if (response.IsSuccessStatusCode)
                     {
                         return;
@@ -62,7 +70,9 @@ public class WebhookNotificationSender : INotificationSender
                     int status = (int)response.StatusCode;
                     failure = $"it replied with status {status}";
                     temporary = status == 408 || status == 429 || status >= 500;
-                    if (response.Headers.RetryAfter?.Delta is { } requested && requested > delay)
+                    var retryAfter = response.Headers.RetryAfter;
+                    TimeSpan? wait = retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date - DateTimeOffset.UtcNow : null);
+                    if (wait is { } requested && requested > delay)
                     {
                         delay = requested < MaxRetryDelay ? requested : MaxRetryDelay;
                     }

@@ -63,6 +63,7 @@ namespace DomainDetective.Monitoring {
         private readonly PeriodicAnalysisLoop _periodic = new();
         private readonly SemaphoreSlim _runLock = new(1, 1);
         private readonly Dictionary<string, string> _lastAnswers = new(StringComparer.Ordinal);
+        private (string Domain, DnsRecordType Type) _question;
         private bool _discrepancyReported;
 
         /// <summary>Indicates whether monitoring is active.</summary>
@@ -140,30 +141,38 @@ namespace DomainDetective.Monitoring {
             IEnumerable<PublicDnsEntry> servers = _analysis.FilterServers(Country, Location);
             servers = servers.Concat(CustomServers.Where(s => s.Enabled));
             var serverList = servers.ToList();
+            var question = (Domain, RecordType);
+            if (_question != question) {
+                // What was seen and reported belongs to the previous question.
+                _question = question;
+                _lastAnswers.Clear();
+                _discrepancyReported = false;
+            }
             var results = QueryOverride != null
                 ? await QueryOverride(serverList, ct).ConfigureAwait(false)
-                : await _analysis.QueryAsync(Domain, RecordType, serverList, ct, null, MaxParallelism).ConfigureAwait(false);
+                : await _analysis.QueryAsync(question.Domain, question.RecordType, serverList, ct, null, MaxParallelism).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            var groups = DnsPropagationAnalysis.CompareResults(results);
-            bool discrepancy = groups.Count > 1;
+            // "No such record" is an answer too: while a new record spreads, some servers have it and others do not.
+            var answers = results.Where(result => result.Answered)
+                .Select(result => (Server: result.Server.IPAddress.ToString(), Records: DnsPropagationAnalysis.AnswerKey(result.Records ?? Array.Empty<string>()))).ToList();
+            int different = answers.Select(answer => answer.Records).Distinct(StringComparer.Ordinal).Count();
+            bool discrepancy = different > 1;
             // A server that stopped answering counts with its last answer: silence does not show that it agrees now.
             var asked = new HashSet<string>(results.Select(result => result.Server.IPAddress.ToString()), StringComparer.Ordinal);
             foreach (string removed in _lastAnswers.Keys.Where(server => !asked.Contains(server)).ToArray()) {
                 _lastAnswers.Remove(removed);
             }
-            foreach (var group in groups) {
-                foreach (DnsComparisonEntry server in group.Value) {
-                    _lastAnswers[server.IPAddress] = group.Key;
-                }
+            foreach (var (server, records) in answers) {
+                _lastAnswers[server] = records;
             }
-            bool consistent = groups.Count == 1 && _lastAnswers.Count > 1
-                && _lastAnswers.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
+            bool consistent = different == 1 && _lastAnswers.Count > 1
+                && _lastAnswers.Values.Distinct(StringComparer.Ordinal).Count() == 1;
             if (Notifier is not { } notifier || !(_discrepancyReported ? consistent : discrepancy)) {
                 return;
             }
             await notifier.SendAsync(discrepancy
-                ? $"Propagation discrepancy for {Domain} ({RecordType})"
-                : $"Propagation consistent again for {Domain} ({RecordType})", ct).ConfigureAwait(false);
+                ? $"Propagation discrepancy for {question.Domain} ({question.RecordType})"
+                : $"Propagation consistent again for {question.Domain} ({question.RecordType})", ct).ConfigureAwait(false);
             // Set only after the message was sent, so a failed notification is sent again.
             _discrepancyReported = discrepancy;
         }
