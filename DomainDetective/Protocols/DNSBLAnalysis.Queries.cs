@@ -221,7 +221,7 @@ public partial class DNSBLAnalysis {
     // address asked of a domain list (Spamhaus) or too many queries through a public resolver (URIBL).
     private static bool IsRefusal(string zone, string reply) => reply.StartsWith("127.255.", StringComparison.Ordinal)
         || reply == "127.0.1.255" && zone.TrimEnd('.').Equals("dbl.spamhaus.org", StringComparison.OrdinalIgnoreCase)
-        || reply == "127.0.0.1" && zone.TrimEnd('.').EndsWith("uribl.com", StringComparison.OrdinalIgnoreCase);
+        || reply == "127.0.0.1" && ("." + zone.TrimEnd('.')).EndsWith(".uribl.com", StringComparison.OrdinalIgnoreCase);
 
     private async IAsyncEnumerable<DNSBLRecord> QueryDNSBL(IEnumerable<string> dnsblList, string ipAddressOrHostname, QueryRun run, DnsblIpSource? ipSource = null, string? sourceHost = null) {
         if (dnsblList == null) { yield break; }
@@ -252,8 +252,9 @@ public partial class DNSBLAnalysis {
                 foreach (var answer in response.Answers) {
                     var value = string.IsNullOrWhiteSpace(answer.Data) ? answer.DataRaw ?? string.Empty : answer.Data;
                     if (IsRefusal(zones[i], value)) { reserved.Add(value); }
-                    // Lists answer inside 127.0.0.0/8 (RFC 5782, section 2.1). Any other address is a parked or redirected zone.
-                    else if (!value.StartsWith("127.", StringComparison.Ordinal)) { unusable.Add(value); }
+                    // Lists answer inside 127.0.0.0/8 (RFC 5782, section 2.1). Any other address is a parked or
+                    // redirected zone, unless the configuration gives it a meaning.
+                    else if (!value.StartsWith("127.", StringComparison.Ordinal) && !HasConfiguredMeaning(zones[i], value)) { unusable.Add(value); }
                     else { yield return Record(value, null, true); }
                 }
                 if (unusable.Count > 0) {

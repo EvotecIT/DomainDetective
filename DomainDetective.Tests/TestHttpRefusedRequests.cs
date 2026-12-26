@@ -25,7 +25,7 @@ public class TestHttpRefusedRequests {
             var context = await listener.GetContextAsync();
             userAgent = context.Request.UserAgent;
             context.Response.StatusCode = status;
-            context.Response.Close();
+            context.Response.Close(System.Text.Encoding.UTF8.GetBytes("<form action=\"http://example.test/\">"), false);
         });
 
         var analysis = new HttpAnalysis();
@@ -36,6 +36,7 @@ public class TestHttpRefusedRequests {
         var finding = Assert.Single(analysis.Assessments, static a => a.Severity != AssessmentSeverity.Info);
         Assert.Equal(code, finding.Code);
         Assert.Contains(status.ToString(), finding.Message);
+        Assert.Empty(analysis.MissingSecurityHeaders);
         Assert.Equal(grade, Converters.Convert(analysis).Grade);
     }
 }

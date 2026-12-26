@@ -38,13 +38,16 @@ public static partial class AssessmentReportWording {
         int withErrors = report.Domains.Count(static d => d.ErrorChecks > 0);
         int warningsOnly = report.Domains.Count(static d => d.ErrorChecks == 0 && d.WarningChecks > 0);
         int incomplete = report.Domains.Count(static d => d.ErrorChecks == 0 && d.WarningChecks == 0 && !d.NotFound && d.Checks.Any(c => !c.EvidenceComplete));
-        int clean = report.Domains.Count - withErrors - warningsOnly - incomplete - notFound;
+        int ungraded = report.Domains.Count(static d => d.ErrorChecks == 0 && d.WarningChecks == 0 && !d.NotFound
+            && d.Checks.All(static c => c.EvidenceComplete && c.Outcome != CheckOutcome.Pass));
+        int clean = report.Domains.Count - withErrors - warningsOnly - incomplete - notFound - ungraded;
         int total = report.Domains.Count;
         var groups = new List<(int Count, string One, string Many)>();
         if (withErrors > 0) groups.Add((withErrors, "has errors", "have errors"));
         if (warningsOnly > 0) groups.Add((warningsOnly, "has warnings only", "have warnings only"));
         if (incomplete > 0) groups.Add((incomplete, "has incomplete evidence", "have incomplete evidence"));
         if (notFound > 0) groups.Add((notFound, "does not exist in DNS", "do not exist in DNS"));
+        if (ungraded > 0) groups.Add((ungraded, "has no check that could be graded", "have no check that could be graded"));
         if (clean > 0) groups.Add((clean, "passes every check", "pass every check"));
         // "2 of 5 domains have errors, 1 has warnings only and 2 pass every check"; one group covering all reads "Both
         // domains have errors" or "All 5 domains have errors".

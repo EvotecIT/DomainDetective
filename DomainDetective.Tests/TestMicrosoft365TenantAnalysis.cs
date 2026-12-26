@@ -290,6 +290,8 @@ public class TestMicrosoft365TenantAnalysis
         await analysis.ProbeAuthenticationAsync("example.org", factory, new InternalLogger(), CancellationToken.None);
 
         Assert.False(analysis.IsMicrosoft365Tenant);
+        Assert.Equal(Microsoft365FederationMode.Unknown, analysis.FederationMode);
+        Assert.DoesNotContain(analysis.Assessments, static a => a.Code == Microsoft365Codes.AuthManagedPostureDetected);
         Assert.Equal(Microsoft365AuthExposureStatus.Unknown, analysis.UserEnumerationStatus);
         Assert.DoesNotContain(analysis.Assessments, static a => a.Severity != AssessmentSeverity.Info);
     }

@@ -340,7 +340,7 @@ namespace DomainDetective {
                     // to interpret whether the policy would be enforced by user agents.
                     HstsPresent = hstsHeader != null;
                 }
-                if (collectHeaders) {
+                if (collectHeaders && IsReachable) {
                     CheckCookies(response, effectiveScheme == Uri.UriSchemeHttps, siteLogger);
                     foreach (var headerName in _securityHeaderNames) {
                         if (response.Headers.TryGetValues(headerName, out var values) ||
@@ -547,6 +547,8 @@ namespace DomainDetective {
                 } catch { }
                 if (captureBody) {
                     await CaptureBodyAsync(response.Content, requestToken).ConfigureAwait(false);
+                }
+                if (captureBody && IsReachable) {
                     var scheme = effectiveScheme;
                     var bodyText = Body ?? string.Empty;
                     if (string.Equals(scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&

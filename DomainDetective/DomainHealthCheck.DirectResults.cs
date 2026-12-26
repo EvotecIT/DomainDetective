@@ -33,14 +33,16 @@ public partial class DomainHealthCheck {
             try {
                 using var run = AssessmentCollector.BeginRun();
                 var version = PrepareDirectRetry(check);
+                var existence = ObserveVerificationDomain();
                 try {
                     await operation().ConfigureAwait(false);
                 } catch (DnsQueryFailureException exception) {
                     ReplaceWithQueryFailure(check, version, ownerDomain, owners, exception);
                     throw;
                 }
-                CompleteDirectResult(check, version, ownerDomain, owners);
+                CompleteDirectResult(check, version, ownerDomain, owners, existence);
             } finally {
+                DnsConfiguration.SubjectExistence = null;
                 _ownsVerification.Value = false;
                 _verificationAdmission.Release();
             }
@@ -63,10 +65,12 @@ public partial class DomainHealthCheck {
             try {
                 using var run = AssessmentCollector.BeginRun();
                 var version = PrepareDirectRetry(check);
+                var existence = ObserveVerificationDomain();
                 var result = await operation().ConfigureAwait(false);
-                CompleteDirectResult(check, version, ownerDomain, owners);
+                CompleteDirectResult(check, version, ownerDomain, owners, existence);
                 return result;
             } finally {
+                DnsConfiguration.SubjectExistence = null;
                 _ownsVerification.Value = false;
                 _verificationAdmission.Release();
             }
@@ -123,10 +127,15 @@ public partial class DomainHealthCheck {
         }
     }
 
-    private void CompleteDirectResult(HealthCheckType check, long version, string? ownerDomain, string[]? ownerDomains) {
+    // A direct check may find that the domain has been registered, or removed, since the run.
+    private NameExistence? ObserveVerificationDomain() =>
+        DnsConfiguration.SubjectExistence = VerificationDomain == null ? null : new NameExistence(VerificationDomain);
+
+    private void CompleteDirectResult(HealthCheckType check, long version, string? ownerDomain, string[]? ownerDomains, NameExistence? existence) {
         lock (_executionLock) {
             if (!OwnsStoredResult(version, ownerDomain, ownerDomains)) { return; }
             RemoveCheckFailure(check);
+            DomainExists = existence?.Exists ?? DomainExists;
             _completedVerificationChecks.TryAdd(check, 0);
         }
     }

@@ -415,7 +415,8 @@ public class ThreatIntelAnalysis : IHasAssessments
     }
 
     private static int? VirusTotalRisk(VirusTotalAttributes? attributes) {
-        if (attributes == null) return null;
+        // Without engine results only a bad reputation says anything; the rest is unknown, not harmless.
+        if (attributes == null || attributes.LastAnalysisStats == null && !(attributes.Reputation < 0)) return null;
         long engines = 15L * (attributes.LastAnalysisStats?.Malicious ?? 0) + 5L * (attributes.LastAnalysisStats?.Suspicious ?? 0);
         return (int)Math.Min(100, Math.Max(engines, -(long)(attributes.Reputation ?? 0)));
     }

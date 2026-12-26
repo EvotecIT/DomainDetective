@@ -56,6 +56,60 @@ public class TestWhoisReplyFormats {
         await Assert.ThrowsAsync<UnsupportedTldException>(() => whois.QueryWhoisServer("example.noserver"));
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task NobodyAnsweringIsNotAMissingServer() {
+        var whois = new WhoisAnalysis { IanaQueryOverride = _ => System.Threading.Tasks.Task.FromResult<string>(null!) };
+        whois.DnsConfiguration.QueryDnsOverride = (_, _) => System.Threading.Tasks.Task.FromResult(Array.Empty<DnsClientX.DnsAnswer>());
+        await whois.QueryWhoisServer("example.noanswer");
+        Assert.Equal(WhoisCodes.QueryFailed, Assert.Single(whois.Assessments).Code);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task TheTimeoutCoversTheServerLookup() {
+        var whois = new WhoisAnalysis { Timeout = TimeSpan.FromMilliseconds(200), IanaQueryOverride = _ => System.Threading.Tasks.Task.FromResult<string>(null!) };
+        whois.DnsConfiguration.QueryDnsResponseOverride = async (_, _, token) => {
+            await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(30), token);
+            return new DnsClientX.DnsResponse();
+        };
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await whois.QueryWhoisServer("example.slowlookup");
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15));
+        Assert.Equal(WhoisCodes.QueryFailed, Assert.Single(whois.Assessments).Code);
+
+        using var cancelled = new System.Threading.CancellationTokenSource(50);
+        whois.Timeout = TimeSpan.FromSeconds(20);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => whois.QueryWhoisServer("example.slowlookup", cancelled.Token));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task TheRegistrarsExpiryReplacesTheOneFromTheRegistry() {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var address = $"localhost:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}";
+        var soon = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-ddTHH:mm:ssZ");
+        var replies = new[] {
+            $"Domain Name: example.referring\nRegistrar: Example Registrar\nRegistry Expiry Date: {soon}\nRegistrar WHOIS Server: {address}\n",
+            "Domain Name: example.referring\nRegistrar: Example Registrar\nRegistrar Registration Expiration Date: 2040-10-26T15:00:00Z\n"
+        };
+        var server = System.Threading.Tasks.Task.Run(async () => {
+            foreach (var reply in replies) {
+                using var client = await listener.AcceptTcpClientAsync();
+                using var stream = client.GetStream();
+                using var reader = new System.IO.StreamReader(stream);
+                await reader.ReadLineAsync();
+                using var writer = new System.IO.StreamWriter(stream) { AutoFlush = true };
+                await writer.WriteAsync(reply);
+            }
+        });
+        try {
+            var whois = new WhoisAnalysis { FollowReferral = true, MaxReferralDepth = 1, IanaQueryOverride = _ => System.Threading.Tasks.Task.FromResult($"whois: {address}\n") };
+            await whois.QueryWhoisServer("example.referring");
+            Assert.StartsWith("2040-10-26", whois.ExpiryDate);
+            Assert.DoesNotContain(whois.Assessments, static a => a.Code == WhoisCodes.ExpirySoon);
+            await server;
+        } finally { listener.Stop(); }
+    }
+
     private static WhoisAnalysis Parse(string tld, string reply) {
         var whois = new WhoisAnalysis { WhoisData = reply };
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;

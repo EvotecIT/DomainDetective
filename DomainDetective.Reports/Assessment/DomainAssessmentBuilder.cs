@@ -381,8 +381,9 @@ public static class DomainAssessmentBuilder {
             check.Scored = false;
         }
         // A check of servers or addresses that found none looked at nothing, so it neither passed nor failed.
-        if (check.Scored && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.Count > 0 && check.Sources.All(ExaminedNothing)) {
+        bool examinedNothing = check.Scored && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
+            && check.Sources.Count > 0 && check.Sources.All(ExaminedNothing);
+        if (examinedNothing) {
             check.Scored = false;
             check.Summary = AssessmentReportWording.NothingToCheck;
         }
@@ -402,7 +403,7 @@ public static class DomainAssessmentBuilder {
             : check.Scored ? CheckOutcome.Pass
             : CheckOutcome.Info;
         // Missing evidence lowers coverage, never the score: a check that already shows errors or warnings keeps them.
-        check.Score = check.EvidenceComplete || check.ErrorCount + check.WarningCount > 0
+        check.Score = !examinedNothing && check.EvidenceComplete || check.ErrorCount + check.WarningCount > 0
             ? DomainAssessmentCatalog.ScoreFor(check.ErrorCount, check.WarningCount) : null;
     }
 

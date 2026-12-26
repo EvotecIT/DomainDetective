@@ -141,6 +141,17 @@ public class TestThreatIntelAnalysis
     }
 
     [Fact]
+    public async Task VirusTotalWithoutResultsHasNoRiskScore()
+    {
+        var analysis = VirusTotal(malicious: 0, reputation: 0);
+        analysis.VirusTotalObjectOverride = _ => Task.FromResult<VirusTotalObject?>(new VirusTotalObject { Attributes = new VirusTotalAttributes() });
+
+        await analysis.Analyze("example.com", null, null, "v", new InternalLogger());
+
+        Assert.Null(analysis.RiskScore);
+    }
+
+    [Fact]
     public async Task BadVirusTotalReputationIsARisk()
     {
         var analysis = VirusTotal(malicious: 0, reputation: -80);

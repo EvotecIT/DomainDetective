@@ -31,8 +31,11 @@ namespace DomainDetective {
             FailureReason = null;
         }
 
-        private static bool IsBimiRecord(string record) =>
-            string.Equals(record.Split(';')[0].Replace(" ", string.Empty), "v=BIMI1", StringComparison.OrdinalIgnoreCase);
+        private static bool IsBimiRecord(string record) {
+            var version = record.Split(';')[0].Split(new[] { '=' }, 2);
+            return version.Length == 2 && version[0].Trim().Equals("v", StringComparison.OrdinalIgnoreCase)
+                && version[1].Trim().Equals("BIMI1", StringComparison.OrdinalIgnoreCase);
+        }
 
         /// <summary>
         /// Parses a BIMI record header and populates basic fields.

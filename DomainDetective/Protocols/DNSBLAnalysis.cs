@@ -327,6 +327,9 @@ namespace DomainDetective {
         };
 
 
+        private static bool HasConfiguredMeaning(string blacklist, string reply) =>
+            _providerReplyCodes.TryGetValue(blacklist, out var codes) && codes.ContainsKey(reply);
+
         private static (bool IsListed, string Meaning) GetReplyCodeMeaning(string blacklist, string reply) {
             if (string.IsNullOrEmpty(reply)) {
                 return (false, string.Empty);

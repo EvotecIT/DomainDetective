@@ -434,7 +434,7 @@ public partial class WhoisAnalysis : IHasAssessments {
     /// <summary>Initializes a new instance of the WhoisAnalysis class.</summary>
     public WhoisAnalysis() { }
 
-    private async Task<string?> GetWhoisServer(string domain) {
+    private async Task<string?> GetWhoisServer(string domain, CancellationToken cancellationToken) {
         string[] domainParts = domain.Split('.');
         if (domainParts.Length > 2) {
             string compoundTld = string.Join(".", domainParts.Skip(domainParts.Length - 2));
@@ -473,7 +473,7 @@ public partial class WhoisAnalysis : IHasAssessments {
             }
         }
 
-        string? dynamicServer = await LookupWhoisServerAsync(singleTld).ConfigureAwait(false);
+        string? dynamicServer = await LookupWhoisServerAsync(singleTld, cancellationToken).ConfigureAwait(false);
         if (dynamicServer != null) {
             lock (_whoisServersLock) {
                 WhoisServers[singleTld] = dynamicServer;
@@ -485,18 +485,24 @@ public partial class WhoisAnalysis : IHasAssessments {
         return dynamicServer;
     }
 
-    private async Task<string?> LookupWhoisServerAsync(string tld) {
+    // Set when IANA answered that the registry runs no WHOIS server, as opposed to nobody answering.
+    private bool _registryHasNoServer;
+
+    private async Task<string?> LookupWhoisServerAsync(string tld, CancellationToken cancellationToken) {
         // IANA knows the current server of every top-level domain, and which ones have none.
         string? response = null;
         if (IanaQueryOverride != null) {
             response = await IanaQueryOverride(tld).ConfigureAwait(false);
         } else {
+            // Leaves time for the other lookup when IANA is slow.
+            using var ianaLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (Timeout > TimeSpan.Zero) ianaLimit.CancelAfter(TimeSpan.FromTicks(Timeout.Ticks / 2));
             try {
-                using var httpResponse = await SharedHttpClient.Instance.GetAsync($"https://www.iana.org/whois?q={tld}").ConfigureAwait(false);
+                using var httpResponse = await SharedHttpClient.Instance.GetAsync($"https://www.iana.org/whois?q={tld}", ianaLimit.Token).ConfigureAwait(false);
                 if (httpResponse.IsSuccessStatusCode) {
                     response = await httpResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
-            } catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) {
+            } catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested) {
                 _logger?.WriteVerbose("IANA did not answer for TLD '{0}': {1}", tld, ex.Message);
             }
         }
@@ -510,18 +516,19 @@ public partial class WhoisAnalysis : IHasAssessments {
                 return server;
             }
             _logger?.WriteVerbose("IANA lists no WHOIS server for TLD '{0}'", tld);
+            _registryHasNoServer = true;
             return null;
         }
 
         var host = $"{tld}.whois-servers.net";
         try {
-            var answers = await DnsConfiguration.QueryDNS(host, DnsRecordType.A).ConfigureAwait(false);
+            var answers = await DnsConfiguration.QueryDNS(host, DnsRecordType.A, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (answers != null && answers.Length > 0) {
                 _logger?.WriteVerbose("WHOIS server autodetected via DNS: {0}", host);
                 WhoisLookupSource = "whois-servers.net";
                 return host;
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             _logger?.WriteVerbose("WHOIS server lookup failed for {0}: {1}", host, ex.Message);
         }
         return null;
@@ -537,15 +544,15 @@ public partial class WhoisAnalysis : IHasAssessments {
         AssessmentCollector.StartRun(this, cancellationToken);
         DomainName = domain;
         ResetReply();
-        var whoisServer = await GetWhoisServer(domain).ConfigureAwait(false);
-        if (whoisServer == null) {
-            throw new UnsupportedTldException(domain, TLD);
-        }
-
-
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(Timeout);
+        string? whoisServer = null;
         try {
+            whoisServer = await GetWhoisServer(domain, timeoutCts.Token).ConfigureAwait(false);
+            if (whoisServer == null) {
+                if (_registryHasNoServer) throw new UnsupportedTldException(domain, TLD);
+                throw new IOException($"neither IANA nor whois-servers.net said which server serves .{TLD}");
+            }
             var serverParts = whoisServer.Split(':');
             var host = serverParts[0];
             var port = 43;
@@ -610,12 +617,12 @@ public partial class WhoisAnalysis : IHasAssessments {
             }
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not UnsupportedTldException) {
             using var collector = AssessmentCollector.ForAnalysis(_logger, this, category: "WHOIS", target: domain);
             _logger.WriteErrorCode(
                 WhoisCodes.QueryFailed,
                 "Error querying WHOIS server {0} for domain {1}: {2}",
-                whoisServer,
+                whoisServer ?? "(not found)",
                 domain,
                 ex.Message);
         }
@@ -630,6 +637,7 @@ public partial class WhoisAnalysis : IHasAssessments {
         RegistrarAbuseEmail = RegistrarAbusePhone = RegistrarId = WhoisServerUsed = WhoisLookupSource = null;
         NameServers = new List<string>();
         ReferralChain = new List<string>();
+        _registryHasNoServer = false;
         ExpiresSoon = IsExpired = RegistrarLocked = PrivacyProtected = false;
         DaysUntilExpiration = null;
     }
@@ -661,6 +669,8 @@ public partial class WhoisAnalysis : IHasAssessments {
             WhoisServerUsed = current;
             WhoisLookupSource = "Referral";
             WhoisData = nextResponse;
+            // The registrar's date replaces the registry's, and so does what it means.
+            Assessments.RemoveAll(static a => a.Code is WhoisCodes.ExpirySoon or WhoisCodes.Expired or WhoisCodes.ExpiryFuture);
             using (var _collector = AssessmentCollector.ForAnalysis(_logger!, this, category: "WHOIS", target: domain))
             {
                 ParseWhoisData();

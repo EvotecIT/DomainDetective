@@ -38,7 +38,42 @@ public class TestNothingToCheck {
 
         var domain = Assess(health);
         Assert.Null(domain.Score);
-        Assert.All(domain.Checks, static check => Assert.False(check.Scored));
+        Assert.All(domain.Checks, static check => { Assert.False(check.Scored); Assert.Null(check.Score); });
+    }
+
+    [Fact]
+    public async Task DomainsWithoutAnythingToTestDoNotPassEveryCheck() {
+        var views = new List<object>();
+        foreach (var name in new[] { "example.com", "example.org" }) {
+            var health = Answering(DnsResponseCode.NoError);
+            await health.Verify(name, new[] { HealthCheckType.STARTTLS });
+            views.AddRange(Converters.ConvertChecks(health).Cast<object>());
+        }
+        Assert.Equal("Both domains have no check that could be graded.", AssessmentReportWording.ReportVerdict(DomainAssessmentBuilder.Build(views)));
+    }
+
+    [Fact]
+    public async Task FilteredResultsRememberThatTheDomainDoesNotExist() {
+        var health = Answering(DnsResponseCode.NXDomain);
+        await health.Verify("missing.example", new[] { HealthCheckType.SPF });
+        using var filtered = health.FilterAnalyses(new[] { HealthCheckType.SPF });
+        Assert.False(filtered.DomainExists);
+    }
+
+    [Fact]
+    public async Task ALaterCheckNoticesThatTheDomainWasRegistered() {
+        var status = DnsResponseCode.NXDomain;
+        var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse { Status = status });
+        await health.Verify("missing.example", new[] { HealthCheckType.SOA });
+        await health.VerifySOA("missing.example");
+        Assert.False(health.DomainExists);
+
+        status = DnsResponseCode.NoError;
+        await health.VerifySOA("other.example");
+        Assert.False(health.DomainExists);
+        await health.VerifySOA("missing.example");
+        Assert.True(health.DomainExists);
     }
 
     [Theory]

@@ -13,6 +13,16 @@ using System.Text;
 
 namespace DomainDetective.Tests {
     public partial class TestBimiAnalysis {
+        [Theory]
+        [InlineData("v=BIMI1; l=; a=;", true)]
+        [InlineData(" v = BIMI1 ; l=; a=;", true)]
+        [InlineData("v=BIMI 1; l=; a=;", false)]
+        public void TheVersionMustBeExact(string record, bool valid) {
+            var analysis = new BimiAnalysis();
+            analysis.ParseBimiHeader(record, null);
+            Assert.Equal(valid, analysis.StartsCorrectly);
+        }
+
         [Fact]
         public async Task ParseBimiRecord() {
             using var cert = CreateSelfSigned();
