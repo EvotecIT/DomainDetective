@@ -216,7 +216,7 @@ internal sealed class DnssecRecommendations : IRecommendationProvider {
         map[DnssecCodes.NameServerNotChecked] = new RecommendationAdvice {
             Code = DnssecCodes.NameServerNotChecked,
             Title = "DNSSEC was not checked on every name server",
-            Why = "A server that does not answer may send old keys or signatures once it is back.",
+            Why = "A server that does not answer every question may send old keys or signatures once it is back.",
             How = "Check that the server is reachable over UDP and TCP port 53.",
             Links = new [] { "https://www.rfc-editor.org/rfc/rfc4035" },
             Domain = RecommendationDomain.Dnssec,

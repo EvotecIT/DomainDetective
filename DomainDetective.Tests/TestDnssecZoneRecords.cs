@@ -62,6 +62,16 @@ public sealed class TestDnssecZoneRecords {
     }
 
     [Fact]
+    public async Task AServerWithoutASoaAnswerIsNotCheckedCompletely() {
+        _servers[("192.0.2.1", DnsRecordType.SOA)] = null;
+        DnsSecAnalysis analysis = await RunAsync();
+
+        Assert.Equal(new[] { "DNSSEC.NameServer.NotChecked" }, Findings(analysis));
+        Assert.Equal(new[] { (true, false), (true, true) }, analysis.NameServers.Select(server => (server.Answered, server.Complete)));
+        Assert.Contains(DomainDetective.Narratives.DnssecNarrative.Build(analysis).Highlights, line => line.StartsWith("1 of 2 name servers were checked"));
+    }
+
+    [Fact]
     public async Task ServersOfAZoneWithoutDsRecordsAreNotErrors() {
         _resolver.Remove((Zone, DnsRecordType.DS));
         _servers[("192.0.2.1", DnsRecordType.DNSKEY)] = Array.Empty<string>();

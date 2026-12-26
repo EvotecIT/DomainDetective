@@ -22,6 +22,8 @@ public sealed class DnssecNameServerResult {
     public string Address { get; internal set; } = string.Empty;
     /// <summary>Whether the server gave an authoritative answer for the keys of the zone.</summary>
     public bool Answered { get; internal set; }
+    /// <summary>Whether the server also answered with the SOA record, whose signature shows that the zone data is signed and current.</summary>
+    public bool Complete { get; internal set; }
     /// <summary>Tags of the DNSKEY records.</summary>
     public IReadOnlyList<int> KeyTags { get; internal set; } = Array.Empty<int>();
     /// <summary>Whether a key matches a DS record at the parent; null without DS records or an answer.</summary>
@@ -169,8 +171,10 @@ public partial class DnsSecAnalysis {
             if (Reply(DnsRecordType.DNSKEY) is not { } keyReply) {
                 continue;
             }
+            DnsResponse? soaReply = Reply(DnsRecordType.SOA);
             result.Answered = true;
-            string? code = InspectNameServer(zone, result, keyReply, Reply(DnsRecordType.SOA), DateTimeOffset.UtcNow);
+            result.Complete = soaReply != null;
+            string? code = InspectNameServer(zone, result, keyReply, soaReply, DateTimeOffset.UtcNow);
             if (code != null) {
                 problems.Add((code, result));
             }
@@ -193,9 +197,9 @@ public partial class DnsSecAnalysis {
                 .Select(result => Normalize(result.CdsRecords) + "/" + string.Join("|", result.CdnskeyRecords.OrderBy(record => record, StringComparer.Ordinal))).Distinct().Count() > 1) {
             logger.WriteWarningCode(DnssecCodes.NameServerCdsDiffer, "The name servers of {0} publish different CDS or CDNSKEY records, so the parent zone must not act on them", zone);
         }
-        string[] silent = results.Where(result => !result.Answered).Select(result => result.NameServer).ToArray();
+        string[] silent = results.Where(result => !result.Answered || !result.Complete && result.Problem == null && DsRecords.Count > 0).Select(result => result.NameServer).ToArray();
         if (silent.Length > 0) {
-            logger.WriteInformationCode(DnssecCodes.NameServerNotChecked, "DNSSEC could not be checked on {0} of {1} name servers of {2}: {3}",
+            logger.WriteInformationCode(DnssecCodes.NameServerNotChecked, "DNSSEC could not be checked completely on {0} of {1} name servers of {2}: {3}",
                 silent.Length, results.Count, zone, string.Join(", ", silent));
         }
     }

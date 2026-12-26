@@ -104,11 +104,14 @@ public static class DnssecNarrative
         int answered = analysis.NameServers.Count(server => server.Answered);
         if (answered > 0)
         {
+            int complete = analysis.NameServers.Count(server => server.Complete);
             int faulty = analysis.NameServers.Count(server => server.Problem != null);
             hi.Add(analysis.DsRecords.Count == 0
                 ? $"{answered} of {analysis.NameServers.Count} name servers answered. Their signatures were not checked, because the parent zone has no DS records."
+                : faulty == 0 && complete == 0
+                ? $"{answered} of {analysis.NameServers.Count} name servers answered, but none of them completely."
                 : faulty == 0
-                ? $"{answered} of {analysis.NameServers.Count} name servers were checked; their keys and signature dates are in order."
+                ? $"{complete} of {analysis.NameServers.Count} name servers were checked; their keys and signature dates are in order."
                 : $"{faulty} of {analysis.NameServers.Count} name servers send DNSSEC data that breaks validation.");
         }
         if (analysis.KeyExpiresSoon)
