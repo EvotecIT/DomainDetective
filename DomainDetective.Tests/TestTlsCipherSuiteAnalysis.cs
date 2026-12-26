@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace DomainDetective.Tests;
 
 public class TestTlsCipherSuiteAnalysis {
-    private enum Refusal { Alert, Close, Silence }
+    private enum Refusal { Alert, Close, Silence, InternalError }
 
     [Fact]
     public async Task ListsEverySuiteOfEveryVersionBestFirst() {
@@ -55,22 +55,33 @@ public class TestTlsCipherSuiteAnalysis {
     }
 
     [Fact]
+    public async Task AServerErrorLeavesTheListIncomplete() {
+        using var server = new FakeServer(Refusal.InternalError, new() { [0x0304] = new ushort[] { 0x1301 }, [0x0303] = new ushort[] { 0xC02B } });
+
+        TlsCipherSuiteAnalysis analysis = await RunAsync(server);
+
+        Assert.Equal(new[] { "TLS 1.3", "TLS 1.2" }, analysis.Protocols);
+        Assert.False(analysis.Complete);
+        Assert.DoesNotContain(analysis.Assessments, finding => finding.Code == TlsCodes.CipherScanClean);
+    }
+
+    [Fact(Timeout = 20000)]
     public async Task SilentServerEndsWithTheTotalTimeout() {
         using var server = new FakeServer(Refusal.Silence, new());
 
-        TlsCipherSuiteAnalysis analysis = await RunAsync(server, TimeSpan.FromMilliseconds(500)).WaitAsync(TimeSpan.FromSeconds(20));
+        TlsCipherSuiteAnalysis analysis = await RunAsync(server, TimeSpan.FromMilliseconds(500));
 
         Assert.Empty(analysis.CipherSuites);
         Assert.False(analysis.Complete);
     }
 
-    [Fact]
+    [Fact(Timeout = 20000)]
     public async Task CancellationStopsTheScan() {
         using var server = new FakeServer(Refusal.Silence, new());
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new TlsCipherSuiteAnalysis().Analyze("127.0.0.1", server.Port, new InternalLogger(), cancel.Token).WaitAsync(TimeSpan.FromSeconds(20)));
+            new TlsCipherSuiteAnalysis().Analyze("127.0.0.1", server.Port, new InternalLogger(), cancel.Token));
     }
 
     private static async Task<TlsCipherSuiteAnalysis> RunAsync(FakeServer server, TimeSpan? totalTimeout = null) {
@@ -103,9 +114,9 @@ public class TestTlsCipherSuiteAnalysis {
         private async Task AcceptAsync() {
             try {
                 while (true) {
-                    _ = AnswerAsync(await _listener.AcceptTcpClientAsync(_stop.Token));
+                    _ = AnswerAsync(await _listener.AcceptTcpClientAsync());
                 }
-            } catch (Exception error) when (error is OperationCanceledException or SocketException or ObjectDisposedException) {
+            } catch (Exception error) when (error is InvalidOperationException or SocketException) {
             }
         }
 
@@ -113,10 +124,8 @@ public class TestTlsCipherSuiteAnalysis {
             using (client) {
                 try {
                     NetworkStream stream = client.GetStream();
-                    var header = new byte[5];
-                    await stream.ReadExactlyAsync(header, _stop.Token);
-                    var hello = new byte[header[3] << 8 | header[4]];
-                    await stream.ReadExactlyAsync(hello, _stop.Token);
+                    byte[] header = await ReadAsync(stream, 5);
+                    byte[] hello = await ReadAsync(stream, header[3] << 8 | header[4]);
                     int position = 4 + 2 + 32;
                     position += 1 + hello[position];
                     int count = (hello[position] << 8 | hello[position + 1]) / 2;
@@ -125,15 +134,27 @@ public class TestTlsCipherSuiteAnalysis {
                     bool known = _suites.TryGetValue(version, out ushort[]? own);
                     ushort chosen = known ? own!.FirstOrDefault(offered.Contains) : (ushort)0;
                     if (chosen != 0) {
-                        await stream.WriteAsync(Hello(version, chosen), _stop.Token);
-                    } else if (_refusal == Refusal.Alert) {
-                        await stream.WriteAsync(new byte[] { 21, 3, 1, 0, 2, 2, (byte)(known ? 40 : 70) }, _stop.Token);
+                        await WriteAsync(stream, Hello(version, chosen));
+                    } else if (_refusal is Refusal.Alert or Refusal.InternalError) {
+                        await WriteAsync(stream, new byte[] { 21, 3, 1, 0, 2, 2, (byte)(!known ? 70 : _refusal == Refusal.Alert ? 40 : 80) });
                     } else if (_refusal == Refusal.Silence) {
                         await Task.Delay(Timeout.Infinite, _stop.Token);
                     }
                 } catch (Exception error) when (error is OperationCanceledException or IOException or ObjectDisposedException) {
                 }
             }
+        }
+
+        private Task WriteAsync(NetworkStream stream, byte[] data) => stream.WriteAsync(data, 0, data.Length, _stop.Token);
+
+        private async Task<byte[]> ReadAsync(NetworkStream stream, int count) {
+            var data = new byte[count];
+            for (int length = 0; length < count;) {
+                int read = await stream.ReadAsync(data, length, count - length, _stop.Token);
+                if (read == 0) { throw new EndOfStreamException(); }
+                length += read;
+            }
+            return data;
         }
 
         private static byte[] Hello(int version, ushort suite) {

@@ -70,7 +70,7 @@ internal static class TlsCipherSuiteScan {
                 } else if (flight.Kind == TlsServerFlightKind.ServerHello && flight.Version < version || flight.Kind == TlsServerFlightKind.Alert && flight.AlertDescription == 70) {
                     // Another version, or an alert that names the version. Both hold for the remaining suites too.
                     versionRefused = found.Count == 0;
-                } else if (flight.Kind != TlsServerFlightKind.Alert) {
+                } else if (flight.Kind != TlsServerFlightKind.Alert || !IsRefusal(flight.AlertDescription)) {
                     complete = false;
                     // A server that does not answer will not answer the other suites either.
                     if (flight.Kind == TlsServerFlightKind.None) { start = all.Length; }
@@ -96,6 +96,9 @@ internal static class TlsCipherSuiteScan {
             }
         }
     }
+
+    /// <summary>handshake_failure, illegal_parameter and insufficient_security answer the offer. Others, such as internal_error, say nothing about it.</summary>
+    private static bool IsRefusal(int? alert) => alert is 40 or 47 or 71;
 
     private static TlsAcceptedCipherSuite Describe(TlsServerFlight flight) {
         var (strength, reason) = TlsCipherSuites.Rate(flight.CipherSuite, flight.DhPrimeBits);

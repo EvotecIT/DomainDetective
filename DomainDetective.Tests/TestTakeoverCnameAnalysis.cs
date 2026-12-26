@@ -53,7 +53,7 @@ public class TestTakeoverCnameAnalysis
     {
         TakeoverCnameAnalysis analysis = Create(target);
         analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = target, State = state });
-        analysis.ReadPageOverride = (_, _) => Task.FromResult<(Uri?, string)?>((null, page ?? string.Empty));
+        analysis.ReadPageOverride = (_, _) => Task.FromResult<(int, Uri?, string)?>((200, null, page ?? string.Empty));
 
         await analysis.Analyze("shop.example.com", new InternalLogger());
 
@@ -70,15 +70,31 @@ public class TestTakeoverCnameAnalysis
         analysis.ReadPageOverride = (address, _) =>
         {
             asked.Add(address.AbsoluteUri);
-            return Task.FromResult<(Uri?, string)?>(address.Scheme == "http"
-                ? (new Uri("https://shop.example.com/"), string.Empty)
-                : (new Uri("https://other.example.net/"), "moved"));
+            return Task.FromResult<(int, Uri?, string)?>(address.Scheme == "http"
+                ? (301, new Uri("https://shop.example.com/"), string.Empty)
+                : (302, new Uri("https://other.example.net/"), "moved"));
         };
 
         await analysis.Analyze("shop.example.com", new InternalLogger());
 
         Assert.Equal(new[] { "http://shop.example.com/", "https://shop.example.com/" }, asked);
-        Assert.Equal(TakeoverStatus.InUse, analysis.Status);
+        Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
+    }
+
+    [Theory]
+    [InlineData("shop.github.io", 503, TakeoverStatus.Unknown)]
+    [InlineData("shop.github.io", 429, TakeoverStatus.Unknown)]
+    [InlineData("shop.github.io", 403, TakeoverStatus.Unknown)]
+    [InlineData("shop.s3.amazonaws.com", 403, TakeoverStatus.InUse)]
+    public async Task OnlyAnAnswerFromTheSiteShowsThatANameIsUsed(string target, int status, TakeoverStatus expected)
+    {
+        TakeoverCnameAnalysis analysis = Create(target);
+        analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = target, State = HostDnsState.Resolves });
+        analysis.ReadPageOverride = (_, _) => Task.FromResult<(int, Uri?, string)?>((status, null, "Please try again later"));
+
+        await analysis.Analyze("shop.example.com", new InternalLogger());
+
+        Assert.Equal(expected, analysis.Status);
     }
 
     [Fact]

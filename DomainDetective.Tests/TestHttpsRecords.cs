@@ -75,14 +75,6 @@ public class TestHttpsRecords {
     }
 
     [Fact]
-    public async Task AnEndpointThatOnlyOffersHttp3IsNotContacted() {
-        DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h3,h3-29 no-default-alpn port=8443" }, ["example.com A"] = new[] { "104.16.1.1" } });
-        await health.VerifyHttpsRecordsAsync("example.com");
-        Assert.Null(Assert.Single(health.HttpsRecordsAnalysis.Records).CheckedAddress);
-        Assert.Equal("HTTPSRECORDS.Published", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
-    }
-
-    [Fact]
     public async Task ATargetWithoutAPublicAddressIsNotReportedAsCorrect() {
         DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h2" }, ["example.com A"] = new[] { "10.0.0.1" } });
         await health.VerifyHttpsRecordsAsync("example.com");
@@ -228,18 +220,32 @@ public class TestHttpsRecords {
         Assert.Equal(code, health.HttpsRecordsAnalysis.Assessments.Select(finding => finding.Code).SingleOrDefault(found => found!.Contains("Http3")));
     }
 
+    [Fact]
+    public async Task ARecordForHttp3AloneIsCheckedOverUdpOnly() {
+        using DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { $"1 . alpn=h3,h3-29 no-default-alpn port=8443 ech={Ech}" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        health.HttpsRecordsAnalysis.QuicOverride = static (_, _) => Task.FromResult(HttpsRecordProbeResult.Refused);
+        health.HttpsRecordsAnalysis.Http2Override = static (_, _, _) => throw new InvalidOperationException("TCP was used");
+        health.HttpsRecordsAnalysis.CertificateOverride = static (_, _, _) => throw new InvalidOperationException("TCP was used");
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.False(Assert.Single(health.HttpsRecordsAnalysis.Records).QuicAnswered);
+        Assert.Contains(health.HttpsRecordsAnalysis.Assessments, static item => item.Code == "HTTPSRECORDS.Http3.NotAnswered");
+        Assert.DoesNotContain(health.HttpsRecordsAnalysis.Assessments, static item => item.Code == HttpsRecordCodes.EndpointRefused);
+    }
+
     [Theory]
     [InlineData(1, HttpsRecordProbeResult.Confirmed)]
     [InlineData(0x1D, HttpsRecordProbeResult.Denied)]
     internal async Task QuicVersionsAreReadFromTheServer(byte version, HttpsRecordProbeResult expected) {
         using var server = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         Task<HttpsRecordProbeResult> probe = HttpsRecordProbe.QuicAsync(IPAddress.Loopback, ((IPEndPoint)server.Client.LocalEndPoint!).Port, TimeSpan.FromSeconds(10), default);
-        var request = await server.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Task<System.Net.Sockets.UdpReceiveResult> receive = server.ReceiveAsync();
+        Assert.Same(receive, await Task.WhenAny(receive, Task.Delay(TimeSpan.FromSeconds(10))));
+        var request = await receive;
         Assert.Equal(1200, request.Buffer.Length);
 
         byte[] reply = new byte[] { 0x80, 0, 0, 0, 0, 8 }.Concat(request.Buffer.Skip(15).Take(8)).Concat(new byte[] { 8 })
             .Concat(request.Buffer.Skip(6).Take(8)).Concat(new byte[] { 0, 0, 0, version }).ToArray();
-        await server.SendAsync(reply, request.RemoteEndPoint);
+        await server.SendAsync(reply, reply.Length, request.RemoteEndPoint);
 
         Assert.Equal(expected, await probe);
     }

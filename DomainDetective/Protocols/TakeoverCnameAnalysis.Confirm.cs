@@ -59,7 +59,7 @@ public partial class TakeoverCnameAnalysis {
     public string? Evidence { get; private set; }
 
     internal Func<string, CancellationToken, Task<HostDnsStateResult>>? ResolveHostOverride { get; set; }
-    internal Func<Uri, CancellationToken, Task<(Uri? Redirect, string Body)?>>? ReadPageOverride { get; set; }
+    internal Func<Uri, CancellationToken, Task<(int Status, Uri? Redirect, string Body)?>>? ReadPageOverride { get; set; }
 
     private async Task ConfirmAsync(string domainName, CancellationToken ct) {
         if (QueryDnsOverride != null && ResolveHostOverride == null) {
@@ -93,20 +93,27 @@ public partial class TakeoverCnameAnalysis {
             return;
         }
 
-        string? page = await ReadPageAsync(domainName, ct).ConfigureAwait(false);
-        if (page == null) {
+        var reply = await ReadPageAsync(domainName, ct).ConfigureAwait(false);
+        if (reply is not { } page) {
             Evidence = "The provider did not answer over HTTP";
-        } else if (texts.FirstOrDefault(text => page.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) is { } text) {
+        } else if (texts.FirstOrDefault(text => page.Body.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) is { } text) {
             Status = TakeoverStatus.Unclaimed;
             Evidence = $"the provider answers \"{text}\"";
-        } else {
+        } else if (page.Status is >= 200 and < 300) {
             Status = TakeoverStatus.InUse;
             Evidence = "The provider serves a page for this name";
+        } else if (page.Status == 403 && Under("amazonaws.com")) {
+            // Amazon says so only for buckets that exist.
+            Status = TakeoverStatus.InUse;
+            Evidence = "The bucket exists and is not public";
+        } else {
+            // An outage, a rate limit or a redirect does not show that somebody owns the name.
+            Evidence = $"The provider answered with status {page.Status}, which does not tell";
         }
     }
 
     /// <summary>Reads the start page over HTTP and, when it redirects there, over HTTPS on the same host.</summary>
-    private async Task<string?> ReadPageAsync(string domainName, CancellationToken ct) {
+    private async Task<(int Status, Uri? Redirect, string Body)?> ReadPageAsync(string domainName, CancellationToken ct) {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(PageTimeout);
         var read = ReadPageOverride ?? ReadPageAsync;
@@ -116,7 +123,7 @@ public partial class TakeoverCnameAnalysis {
             if (reply is { Redirect: { } redirect } && redirect.Scheme == Uri.UriSchemeHttps && string.Equals(redirect.IdnHost, address.IdnHost, StringComparison.OrdinalIgnoreCase)) {
                 reply = await read(redirect, timeout.Token).ConfigureAwait(false);
             }
-            return reply?.Body;
+            return reply;
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
             return null;
         } catch (Exception error) when (error is HttpRequestException or IOException) {
@@ -125,7 +132,7 @@ public partial class TakeoverCnameAnalysis {
         }
     }
 
-    private static async Task<(Uri? Redirect, string Body)?> ReadPageAsync(Uri address, CancellationToken ct) {
+    private static async Task<(int Status, Uri? Redirect, string Body)?> ReadPageAsync(Uri address, CancellationToken ct) {
         using var response = await PageClient.Value.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         Uri? redirect = (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location ? new Uri(address, location) : null;
         using Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
@@ -141,6 +148,6 @@ public partial class TakeoverCnameAnalysis {
         } catch (ObjectDisposedException) {
             throw new OperationCanceledException(ct);
         }
-        return (redirect, Encoding.UTF8.GetString(buffer, 0, length));
+        return ((int)response.StatusCode, redirect, Encoding.UTF8.GetString(buffer, 0, length));
     }
 }

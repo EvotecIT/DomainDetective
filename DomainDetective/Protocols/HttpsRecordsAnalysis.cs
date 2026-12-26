@@ -202,8 +202,8 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         // Browsers may connect to a hint before the address lookup returns, so hints come first. IPv4 works from most networks.
         IPAddress? address = hints.Concat(addresses).Where(PublicNetworkTargetValidator.IsPublicAddress)
             .OrderBy(static candidate => candidate.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault();
-        // HTTP/3 runs over UDP, which is not tested.
-        if (!record.UsesTcp) {
+        // Drafts of HTTP/3 are not tested.
+        if (!record.UsesTcp && !record.Alpn.Contains("h3", StringComparer.Ordinal)) {
             return;
         }
         if (address != null) {
@@ -234,13 +234,14 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     private async Task ConnectAsync(HttpsServiceRecord record, IPAddress address, CancellationToken token) {
         int port = record.Port ?? 443;
         string endpoint = address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{address}]:{port}" : $"{address}:{port}";
-        string[] allPublicNames = record.EchConfigs.Where(static config => config.Usable).Select(static config => config.PublicName!)
+        // A record for HTTP/3 alone promises nothing about TCP.
+        string[] allPublicNames = !record.UsesTcp ? Array.Empty<string>() : record.EchConfigs.Where(static config => config.Usable).Select(static config => config.PublicName!)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         string[] publicNames = allPublicNames.Take(MaxPublicNames).ToArray();
         bool offersHttp2 = record.Alpn.Contains("h2", StringComparer.Ordinal) && (Http2Override != null || HttpsRecordProbe.CanTestHttp2);
         // The certificate for the site itself belongs to the certificate check. It is read here only to see whether the port answers.
         bool offersHttp3 = record.Alpn.Contains("h3", StringComparer.Ordinal);
-        bool portOnly = !offersHttp2 && publicNames.Length == 0 && record.Port != null;
+        bool portOnly = record.UsesTcp && !offersHttp2 && publicNames.Length == 0 && record.Port != null;
         if (!offersHttp2 && publicNames.Length == 0 && !portOnly && !offersHttp3) {
             return;
         }
