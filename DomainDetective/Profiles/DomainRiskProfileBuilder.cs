@@ -63,7 +63,7 @@ public static class DomainRiskProfileBuilder {
         (ThreatIntelSource.GoogleSafeBrowsing, "gsb", "Google Safe Browsing", 0.25, "Add a Google Safe Browsing API key"),
         (ThreatIntelSource.VirusTotal, "virustotal", "VirusTotal", 0.20, "Add a VirusTotal API key"),
         (ThreatIntelSource.PhishTank, "phishtank", "PhishTank", 0.10, "Add a PhishTank API key"),
-        (ThreatIntelSource.UrlHaus, "urlhaus", "URLhaus", 0.10, "Enable URLhaus in threat intel"),
+        (ThreatIntelSource.UrlHaus, "urlhaus", "URLhaus", 0.10, "Add a URLhaus Auth-Key"),
         (ThreatIntelSource.OpenPhish, "openphish", "OpenPhish", 0.10, "Enable OpenPhish in threat intel")
     };
 

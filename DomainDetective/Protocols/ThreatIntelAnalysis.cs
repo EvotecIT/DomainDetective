@@ -209,9 +209,12 @@ public class ThreatIntelAnalysis : IHasAssessments
     /// <summary>Override URLhaus host lookup (for tests). Returns provider JSON.</summary>
     public Func<string, Task<string>>? UrlHausOverride { private get; set; }
 
-    // URLHaus host lookup (no API key required). A failed request or an unexpected answer throws, so it is recorded as a
+    /// <summary>Key for the URLhaus service of abuse.ch, which answers only with one. It is free at https://auth.abuse.ch/.</summary>
+    public string? UrlHausAuthKey { get; set; }
+
+    // URLhaus host lookup. Null when there is no key: the service was not asked. A failed request or an unexpected answer throws, so it is recorded as a
     // failed query rather than a clean one.
-    private async Task<bool> QueryUrlHausListed(string domainName, CancellationToken ct)
+    private async Task<bool?> QueryUrlHausListed(string domainName, CancellationToken ct)
     {
         {
             if (_cacheUrlHaus.TryGetValue(domainName, out var e) && DateTime.UtcNow - e.ts < CacheTtl) {
@@ -220,9 +223,13 @@ public class ThreatIntelAnalysis : IHasAssessments
             string json;
             if (UrlHausOverride != null) {
                 json = await UrlHausOverride(domainName);
+            } else if (string.IsNullOrWhiteSpace(UrlHausAuthKey)) {
+                return null;
             } else {
                 using var content = new System.Net.Http.FormUrlEncodedContent(new[] { new KeyValuePair<string,string>("host", domainName) });
-                using var resp = await _client.PostAsync("https://urlhaus-api.abuse.ch/v1/host/", content, ct);
+                using var request = new HttpRequestMessage(HttpMethod.Post, "https://urlhaus-api.abuse.ch/v1/host/") { Content = content };
+                request.Headers.TryAddWithoutValidation("Auth-Key", UrlHausAuthKey);
+                using var resp = await _client.SendAsync(request, ct);
                 resp.EnsureSuccessStatusCode();
                 json = await ReadAsStringAsync(resp);
             }
@@ -369,12 +376,13 @@ public class ThreatIntelAnalysis : IHasAssessments
             }
         }
 
-        // URLHaus (always attempted unless disabled)
+        // URLhaus (asked when there is a key, unless disabled)
         if (EnableUrlHaus)
         {
             try {
-                urlHausListed = await QueryUrlHausListed(domainName, ct);
-                urlHausState = StateFor(urlHausListed);
+                bool? urlHaus = await QueryUrlHausListed(domainName, ct);
+                urlHausListed = urlHaus == true;
+                urlHausState = urlHaus.HasValue ? StateFor(urlHausListed) : ThreatIntelQueryState.NotQueried;
             } catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) {
                 urlHausState = ThreatIntelQueryState.Failed;
                 logger?.WriteErrorCode(ThreatIntelCodes.UrlHausQueryFailed, "URLHaus query failed: {0}", ex.Message);

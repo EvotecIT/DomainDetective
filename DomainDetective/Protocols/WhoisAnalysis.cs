@@ -496,6 +496,16 @@ public partial class WhoisAnalysis : IHasAssessments {
     // Set when IANA answered that the registry runs no WHOIS server, as opposed to nobody answering.
     private bool _registryHasNoServer;
 
+    internal Func<string, Task<bool>>? SystemLookupOverride { get; set; }
+
+    private static async Task<bool> SystemResolvesAsync(string host) {
+        try {
+            return (await Dns.GetHostAddressesAsync(host).ConfigureAwait(false)).Length > 0;
+        } catch (SocketException) {
+            return false;
+        }
+    }
+
     private async Task<string?> LookupWhoisServerAsync(string tld, CancellationToken cancellationToken) {
         // IANA knows the current server of every top-level domain, and which ones have none.
         string? response = null;
@@ -541,6 +551,11 @@ public partial class WhoisAnalysis : IHasAssessments {
             }
         } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             _logger?.WriteVerbose("WHOIS server lookup failed for {0}: {1}", host, ex.Message);
+            // The connection itself uses the system resolver, which may work where the chosen DNS server does not.
+            if (await (SystemLookupOverride ?? SystemResolvesAsync)(host).WaitWithCancellation(cancellationToken).ConfigureAwait(false)) {
+                WhoisLookupSource = "whois-servers.net";
+                return host;
+            }
         }
         return null;
     }

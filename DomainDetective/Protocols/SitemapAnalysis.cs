@@ -547,7 +547,7 @@ public sealed partial class SitemapAnalysis : IHasAssessments {
     private async Task<SitemapHttpResult> SendFollowingRedirectsAsync(HttpClient client, Uri startUri, SitemapAnalysisOptions options, bool readBody, CancellationToken cancellationToken, int? maxBodyCharacters = null) {
         var result = new SitemapHttpResult();
         var current = startUri;
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
 
         for (var i = 0; i <= Math.Max(0, options.MaxRedirects); i++) {
             cancellationToken.ThrowIfCancellationRequested();

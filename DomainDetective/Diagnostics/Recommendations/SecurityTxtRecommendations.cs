@@ -68,5 +68,18 @@ internal sealed class SecurityTxtRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Medium,
             Verify = "Verify clear-signed file using the published PGP key."
         };
+
+        map[SecurityTxtCodes.DownloadTimeout] = new RecommendationAdvice {
+            Code = SecurityTxtCodes.DownloadTimeout,
+            Title = "Make security.txt reachable",
+            Why = "The server did not answer in time, so it is not known whether a security.txt file is published.",
+            How = "Check that /.well-known/security.txt answers quickly over HTTPS, then run the check again.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9116#section-3" },
+            Domain = RecommendationDomain.Privacy,
+            Tags = new [] { "security.txt" },
+            Impact = "Researchers may not find out how to report a vulnerability.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Fetch /.well-known/security.txt and confirm it answers."
+        };
     }
 }

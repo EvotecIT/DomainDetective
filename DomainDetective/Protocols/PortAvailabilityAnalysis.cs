@@ -91,7 +91,7 @@ public class PortAvailabilityAnalysis : IHasAssessments
         }
         return new PortResult { Success = true, Latency = sw.Elapsed };
         }
-        catch (Exception ex) when (ex is SocketException || ex is OperationCanceledException)
+        catch (Exception ex) when (!token.IsCancellationRequested && (ex is SocketException || ex is OperationCanceledException))
         {
         sw.Stop();
         logger?.WriteVerbose("Port {0}:{1} unreachable - {2}", host, port, ex.Message);

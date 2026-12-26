@@ -14,6 +14,7 @@ internal static class SecurityTxtCodes {
     public const string ExpiresTooFarFuture = "SECURITYTXT.Expires.TooFarFuture";
     public const string CanonicalNotHttps = "SECURITYTXT.Canonical.NotHttps";
     public const string CanonicalMismatch = "SECURITYTXT.Canonical.Mismatch";
+    public const string DownloadTimeout = "SECURITYTXT.Download.Timeout";
     public const string InvalidFile = "SECURITYTXT.Invalid.File";
 
     // Positive/posture signals

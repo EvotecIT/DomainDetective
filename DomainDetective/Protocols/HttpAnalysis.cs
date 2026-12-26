@@ -231,12 +231,11 @@ namespace DomainDetective {
 	                    configurableHandler.UseProxy = true;
 	                    configurableHandler.Proxy = new WebProxy(requestOptions.ProxyUrl);
 	                    ProxyUsed = requestOptions.ProxyUrl;
-	                } catch {
-	                    if (configurableHandler != null) {
-	                        configurableHandler.UseProxy = false;
-	                        configurableHandler.Proxy = null;
-	                    }
-	                    ProxyUsed = null;
+	                } catch (Exception ex) when (ex is UriFormatException or InvalidOperationException) {
+	                    // Going around the proxy would show this computer's address to the site.
+	                    FailureReason = $"The proxy cannot be used: {ex.Message}";
+	                    logger?.WriteErrorCode(HttpCodes.RequestFailed, "HTTP request failed for {0}: the proxy cannot be used: {1}", url, ex.Message);
+	                    return;
 	                }
 	            }
 	            if (requestOptions.DisableTlsValidation) {
@@ -309,7 +308,8 @@ namespace DomainDetective {
                     altSvcHeader = string.Join(",", altValues);
                 }
                 if (response.Headers.TryGetValues("Strict-Transport-Security", out var hstsValues)) {
-                    hstsHeader = string.Join(",", hstsValues);
+                    // Browsers use the first header only (RFC 6797 section 8.1).
+                    hstsHeader = hstsValues.FirstOrDefault();
                 }
                 if (response.Headers.TryGetValues("Expect-CT", out var expectCtValues)) {
                     expectCtHeader = string.Join(",", expectCtValues);
@@ -428,8 +428,8 @@ namespace DomainDetective {
                     if (SecurityHeaders.TryGetValue("Cross-Origin-Embedder-Policy", out var coep)) {
                         CrossOriginEmbedderPolicy = coep.Value;
                         var v = (CrossOriginEmbedderPolicy ?? string.Empty).Trim();
-                        if (!v.Equals("require-corp", StringComparison.OrdinalIgnoreCase)) {
-                            siteLogger?.WriteWarningCode(HttpCodes.COEPWeak, "COEP should be 'require-corp' for strong isolation");
+                        if (!IsolatesEmbedder(v)) {
+                            siteLogger?.WriteWarningCode(HttpCodes.COEPWeak, "COEP should be 'require-corp' or 'credentialless' for strong isolation");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Cross-Origin-Resource-Policy", out var corp)) {
@@ -454,6 +454,9 @@ namespace DomainDetective {
 	                }
                 if (hstsHeader != null) {
                     ParseHsts(hstsHeader);
+                    if (_hstsProblem != null) {
+                        siteLogger?.WriteWarningCode(HttpCodes.HstsInvalid, "Browsers ignore the Strict-Transport-Security header: {0}", _hstsProblem);
+                    }
                     if (HstsMaxAge.HasValue && HstsMaxAge.Value <= 0)
                     {
                         siteLogger?.WriteWarningCode(HttpCodes.HstsMaxAgeZero, "HSTS max-age is 0 (policy disabled)");
@@ -505,7 +508,7 @@ namespace DomainDetective {
                 }
                 // Positive/presence signals to enrich dataset (emitted after warning checks)
                 try {
-                    if (HstsPresent && !HstsTooShort) {
+                    if (HstsPresent && !HstsTooShort && _hstsProblem == null) {
                         siteLogger?.WriteInformationCode(HttpCodes.HstsPresent, "HSTS present");
                     }
                     bool HasHeader(string name) => SecurityHeaders.ContainsKey(name);
@@ -532,7 +535,7 @@ namespace DomainDetective {
                     if (!string.IsNullOrWhiteSpace(CrossOriginOpenerPolicy) && !(CrossOriginOpenerPolicy ?? "").Trim().Equals("unsafe-none", StringComparison.OrdinalIgnoreCase)) {
                         siteLogger?.WriteInformationCode(HttpCodes.COOPPresent, "COOP present");
                     }
-                    if (!string.IsNullOrWhiteSpace(CrossOriginEmbedderPolicy) && (CrossOriginEmbedderPolicy ?? string.Empty).Trim().Equals("require-corp", StringComparison.OrdinalIgnoreCase)) {
+                    if (IsolatesEmbedder(CrossOriginEmbedderPolicy)) {
                         siteLogger?.WriteInformationCode(HttpCodes.COEPPresent, "COEP present");
                     }
                     if (!string.IsNullOrWhiteSpace(CrossOriginResourcePolicy)) {

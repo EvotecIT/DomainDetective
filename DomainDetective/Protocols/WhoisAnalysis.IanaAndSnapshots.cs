@@ -80,12 +80,11 @@ public partial class WhoisAnalysis : IHasAssessments {
                     var trimmed = line.Trim();
                     if (allocation == null &&
                         (trimmed.StartsWith("inetnum:", StringComparison.OrdinalIgnoreCase) ||
+                         trimmed.StartsWith("inet6num:", StringComparison.OrdinalIgnoreCase) ||
+                         trimmed.StartsWith("route6:", StringComparison.OrdinalIgnoreCase) ||
                          trimmed.StartsWith("NetRange:", StringComparison.OrdinalIgnoreCase) ||
                          trimmed.StartsWith("route:", StringComparison.OrdinalIgnoreCase))) {
-                        var lineParts = trimmed.Split(':');
-                        if (lineParts.Length > 1) {
-                            allocation = lineParts[1].Trim();
-                        }
+                        allocation = trimmed.Substring(trimmed.IndexOf(':') + 1).Trim();
                     } else if (asn == null &&
                         (trimmed.StartsWith("origin", StringComparison.OrdinalIgnoreCase) ||
                          trimmed.StartsWith("OriginAS", StringComparison.OrdinalIgnoreCase) ||
@@ -104,7 +103,7 @@ public partial class WhoisAnalysis : IHasAssessments {
                 if (allocation != null && asn != null) {
                     break;
                 }
-            } catch (Exception ex) {
+            } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 _logger.WriteErrorCode(WhoisCodes.IpQueryFailed, "Error querying IP WHOIS server: {0}", ex.Message);
             }
         }

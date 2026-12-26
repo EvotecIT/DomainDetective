@@ -17,6 +17,7 @@ namespace DomainDetective {
             }
             domainName = NormalizeDomain(domainName);
             UpdateIsPublicSuffix(domainName);
+            ThreatIntelAnalysis.UrlHausAuthKey = UrlHausAuthKey ?? ThreatIntelAnalysis.UrlHausAuthKey;
             await ThreatIntelAnalysis.Analyze(domainName, GoogleSafeBrowsingApiKey, PhishTankApiKey, VirusTotalApiKey, _logger, cancellationToken);
         }
 

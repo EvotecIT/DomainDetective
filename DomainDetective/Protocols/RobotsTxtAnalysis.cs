@@ -220,8 +220,8 @@ public class RobotsTxtAnalysis : IHasAssessments
         var patterns = new Dictionary<KnownAiBot, string[]>
         {
             [KnownAiBot.GptBot] = new[] { "gptbot" },
-            [KnownAiBot.ChatGpt] = new[] { "chatgpt" },
             [KnownAiBot.ChatGptUser] = new[] { "chatgpt-user" },
+            [KnownAiBot.ChatGpt] = new[] { "chatgpt" },
             [KnownAiBot.CcBot] = new[] { "ccbot" },
             [KnownAiBot.ClaudeBot] = new[] { "claudebot" },
             [KnownAiBot.Anthropic] = new[] { "anthropic" },
@@ -249,6 +249,9 @@ public class RobotsTxtAnalysis : IHasAssessments
                         break;
                     }
                 }
+
+                // Search engines and "*" are not AI bots.
+                if (found == KnownAiBot.Unknown) continue;
 
                 if (!AiBots.TryGetValue(found, out var list))
                 {

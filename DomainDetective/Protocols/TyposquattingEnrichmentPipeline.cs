@@ -175,7 +175,7 @@ public sealed class TyposquattingEnrichmentPipeline
             return await options.ThreatIntelOverride(domain, cancellationToken).ConfigureAwait(false);
         }
 
-        var analysis = new ThreatIntelAnalysis();
+        var analysis = new ThreatIntelAnalysis { UrlHausAuthKey = options.UrlHausAuthKey };
         await analysis.Analyze(
             domain,
             options.GoogleSafeBrowsingApiKey,

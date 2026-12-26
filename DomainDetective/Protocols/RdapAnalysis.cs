@@ -159,7 +159,7 @@ public class RdapAnalysis : IHasAssessments
         if (DomainData == null)
         {
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "RDAP", target: domain);
-            logger.WriteWarningCode(RdapCodes.NotFound, "RDAP data not found for domain");
+            logger.WriteWarningCode(RdapCodes.NotFound, "No RDAP data for the domain: it is not registered, or its registry offers no RDAP service");
             return;
         }
 

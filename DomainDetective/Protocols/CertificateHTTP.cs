@@ -484,10 +484,16 @@ namespace DomainDetective {
                         FailureReason = BuildFailureReason(ex);
                         FailureKind = CertificateFailureClassifier.Classify(ex);
                         logger.WriteErrorCode(CertificateHttpCodes.ConnectFailed, "Exception reaching {0}: {1}", url, BuildFailureLogMessage(ex));
+                        if (_redirectTargetFailed && Certificate != null) {
+                            // The site itself answered and showed its certificate; only the page it points to failed.
+                            await FinalizeCapturedCertificateAsync(url, port, logger, cancellationToken).ConfigureAwait(false);
+                        }
                     }
                 }
             }
         }
+
+        private bool _redirectTargetFailed;
 
         internal bool ShouldUseTlsHandshakeOnlyProbe()
         {
@@ -618,6 +624,7 @@ namespace DomainDetective {
             Uri currentUri = initialUri;
             IPAddress? originRemoteAddress = null;
             bool capturedOriginRemoteAddress = false;
+            _redirectTargetFailed = false;
             using var redirectTimeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             if (client.Timeout != System.Threading.Timeout.InfiniteTimeSpan) {
                 redirectTimeoutSource.CancelAfter(client.Timeout);
@@ -659,6 +666,9 @@ namespace DomainDetective {
                     response.Dispose();
                     currentUri = redirectUri;
                 }
+            } catch when (capturedOriginRemoteAddress) {
+                _redirectTargetFailed = true;
+                throw;
             } finally {
                 if (capturedOriginRemoteAddress) {
                     RemoteAddress = originRemoteAddress;
