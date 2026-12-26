@@ -135,6 +135,15 @@ public class TestReportResultAccuracy {
     }
 
     [Fact]
+    public void APublishedRecordShowsThatTheDomainIsBackEvenWhenAnIncludeFails() {
+        SpfRecordInfo published = Spf("DNS query for include.example.net failed", AssessmentSeverity.Warning);
+        published.Assessments = new[] { new Assessment { Severity = AssessmentSeverity.Warning, Code = "SPF.Query.Failed", Message = "DNS query for include.example.net failed" } };
+        DomainAssessment domain = Assert.Single(DomainAssessmentBuilder.Build(new object[] { new DomainNotFoundInfo("example.com"), published }).Domains);
+        Assert.False(domain.NotFound);
+        Assert.Equal(CheckOutcome.Warning, Assert.Single(domain.Checks).Outcome);
+    }
+
+    [Fact]
     public void FindingsFromBeforeTheDomainWasMissingDoNotCountAgainstNewerResults() {
         AssessmentEvidenceInfo Finding(string message) => new("example.com", new[] {
             new Assessment { Severity = AssessmentSeverity.Error, Category = "SPF", Code = "SPF.Test", Message = message }

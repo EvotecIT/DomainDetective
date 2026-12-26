@@ -202,11 +202,11 @@ public static class DomainAssessmentBuilder {
         return value;
     }
 
-    // Whether every lookup behind a view got its answer.
+    // Whether a view shows what DNS holds. A published SPF or DMARC record does, even when a lookup it leads to failed.
     private static bool IsConclusive(object view) {
         DomainAssessmentViewReader reader = DomainAssessmentViewReader.For(view.GetType());
         return reader.EvidenceComplete(view)
-            && !reader.Assessments(view).Any(static a => a.Severity >= AssessmentSeverity.Warning && DescribesFailedLookup(a.Code, a.Message));
+            && (reader.Check(view) is HealthCheckType.SPF or HealthCheckType.DMARC || !reader.Assessments(view).Any(static a => a.Severity >= AssessmentSeverity.Warning && DescribesFailedLookup(a.Code, a.Message)));
     }
 
     private static CheckAssessment AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {
