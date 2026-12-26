@@ -9,7 +9,7 @@
       "source": { "label": "Engineering roadmap (TODO.md)", "url": "https://github.com/EvotecIT/DomainDetective/blob/master/TODO.md" },
       "now": [
         { "title": "Public packages", "detail": "Publish DomainDetective to NuGet and the PowerShell Gallery, and the CLI as a .NET tool, so the install commands on this site work everywhere." },
-        { "title": "DnsClientX upgrade", "detail": "Move to the next public DnsClientX release with its DNSSEC and transport fixes, validated against the package rather than local source." },
+        { "title": "DnsClientX upgrade", "detail": "Move to the next public DnsClientX release with its DNSSEC and transport fixes, validated against the package rather than local source.", "status": "shipped" },
         { "title": "One report, every format", "detail": "Word, Markdown, HTML and Excel reports share one set of section facts, statuses and references, checked by a parity fixture." }
       ],
       "next": [
