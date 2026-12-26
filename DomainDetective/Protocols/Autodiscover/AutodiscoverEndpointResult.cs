@@ -20,8 +20,10 @@ public class AutodiscoverEndpointResult {
     public bool ServiceResponseRecognized { get; init; }
     /// <summary>Gets the recognized response kind; an error response does not prove mailbox authentication.</summary>
     public string? ServiceResponseType { get; init; }
+    /// <summary>Gets whether the service asked for a sign-in, as Microsoft 365 and Exchange do before they return settings.</summary>
+    public bool AuthenticationRequired { get; init; }
     /// <summary>Gets whether this response confirms an Autodiscover service rather than merely well-formed XML or a JSON candidate URL.</summary>
-    public bool DiscoverySucceeded => StatusCode >= 200 && StatusCode < 300 && XmlValid && XmlNamespaceValid && ServiceResponseRecognized;
+    public bool DiscoverySucceeded => AuthenticationRequired || StatusCode >= 200 && StatusCode < 300 && XmlValid && XmlNamespaceValid && ServiceResponseRecognized;
     /// <summary>Gets a retained request or body failure.</summary>
     public string? Error { get; init; }
     /// <summary>Gets whether the overall flow deadline ended this endpoint.</summary>

@@ -24,7 +24,7 @@ public partial class AutodiscoverHttpAnalysis : IHasAssessments {
     public int? SrvPort { get; set; }
     /// <summary>Optional CNAME target host for fallback.</summary>
     public string? CnameTarget { get; set; }
-    /// <summary>Email used in the anonymous POST request, default autodiscover@domain.</summary>
+    /// <summary>Email used in the anonymous POST and JSON requests, default autodiscover@domain.</summary>
     public string? EmailForPost { get; set; }
     private readonly List<AutodiscoverEndpointResult> _endpoints = new();
     /// <summary>Gets attempted endpoints and their request/phase evidence.</summary>
@@ -38,7 +38,7 @@ public partial class AutodiscoverHttpAnalysis : IHasAssessments {
     public IReadOnlyList<RecommendationAdvice> Recommendations => RecommendationEngine.From(Assessments);
 
     /// <summary>Runs ordered HTTPS, HTTP redirect, Outlook JSON, CNAME and SRV attempts.</summary>
-    /// <remarks>A recognized settings, redirect or error response establishes service discovery. It does not prove authenticated mailbox settings.
+    /// <remarks>A recognized settings, redirect or error response, or a request to sign in, establishes service discovery. It does not prove authenticated mailbox settings.
     /// On net472, Timeout bounds the entire endpoint; ConnectTimeout is not a separate connection-only timer.</remarks>
     public async Task Analyze(string domain, InternalLogger logger, CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(domain)) throw new ArgumentNullException(nameof(domain));
@@ -50,12 +50,13 @@ public partial class AutodiscoverHttpAnalysis : IHasAssessments {
         using var collector = AssessmentCollector.ForAnalysis(logger, this, category: "AUTODISC", target: domain);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(AnalysisTimeout);
+        string email = string.IsNullOrWhiteSpace(EmailForPost) ? $"autodiscover@{domain}" : EmailForPost!;
         var attempts = new List<(string Url, AutodiscoverMethod Method, bool Post)> {
             ($"https://autodiscover.{domain}/autodiscover/autodiscover.xml", AutodiscoverMethod.AutodiscoverSubdomainHttps, true),
             ($"https://{domain}/autodiscover/autodiscover.xml", AutodiscoverMethod.RootDomainHttps, true),
             ($"http://autodiscover.{domain}/autodiscover/autodiscover.xml", AutodiscoverMethod.HttpRedirect, false),
             ($"http://{domain}/autodiscover/autodiscover.xml", AutodiscoverMethod.HttpRedirect, false),
-            ($"https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/{domain}?Protocol=AutodiscoverV1", AutodiscoverMethod.OutlookV2Json, false)
+            ($"https://autodiscover-s.outlook.com/autodiscover/autodiscover.json/v1.0/{Uri.EscapeDataString(email)}?Protocol=AutodiscoverV1", AutodiscoverMethod.OutlookV2Json, false)
         };
         if (!string.IsNullOrWhiteSpace(CnameTarget)) attempts.Add(($"https://{CnameTarget}/autodiscover/autodiscover.xml", AutodiscoverMethod.CnameTargetHttps, true));
         if (!string.IsNullOrWhiteSpace(SrvTarget)) attempts.Add(($"https://{SrvTarget}:{SrvPort.GetValueOrDefault(443)}/autodiscover/autodiscover.xml", AutodiscoverMethod.SrvTargetHttps, true));
