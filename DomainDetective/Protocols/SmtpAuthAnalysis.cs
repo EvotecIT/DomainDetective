@@ -66,8 +66,7 @@ public class SmtpAuthAnalysis : IHasAssessments {
                 using NetworkStream network = client.GetStream();
                 using var reader = new StreamReader(network);
                 using var writer = new StreamWriter(network) { AutoFlush = true, NewLine = "\r\n" };
-                await reader.ReadLineAsync().WaitWithCancellation(timeoutCts.Token);
-                timeoutCts.Token.ThrowIfCancellationRequested();
+                await Helpers.SmtpReply.ReadAsync(reader, timeoutCts.Token);
                 await writer.WriteLineAsync($"EHLO example.com");
 
                 var mechanisms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -80,7 +79,7 @@ public class SmtpAuthAnalysis : IHasAssessments {
                     timeoutCts.Token.ThrowIfCancellationRequested();
                     logger?.WriteVerbose($"EHLO response: {line}");
                     if (line.StartsWith("250", StringComparison.Ordinal)) {
-                        var cap = line.Substring(4).Trim();
+                        var cap = Helpers.SmtpReply.TextOf(line);
                         if (cap.StartsWith("AUTH", StringComparison.OrdinalIgnoreCase)) {
                             var authPart = cap.Substring(4).TrimStart('=', ' ');
                             foreach (var part in authPart.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) {
@@ -88,7 +87,7 @@ public class SmtpAuthAnalysis : IHasAssessments {
                             }
                             capabilities.Add("AUTH");
                             hasAuth = true;
-                        } else {
+                        } else if (cap.Length > 0) {
                             capabilities.Add(cap.Split(' ')[0]);
                             if (string.Equals(cap, "8BITMIME", StringComparison.OrdinalIgnoreCase)) {
                                 has8BitMime = true;

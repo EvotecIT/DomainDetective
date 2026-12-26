@@ -47,11 +47,14 @@ public partial class DomainHealthCheck
 
             EmailProviderMatch = EmailProviderDetector.Detect(mxHosts, spfTokens, dkimCnames);
 
+            // Advice only fits checks that ran: an unread policy is not a missing one.
+            bool Checked(HealthCheckType check) => _completedVerificationChecks.ContainsKey(check);
+
             // Provider-aware DKIM selector count guidance
             try
             {
                 var minSel = EmailProviderMatch?.Primary?.MinimumDkimSelectorsToPass ?? 0;
-                if (minSel > 0 && DKIMAnalysis?.AnalysisResults != null)
+                if (minSel > 0 && DKIMAnalysis?.AnalysisResults != null && Checked(HealthCheckType.DKIM))
                 {
                     int validSel = DKIMAnalysis.AnalysisResults.Values.Count(v =>
                         v.DkimRecordExists && !v.MultipleRecords && v.VersionValid && v.PublicKeyExists && v.ValidPublicKey && v.ValidKeyLength);
@@ -82,7 +85,7 @@ public partial class DomainHealthCheck
             try
             {
                 var outbound = EmailProviderMatch?.OutboundSenders ?? new List<Providers.Email.IMailProvider>();
-                if (outbound.Count > 0 && SpfAnalysis != null)
+                if (outbound.Count > 0 && SpfAnalysis != null && Checked(HealthCheckType.SPF))
                 {
                     var record = SpfAnalysis.SpfRecord ?? string.Empty;
                     foreach (var p in outbound)
@@ -113,7 +116,7 @@ public partial class DomainHealthCheck
                     try
                     {
                         var outbound = EmailProviderMatch?.OutboundSenders ?? new List<Providers.Email.IMailProvider>();
-                        if (outbound.Count > 0 && DmarcAnalysis != null)
+                        if (outbound.Count > 0 && DmarcAnalysis != null && Checked(HealthCheckType.DMARC))
                         {
                             var policy = (DmarcAnalysis.Policy ?? string.Empty).Trim().ToLowerInvariant();
                             if (string.IsNullOrWhiteSpace(policy) || policy == "none")
@@ -136,7 +139,7 @@ public partial class DomainHealthCheck
                         }
                     } catch { }
 
-                    if (MTASTSAnalysis != null && !MTASTSAnalysis.PolicyValid)
+                    if (MTASTSAnalysis != null && Checked(HealthCheckType.MTASTS) && !MTASTSAnalysis.PolicyValid)
                     {
                         MTASTSAnalysis.Assessments.Add(new Assessment
                         {
@@ -146,7 +149,7 @@ public partial class DomainHealthCheck
                             Target = MTASTSAnalysis.Domain
                         });
                     }
-                    if (TLSRPTAnalysis != null && !TLSRPTAnalysis.PolicyValid)
+                    if (TLSRPTAnalysis != null && Checked(HealthCheckType.TLSRPT) && !TLSRPTAnalysis.PolicyValid)
                     {
                         TLSRPTAnalysis.Assessments.Add(new Assessment
                         {
@@ -160,7 +163,7 @@ public partial class DomainHealthCheck
                     // DMARC subdomain policy hint: suggest sp= when providers present and sp is not specified explicitly
                     try
                     {
-                        if (DmarcAnalysis != null && DmarcAnalysis.DmarcRecordExists)
+                        if (DmarcAnalysis != null && Checked(HealthCheckType.DMARC) && DmarcAnalysis.DmarcRecordExists)
                         {
                             // Heuristic: If outbound or gateways present and 'sp' not present, suggest adding sp=
                             bool hasOutboundOrGateway = (EmailProviderMatch?.OutboundSenders?.Count ?? 0) > 0 || (EmailProviderMatch?.Gateways?.Count ?? 0) > 0;

@@ -329,21 +329,18 @@ namespace DomainDetective {
                         logger.WriteWarningCode(MxCodes.TargetNoAddressRecords, "MX hostname has no A/AAAA records");
                 }
             }
-            if (!PrioritiesInOrder && evaluationList.Count > 1) {
+            // DNS returns the records in any order, so the order of the answer says nothing about the domain.
+            if (evaluationList.Count > 1) {
                 using (_collector.PushTarget(Subject ?? string.Empty))
-                    logger.WriteWarningCode(MxCodes.PrioritiesOutOfOrder, "MX priorities are not in ascending stable order");
-            }
-            if (HasBackupServers) {
-                using (_collector.PushTarget(Subject ?? string.Empty))
-                    logger.WriteInformationCode(MxCodes.RedundantHosts, "Multiple MX preferences detected");
-            } else if (evaluationList.Count >= 1 && !HasNullMx) {
+                    logger.WriteInformationCode(MxCodes.RedundantHosts, HasBackupServers ? "Multiple MX preferences detected" : "Several MX hosts share the same preference");
+            } else if (evaluationList.Count == 1 && !HasNullMx) {
                 // Use provider detection to decide whether a single MX is acceptable for this provider.
                 var hosts = evaluationList.Select(e => e.Host).ToList();
                 var match = EmailProviderDetector.Detect(hosts);
                 bool singleOk = match.Primary != null && match.Primary.SingleMxOk;
                 if (!singleOk) {
                     using (_collector.PushTarget(Subject ?? string.Empty))
-                        logger.WriteWarningCode(MxCodes.NoBackupServers, "Only a single MX preference detected; consider a backup MX");
+                        logger.WriteWarningCode(MxCodes.NoBackupServers, "Only a single MX host detected; consider a backup MX");
                 } else {
                     using (_collector.PushTarget(Subject ?? string.Empty))
                         logger.WriteInformationCode(MxCodes.SingleMxAllowedForProvider, $"Single MX acceptable for provider {match.Primary?.DisplayName}");
@@ -351,7 +348,11 @@ namespace DomainDetective {
             }
             if (HasNullMx) {
                 using (_collector.PushTarget(Subject ?? string.Empty))
-                    logger.WriteWarningCode(MxCodes.NullMxPresent, "Null MX present (0 .) indicates no inbound mail");
+                    if (evaluationList.Count > 0) {
+                        logger.WriteWarningCode(MxCodes.NullMxPresent, "Null MX (0 .) is published next to other MX records, so senders may not deliver mail (RFC 7505)");
+                    } else {
+                        logger.WriteInformationCode(MxCodes.NullMxPresent, "Null MX present (0 .): the domain states that it accepts no mail");
+                    }
             }
             if (PointsToLocalhost) {
                 using (_collector.PushTarget(Subject ?? string.Empty))

@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using DnsClientX;
 using DomainDetective.Helpers;
 using System;
@@ -52,6 +53,9 @@ public partial class DnsHealthAnalysis : IHasAssessments {
     /// <summary>Gets the per-run assessments.</summary>
     public List<Assessment> Assessments { get; } = new();
 
+    /// <summary>Tells whether name servers can be asked over IPv6 from here.</summary>
+    internal Func<bool>? HasIpv6Route { get; set; }
+
     /// <summary>Analyzes authoritative consistency and responsiveness without multiplying timeout budgets.</summary>
     public async Task Analyze(string domainName, InternalLogger logger, CancellationToken cancellationToken = default) {
         if (QueryTimeoutMilliseconds <= 0) throw new ArgumentOutOfRangeException(nameof(QueryTimeoutMilliseconds));
@@ -84,15 +88,24 @@ public partial class DnsHealthAnalysis : IHasAssessments {
         DiscoveryResults.AddRange(addressResults);
         DiscoveryComplete = hosts.Length > 0 && addressResults.All(result => result.Succeeded);
         var servers = new Dictionary<IPAddress, List<string>>();
+        bool ipv6 = HasIpv6Route?.Invoke() ?? (QueryResponseOverride != null || Helpers.Ipv6Route.Exists());
+        bool ipv6Skipped = false;
         for (int i = 0; i < hosts.Length; i++) {
             IPAddress[] found = addressResults[i * 2].Answers.Concat(addressResults[i * 2 + 1].Answers)
                 .Select(answer => IPAddress.TryParse(answer.Data, out var ip) ? ip : null)
                 .Where(ip => ip != null).Select(ip => ip!).Distinct().ToArray();
             if (found.Length == 0) UnresolvedNameServers.Add(hosts[i]);
+            if (!ipv6 && found.Any(static ip => ip.AddressFamily == AddressFamily.InterNetwork)) {
+                ipv6Skipped |= found.Any(static ip => ip.AddressFamily == AddressFamily.InterNetworkV6);
+                found = found.Where(static ip => ip.AddressFamily == AddressFamily.InterNetwork).ToArray();
+            }
             foreach (var ip in found) {
                 if (!servers.TryGetValue(ip, out var owners)) servers[ip] = owners = new List<string>();
                 owners.Add(hosts[i]);
             }
+        }
+        if (ipv6Skipped) {
+            logger.WriteInformationCode(DnsHealthCodes.Ipv6NotUsed, "This computer has no IPv6 connection, so the name servers were asked over IPv4 only");
         }
         ExpectedServerCount = servers.Count;
         var probes = servers.SelectMany(server => new[] { DnsRecordType.SOA, DnsRecordType.A, DnsRecordType.AAAA }
@@ -128,7 +141,13 @@ public partial class DnsHealthAnalysis : IHasAssessments {
             logger.WriteInformationCode(DnsHealthCodes.SoaSerialConsistent, "SOA serial numbers consistent across authoritative servers");
         }
         if (ApexAddressesConsistency == DnsHealthConsistencyStatus.Inconsistent) {
-            logger.WriteWarningCode(DnsHealthCodes.ApexInconsistent, "A/AAAA answers for zone apex differ across observed authoritative servers");
+            // Load balancing by DNS gives different answers on purpose. Different serials point to servers out of step.
+            const string message = "A/AAAA answers for zone apex differ across observed authoritative servers";
+            if (SoaSerialConsistency == DnsHealthConsistencyStatus.Inconsistent) {
+                logger.WriteWarningCode(DnsHealthCodes.ApexInconsistent, message);
+            } else {
+                logger.WriteInformationCode(DnsHealthCodes.ApexInconsistent, message + "; this is normal for load balancing by DNS");
+            }
         }
         ServersResponsive = ExpectedServerCount > 0 && DiscoveryComplete && UnresolvedNameServers.Count == 0
             && ProbeResults.All(probe => probe.HasResponse);

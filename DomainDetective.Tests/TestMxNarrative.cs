@@ -37,7 +37,6 @@ namespace DomainDetective.Tests
             await analysis.AnalyzeMxRecords(answers, new InternalLogger());
             var sections = MxNarrative.Build(analysis);
             Assert.Contains(sections.Highlights, h => h.Contains("MX records: 2"));
-            Assert.Contains(sections.Highlights, h => h.Contains("ascending order"));
             Assert.Contains(sections.Highlights, h => h.Contains("IPv6"));
         }
 

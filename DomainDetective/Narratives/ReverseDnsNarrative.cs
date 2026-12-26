@@ -38,6 +38,8 @@ public static class ReverseDnsNarrative
         hi.Add(allValid ? "PTR names align with MX hosts." : "PTR names do not align with all MX hosts.");
         hi.Add(allFcr ?
             "PTR hostnames resolve back to their IP addresses." :
+            results.All(r => r.FcrDnsValid || r.ForwardLookupFailed) ?
+            "Some PTR hostnames could not be looked up." :
             "Some PTR hostnames fail to resolve back to their IP addresses.");
 
         foreach (var r in results)

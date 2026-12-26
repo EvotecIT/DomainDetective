@@ -121,33 +121,8 @@ namespace DomainDetective {
             return -1;
         }
 
-        /// <summary>
-        /// Reads a line from the SMTP server until the final response is received.
-        /// </summary>
-        private static async Task<string?> ReadResponseAsync(StreamReader reader, CancellationToken token) {
-            string? line = await reader.ReadLineAsync().WaitWithCancellation(token);
-            if (line == null) {
-                return null;
-            }
-
-            string code = line.Length >= 3 ? line.Substring(0, 3) : string.Empty;
-            string? lastLine = line;
-
-            while (line.Length >= 4 && line[3] == '-') {
-                line = await reader.ReadLineAsync().WaitWithCancellation(token);
-                if (line == null) {
-                    break;
-                }
-
-                if (line.StartsWith(code, StringComparison.Ordinal)) {
-                    lastLine = line;
-                } else {
-                    // Start of next response; ignore extra line
-                    break;
-                }
-            }
-
-            return lastLine;
-        }
+        /// <summary>Reads a whole reply and returns its last line.</summary>
+        private static async Task<string?> ReadResponseAsync(StreamReader reader, CancellationToken token) =>
+            (await Helpers.SmtpReply.ReadAsync(reader, token).ConfigureAwait(false))?.Last;
     }
 }

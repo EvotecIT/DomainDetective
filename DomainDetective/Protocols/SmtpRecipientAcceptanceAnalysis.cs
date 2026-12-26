@@ -172,34 +172,7 @@ public class SmtpRecipientAcceptanceAnalysis : IHasAssessments
         return null;
     }
 
-    private static async Task<string?> ReadResponseAsync(StreamReader reader, CancellationToken token)
-    {
-        string? line = await reader.ReadLineAsync().WaitWithCancellation(token).ConfigureAwait(false);
-        if (line == null)
-        {
-            return null;
-        }
-
-        var code = line.Length >= 3 ? line.Substring(0, 3) : string.Empty;
-        var lastLine = line;
-        while (line.Length >= 4 && line[3] == '-')
-        {
-            line = await reader.ReadLineAsync().WaitWithCancellation(token).ConfigureAwait(false);
-            if (line == null)
-            {
-                break;
-            }
-
-            if (line.StartsWith(code, StringComparison.Ordinal))
-            {
-                lastLine = line;
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        return lastLine;
-    }
+    /// <summary>Reads a whole reply and returns its last line.</summary>
+    private static async Task<string?> ReadResponseAsync(StreamReader reader, CancellationToken token) =>
+        (await Helpers.SmtpReply.ReadAsync(reader, token).ConfigureAwait(false))?.Last;
 }

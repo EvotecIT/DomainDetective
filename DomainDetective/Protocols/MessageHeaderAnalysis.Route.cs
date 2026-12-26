@@ -201,7 +201,9 @@ namespace DomainDetective {
                 && IsAnonymousExchangeAuth();
             DirectToExchangeOnlineObserved = _rawDirectToExchangeOnlineObserved;
 
-            DmarcFailed = !HasAuthenticationConflict("dmarc") && IsFailureResult(TrustedDmarcResult, treatMissingAsFailure: false);
+            // "none" means that the domain publishes no DMARC policy, not that the message failed one.
+            DmarcFailed = !HasAuthenticationConflict("dmarc") && !string.Equals(TrustedDmarcResult?.Trim(), "none", StringComparison.OrdinalIgnoreCase)
+                && IsFailureResult(TrustedDmarcResult, treatMissingAsFailure: false);
             DkimMissingOrFailed = !HasAuthenticationConflict("dkim") && IsFailureResult(TrustedDkimResult, treatMissingAsFailure: true);
             SpfFailedOrSoftFailed = !HasAuthenticationConflict("spf") && IsFailureResult(TrustedSpfResult, treatMissingAsFailure: false);
             SameDomainSelfSpoof = !DuplicateHeaders.ContainsKey("From") && !DuplicateHeaders.ContainsKey("To") && TryGetDomain(From, out var fromDomain)

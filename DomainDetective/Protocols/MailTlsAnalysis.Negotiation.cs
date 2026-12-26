@@ -24,7 +24,9 @@ public partial class MailTlsAnalysis {
         }
         Task WriteAsync(string command) => writer.WriteLineAsync(command).WaitWithCancellation(token);
 
-        var greeting = await ReadAsync().ConfigureAwait(false);
+        var greeting = protocol == MailProtocol.Smtp
+            ? (await Helpers.SmtpReply.ReadAsync(reader, token).ConfigureAwait(false))?.Last
+            : await ReadAsync().ConfigureAwait(false);
         bool greetingAccepted = protocol == MailProtocol.Smtp ? greeting?.StartsWith("220", StringComparison.Ordinal) == true :
             protocol == MailProtocol.Imap ? greeting?.StartsWith("* OK", StringComparison.OrdinalIgnoreCase) == true ||
                 greeting?.StartsWith("* PREAUTH", StringComparison.OrdinalIgnoreCase) == true :
@@ -39,7 +41,7 @@ public partial class MailTlsAnalysis {
                 while ((line = await ReadAsync().ConfigureAwait(false)) != null) {
                     logger?.WriteVerbose("EHLO response: {0}", line);
                     if (line.StartsWith("250", StringComparison.Ordinal)) {
-                        string values = line.Length > 4 ? line.Substring(4) : string.Empty;
+                        string values = Helpers.SmtpReply.TextOf(line);
                         foreach (var value in values.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) { capabilities.Add(value); }
                         if (!line.StartsWith("250-", StringComparison.Ordinal)) { discoveryComplete = true; break; }
                     } else if (line.StartsWith("4", StringComparison.Ordinal) || line.StartsWith("5", StringComparison.Ordinal)) { break; }

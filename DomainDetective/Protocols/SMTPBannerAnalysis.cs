@@ -124,7 +124,7 @@ namespace DomainDetective {
                 using var reader = new StreamReader(network);
                 using var writer = new StreamWriter(network) { AutoFlush = true, NewLine = "\r\n" };
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var banner = await reader.ReadLineAsync().WaitWithCancellation(timeoutCts.Token);
+                var banner = (await Helpers.SmtpReply.ReadAsync(reader, timeoutCts.Token))?.Text;
                 sw.Stop();
                 if (banner != null && banner.Length > MaxBannerTextLength) {
                     logger?.WriteWarningCode(SmtpBannerCodes.Truncated, "Banner from {0}:{1} exceeded {2} bytes and was truncated.", host, port, MaxBannerLength);

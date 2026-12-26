@@ -30,11 +30,14 @@ public sealed class Sections : NarrativeSections { }
         var remediations = new List<string>();
 
         hi.Add($"MX records: {mx.MxRecords?.Count ?? 0}");
-        hi.Add(mx.PrioritiesInOrder ? "Priorities are in ascending order." : "Priorities appear out of order.");
-        hi.Add(mx.Ipv6Supported ? "IPv6 supported on at least one MX host." : "No IPv6 support detected on MX hosts.");
+        if (mx.HasNullMx) hi.Add("The domain states that it accepts no mail.");
+        else hi.Add(mx.Ipv6Supported ? "IPv6 supported on at least one MX host." : "No IPv6 support detected on MX hosts.");
 
-        det.Add(mx.HasBackupServers ? "Multiple MX preferences provide redundancy." : "Only a single MX preference detected.");
-        if (!mx.Ipv6Supported)
+        if (!mx.HasNullMx) {
+            det.Add(mx.HasBackupServers ? "Multiple MX preferences provide redundancy."
+                : mx.MxRecords?.Count > 1 ? "Several MX hosts share the same preference." : "Only a single MX host detected.");
+        }
+        if (!mx.Ipv6Supported && !mx.HasNullMx)
             det.Add("Consider adding AAAA records for IPv6 reachability.");
 
         // Provider summary from MX hosts (best-effort; fuller detection happens at DomainHealthCheck level)

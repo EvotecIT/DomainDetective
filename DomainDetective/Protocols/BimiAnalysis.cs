@@ -103,6 +103,13 @@ public partial class BimiAnalysis : IHasAssessments {
         /// <summary>Actionable recommendations derived from assessments.</summary>
         public IReadOnlyList<RecommendationAdvice> Recommendations => RecommendationEngine.From(Assessments);
 
+        /// <summary>The domain that publishes the record. A subdomain without a record of its own uses the one of its organizational domain.</summary>
+        public string? RecordDomain { get; internal set; }
+
+        /// <summary>Whether an answer holds a BIMI record rather than an alias or unrelated text.</summary>
+        internal static bool HasRecord(IEnumerable<DnsAnswer> answers) =>
+            answers.Any(static answer => answer.Type != DnsRecordType.CNAME && IsBimiRecord(answer.Data ?? string.Empty));
+
         /// <summary>
         /// Processes BIMI DNS records and populates analysis properties.
         /// </summary>

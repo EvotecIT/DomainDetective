@@ -75,10 +75,35 @@ namespace DomainDetective {
                             continue;
                         }
 
-                        // Acceptable when TLS 1.2 or 1.3 negotiated and grade >= B
+                        // Acceptable when TLS 1.2 or 1.3 was negotiated
                         bool modernProto = r.Tls13Used || r.Protocol == System.Security.Authentication.SslProtocols.Tls12;
-                        bool modernGrade = !r.LegacyEnabled && r.GradeLevel.IsAtLeast(GradeLevel.B);
-                        if (!(modernProto && modernGrade)) {
+                        // The certificate is a separate question: it does not make the encryption weak.
+                        if (r.Protocol == System.Security.Authentication.SslProtocols.None && !r.Tls13Used) {
+                            allModern = false;
+                            MTASTSAnalysis.Assessments.Add(new Assessment {
+                                Severity = AssessmentSeverity.Warning,
+                                Category = "MTASTS",
+                                Code = MtaStsCodes.MxTlsFailed,
+                                Target = h,
+                                Message = "MX host offers STARTTLS, but no TLS connection could be made."
+                            });
+                            continue;
+                        }
+
+                        if (!r.CertificateValid || !r.HostnameMatch || r.IsExpired) {
+                            allModern = false;
+                            MTASTSAnalysis.Assessments.Add(new Assessment {
+                                Severity = AssessmentSeverity.Warning,
+                                Category = "MTASTS",
+                                Code = MtaStsCodes.MxCertificateInvalid,
+                                Target = h,
+                                Message = r.IsExpired ? "The certificate of the MX host has expired, so senders that follow MTA-STS do not deliver to it."
+                                    : !r.HostnameMatch ? "The certificate of the MX host does not name the host, so senders that follow MTA-STS do not deliver to it."
+                                    : "The certificate of the MX host is not trusted, so senders that follow MTA-STS do not deliver to it."
+                            });
+                        }
+
+                        if (!modernProto || r.LegacyEnabled) {
                             allModern = false;
                             MTASTSAnalysis.Assessments.Add(new Assessment {
                                 Severity = AssessmentSeverity.Warning,

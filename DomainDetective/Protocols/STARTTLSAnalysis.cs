@@ -130,7 +130,7 @@ public class STARTTLSAnalysis : IHasAssessments {
                 using var reader = new StreamReader(network);
                 using var writer = new StreamWriter(network) { AutoFlush = true, NewLine = "\r\n" };
 
-                var banner = await reader.ReadLineAsync().WaitWithCancellation(timeoutCts.Token);
+                var banner = (await Helpers.SmtpReply.ReadAsync(reader, timeoutCts.Token))?.Text;
                 timeoutCts.Token.ThrowIfCancellationRequested();
                 bool bannerDowngrade = false;
                 if (banner == null || !banner.StartsWith("220")) {
@@ -150,7 +150,7 @@ public class STARTTLSAnalysis : IHasAssessments {
                     logger?.WriteVerbose($"EHLO response: {line}");
                     ehloLines.Add(line);
                     if (line.StartsWith("250")) {
-                        string capabilityLine = line.Substring(4).Trim();
+                        string capabilityLine = Helpers.SmtpReply.TextOf(line);
                         foreach (var part in capabilityLine.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries)) {
                             capabilities.Add(part);
                         }

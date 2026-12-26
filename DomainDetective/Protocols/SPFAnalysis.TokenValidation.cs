@@ -149,6 +149,9 @@ namespace DomainDetective {
             if (TestSpfRecords.TryGetValue(domain, out var testRecord)) {
                 return (testRecord, false, null);
             }
+            if (domain.IndexOf("%{", StringComparison.Ordinal) >= 0) {
+                return (null, false, "the name depends on the message that is checked");
+            }
 
             try {
                 var (answers, isVoid) = await DnsConfiguration.QueryPolicyTermAsync(
