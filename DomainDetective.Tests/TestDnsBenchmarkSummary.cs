@@ -92,7 +92,7 @@ public sealed class TestDnsBenchmarkSummary {
         Assert.Equal(DnsBenchmarkVerdict.Clear, summary.Verdict);
         Assert.Equal(new[] { "example.com A" }, summary.Servers[0].NotFound);
         string text = Render(summary);
-        Assert.Contains("has no example.com A, which the server you use now does", text);
+        Assert.Contains("returned no example.com A, which the server you use now does", text);
         Assert.DoesNotContain("You could switch", text);
     }
 
@@ -104,7 +104,7 @@ public sealed class TestDnsBenchmarkSummary {
             attempt.Response!.Answers = new[] { new DnsAnswer { Name = "example.com", Type = DnsRecordType.CNAME, TTL = 60, DataRaw = "www.example.net" } };
         }
 
-        Assert.Contains("has no example.com A, which", Render(Create(Attempts(DnsResponseCode.NoError, (Current, Around(30))).Concat(near).ToArray())));
+        Assert.Contains("returned no example.com A, which", Render(Create(Attempts(DnsResponseCode.NoError, (Current, Around(30))).Concat(near).ToArray())));
     }
 
     /// <summary>Neither server resolved the name, so it says nothing against the faster one.</summary>
@@ -114,6 +114,15 @@ public sealed class TestDnsBenchmarkSummary {
             .Concat(Attempts(DnsResponseCode.NXDomain, "missing.example", (Current, new[] { 0d }), ("Near", new[] { 8d }))).ToArray();
 
         Assert.Contains("You could switch", Render(Create(attempts)));
+    }
+
+    /// <summary>One failure in twenty questions leaves a server reliable, but it did not resolve that name.</summary>
+    [Fact]
+    public void AFasterServerThatFailsForOneNameIsNoReplacement() {
+        ResolverQueryAttemptResult[] attempts = Attempts(DnsResponseCode.NoError, (Current, Around(30)), ("Near", Around(8)))
+            .Concat(Attempts(DnsResponseCode.NoError, "internal.example", (Current, new[] { 30d }), ("Near", new[] { 0d }))).ToArray();
+
+        Assert.Contains("returned no internal.example A, which", Render(Create(attempts)));
     }
 
     [Fact]

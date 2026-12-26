@@ -78,12 +78,12 @@ public static class DnsBenchmarkConsoleView {
             return null;
         }
         DnsBenchmarkServer best = summary.Servers[0];
-        string[] missing = best.NotFound.Intersect(current.Found, StringComparer.OrdinalIgnoreCase).ToArray();
+        string[] missing = current.Found.Except(best.Found, StringComparer.OrdinalIgnoreCase).ToArray();
         return current.Standing switch {
             DnsBenchmarkStanding.Fastest => null,
             DnsBenchmarkStanding.AsFast when summary.Verdict == DnsBenchmarkVerdict.OnlyOneReliable => null,
-            DnsBenchmarkStanding.Slower when missing.Length > 0 => (StatusKind.Warn, "Faster, but it does not have every record",
-                $"{WithAddress(best)} has no {string.Join(", ", missing)}, which the server you use now does."),
+            DnsBenchmarkStanding.Slower when missing.Length > 0 => (StatusKind.Warn, "Faster, but it did not return every record",
+                $"{WithAddress(best)} returned no {string.Join(", ", missing)}, which the server you use now does."),
             DnsBenchmarkStanding.AsFast => (StatusKind.Pass, "No reason to change", "The server you use now is as fast as any of the others."),
             DnsBenchmarkStanding.Slower => (StatusKind.Warn, "You could switch", $"{WithAddress(best)} typically answers {Time(current.MedianMs!.Value - best.MedianMs!.Value)} sooner than the server you use now. Names that only your network knows may not work there."),
             _ => (StatusKind.Warn, "The server you use now is not reliable", $"It left {ViewParts.Number(current.Questions - current.Answered)} of {ViewParts.Number(current.Questions)} questions without a usable answer.")

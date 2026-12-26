@@ -63,6 +63,9 @@ internal sealed class DnsBenchmarkCommand {
         if (domains.Length == 0 || types.Length == 0) {
             throw new CliUsageException("Name at least one domain and one record type.");
         }
+        if (types.Contains(DnsRecordType.ANY)) {
+            throw new CliUsageException("Servers may answer ANY with any record they like, which says nothing about them. Name the record types.");
+        }
         if (settings.Attempts < 1 || settings.MaxParallelism is < 1 or > 32 || settings.TimeoutMs is < 100 or > 60000) {
             throw new CliUsageException("Use at least 1 attempt, 1 to 32 questions at the same time and a timeout of 100 to 60000 ms.");
         }

@@ -126,7 +126,7 @@ public sealed class DnsBenchmarkSummary {
 
     /// <summary>A name can exist without a record of the requested type.</summary>
     private static bool HasRecord(ResolverQueryAttemptResult attempt) =>
-        attempt.Response?.Answers?.Any(answer => answer.Type == attempt.RecordType || attempt.RecordType == DnsRecordType.ANY) == true;
+        attempt.Response?.Answers?.Any(answer => answer.Type == attempt.RecordType) == true;
 
     /// <summary>That a name does not exist is an answer too; a server failure or a refusal is not.</summary>
     private static bool IsAnswer(ResolverQueryAttemptResult attempt) =>
