@@ -139,16 +139,19 @@ public sealed class TestReportingFixes
     }
 
     [Fact]
-    public void WizardExportUtilities_WriteHtml_WritesExpectedFile()
+    public async Task WizardExportUtilities_WriteHtml_WritesExpectedFile()
     {
         var root = Path.Combine(Path.GetTempPath(), "dd-wizard-html-" + Guid.NewGuid().ToString("N"));
         var output = Path.Combine(root, "exports", "wizard.html");
 
         try
         {
-            var healthCheck = new DomainHealthCheck();
+            using var healthCheck = new DomainHealthCheck();
+            healthCheck.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) =>
+                Task.FromResult(new DnsClientX.DnsResponse { Status = DnsClientX.DnsResponseCode.NoError });
+            await healthCheck.Verify("example.com", new[] { HealthCheckType.CAA });
 
-            var writtenPath = WizardExportUtilities.WriteHtml(healthCheck, "example.com", output);
+            var writtenPath = await WizardExportUtilities.WriteHtmlAsync(healthCheck, "example.com", output);
 
             Assert.Equal(output, writtenPath);
             Assert.True(File.Exists(writtenPath));
@@ -205,11 +208,11 @@ public sealed class TestReportingFixes
     }
 
     [Fact]
-    public void WizardExportUtilities_WriteHtml_ThrowsArgumentExceptionForWhitespaceDomain()
+    public async Task WizardExportUtilities_WriteHtml_ThrowsArgumentExceptionForWhitespaceDomain()
     {
         var healthCheck = new DomainHealthCheck();
 
-        var ex = Assert.Throws<ArgumentException>(() => WizardExportUtilities.WriteHtml(healthCheck, "   ", null));
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => WizardExportUtilities.WriteHtmlAsync(healthCheck, "   ", null));
 
         Assert.Equal("domain", ex.ParamName);
     }

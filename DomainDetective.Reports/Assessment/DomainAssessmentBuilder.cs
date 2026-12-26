@@ -54,6 +54,8 @@ public static class DomainAssessmentBuilder {
         bool renewalHistoryPartial = false;
         bool renewalEvaluated = false;
         var postQuantum = new List<(string Domain, PostQuantumKeyExchange Result)>();
+        // Domains a run reported as nonexistent, with the checks that a later run did after that.
+        var missingDomains = new Dictionary<DomainAssessment, HashSet<CheckAssessment>>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -74,6 +76,7 @@ public static class DomainAssessmentBuilder {
                     firstSeen.Add(missing);
                 }
                 owner.NotFound = true;
+                missingDomains[owner] = new HashSet<CheckAssessment>();
                 continue;
             }
             if (item is DomainDetective.Views.DomainRiskProfileInfo riskProfile) {
@@ -102,7 +105,14 @@ public static class DomainAssessmentBuilder {
                 domains[domain] = assessment;
                 firstSeen.Add(domain);
             }
-            AddView(assessment, item, reader);
+            CheckAssessment check = AddView(assessment, item, reader);
+            // Results that follow the statement come from a newer run, which found the domain again: they replace the older
+            // ones of the same check and are graded as usual.
+            if (check.Check.HasValue && item is not DomainDetective.Views.CheckFailureInfo
+                && missingDomains.TryGetValue(assessment, out HashSet<CheckAssessment>? newer)) {
+                assessment.NotFound = false;
+                if (newer.Add(check)) check.Sources.RemoveRange(0, check.Sources.Count - 1);
+            }
             if (WebsiteCertificate(item) is { } certificate) {
                 websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
             }
@@ -128,7 +138,7 @@ public static class DomainAssessmentBuilder {
             DomainAssessment domain = domains[name];
             foreach (CheckAssessment check in domain.Checks) {
                 Finish(check, maxRows);
-                if (domain.NotFound) SetAside(check);
+                if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer) && !newer.Contains(check)) SetAside(check);
             }
             Score(domain);
             report.Domains.Add(domain);
@@ -145,6 +155,7 @@ public static class DomainAssessmentBuilder {
         }
         PostQuantumReadinessSummary pq = PostQuantumReadinessSummary.Summarize(postQuantum);
         report.PostQuantum = pq.Evaluated + pq.Unknown == 0 ? null : pq;
+        AssessmentText.Clean(report);
         return report;
     }
 
@@ -179,7 +190,7 @@ public static class DomainAssessmentBuilder {
         return value;
     }
 
-    private static void AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {
+    private static CheckAssessment AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {
         HealthCheckType? kind = reader.Check(view);
         // Views built by hand (for example in PowerShell) often leave Check at its default, DMARC; the view type then
         // tells which check it is. A non-DMARC view whose type names no check is kept as its own, unnamed check.
@@ -217,11 +228,13 @@ public static class DomainAssessmentBuilder {
             domain.Checks.Add(check);
         }
         check.Sources.Add(view);
+        return check;
     }
 
     // Views that describe history rather than one check (imported reports, drift over time); informational, but named.
     private static readonly Dictionary<string, (string Key, string Title, AnalysisArea Area)> DescriptiveViews = new(StringComparer.Ordinal) {
         ["DmarcAggregateTimeSeriesInfo"] = ("dmarc-reports", "DMARC aggregate reports", AnalysisArea.Mail),
+        ["DmarcAggregateSummaryInfo"] = ("dmarc-summary", "DMARC aggregate summary", AnalysisArea.Mail),
         ["TlsRptReportsTimeSeriesInfo"] = ("tlsrpt-reports", "TLS-RPT reports", AnalysisArea.Mail),
         ["RegistrationDriftInfo"] = ("registration-drift", "Registration changes", AnalysisArea.Security),
         ["DesiredStateInfo"] = (DesiredStateAreaModule.Key, "Desired state", AnalysisArea.General)
@@ -503,7 +516,9 @@ public static class DomainAssessmentBuilder {
     internal const string RdapHoldCode = "RDAP.Status.Hold";
     internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
 
-    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked" };
+    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked",
+        // The check itself did not run to its end.
+        "Check.Failed", "Check.Canceled", "Check.NotRun" };
 
     private static readonly string[] FailedLookupPhrases = {
         "query failed", "probe failed", "lookup failed", "request failed", "timed out", "query did not complete",

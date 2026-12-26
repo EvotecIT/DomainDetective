@@ -100,9 +100,7 @@ namespace DomainDetective.PowerShell {
                 };
 
                 if (!string.IsNullOrWhiteSpace(ServersFile)) {
-                    var path = Path.IsPathRooted(ServersFile)
-                        ? ServersFile
-                        : Path.Combine(moduleBase, ServersFile);
+                    var path = FileSystemPathResolver.ResolveOrBundled(this, ServersFile!, moduleBase);
                     monitor.LoadServers(path);
                 } else {
                     monitor.LoadServers(null);

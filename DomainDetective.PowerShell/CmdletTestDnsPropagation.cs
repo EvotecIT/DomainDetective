@@ -88,14 +88,12 @@ namespace DomainDetective.PowerShell {
         /// <summary>Executes the cmdlet operation.</summary>
         /// <returns>A <see cref="System.Threading.Tasks.Task"/> representing the asynchronous operation.</returns>
 	            protected override async Task ProcessRecordAsync() {
+	            string snapshotPath = FileSystemPathResolver.Resolve(this, SnapshotPath);
 	            DnsPropagationAnalysis BuildAnalysis() {
 	                var analysis = new DnsPropagationAnalysis();
 	                if (ParameterSetName == "ServersFile") {
-	                    var path = Path.IsPathRooted(ServersFile)
-	                        ? Path.GetFullPath(ServersFile)
-	                        : PathHelper.CombineUnderRoot(
-	                            Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty,
-	                            ServersFile);
+	                    var path = FileSystemPathResolver.ResolveOrBundled(this, ServersFile,
+	                        Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty);
 	                    analysis.LoadServers(path, clearExisting: true);
 	                } else {
 	                    analysis.LoadDefaultServers();
@@ -104,7 +102,7 @@ namespace DomainDetective.PowerShell {
 	                    }
 	                }
 	                if (!string.IsNullOrEmpty(SnapshotPath)) {
-                    analysis.SnapshotDirectory = SnapshotPath;
+                    analysis.SnapshotDirectory = snapshotPath;
                 }
                 return analysis;
             }
@@ -132,7 +130,7 @@ namespace DomainDetective.PowerShell {
             async Task ProcessDomainAsync(string domain) {
                 var analysis = new DnsPropagationAnalysis();
                 if (!string.IsNullOrEmpty(SnapshotPath)) {
-                    analysis.SnapshotDirectory = SnapshotPath;
+                    analysis.SnapshotDirectory = snapshotPath;
                 }
                 var progressId = Interlocked.Increment(ref progressCounter);
                 var progress = new Progress<double>(p => {

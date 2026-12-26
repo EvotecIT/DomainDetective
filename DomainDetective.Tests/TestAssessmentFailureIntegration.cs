@@ -24,9 +24,11 @@ public class TestAssessmentFailureIntegration {
         var domain = Assert.Single(report.Domains);
         Assert.Equal(2, domain.Checks.Count);
         var failed = Assert.Single(domain.Checks, item => item.Check == check);
-        Assert.Equal(1, failed.ErrorCount);
+        // A check that could not run says nothing about the domain.
+        Assert.Equal(CheckOutcome.Incomplete, failed.Outcome);
+        Assert.NotEmpty(failed.Findings);
         Assert.Equal(Converters.AreaFor(check), failed.Area);
-        Assert.Equal(1, domain.ErrorChecks);
+        Assert.Equal(0, domain.ErrorChecks);
     }
 
     [Theory]

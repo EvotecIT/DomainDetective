@@ -56,7 +56,7 @@ internal sealed partial class WizardScanCommand {
             });
             using (DomainHealthCheck health = await wizard.RunAsync(cancellationToken).ConfigureAwait(false)) {
                 RecentDomains.Add(domain);
-                exitCode = Math.Max(exitCode, WriteScanOutputs(health, wizard.Options, domain));
+                exitCode = Math.Max(exitCode, await WriteScanOutputsAsync(health, wizard.Options, domain, cancellationToken).ConfigureAwait(false));
             }
             if (!(settings.Interactive || settings.PauseExit) || !CliOutput.IsInteractive) {
                 return exitCode;

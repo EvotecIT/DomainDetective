@@ -78,7 +78,7 @@ namespace DomainDetective.PowerShell {
 
                 var sender = string.IsNullOrWhiteSpace(Sender) ? $"postmaster@{domain}" : Sender;
                 var helo = string.IsNullOrWhiteSpace(Helo) ? $"mail.{domain}" : Helo;
-                var eval = await healthCheck.SpfAnalysis.EvaluateHostAsync(domain, ip, sender, helo, logger);
+                var eval = await healthCheck.SpfAnalysis.EvaluateHostAsync(domain, ip, sender, helo, logger, CancelToken);
 
                 if (AsJson.IsPresent) {
                     var json = System.Text.Json.JsonSerializer.Serialize(eval, DomainDetective.Helpers.JsonOptions.Default);

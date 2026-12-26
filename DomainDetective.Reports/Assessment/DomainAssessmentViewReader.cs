@@ -98,6 +98,8 @@ internal sealed class DomainAssessmentViewReader {
 
     /// <summary>Recognizes failed initial policy acquisition without suppressing observed policy defects or ancillary failures.</summary>
     public static bool IsEvidenceGap(object view, Assessment assessment) => view switch {
+        // The check itself did not run to its end, whichever check it was.
+        DomainDetective.Views.CheckFailureInfo => true,
         DomainDetective.Views.SpfRecordInfo { DnsQueryFailed: true, SpfRecordExists: false } => assessment.Code == "SPF.Query.Failed",
         DomainDetective.Views.DmarcRecordInfo { DnsQueryFailed: true, DmarcRecordExists: false } => assessment.Code == "DMARC.Query.Failed",
         _ => false

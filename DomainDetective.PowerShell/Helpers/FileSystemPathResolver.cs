@@ -21,6 +21,16 @@ internal static class FileSystemPathResolver {
         return isDirectory ? resolved.TrimEnd('/', '\\') + Path.DirectorySeparatorChar : resolved;
     }
 
+    /// <summary>Resolves a file against the current location first, then against the folder of files shipped with the module.</summary>
+    internal static string ResolveOrBundled(PSCmdlet cmdlet, string path, string moduleFolder) {
+        string resolved = Resolve(cmdlet, path);
+        if (File.Exists(resolved) || Path.IsPathRooted(path)) {
+            return resolved;
+        }
+        string bundled = Path.GetFullPath(Path.Combine(moduleFolder, path));
+        return File.Exists(bundled) ? bundled : resolved;
+    }
+
     /// <summary>Resolves an optional path parameter.</summary>
     internal static string? ResolveOptional(PSCmdlet cmdlet, string? path) => path == null ? null : Resolve(cmdlet, path);
 }
