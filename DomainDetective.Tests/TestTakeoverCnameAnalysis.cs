@@ -92,6 +92,17 @@ public class TestTakeoverCnameAnalysis
         Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
     }
 
+    [Fact]
+    public async Task AnAnswerFromTheOwnNetworkDoesNotShowThatTheNameIsTaken()
+    {
+        TakeoverCnameAnalysis analysis = Create("app.azurewebsites.net");
+        analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = "app.azurewebsites.net", State = HostDnsState.ResolvesInternalOnly });
+
+        await analysis.Analyze("shop.example.com", new InternalLogger());
+
+        Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
+    }
+
     [Theory]
     [InlineData(HostDnsState.ResolvesInternalOnly)]
     [InlineData(HostDnsState.ResolvesMixed)]
@@ -105,6 +116,40 @@ public class TestTakeoverCnameAnalysis
 
         Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
     }
+
+#if NET8_0_OR_GREATER
+    [Theory]
+    [InlineData("http://shop.example.com/", "GET http://shop.example.com/ HTTP/1.1")]
+    [InlineData("https://shop.example.com/", "CONNECT shop.example.com:443 HTTP/1.1")]
+    public async Task PagesAreReadThroughAPrivateProxy(string address, string expected)
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            using var client = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler
+            {
+                Proxy = new System.Net.WebProxy($"http://localhost:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}"),
+                ConnectCallback = TakeoverCnameAnalysis.ConnectAsync
+            }) { Timeout = TimeSpan.FromSeconds(20) };
+            Task<string> page = client.GetStringAsync(address);
+            Task<System.Net.Sockets.TcpClient> accept = listener.AcceptTcpClientAsync();
+            Assert.Same(accept, await Task.WhenAny(accept, page));
+            using (System.Net.Sockets.TcpClient connection = await accept)
+            using (var reader = new System.IO.StreamReader(connection.GetStream()))
+            {
+                Assert.Equal(expected, await reader.ReadLineAsync());
+                while (await reader.ReadLineAsync() is { Length: > 0 }) { }
+                await connection.GetStream().WriteAsync(System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+            }
+            await Assert.ThrowsAsync<System.Net.Http.HttpRequestException>(() => page);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+#endif
 
     [Fact]
     public async Task PagesAreReadFromPublicAddressesOnly()

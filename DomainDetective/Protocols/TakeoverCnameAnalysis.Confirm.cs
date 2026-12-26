@@ -63,10 +63,10 @@ public partial class TakeoverCnameAnalysis {
 
 #if NET8_0_OR_GREATER
     /// <summary>Connects only to public addresses. The name can resolve to another address than when it was checked.</summary>
-    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken token) {
+    internal static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken token) {
         IPAddress[] addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, token).ConfigureAwait(false);
-        // Any other host is the proxy of the user, which is often a private one.
-        if (string.Equals(context.DnsEndPoint.Host, context.InitialRequestMessage.RequestUri?.IdnHost, StringComparison.OrdinalIgnoreCase)) {
+        // The proxy of the user is often a private one. It is another host, or gets a CONNECT request of its own.
+        if (context.InitialRequestMessage.Method != HttpMethod.Connect && string.Equals(context.DnsEndPoint.Host, context.InitialRequestMessage.RequestUri?.IdnHost, StringComparison.OrdinalIgnoreCase)) {
             addresses = addresses.Where(PublicNetworkTargetValidator.IsPublicAddress).ToArray();
         }
         if (addresses.Length == 0) {
@@ -114,14 +114,14 @@ public partial class TakeoverCnameAnalysis {
             Evidence = HostDnsStateCodes.GetDescription(host.State);
             return;
         }
-        if (ClaimableWhenMissing.Any(Under)) {
+        if (host.State != HostDnsState.ResolvesInternalOnly && ClaimableWhenMissing.Any(Under)) {
             Status = TakeoverStatus.InUse;
             Evidence = $"{target} exists";
             return;
         }
         string[]? texts = UnclaimedPages.FirstOrDefault(provider => Under(provider.Suffix)).Texts;
         // Other Amazon services do not have a page that tells.
-        if (texts == null || Under("amazonaws.com") && !target.Split('.').Any(label => label == "s3" || label.StartsWith("s3-", StringComparison.OrdinalIgnoreCase))) {
+        if (texts == null && !ClaimableWhenMissing.Any(Under) || Under("amazonaws.com") && !target.Split('.').Any(label => label == "s3" || label.StartsWith("s3-", StringComparison.OrdinalIgnoreCase))) {
             return;
         }
         if (host.State != HostDnsState.Resolves) {
@@ -136,7 +136,7 @@ public partial class TakeoverCnameAnalysis {
         } else if (page.Status is >= 300 and < 400 or 429 or >= 500) {
             // An outage, a rate limit or a redirect does not show whether somebody owns the name.
             Evidence = $"The provider answered with status {page.Status}, which does not tell";
-        } else if (texts.FirstOrDefault(text => page.Body.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) is { } text) {
+        } else if (texts!.FirstOrDefault(text => page.Body.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) is { } text) {
             Status = TakeoverStatus.Unclaimed;
             Evidence = $"the provider answers \"{text}\"";
         } else if (page.Status is >= 200 and < 300) {

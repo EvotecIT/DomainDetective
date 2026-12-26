@@ -67,6 +67,7 @@ public class TestCaaCertificatePermissions {
         Assert.Empty(caa.PersistentValidations);
         Assert.False(caa.PersistentValidationsRead);
         Assert.Contains(caa.Assessments, finding => finding.Code == CaaCodes.PersistentValidationNotChecked);
+        Assert.DoesNotContain(DomainDetective.Views.Converters.Convert(caa).Positives, advice => advice.Code == CaaCodes.PersistentValidationNotChecked);
         Assert.Equal(new[] { "ca.example" }, caa.CanIssueCertificatesForDomain);
     }
 
