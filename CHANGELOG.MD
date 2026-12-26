@@ -53,6 +53,24 @@
 - BIMI certificates are checked against the roots of the mark certificate authorities, with their issuers from the file. Genuine ones were called untrusted. Certificates for another domain, expired ones and ordinary ones get a warning that says why (`BIMI.VMC.Rejected`, `VmcProblems`)
 - TXT records that have nothing to do with BIMI are not taken for a BIMI record, more than one BIMI record is a warning, and a domain that declines to publish a logo is not told that its location is invalid
 - DMARC values such as `p=Reject` are read regardless of case. They counted as no policy
+- Mail servers that send a greeting of several lines are read correctly by the STARTTLS, SMTP AUTH, banner, open relay, recipient and TLS checks
+- SPF host evaluation handles IPv4-mapped IPv6 addresses, counts lookups of `%{p}` correctly, uses at most ten PTR names and treats a failed PTR lookup as no match. Includes with macros are no longer looked up literally, and modifiers after `all` are allowed
+- MTA-STS records with a repeated field stay valid and the first value counts. `id` and `max_age` are checked against their limits. A mail host whose TLS connection failed (`MTASTS.MX.TlsFailed`) or whose certificate is not trusted (`MTASTS.MX.CertificateInvalid`) is no longer described as weak TLS
+- Reverse DNS says when the forward lookup failed (`ForwardLookupFailed`) instead of reporting a mismatch
+- MX records no longer get a warning about their order, and a null MX is information
+- DANE accepts hash data split into groups and recommends `3 1 1`, `2 0 1` and `2 1 1`, for mail and HTTPS
+- BIMI falls back to the record of the organizational domain (`BimiAnalysis.RecordDomain`)
+- `dmarc=none` in message headers is not a DMARC failure
+- Advice for a mail provider is based only on checks that completed
+- Name servers are not reported as unreachable over IPv6 when the computer running the check has no IPv6 connection. Different apex records are a warning only when the zone serial numbers differ too
+- HSTS headers with quoted, very large, repeated or missing `max-age` are read as browsers do; one that browsers ignore is reported (`HTTP.HSTS.Invalid`). Each Content-Security-Policy is judged on its own, including nonces and hashes
+- Websites that set a cookie and redirect to the same address are followed
+- A website's certificate is still checked when only the page it redirects to fails
+- **Changed:** a proxy that cannot be used is a failure. Requests went out directly instead
+- security.txt downloads that time out are reported (`SECURITYTXT.Download.Timeout`), and an `Expires` more than a year ahead is a warning, not an invalid file
+- robots.txt groups with several user agents apply to all of them, and only rules for known AI bots count as AI rules. Agent readiness follows redirects of the main page and does not take a start page served for every address for a robots.txt or API file
+- **Changed:** URLhaus requires a key now. Set it with `UrlHausAuthKey` or `-UrlHausAuthKey`; without one URLhaus is not asked
+- IP WHOIS reads IPv6 ranges, and WHOIS tries the system resolver when the chosen DNS server fails
 
 ### Monitoring
 - Monitors keep running when a check or a notification fails. One failed lookup or webhook used to end the DNS propagation, BGP and scheduler monitors silently. `LastError` and `OnError` tell what went wrong
@@ -117,6 +135,10 @@
 - Added `Converters.ConvertChecks(healthCheck)` and `DomainHealthCheck.LastVerifiedChecks` so every renderer converts exactly the checks that ran; the CLI, `Test-DDDomainHealth` and the HTML report generator share it
 - Added `HealthCheckMonitoring` (routine, slow, intrusive or not per domain) and `DomainAssessmentBuilder.Rescore` for monitoring tools
 - Removed the unused `BasicDomainReport`, `SimpleDomainReport`, `SpfHtmlReport`, `DomainSecurityReport` and HTML section writers
+- Control characters in DNS records no longer break Word and PDF reports; they are shown as their number, such as `\u001B`
+- A check that failed, was canceled or did not run is shown as incomplete, not as an error of the domain
+- When results of several runs are combined, newer results of a domain that did not exist before replace the older ones
+- DMARC aggregate reports without `sp`, `pct`, `envelope_from` or the SPF `scope`, and those with `np`, are read
 
 ### Command line
 - `check` and `wizard` now show the same report as `Show-DDSecurityReport`: score, what to fix first and every check by area. `check --details` shows everything collected and `--summary` one line per check
@@ -131,6 +153,10 @@
 - `BuildDmarcRecord` and the `New-DDDmarcRecord -StepByStep` prompts no longer ask for `pct` and `ri`, which RFC 9989 retired. `-Percent` and `-ReportingInterval` still work and warn
 - `Invoke-DDDomainWizard` uses the same prompts and report; its Email choice no longer fails on a check that needs a message
 - The CLI and module now use ConsoleMonster instead of Spectre.Console
+- `report --save-result` keeps the result when a report cannot be written
+- **Changed:** `wizard --output html` writes the same report as `report`, with findings and advice, instead of a short page
+- `--summary` shows the same status for a check as the report
+- `ValidateEmail` rejects unknown DNS endpoint numbers
 
 ### Unexpected certificates
 - The CT timeline adds the unexpired certificates Cert Spotter knows to the crt.sh history. crt.sh can be months behind, which hid recent certificates and reported "No currently active certificates" for domains that had them. When Cert Spotter cannot confirm this, the finding is information and `CurrentCertificatesFailureReason` says why
@@ -170,6 +196,8 @@
 - `Test-DDWebsite` and `Test-DDWebsiteStaticScan` write the exports they accept
 - Generated file names are valid for URLs and IPv6 addresses
 - Report examples no longer use the unsupported `Detailed` scope
+- **Changed:** `Test-DDDmarcAggregate` writes one summary over all reports from the pipeline, `-Deduplicate` works across them, `-Json` writes only JSON, and a missing file is an error. HTML, Word and Markdown exports contain the rows
+- `Test-DDDnsPropagation` and `Start-DDDnsPropagationMonitor` find `-ServersFile` in the current location, then in the module folder. `-SnapshotPath` follows the current location too
 
 ### HTTPS records
 - Added the opt-in `HTTPSRECORDS` check (`VerifyHttpsRecordsAsync`, `HttpsRecordsAnalysis`). It compares the HTTPS records of a website with its servers: malformed values, targets without an address, wrong address hints, closed ports and HTTP/2 that is offered but not used
