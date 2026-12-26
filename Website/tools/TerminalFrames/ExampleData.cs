@@ -26,12 +26,13 @@ internal static partial class ExampleData {
             Register(health.RdapAnalysis);
         };
         CliDataSources.Registration = Register;
+        CliDataSources.DnsBenchmark = (targets, names, types, attempts, progress, token) => MeasureAsync(Path.Combine(folder, "dns-servers.json"), delay, targets, names, types, attempts, progress, token);
     }
 
     /// <summary>Writes the files the commands read into a folder, with every date set relative to today.</summary>
     internal static async Task PrepareAsync(string inputs, string folder) {
         Directory.CreateDirectory(folder);
-        foreach (string file in new[] { "zone.json", "zone-last-week.json", "registration.json", "baseline.json" }) {
+        foreach (string file in new[] { "zone.json", "zone-last-week.json", "registration.json", "baseline.json", "dns-servers.json" }) {
             File.WriteAllText(Path.Combine(folder, file), Dated(File.ReadAllText(Path.Combine(inputs, file))));
         }
 
@@ -66,6 +67,30 @@ internal static partial class ExampleData {
             return Respond(zone, name, type);
         };
         Authoritative(health.MXAnalysis) = (_, name, type, _) => Task.FromResult<DnsResponse?>(Respond(zone, name, type));
+    }
+
+    /// <summary>Gives every server of a benchmark the answer times from the example data.</summary>
+    private static async Task<ResolverBenchmarkReport> MeasureAsync(string file, TimeSpan delay, IReadOnlyList<ResolverExecutionTarget> targets, string[] names, DnsRecordType[] types,
+        int attempts, Action<int, int>? progress, CancellationToken token) {
+        using JsonDocument json = JsonDocument.Parse(await File.ReadAllTextAsync(file, token).ConfigureAwait(false));
+        var results = new List<ResolverQueryAttemptResult>();
+        int total = targets.Count * names.Length * types.Length * attempts;
+        foreach (ResolverExecutionTarget target in targets) {
+            JsonElement server = json.RootElement.GetProperty(target.DisplayName);
+            double[] times = server.GetProperty("times").EnumerateArray().Select(static time => time.GetDouble()).ToArray();
+            int index = 0;
+            foreach ((string name, DnsRecordType type) in names.SelectMany(name => types.SelectMany(type => Enumerable.Repeat((name, type), attempts)))) {
+                double time = times[index++ % times.Length];
+                await Task.Delay(delay, token).ConfigureAwait(false);
+                results.Add(new ResolverQueryAttemptResult {
+                    Target = target.DisplayName, CandidateId = target.CandidateId, Name = name, RecordType = type,
+                    Resolver = server.GetProperty("address").GetString()!, Elapsed = TimeSpan.FromMilliseconds(time),
+                    Response = new DnsResponse { Status = time > 0 ? DnsResponseCode.NoError : DnsResponseCode.ServerFailure }
+                });
+                progress?.Invoke(results.Count, total);
+            }
+        }
+        return ResolverBenchmarkReportBuilder.Build(results, names, types, attempts, 1, 2000, new ResolverBenchmarkPolicy());
     }
 
     private static DnsResponse Respond(Dictionary<string, DnsAnswer[]> zone, string name, DnsRecordType type) => new() {

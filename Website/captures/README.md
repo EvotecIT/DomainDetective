@@ -6,7 +6,7 @@ here is drawn or edited by hand.
 | Path | What it is |
 | --- | --- |
 | `scenes.json` | One entry per example: title, text, the CLI and PowerShell commands, and the keys a replay presses |
-| `inputs/` | The invented `contoso.example`: DNS zone, last week's zone, registration, baseline and certificates |
+| `inputs/` | The invented `contoso.example`: DNS zone, last week's zone, registration, baseline, certificates and the answer times of its DNS servers |
 | `recordings/` | What the commands wrote to a terminal, as asciicast files: 120 and 54 columns, dark and light |
 | `../tools/TerminalFrames/` | Records, renders and checks them, using ConsoleMonster's recorder, exporter and player |
 | `../static/terminal/`, `../data/terminal.json` | Rendered from the recordings. Do not edit them |

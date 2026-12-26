@@ -242,6 +242,43 @@
       "plain": " contoso.example · RDAP\n\n╭─ Registration ───────────────────────╮ ╭─ Details ───────────────────────────────────────────────────────────────────╮\n│ ▄▀▀▀▄   ▄█                           │ │ Registrar  Example Registrar                                                │\n│    ▄▀ ▄▀ █                           │ │ Created    2009-03-11                                                       │\n│  ▄▀   ▀▀▀█▀                          │ │ Expires    2027-01-18                                                       │\n│ ▀▀▀▀▀    ▀                           │ │                                                                             │\n│                                      │ │                                                                             │\n│ days until it expires                │ │                                                                             │\n╰──────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Protection ────────────────────────────────────────────╮ ╭─ Name servers ───────────────────────────────────────────╮\n│ ✓ Transfer lock                                      on │ │ ns1.dns.example                                          │\n│ ✓ On hold                                            no │ │ ns2.dns.example                                          │\n│ ◆ ClientTransferProhibited                              │ │                                                          │\n│ ◆ ClientDeleteProhibited                                │ │                                                          │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯"
     },
     {
+      "id": "dns-benchmark",
+      "title": "Find the fastest DNS server",
+      "text": "Compares the server you use now with others, with half of the answers and the slow ones apart. It names a winner only when the difference is real. Without --servers it asks five public ones.",
+      "cli": "domaindetective dnsbenchmark --servers Office=192.0.2.53,Branch=198.51.100.53,Cloud=203.0.113.53 --domains contoso.example --attempts 20",
+      "powershell": "Test-DnsBenchmark -Name contoso.example -DnsProvider System `\n    -ResolverEndpoint 'udp@192.0.2.53:53','udp@198.51.100.53:53','udp@203.0.113.53:53'",
+      "home": false,
+      "dnsclientx": false,
+      "replay": false,
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "frames": {
+        "wide_dark": {
+          "image": "/terminal/dns-benchmark-wide-dark.svg",
+          "width": 1036,
+          "height": 381
+        },
+        "wide_light": {
+          "image": "/terminal/dns-benchmark-wide-light.svg",
+          "width": 1036,
+          "height": 381
+        },
+        "narrow_dark": {
+          "image": "/terminal/dns-benchmark-narrow-dark.svg",
+          "width": 482,
+          "height": 516
+        },
+        "narrow_light": {
+          "image": "/terminal/dns-benchmark-narrow-light.svg",
+          "width": 482,
+          "height": 516
+        }
+      },
+      "plain": " DNS benchmark · Plain DNS                                                                 4 servers, 20 questions each\n\n╭─ Result ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ✓ Office is the fastest                                                                                              │\n│   It typically answers in 9.4 ms, 9 ms sooner than Branch.                                                           │\n│                                                                                                                      │\n│ ▲ You could switch                                                                                                   │\n│   Office (192.0.2.53) typically answers 18 ms sooner than the server you use now. Names that only your network knows │\n│   may not work there.                                                                                                │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Typical answer (median) ───────────────────────────────╮ ╭─ Slow answer (95th percentile) ──────────────────────────╮\n│ Office                     ▆▆▆▆▆               ✓ 9.4 ms │ │ Office                     ▆▆▆                     13 ms │\n│ Branch                     ▆▆▆▆▆▆▆▆▆▆             18 ms │ │ Branch                     ▆▆▆▆▆                   22 ms │\n│ Current server (192.0.2.1) ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆        27 ms │ │ Current server (192.0.2.1) ▆▆▆▆▆▆▆                 31 ms │\n│ Cloud                      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆  ▲ 34 ms │ │ Cloud                      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆ ▲ 96 ms │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯\n\n╭─ Unanswered questions ───────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ▲ Cloud 3 of 20 without a usable answer                                                                              │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
+    },
+    {
       "id": "dns-records",
       "title": "Several record types, one question",
       "text": "Ask for as many types as you need and get one table back, ready for the pipeline.",
