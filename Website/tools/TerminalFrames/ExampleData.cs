@@ -70,7 +70,7 @@ internal static partial class ExampleData {
     }
 
     /// <summary>Gives every server of a benchmark the answer times from the example data.</summary>
-    private static async Task<ResolverBenchmarkReport> MeasureAsync(string file, TimeSpan delay, IReadOnlyList<ResolverExecutionTarget> targets, string[] names, DnsRecordType[] types,
+    private static async Task<ResolverQueryAttemptResult[]> MeasureAsync(string file, TimeSpan delay, IReadOnlyList<ResolverExecutionTarget> targets, string[] names, DnsRecordType[] types,
         int attempts, Action<int, int>? progress, CancellationToken token) {
         using JsonDocument json = JsonDocument.Parse(await File.ReadAllTextAsync(file, token).ConfigureAwait(false));
         var results = new List<ResolverQueryAttemptResult>();
@@ -90,7 +90,7 @@ internal static partial class ExampleData {
                 progress?.Invoke(results.Count, total);
             }
         }
-        return ResolverBenchmarkReportBuilder.Build(results, names, types, attempts, 1, 2000, new ResolverBenchmarkPolicy());
+        return results.ToArray();
     }
 
     private static DnsResponse Respond(Dictionary<string, DnsAnswer[]> zone, string name, DnsRecordType type) => new() {

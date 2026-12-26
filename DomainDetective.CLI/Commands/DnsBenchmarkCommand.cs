@@ -77,9 +77,9 @@ internal sealed class DnsBenchmarkCommand {
             TimeoutMs = settings.TimeoutMs, MaxRetries = 1,
             ConnectionMode = settings.NewConnections ? ResolverQueryConnectionMode.Cold : ResolverQueryConnectionMode.Warm
         };
-        Task<ResolverBenchmarkReport> RunAsync(string[] names, DnsRecordType[] records, int attempts, Action<int, int>? progress) =>
-            ResolverBenchmarkWorkflow.RunAsync(targets, names, records, attempts, settings.MaxParallelism, settings.TimeoutMs, options, new ResolverBenchmarkPolicy(), progress, cancellationToken: cancellationToken);
-        async Task<ResolverBenchmarkReport> MeasureAsync(Action<int, int>? progress) {
+        Task<ResolverQueryAttemptResult[]> RunAsync(string[] names, DnsRecordType[] records, int attempts, Action<int, int>? progress) =>
+            ResolverBenchmarkRunner.RunAsync(targets, names, records, attempts, settings.MaxParallelism, options, progress, cancellationToken: cancellationToken);
+        async Task<ResolverQueryAttemptResult[]> MeasureAsync(Action<int, int>? progress) {
             if (CliDataSources.DnsBenchmark is { } example) {
                 return await example(targets, domains, types, settings.Attempts, progress, cancellationToken);
             }
@@ -88,7 +88,7 @@ internal sealed class DnsBenchmarkCommand {
             return await RunAsync(domains, types, settings.Attempts, progress);
         }
 
-        ResolverBenchmarkReport report = settings.Json
+        ResolverQueryAttemptResult[] attempts = settings.Json
             ? await MeasureAsync(null)
             : await CliOutput.RunWithStatusAsync($"Asking {targets.Count} DNS servers", status =>
                 MeasureAsync((done, total) => {
@@ -99,7 +99,7 @@ internal sealed class DnsBenchmarkCommand {
                 }));
         cancellationToken.ThrowIfCancellationRequested();
 
-        DnsBenchmarkSummary summary = DnsBenchmarkSummary.Create(report, Current);
+        DnsBenchmarkSummary summary = DnsBenchmarkSummary.Create(attempts, Current);
         if (settings.Json) {
             Console.WriteLine(JsonSerializer.Serialize(summary, JsonOptions.Default));
         } else {

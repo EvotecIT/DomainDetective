@@ -15,7 +15,7 @@ internal static class CliDataSources {
     internal static Action<RdapAnalysis>? Registration { get; set; }
 
     /// <summary>Measures DNS servers in place of the network: servers, names, record types, attempts, progress.</summary>
-    internal static Func<IReadOnlyList<ResolverExecutionTarget>, string[], DnsRecordType[], int, Action<int, int>?, CancellationToken, Task<ResolverBenchmarkReport>>? DnsBenchmark { get; set; }
+    internal static Func<IReadOnlyList<ResolverExecutionTarget>, string[], DnsRecordType[], int, Action<int, int>?, CancellationToken, Task<ResolverQueryAttemptResult[]>>? DnsBenchmark { get; set; }
 
     internal static DomainHealthCheck Prepare(DomainHealthCheck health) {
         HealthCheck?.Invoke(health);

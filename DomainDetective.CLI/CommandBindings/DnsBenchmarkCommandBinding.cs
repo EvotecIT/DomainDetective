@@ -8,7 +8,7 @@ internal static partial class CommandBindings {
         command.Examples.Add(new CommandExample("DomainDetective DnsBenchmark --https --attempts 10"));
         var binding = new CommandBinding<DnsBenchmarkSettings>(command);
         binding.Option(new[] { "--servers" }, "Servers to compare: Cloudflare, Google, Quad9, OpenDNS, AdGuard, addresses, or name=address (default: the five named ones).", "list", s => s.Servers, (s, v) => s.Servers = v);
-        binding.Option(new[] { "--domains" }, "Names to look up, separated by commas.", "list", s => s.Domains, (s, v) => s.Domains = v);
+        binding.Option(new[] { "--domains" }, "Names to look up, separated by commas. Every compared server gets to see them.", "list", s => s.Domains, (s, v) => s.Domains = v);
         binding.Option(new[] { "--types" }, "Record types to look up, separated by commas.", "list", s => s.Types, (s, v) => s.Types = v);
         binding.Option(new[] { "--attempts" }, "How often each question is asked.", "n", s => s.Attempts, (s, v) => s.Attempts = v);
         binding.Option(new[] { "--max-parallelism" }, "Questions in flight at the same time, over all servers.", "n", s => s.MaxParallelism, (s, v) => s.MaxParallelism = v);
