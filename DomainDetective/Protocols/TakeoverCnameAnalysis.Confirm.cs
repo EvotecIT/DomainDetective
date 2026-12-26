@@ -1,0 +1,146 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using DomainDetective.Helpers;
+using DomainDetective.Network;
+
+namespace DomainDetective;
+
+/// <summary>Whether somebody uses the target of a CNAME at a provider where anyone can claim a free name.</summary>
+public enum TakeoverStatus {
+    /// <summary>There is no such CNAME, or the target was not checked.</summary>
+    NotChecked,
+    /// <summary>The target exists and the provider serves it.</summary>
+    InUse,
+    /// <summary>The target does not exist, or the provider says that nothing is set up for the name.</summary>
+    Unclaimed,
+    /// <summary>The answers do not tell.</summary>
+    Unknown
+}
+
+public partial class TakeoverCnameAnalysis {
+    private const int MaxPageBytes = 256 * 1024;
+    private static readonly TimeSpan PageTimeout = TimeSpan.FromSeconds(10);
+
+    // A name that does not exist can be registered at these providers.
+    private static readonly string[] ClaimableWhenMissing = {
+        "azurewebsites.net", "cloudapp.net", "cloudapp.azure.com", "trafficmanager.net", "blob.core.windows.net",
+        "azure-api.net", "azurecontainer.io", "elasticbeanstalk.com"
+    };
+
+    // These answer for every name, and say so on the page when nothing is set up for it. Source: github.com/EdOverflow/can-i-take-over-xyz
+    private static readonly (string Suffix, string[] Texts)[] UnclaimedPages = {
+        ("amazonaws.com", new[] { "NoSuchBucket", "The specified bucket does not exist" }),
+        ("bitbucket.io", new[] { "Repository not found" }),
+        ("ghost.io", new[] { "Site unavailable.", "Failed to resolve DNS path for this host" }),
+        ("github.io", new[] { "There isn't a GitHub Pages site here." }),
+        ("helpscoutdocs.com", new[] { "No settings were found for this company:" }),
+        ("herokuapp.com", new[] { "No such app" }),
+        ("herokudns.com", new[] { "No such app" }),
+        ("pantheonsite.io", new[] { "404 - Unknown site", "404 error unknown site!" }),
+        ("readthedocs.io", new[] { "The link you have followed or the URL that you entered does not exist.", "Project not found" }),
+        ("surge.sh", new[] { "project not found" })
+    };
+
+    private static readonly Lazy<HttpClient> PageClient = new(() => {
+        NetFrameworkTls.EnsureEnabled();
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(SharedHttpClient.Instance.DefaultRequestHeaders.UserAgent.ToString());
+        return client;
+    });
+
+    /// <summary>Whether somebody uses the target. Nothing is ever claimed at the provider to find out.</summary>
+    public TakeoverStatus Status { get; private set; }
+    /// <summary>What <see cref="Status"/> is based on.</summary>
+    public string? Evidence { get; private set; }
+
+    internal Func<string, CancellationToken, Task<HostDnsStateResult>>? ResolveHostOverride { get; set; }
+    internal Func<Uri, CancellationToken, Task<(Uri? Redirect, string Body)?>>? ReadPageOverride { get; set; }
+
+    private async Task ConfirmAsync(string domainName, CancellationToken ct) {
+        if (QueryDnsOverride != null && ResolveHostOverride == null) {
+            return;
+        }
+        HostDnsStateResult host = ResolveHostOverride != null
+            ? await ResolveHostOverride(domainName, ct).ConfigureAwait(false)
+            : await new HostDnsStateResolver { DnsConfiguration = DnsConfiguration }.ResolveAsync(domainName, ct).ConfigureAwait(false);
+        string target = MatchProviderSuffix(host.FinalTarget) != null ? host.FinalTarget : Target!;
+        bool Under(string suffix) => DomainHelper.IsDomainOrSubdomainOf(target, suffix);
+
+        Status = TakeoverStatus.Unknown;
+        if (host.State == HostDnsState.DanglingCname) {
+            bool claimable = ClaimableWhenMissing.Any(Under);
+            Status = claimable ? TakeoverStatus.Unclaimed : TakeoverStatus.Unknown;
+            Evidence = claimable ? $"{target} does not exist, and the provider lets anyone create it" : $"{target} does not exist";
+            return;
+        }
+        if (host.State is not (HostDnsState.Resolves or HostDnsState.ResolvesMixed or HostDnsState.ResolvesInternalOnly)) {
+            Evidence = HostDnsStateCodes.GetDescription(host.State);
+            return;
+        }
+        if (ClaimableWhenMissing.Any(Under)) {
+            Status = TakeoverStatus.InUse;
+            Evidence = $"{target} exists";
+            return;
+        }
+        string[]? texts = UnclaimedPages.FirstOrDefault(provider => Under(provider.Suffix)).Texts;
+        // Other Amazon services do not have a page that tells.
+        if (texts == null || Under("amazonaws.com") && !target.Split('.').Any(label => label == "s3" || label.StartsWith("s3-", StringComparison.OrdinalIgnoreCase))) {
+            return;
+        }
+
+        string? page = await ReadPageAsync(domainName, ct).ConfigureAwait(false);
+        if (page == null) {
+            Evidence = "The provider did not answer over HTTP";
+        } else if (texts.FirstOrDefault(text => page.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) is { } text) {
+            Status = TakeoverStatus.Unclaimed;
+            Evidence = $"the provider answers \"{text}\"";
+        } else {
+            Status = TakeoverStatus.InUse;
+            Evidence = "The provider serves a page for this name";
+        }
+    }
+
+    /// <summary>Reads the start page over HTTP and, when it redirects there, over HTTPS on the same host.</summary>
+    private async Task<string?> ReadPageAsync(string domainName, CancellationToken ct) {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(PageTimeout);
+        var read = ReadPageOverride ?? ReadPageAsync;
+        try {
+            var address = new Uri($"http://{domainName}/");
+            var reply = await read(address, timeout.Token).ConfigureAwait(false);
+            if (reply is { Redirect: { } redirect } && redirect.Scheme == Uri.UriSchemeHttps && string.Equals(redirect.IdnHost, address.IdnHost, StringComparison.OrdinalIgnoreCase)) {
+                reply = await read(redirect, timeout.Token).ConfigureAwait(false);
+            }
+            return reply?.Body;
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            return null;
+        } catch (Exception error) when (error is HttpRequestException or IOException) {
+            ct.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    private static async Task<(Uri? Redirect, string Body)?> ReadPageAsync(Uri address, CancellationToken ct) {
+        using var response = await PageClient.Value.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        Uri? redirect = (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location ? new Uri(address, location) : null;
+        using Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        // Framework stream reads ignore the token; closing the response ends them.
+        using var registration = ct.Register(response.Dispose);
+        var buffer = new byte[MaxPageBytes];
+        int length = 0;
+        try {
+            int read;
+            while (length < buffer.Length && (read = await stream.ReadAsync(buffer, length, buffer.Length - length, ct).ConfigureAwait(false)) > 0) {
+                length += read;
+            }
+        } catch (ObjectDisposedException) {
+            throw new OperationCanceledException(ct);
+        }
+        return (redirect, Encoding.UTF8.GetString(buffer, 0, length));
+    }
+}

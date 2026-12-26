@@ -168,18 +168,14 @@ internal sealed class TlsServerFlight {
     // RFC 8422 section 5.4: ECParameters start with curve_type; named_curve (3) is followed by the group code point.
     // RFC 5246 section 7.4.3: DHE parameters start with the length-prefixed prime.
     private void ReadServerKeyExchange(List<byte> m, int offset, int length) {
-        if (length >= 3 && m[offset] == 3 && IsEcdhe(CipherSuite)) {
+        if (length >= 3 && m[offset] == 3 && TlsCipherSuites.UsesEcdhe(CipherSuite)) {
             Group = U16(m, offset + 1);
-        } else if (length >= 2 && IsFiniteFieldDhe(CipherSuite)) {
+        } else if (length >= 2 && TlsCipherSuites.UsesDhe(CipherSuite)) {
             int primeBytes = U16(m, offset);
             int leading = primeBytes > 0 && offset + 2 < m.Count ? m[offset + 2] : 0;
             DhPrimeBits = primeBytes * 8 - (leading == 0 ? 8 : LeadingZeroBits(leading));
         }
     }
-
-    private static bool IsEcdhe(ushort suite) => suite >= 0xC000 && suite <= 0xC0FF || suite >= 0xCCA8 && suite <= 0xCCAE && suite != 0xCCAA;
-
-    private static bool IsFiniteFieldDhe(ushort suite) => suite is 0x0033 or 0x0039 or 0x0067 or 0x006B or 0x009E or 0x009F or 0xCCAA or 0x0016;
 
     private static int LeadingZeroBits(int value) {
         int bits = 0;

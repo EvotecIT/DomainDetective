@@ -19,6 +19,8 @@ internal static partial class CommandBindings {
         yield return CreateDnsPropagation();
         yield return CreateTestOpenResolver();
         yield return CreateTestNtpServer();
+        yield return CreateTestTlsCiphers();
+        yield return CreateTestTakeover();
         yield return CreateRefreshSuffixList();
         yield return CreateSearchDomain();
         yield return CreateSearchEngineInfo();

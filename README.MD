@@ -335,6 +335,7 @@ are rejected before export.
 | `Test-DDMailDomainClassification` | - | Classify sending, receiving, parked, and related signals |
 | `Test-DDDnsOpenResolver` | `Test-DnsOpenResolver` | Detect open resolver |
 | `Test-DDDnsDanglingCname` | `Test-DnsDanglingCname` | Find dangling CNAME |
+| `Test-DDDnsTakeoverCname` | - | Check whether others can take over a subdomain through its CNAME |
 | `Test-DDDnsPropagation` | `Test-DnsPropagation` | Check global propagation |
 | `Start-DDDnsPropagationMonitor` | `Start-DnsPropagationMonitor` | Start propagation monitor |
 | `Stop-DDDnsPropagationMonitor` | `Stop-DnsPropagationMonitor` | Stop propagation monitor |
@@ -351,6 +352,10 @@ are rejected before export.
 | `Test-DDDnsZoneTransfer` | `Test-DnsZoneTransfer` | AXFR exposure |
 | `Test-DDDnsAmplification` | `Test-DnsAmplification` | DNS amplification posture |
 | `Test-DDDnsOverTls` | `Test-DnsOverTls` | DNS over TLS |
+| `Test-DDDnsHttpsRecord` | - | HTTPS records and Encrypted Client Hello |
+| `Test-DDDnsResolver` | - | Compare the answers of several resolvers |
+| `Test-DDDnsTrace` | - | Follow a delegation from the root servers |
+| `Get-DDDnsInventory` | - | List common DNS records and the services behind them |
 
 ### Domain
 
@@ -368,16 +373,21 @@ are rejected before export.
 | `Get-DDRdapObject` | `Get-RdapObject` | RDAP raw object |
 | `Get-DDSearchEngineInfo` | `Get-SearchEngineInfo` | Search engine queries |
 | `Get-DDIdpInfo` | `Get-IdpInfo` | Identity provider hints |
+| `Get-DDMicrosoft365Info` | - | Public details of a Microsoft 365 tenant |
 
 ### TLS and Networking
 
 | Prefixed Name | Alias Name | Purpose |
 | --- | --- | --- |
 | `Test-DDTlsDaneRecord` | `Test-TlsDane` | DANE/TLSA |
+| `Test-DDTlsCipherSuite` | - | List every accepted TLS version and cipher suite |
 | `Get-DDTlsCertificateInfo` | `Get-CertificateInfo` | Parse PEM and DER certificates |
 | `Test-DDNetworkIpNeighbor` | `Test-NetworkIpNeighbor` | IP neighbors |
 | `Test-DDNetworkPortAvailability` | `Test-NetworkPortAvailability` | Port availability |
 | `Test-DDNetworkPortScan` | `Test-NetworkPortScan` | Port scan profiles |
+| `Test-DDNetworkNtp` | - | Time server check |
+| `Test-DDNetworkSnmp` | - | SNMP exposure |
+| `Get-DDNetworkIpInfo` | - | Network, provider and location of the addresses of a domain |
 | `Get-DDNetworkSubnet` | `Get-NetworkSubnet` | IPv4 and IPv6 subnet details |
 | `Test-DDNetworkSubnet` | `Test-NetworkSubnet` | Check whether addresses are inside subnets |
 | `Split-DDNetworkSubnet` | `Split-NetworkSubnet` | Split subnets by prefix length or count |

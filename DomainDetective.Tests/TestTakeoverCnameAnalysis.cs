@@ -1,4 +1,7 @@
 using DnsClientX;
+using DomainDetective.Network;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -35,6 +38,47 @@ public class TestTakeoverCnameAnalysis
         var analysis = Create("alias.example.net");
         await analysis.Analyze("example.com", new InternalLogger());
         Assert.False(analysis.IsTakeoverRisk);
+    }
+
+    [Theory]
+    [InlineData("shop.azurewebsites.net", HostDnsState.DanglingCname, null, TakeoverStatus.Unclaimed)]
+    [InlineData("shop.azurewebsites.net", HostDnsState.Resolves, null, TakeoverStatus.InUse)]
+    [InlineData("shop.github.io", HostDnsState.Resolves, "<p>There isn't a GitHub Pages site here.</p>", TakeoverStatus.Unclaimed)]
+    [InlineData("shop.github.io", HostDnsState.Resolves, "<h1>Our shop</h1>", TakeoverStatus.InUse)]
+    [InlineData("shop.github.io", HostDnsState.DanglingCname, null, TakeoverStatus.Unknown)]
+    [InlineData("shop.github.io", HostDnsState.ServerFailure, null, TakeoverStatus.Unknown)]
+    [InlineData("shop.s3.amazonaws.com", HostDnsState.Resolves, "<Code>NoSuchBucket</Code>", TakeoverStatus.Unclaimed)]
+    [InlineData("lb-1.eu-west-1.elb.amazonaws.com", HostDnsState.Resolves, "NoSuchBucket", TakeoverStatus.Unknown)]
+    public async Task TellsFreeNamesFromUsedOnes(string target, HostDnsState state, string? page, TakeoverStatus expected)
+    {
+        TakeoverCnameAnalysis analysis = Create(target);
+        analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = target, State = state });
+        analysis.ReadPageOverride = (_, _) => Task.FromResult<(Uri?, string)?>((null, page ?? string.Empty));
+
+        await analysis.Analyze("shop.example.com", new InternalLogger());
+
+        Assert.Equal(expected, analysis.Status);
+        Assert.Equal(expected == TakeoverStatus.Unclaimed, analysis.Assessments.Any(finding => finding.Code == TakeoverCnameCodes.Unclaimed));
+    }
+
+    [Fact]
+    public async Task FollowsRedirectsOnlyToHttpsOnTheSameHost()
+    {
+        var asked = new List<string>();
+        TakeoverCnameAnalysis analysis = Create("shop.github.io");
+        analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = "shop.github.io", State = HostDnsState.Resolves });
+        analysis.ReadPageOverride = (address, _) =>
+        {
+            asked.Add(address.AbsoluteUri);
+            return Task.FromResult<(Uri?, string)?>(address.Scheme == "http"
+                ? (new Uri("https://shop.example.com/"), string.Empty)
+                : (new Uri("https://other.example.net/"), "moved"));
+        };
+
+        await analysis.Analyze("shop.example.com", new InternalLogger());
+
+        Assert.Equal(new[] { "http://shop.example.com/", "https://shop.example.com/" }, asked);
+        Assert.Equal(TakeoverStatus.InUse, analysis.Status);
     }
 
     [Fact]
