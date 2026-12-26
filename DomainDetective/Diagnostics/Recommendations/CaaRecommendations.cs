@@ -69,6 +69,16 @@ internal sealed class CaaRecommendations : IRecommendationProvider {
             Verify = "Query CAA and compare accounturi with the account URL in your ACME client."
         };
 
+        map[CaaCodes.PersistentValidationNotChecked] = new RecommendationAdvice {
+            Code = CaaCodes.PersistentValidationNotChecked,
+            Title = "Standing certificate permissions were not checked",
+            Why = "The TXT lookup at _validation-persist failed, so a permission there would go unnoticed.",
+            How = "Run the check again. If it keeps failing, check that the name servers answer for this name.",
+            Links = new [] { "https://datatracker.ietf.org/doc/draft-ietf-acme-dns-persist/" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "caa" }
+        };
+
         map[CaaCodes.PersistentValidationUnusable] = new RecommendationAdvice {
             Code = CaaCodes.PersistentValidationUnusable,
             Title = "Renew or remove the standing certificate permission",

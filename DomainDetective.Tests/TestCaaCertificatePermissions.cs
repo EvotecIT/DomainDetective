@@ -40,6 +40,14 @@ public class TestCaaCertificatePermissions {
         Assert.Equal(problem == null, caa.Assessments.Any(finding => finding.Code == CaaCodes.PersistentValidationPresent));
     }
 
+    [Fact]
+    public async Task ARecordInSeveralStringsIsReadAsOne() {
+        CAAAnalysis caa = await VerifyAsync("\"ca.ex\" \"ample; accountdigest=sha-2\" \"56/abc\"");
+
+        PersistentValidationRecord record = Assert.Single(caa.PersistentValidations);
+        Assert.Equal(("ca.example", "sha-256/abc", null), (record.Issuer, record.Account, record.Problem));
+    }
+
     [Theory]
     [InlineData("v=spf1 -all")]
     [InlineData("v=DMARC1; p=none")]
@@ -58,6 +66,7 @@ public class TestCaaCertificatePermissions {
 
         Assert.Empty(caa.PersistentValidations);
         Assert.False(caa.PersistentValidationsRead);
+        Assert.Contains(caa.Assessments, finding => finding.Code == CaaCodes.PersistentValidationNotChecked);
         Assert.Equal(new[] { "ca.example" }, caa.CanIssueCertificatesForDomain);
     }
 

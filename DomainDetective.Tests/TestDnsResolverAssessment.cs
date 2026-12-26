@@ -168,9 +168,9 @@ public sealed class TestDnsResolverAssessment {
     public void NamedProvidersBecomeResolvers() {
         var analysis = new DnsResolverAssessmentAnalysis();
 
-        analysis.UseResolvers(DnsEndpoint.Cloudflare, DnsEndpoint.Quad9, DnsEndpoint.ComodoSecureDns, DnsEndpoint.Quad9Quic);
+        analysis.UseResolvers(DnsEndpoint.Cloudflare, DnsEndpoint.Quad9, DnsEndpoint.Quad9Http3, DnsEndpoint.ComodoSecureDns, DnsEndpoint.Quad9Quic);
 
-        Assert.Equal(new[] { "https://1.1.1.1/dns-query", "https://dns.quad9.net/dns-query", "udp@8.26.56.26:53", "quic@dns.quad9.net:853" }, analysis.Resolvers);
-        Assert.Equal(4, EndpointParser.TryParseMany(analysis.Resolvers, out _).Select(endpoint => (endpoint.Transport, endpoint.ToString())).Distinct().Count());
+        Assert.Equal(new[] { "https://1.1.1.1/dns-query", "https://dns.quad9.net/dns-query", "doh3@https://dns.quad9.net/dns-query", "udp@8.26.56.26:53", "quic@dns.quad9.net:853" }, analysis.Resolvers);
+        Assert.Equal(5, EndpointParser.TryParseMany(analysis.Resolvers, out _).Select(endpoint => (endpoint.Transport, endpoint.RequestFormat, endpoint.ToString())).Distinct().Count());
     }
 }

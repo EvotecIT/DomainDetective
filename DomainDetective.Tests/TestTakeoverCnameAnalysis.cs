@@ -62,7 +62,7 @@ public class TestTakeoverCnameAnalysis
     }
 
     [Fact]
-    public async Task FollowsRedirectsOnlyToHttpsOnTheSameHost()
+    public async Task FollowsRedirectsOnlyOnTheSameHost()
     {
         var asked = new List<string>();
         TakeoverCnameAnalysis analysis = Create("shop.github.io");
@@ -70,14 +70,14 @@ public class TestTakeoverCnameAnalysis
         analysis.ReadPageOverride = (address, _) =>
         {
             asked.Add(address.AbsoluteUri);
-            return Task.FromResult<(int, Uri?, string)?>(address.Scheme == "http"
-                ? (301, new Uri("https://shop.example.com/"), string.Empty)
+            return Task.FromResult<(int, Uri?, string)?>(address.Scheme == "http" ? (301, new Uri("https://shop.example.com/"), string.Empty)
+                : address.AbsolutePath == "/" ? (302, new Uri("https://shop.example.com/en/"), string.Empty)
                 : (302, new Uri("https://other.example.net/"), "moved"));
         };
 
         await analysis.Analyze("shop.example.com", new InternalLogger());
 
-        Assert.Equal(new[] { "http://shop.example.com/", "https://shop.example.com/" }, asked);
+        Assert.Equal(new[] { "http://shop.example.com/", "https://shop.example.com/", "https://shop.example.com/en/" }, asked);
         Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
     }
 
@@ -104,6 +104,23 @@ public class TestTakeoverCnameAnalysis
         await analysis.Analyze("shop.example.com", new InternalLogger());
 
         Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
+    }
+
+    [Fact]
+    public async Task PagesAreReadFromPublicAddressesOnly()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var address = new Uri($"http://localhost:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/");
+            await Assert.ThrowsAsync<System.Net.Http.HttpRequestException>(() => TakeoverCnameAnalysis.ReadPageAsync(address, CancellationToken.None));
+            Assert.False(listener.Pending());
+        }
+        finally
+        {
+            listener.Stop();
+        }
     }
 
     [Theory]

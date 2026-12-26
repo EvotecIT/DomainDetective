@@ -104,6 +104,17 @@ public sealed class TestDnssecZoneRecords {
     }
 
     [Fact]
+    public async Task ABrokenZoneWithoutKeysIsNotMistakenForItsParent() {
+        _resolver[("com", DnsRecordType.DNSKEY)] = new[] { OtherKey };
+        _resolver.Remove((Zone, DnsRecordType.DNSKEY));
+        _servers[("192.0.2.1", DnsRecordType.DNSKEY)] = Array.Empty<string>();
+        _servers[("2001:db8::2", DnsRecordType.DNSKEY)] = Array.Empty<string>();
+        DnsSecAnalysis analysis = await RunAsync(DnsSecValidationStatus.Bogus);
+        Assert.Equal(new[] { "DNSSEC.NameServer.Unsigned" }, Findings(analysis));
+        Assert.Equal(2, analysis.NameServers.Count);
+    }
+
+    [Fact]
     public async Task MissingNamesOfTheNameServersAreReported() {
         _resolver.Remove((Zone, DnsRecordType.NS));
         Assert.Equal(new[] { "DNSSEC.NameServer.NotChecked" }, Findings(await RunAsync()));

@@ -1,12 +1,15 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Helpers;
 using DomainDetective.Network;
+using DomainDetective.Security;
 
 namespace DomainDetective;
 
@@ -24,6 +27,7 @@ public enum TakeoverStatus {
 
 public partial class TakeoverCnameAnalysis {
     private const int MaxPageBytes = 256 * 1024;
+    private const int MaxRedirects = 3;
     private static readonly TimeSpan PageTimeout = TimeSpan.FromSeconds(10);
 
     // A name that does not exist can be registered at these providers.
@@ -48,10 +52,36 @@ public partial class TakeoverCnameAnalysis {
 
     private static readonly Lazy<HttpClient> PageClient = new(() => {
         NetFrameworkTls.EnsureEnabled();
+#if NET8_0_OR_GREATER
+        var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, ConnectCallback = ConnectAsync });
+#else
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+#endif
         client.DefaultRequestHeaders.UserAgent.ParseAdd(SharedHttpClient.Instance.DefaultRequestHeaders.UserAgent.ToString());
         return client;
     });
+
+#if NET8_0_OR_GREATER
+    /// <summary>Connects only to public addresses. The name can resolve to another address than when it was checked.</summary>
+    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken token) {
+        IPAddress[] addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, token).ConfigureAwait(false);
+        // Any other host is the proxy of the user, which is often a private one.
+        if (string.Equals(context.DnsEndPoint.Host, context.InitialRequestMessage.RequestUri?.IdnHost, StringComparison.OrdinalIgnoreCase)) {
+            addresses = addresses.Where(PublicNetworkTargetValidator.IsPublicAddress).ToArray();
+        }
+        if (addresses.Length == 0) {
+            throw new HttpRequestException($"{context.DnsEndPoint.Host} has no public address.");
+        }
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try {
+            await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, token).ConfigureAwait(false);
+            return new NetworkStream(socket, ownsSocket: true);
+        } catch {
+            socket.Dispose();
+            throw;
+        }
+    }
+#endif
 
     /// <summary>Whether somebody uses the target. Nothing is ever claimed at the provider to find out.</summary>
     public TakeoverStatus Status { get; private set; }
@@ -121,7 +151,7 @@ public partial class TakeoverCnameAnalysis {
         }
     }
 
-    /// <summary>Reads the start page over HTTP and, when it redirects there, over HTTPS on the same host.</summary>
+    /// <summary>Reads the start page over HTTP and follows a few redirects on the same host, such as to HTTPS or to a language.</summary>
     private async Task<(int Status, Uri? Redirect, string Body)?> ReadPageAsync(string domainName, CancellationToken ct) {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(PageTimeout);
@@ -129,7 +159,8 @@ public partial class TakeoverCnameAnalysis {
         try {
             var address = new Uri($"http://{domainName}/");
             var reply = await read(address, timeout.Token).ConfigureAwait(false);
-            if (reply is { Redirect: { } redirect } && redirect.Scheme == Uri.UriSchemeHttps && string.Equals(redirect.IdnHost, address.IdnHost, StringComparison.OrdinalIgnoreCase)) {
+            for (int hop = 0; hop < MaxRedirects && reply is { Redirect: { } redirect } && redirect.IsDefaultPort && redirect.Scheme is "http" or "https"
+                && string.Equals(redirect.IdnHost, address.IdnHost, StringComparison.OrdinalIgnoreCase); hop++) {
                 reply = await read(redirect, timeout.Token).ConfigureAwait(false);
             }
             return reply;
@@ -141,7 +172,13 @@ public partial class TakeoverCnameAnalysis {
         }
     }
 
-    private static async Task<(int Status, Uri? Redirect, string Body)?> ReadPageAsync(Uri address, CancellationToken ct) {
+    internal static async Task<(int Status, Uri? Redirect, string Body)?> ReadPageAsync(Uri address, CancellationToken ct) {
+#if !NET8_0_OR_GREATER
+        // The connection itself cannot be checked here, so the name is looked up right before it.
+        if (await new PublicNetworkTargetValidator().ValidateAsync(address.IdnHost, ct).ConfigureAwait(false) is { IsAllowed: false } refused) {
+            throw new HttpRequestException(refused.Error);
+        }
+#endif
         using var response = await PageClient.Value.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         Uri? redirect = (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location ? new Uri(address, location) : null;
         using Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);

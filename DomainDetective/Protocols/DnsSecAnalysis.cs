@@ -74,7 +74,7 @@ namespace DomainDetective {
         /// <summary>Gets a value indicating whether the DS record matches the DNSKEY.</summary>
         public bool DsMatch { get; private set; }
 
-        /// <summary>Gets the closest enclosing signed zone whose DNSKEY RRset was evaluated.</summary>
+        /// <summary>Gets the closest enclosing signed zone: the one whose DNSKEY RRset was evaluated, or a broken one with DS records but no keys.</summary>
         public string? ValidatedZone { get; private set; }
 
         /// <summary>Gets a value indicating whether a response for the requested subject carried authenticated-data evidence.</summary>
@@ -221,7 +221,9 @@ namespace DomainDetective {
                 DnsResponse candidateResponse = await Resolve(
                     metadataResolver, current, DnsRecordType.DNSKEY, responseOverride, ct).ConfigureAwait(false);
                 List<string> candidateKeys = Values(candidateResponse, DnsRecordType.DNSKEY);
-                if (candidateKeys.Count > 0) {
+                // DS records show that a broken zone starts here, although its keys are missing.
+                if (candidateKeys.Count > 0 || ValidationStatus == DnssecValidationStatus.Bogus
+                    && Values(await Resolve(metadataResolver, current, DnsRecordType.DS, responseOverride, ct, optional: true).ConfigureAwait(false), DnsRecordType.DS).Count > 0) {
                     ValidatedZone = current;
                     dnskeyResponse = candidateResponse;
                     DnsKeys = candidateKeys;

@@ -36,8 +36,12 @@ public partial class CAAAnalysis {
 
     internal void AnalyzePersistentValidations(IEnumerable<DnsAnswer>? answers, string domainName, DateTimeOffset now, InternalLogger logger) {
         PersistentValidationsRead = answers != null;
-        if (answers == null) { return; }
-        PersistentValidations = answers.Where(static answer => answer.Type == DnsRecordType.TXT).Select(static answer => ParsePersistent(answer.Data ?? string.Empty))
+        if (answers == null) {
+            using var failed = AssessmentCollector.ForAnalysis(logger, this, category: "CAA", target: $"{PersistentValidationLabel}.{domainName}");
+            logger.WriteInformationCode(CaaCodes.PersistentValidationNotChecked, "The standing certificate permissions of {0} could not be looked up", domainName);
+            return;
+        }
+        PersistentValidations = answers.Where(static answer => answer.Type == DnsRecordType.TXT).Select(static answer => ParsePersistent(answer.TxtConcatenatedData ?? string.Empty))
             .Where(static record => record != null).Select(static record => record!).ToArray();
         if (PersistentValidations.Count == 0) { return; }
 
