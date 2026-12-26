@@ -357,7 +357,7 @@ public static partial class Converters {
         Key = "http",
         Label = "HTTP",
         State = !info.IsReachable ? AggregateCheckState.Fail : info.ErrorCount > 0 ? AggregateCheckState.Fail : info.WarningCount > 0 ? AggregateCheckState.Warning : AggregateCheckState.Pass,
-        Value = !info.IsReachable ? "Offline" : $"Grade {info.Grade}",
+        Value = !info.IsReachable ? info.StatusCode is { } code ? $"HTTP {code}" : "Offline" : $"Grade {info.Grade}",
         Detail = info.IsReachable ? $"Status {(info.StatusCode?.ToString() ?? "?")} / HSTS {(info.HstsPresent ? "on" : "off")}" : (info.FailureReason ?? "Host was not reachable.")
     };
 

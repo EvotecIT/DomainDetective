@@ -152,11 +152,6 @@ public static partial class Converters
             highlights.Add("Evidence groups: " + evidenceCategorySummary);
         }
 
-        if (analysis.UserEnumerationStatus == Microsoft365AuthExposureStatus.Exposed)
-        {
-            highlights.Add("User enumeration: exposed");
-        }
-
         if (!string.IsNullOrWhiteSpace(analysis.IdentityProvider))
         {
             highlights.Add("Identity provider: " + analysis.IdentityProvider);

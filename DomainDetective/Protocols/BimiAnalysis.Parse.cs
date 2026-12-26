@@ -27,8 +27,12 @@ namespace DomainDetective {
             VmcSignedByKnownRoot = false;
             VmcContainsLogo = false;
             VmcCertificate = null;
+            VmcProblems = Array.Empty<string>();
             FailureReason = null;
         }
+
+        private static bool IsBimiRecord(string record) =>
+            string.Equals(record.Split(';')[0].Replace(" ", string.Empty), "v=BIMI1", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Parses a BIMI record header and populates basic fields.
@@ -41,7 +45,7 @@ namespace DomainDetective {
             }
 
             BimiRecord = record;
-            StartsCorrectly = record.StartsWith("v=BIMI1", StringComparison.OrdinalIgnoreCase);
+            StartsCorrectly = IsBimiRecord(record);
 
             foreach (var part in record.Split(';')) {
                 var kv = part.Split(new[] { '=' }, 2);
@@ -55,7 +59,8 @@ namespace DomainDetective {
                 switch (key) {
                     case "l":
                         Location = value;
-                        InvalidLocation = !(value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        // An empty location is how a domain declines to publish a logo.
+                        InvalidLocation = value.Length > 0 && !(value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                             && (value.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                                 || value.EndsWith(".svgz", StringComparison.OrdinalIgnoreCase)));
                         if (InvalidLocation) {

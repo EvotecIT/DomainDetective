@@ -92,6 +92,7 @@ public static partial class Converters
     private static GradeLevel ComputeHttpGrade(HttpAnalysis analysis)
     {
         if (analysis == null) return GradeLevel.Unknown;
+        if (analysis.AccessRefused) return GradeLevel.Unknown;
         if (!analysis.IsReachable) return GradeLevel.F;
 
         // Score based on presence of core headers

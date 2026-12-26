@@ -41,6 +41,18 @@
 - The website scan finds titles, meta tags, links and structured data whatever the order and quoting of their attributes
 - The website scan follows the longest matching robots.txt rule, so `Disallow: /shop/cart` works next to `Allow: /shop`
 - A new WHOIS query on the same object no longer keeps the registrar, dates and name servers of the previous domain
+- **Changed:** a domain that does not exist gets no grade. Reports say so (`DomainHealthCheck.DomainExists`, `DomainAssessment.NotFound`). It could get an A with 100 points, because checks without anything to test counted as passed. Such checks, for example STARTTLS for a domain without mail hosts, are now shown without a score
+- Reports show a registration that expires soon, is on hold or has expired as something to act on. They said "Nothing needs attention"
+- `report` checks the website certificate
+- Microsoft 365 is detected only for domains that Microsoft hosts. Its sign-in service answers for every domain, so sites such as wikipedia.org were called tenants. The warning about user enumeration is gone, because the answer it relied on is the same for every name
+- Web checks name themselves in `User-Agent`; many sites refuse requests without one. A refused request (such as HTTP 403) gets no grade, another error status is reported (`HTTP.StatusCode.NotSuccessful`), and neither reports the headers of the error page as those of the site
+- Replies of DNS block lists are read as their operators define them. Hostkarma's "do not block" and "yellow" replies, Spamhaus and URIBL refusals and answers outside 127.0.0.0/8 are no longer listings. `dbl.spamhaus.org` is asked about domains only
+- **Changed:** the VirusTotal risk score counts the engines that call a domain malicious. It was the community reputation, where a high number is good; that number is now in `Reputation`. A listing by any other service is an error (`THREAT.Listed`), and "no listings" is reported only when a service answered
+- The WHOIS servers of 80 top-level domains are current again, such as `.co`, `.se`, `.sg`, `.to` and `.in`, and other ones are looked up at IANA first. Registrar, dates and name servers are read for `.pl`, `.eu`, `.nl`, `.fi`, `.ee`, `.cz` and similar replies. An expired registration is an error, and a registry without a WHOIS service is reported as that
+- RDAP answers with name server addresses in an unexpected form no longer discard the whole answer
+- BIMI certificates are checked against the roots of the mark certificate authorities, with their issuers from the file. Genuine ones were called untrusted. Certificates for another domain, expired ones and ordinary ones get a warning that says why (`BIMI.VMC.Rejected`, `VmcProblems`)
+- TXT records that have nothing to do with BIMI are not taken for a BIMI record, more than one BIMI record is a warning, and a domain that declines to publish a logo is not told that its location is invalid
+- DMARC values such as `p=Reject` are read regardless of case. They counted as no policy
 
 ### Monitoring
 - Monitors keep running when a check or a notification fails. One failed lookup or webhook used to end the DNS propagation, BGP and scheduler monitors silently. `LastError` and `OnError` tell what went wrong

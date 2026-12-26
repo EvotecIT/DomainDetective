@@ -8,6 +8,8 @@ internal static class HttpCodes {
     public const string RequestFailed = "HTTP.Request.Failed";
     public const string Timeout = "HTTP.Request.Timeout";
     public const string CheckFailed = "HTTP.Check.Failed";
+    public const string NotChecked = "HTTP.Request.NotChecked";
+    public const string StatusNotSuccessful = "HTTP.StatusCode.NotSuccessful";
     public const string HstsMissing = "HTTP.HSTS.Missing";
     public const string HstsMaxAgeZero = "HTTP.HSTS.MaxAgeZero";
     public const string HstsTooShort = "HTTP.HSTS.TooShort";

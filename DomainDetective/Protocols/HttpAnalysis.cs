@@ -58,6 +58,8 @@ namespace DomainDetective {
         public HashSet<string> MissingSecurityHeaders { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>Gets a value indicating whether the endpoint was reachable.</summary>
         public bool IsReachable { get; private set; }
+        /// <summary>The website answered, but refused this request (HTTP 401, 403, 407, 429 or 451), as sites that block tools do.</summary>
+        public bool AccessRefused => StatusCode is 401 or 403 or 407 or 429 or 451;
         /// <summary>If <see cref="IsReachable"/> is false, explains why.</summary>
         public string? FailureReason { get; private set; }
         /// <summary>Gets the HTTP protocol version returned by the server.</summary>
@@ -292,6 +294,13 @@ namespace DomainDetective {
                     Http3Supported = false;
 #endif
                 }
+                // The headers of an error or block page say nothing about the headers of the site itself.
+                InternalLogger? siteLogger = IsReachable ? logger : null;
+                if (AccessRefused) {
+                    logger?.WriteWarningCode(HttpCodes.NotChecked, "The website refused the request with HTTP {0}, so its headers were not checked.", StatusCode);
+                } else if (!IsReachable) {
+                    logger?.WriteWarningCode(HttpCodes.StatusNotSuccessful, "The website answered with HTTP {0} instead of a page.", StatusCode);
+                }
                 string? altSvcHeader = null;
                 string? hstsHeader = null;
                 string? expectCtHeader = null;
@@ -322,7 +331,7 @@ namespace DomainDetective {
                 if (IsReachable && ProtocolVersion != null && ProtocolVersion >= HttpVersion.Version30) {
                     QuicVersion = ParseQuicVersion(altSvcHeader);
                     if (!string.IsNullOrEmpty(QuicVersion) && !QuicVersion.Equals("h3", StringComparison.OrdinalIgnoreCase)) {
-                        logger?.WriteWarningCode(HttpCodes.H3AltSvcMismatch, "HTTP/3 negotiated but Alt-Svc advertises {0}", QuicVersion);
+                        siteLogger?.WriteWarningCode(HttpCodes.H3AltSvcMismatch, "HTTP/3 negotiated but Alt-Svc advertises {0}", QuicVersion);
                     }
                 }
 	#endif
@@ -332,7 +341,7 @@ namespace DomainDetective {
                     HstsPresent = hstsHeader != null;
                 }
                 if (collectHeaders) {
-                    CheckCookies(response, effectiveScheme == Uri.UriSchemeHttps, logger);
+                    CheckCookies(response, effectiveScheme == Uri.UriSchemeHttps, siteLogger);
                     foreach (var headerName in _securityHeaderNames) {
                         if (response.Headers.TryGetValues(headerName, out var values) ||
                             response.Content.Headers.TryGetValues(headerName, out values)) {
@@ -357,14 +366,14 @@ namespace DomainDetective {
                         var xv = (xss.Value ?? string.Empty).Trim();
                         if (xv.Equals("0", StringComparison.OrdinalIgnoreCase))
                         {
-                            logger?.WriteWarningCode(HttpCodes.XssProtectionDisabled, "X-XSS-Protection is set to 0 (disabled)");
+                            siteLogger?.WriteWarningCode(HttpCodes.XssProtectionDisabled, "X-XSS-Protection is set to 0 (disabled)");
                         }
                     }
                     ExpectCtPresent = SecurityHeaders.ContainsKey("Expect-CT");
 #pragma warning disable CS0618
                     PublicKeyPinsPresent = SecurityHeaders.ContainsKey("Public-Key-Pins");
                     if (PublicKeyPinsPresent) {
-                        logger?.WriteWarningCode(HttpCodes.HpkpDeprecated, "Public-Key-Pins header is deprecated and should not be used.");
+                        siteLogger?.WriteWarningCode(HttpCodes.HpkpDeprecated, "Public-Key-Pins header is deprecated and should not be used.");
                     }
 #pragma warning restore CS0618
 	                    if (SecurityHeaders.TryGetValue("Content-Security-Policy", out var csp)) {
@@ -376,21 +385,21 @@ namespace DomainDetective {
 	                    }
 	                    if (response.Headers.TryGetValues("Content-Security-Policy-Report-Only", out var cspRoVals) || response.Content.Headers.TryGetValues("Content-Security-Policy-Report-Only", out cspRoVals)) {
 	                        SecurityHeaders["Content-Security-Policy-Report-Only"] = new SecurityHeader("Content-Security-Policy-Report-Only", string.Join(",", cspRoVals));
-	                        logger?.WriteWarningCode(HttpCodes.CspReportOnly, "CSP is report-only; consider enforcing after fixing violations");
+	                        siteLogger?.WriteWarningCode(HttpCodes.CspReportOnly, "CSP is report-only; consider enforcing after fixing violations");
 	                    }
                     if (SecurityHeaders.TryGetValue("X-Content-Type-Options", out var xcto)) {
                         var xv = (xcto.Value ?? string.Empty).Trim();
                         if (!string.IsNullOrEmpty(xv) && !xv.Equals("nosniff", StringComparison.OrdinalIgnoreCase)) {
-                            logger?.WriteWarningCode(HttpCodes.XContentTypeOptionsInvalid, "X-Content-Type-Options should be 'nosniff' (found: {0})", xv);
+                            siteLogger?.WriteWarningCode(HttpCodes.XContentTypeOptionsInvalid, "X-Content-Type-Options should be 'nosniff' (found: {0})", xv);
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Permissions-Policy", out var pp)) {
                         ParsePermissionsPolicy(pp.Value);
                         // An empty allow-list, such as camera=(), blocks the feature everywhere.
                         if (PermissionsPolicyPresent && PermissionsPolicy.Any(kv => kv.Value == "*")) {
-                            logger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains wildcard values");
+                            siteLogger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains wildcard values");
                         } else if (_permissionsPolicyMissesValue) {
-                            logger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains a directive without a value");
+                            siteLogger?.WriteWarningCode(HttpCodes.PermissionsPolicyWeak, "Permissions-Policy contains a directive without a value");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Referrer-Policy", out var rp)) {
@@ -398,7 +407,7 @@ namespace DomainDetective {
                         var rv = (ReferrerPolicy ?? string.Empty).Trim();
                         if (rv.IndexOf("unsafe-url", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
-                            logger?.WriteWarningCode(HttpCodes.ReferrerPolicyUnsafeUrl, "Referrer-Policy contains unsafe-url");
+                            siteLogger?.WriteWarningCode(HttpCodes.ReferrerPolicyUnsafeUrl, "Referrer-Policy contains unsafe-url");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("X-Frame-Options", out var xfo)) {
@@ -406,28 +415,28 @@ namespace DomainDetective {
                         var xv = (XFrameOptions ?? string.Empty).Trim();
                         var valid = xv.Equals("DENY", StringComparison.OrdinalIgnoreCase) || xv.Equals("SAMEORIGIN", StringComparison.OrdinalIgnoreCase);
                         if (!string.IsNullOrEmpty(xv) && !valid) {
-                            logger?.WriteWarningCode(HttpCodes.XFrameOptionsInvalid, "X-Frame-Options should be DENY or SAMEORIGIN (found: {0})", xv);
+                            siteLogger?.WriteWarningCode(HttpCodes.XFrameOptionsInvalid, "X-Frame-Options should be DENY or SAMEORIGIN (found: {0})", xv);
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Cross-Origin-Opener-Policy", out var coop)) {
                         CrossOriginOpenerPolicy = coop.Value;
                         var v = (CrossOriginOpenerPolicy ?? string.Empty).Trim();
                         if (string.IsNullOrEmpty(v) || v.Equals("unsafe-none", StringComparison.OrdinalIgnoreCase)) {
-                            logger?.WriteWarningCode(HttpCodes.COOPWeak, "COOP is missing or set to unsafe-none");
+                            siteLogger?.WriteWarningCode(HttpCodes.COOPWeak, "COOP is missing or set to unsafe-none");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Cross-Origin-Embedder-Policy", out var coep)) {
                         CrossOriginEmbedderPolicy = coep.Value;
                         var v = (CrossOriginEmbedderPolicy ?? string.Empty).Trim();
                         if (!v.Equals("require-corp", StringComparison.OrdinalIgnoreCase)) {
-                            logger?.WriteWarningCode(HttpCodes.COEPWeak, "COEP should be 'require-corp' for strong isolation");
+                            siteLogger?.WriteWarningCode(HttpCodes.COEPWeak, "COEP should be 'require-corp' for strong isolation");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("Cross-Origin-Resource-Policy", out var corp)) {
                         CrossOriginResourcePolicy = corp.Value;
                         var v = (CrossOriginResourcePolicy ?? string.Empty).Trim();
                         if (!(v.Equals("same-origin", StringComparison.OrdinalIgnoreCase) || v.Equals("same-site", StringComparison.OrdinalIgnoreCase))) {
-                            logger?.WriteWarningCode(HttpCodes.CORPWeak, "CORP should be 'same-origin' or 'same-site'");
+                            siteLogger?.WriteWarningCode(HttpCodes.CORPWeak, "CORP should be 'same-origin' or 'same-site'");
                         }
                     }
                     if (SecurityHeaders.TryGetValue("X-Permitted-Cross-Domain-Policies", out var xpcdp)) {
@@ -447,7 +456,7 @@ namespace DomainDetective {
                     ParseHsts(hstsHeader);
                     if (HstsMaxAge.HasValue && HstsMaxAge.Value <= 0)
                     {
-                        logger?.WriteWarningCode(HttpCodes.HstsMaxAgeZero, "HSTS max-age is 0 (policy disabled)");
+                        siteLogger?.WriteWarningCode(HttpCodes.HstsMaxAgeZero, "HSTS max-age is 0 (policy disabled)");
                     }
                 }
                 if (expectCtHeader != null && !collectHeaders) {
@@ -455,24 +464,24 @@ namespace DomainDetective {
                 }
 	                // Emit fine-grained assessments
 	                if (checkHsts && effectiveScheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && !HstsPresent) {
-	                    logger?.WriteWarningCode(HttpCodes.HstsMissing, "Strict-Transport-Security header missing");
+	                    siteLogger?.WriteWarningCode(HttpCodes.HstsMissing, "Strict-Transport-Security header missing");
 	                }
                 if (HstsTooShort) {
-                    logger?.WriteWarningCode(HttpCodes.HstsTooShort, "HSTS max-age is shorter than 18 weeks");
+                    siteLogger?.WriteWarningCode(HttpCodes.HstsTooShort, "HSTS max-age is shorter than 18 weeks");
                 }
                 if (UnknownHstsDirectives != null) {
                     foreach (var unk in UnknownHstsDirectives) {
-                        logger?.WriteWarningCode(HttpCodes.HstsUnknownDirective, "Unknown HSTS directive: {0}", unk);
+                        siteLogger?.WriteWarningCode(HttpCodes.HstsUnknownDirective, "Unknown HSTS directive: {0}", unk);
                     }
                 }
                 if (CspUnsafeDirectives) {
-                    logger?.WriteWarningCode(HttpCodes.CspUnsafe, "Content-Security-Policy contains unsafe directives");
+                    siteLogger?.WriteWarningCode(HttpCodes.CspUnsafe, "Content-Security-Policy contains unsafe directives");
                 }
                 if (XssProtectionPresent) {
-                    logger?.WriteWarningCode(HttpCodes.XssProtectionDeprecated, "X-XSS-Protection header is obsolete in modern browsers");
+                    siteLogger?.WriteWarningCode(HttpCodes.XssProtectionDeprecated, "X-XSS-Protection header is obsolete in modern browsers");
                 }
                 if (ExpectCtPresent || expectCtHeader != null) {
-                    logger?.WriteWarningCode(HttpCodes.ExpectCtDeprecated, "Expect-CT header is obsolete");
+                    siteLogger?.WriteWarningCode(HttpCodes.ExpectCtDeprecated, "Expect-CT header is obsolete");
                 }
                 if (collectHeaders && MissingSecurityHeaders.Count > 0) {
                     foreach (var miss in MissingSecurityHeaders) {
@@ -490,50 +499,50 @@ namespace DomainDetective {
                             _ => null
                         };
                         if (code != null) {
-                            logger?.WriteWarningCode(code, "Missing recommended security header: {0}", miss);
+                            siteLogger?.WriteWarningCode(code, "Missing recommended security header: {0}", miss);
                         }
                     }
                 }
                 // Positive/presence signals to enrich dataset (emitted after warning checks)
                 try {
                     if (HstsPresent && !HstsTooShort) {
-                        logger?.WriteInformationCode(HttpCodes.HstsPresent, "HSTS present");
+                        siteLogger?.WriteInformationCode(HttpCodes.HstsPresent, "HSTS present");
                     }
                     bool HasHeader(string name) => SecurityHeaders.ContainsKey(name);
                     if (HasHeader("Content-Security-Policy") && !CspUnsafeDirectives && !SecurityHeaders.ContainsKey("Content-Security-Policy-Report-Only")) {
-                        logger?.WriteInformationCode(HttpCodes.CspPresent, "CSP present");
+                        siteLogger?.WriteInformationCode(HttpCodes.CspPresent, "CSP present");
                     }
                     if (!string.IsNullOrWhiteSpace(ReferrerPolicy)) {
-                        logger?.WriteInformationCode(HttpCodes.ReferrerPolicyPresent, "Referrer-Policy present");
+                        siteLogger?.WriteInformationCode(HttpCodes.ReferrerPolicyPresent, "Referrer-Policy present");
                     }
                     if (!string.IsNullOrWhiteSpace(XFrameOptions)) {
                         var xv2 = (XFrameOptions ?? string.Empty).Trim();
                         var valid2 = xv2.Equals("DENY", StringComparison.OrdinalIgnoreCase) || xv2.Equals("SAMEORIGIN", StringComparison.OrdinalIgnoreCase);
-                        if (valid2) logger?.WriteInformationCode(HttpCodes.XFrameOptionsPresent, "X-Frame-Options present");
+                        if (valid2) siteLogger?.WriteInformationCode(HttpCodes.XFrameOptionsPresent, "X-Frame-Options present");
                     }
                     if (HasHeader("X-Content-Type-Options")) {
                         var xv3 = (SecurityHeaders["X-Content-Type-Options"].Value ?? string.Empty).Trim();
                         if (xv3.Equals("nosniff", StringComparison.OrdinalIgnoreCase)) {
-                            logger?.WriteInformationCode(HttpCodes.XContentTypeOptionsPresent, "X-Content-Type-Options nosniff set");
+                            siteLogger?.WriteInformationCode(HttpCodes.XContentTypeOptionsPresent, "X-Content-Type-Options nosniff set");
                         }
                     }
                     if (PermissionsPolicyPresent && !_permissionsPolicyMissesValue && !(PermissionsPolicy?.Any(kv => kv.Value == "*") ?? false)) {
-                        logger?.WriteInformationCode(HttpCodes.PermissionsPolicyPresent, "Permissions-Policy present");
+                        siteLogger?.WriteInformationCode(HttpCodes.PermissionsPolicyPresent, "Permissions-Policy present");
                     }
                     if (!string.IsNullOrWhiteSpace(CrossOriginOpenerPolicy) && !(CrossOriginOpenerPolicy ?? "").Trim().Equals("unsafe-none", StringComparison.OrdinalIgnoreCase)) {
-                        logger?.WriteInformationCode(HttpCodes.COOPPresent, "COOP present");
+                        siteLogger?.WriteInformationCode(HttpCodes.COOPPresent, "COOP present");
                     }
                     if (!string.IsNullOrWhiteSpace(CrossOriginEmbedderPolicy) && (CrossOriginEmbedderPolicy ?? string.Empty).Trim().Equals("require-corp", StringComparison.OrdinalIgnoreCase)) {
-                        logger?.WriteInformationCode(HttpCodes.COEPPresent, "COEP present");
+                        siteLogger?.WriteInformationCode(HttpCodes.COEPPresent, "COEP present");
                     }
                     if (!string.IsNullOrWhiteSpace(CrossOriginResourcePolicy)) {
                         var v3 = (CrossOriginResourcePolicy ?? string.Empty).Trim();
                         if (v3.Equals("same-origin", StringComparison.OrdinalIgnoreCase) || v3.Equals("same-site", StringComparison.OrdinalIgnoreCase)) {
-                            logger?.WriteInformationCode(HttpCodes.CORPPresent, "CORP present");
+                            siteLogger?.WriteInformationCode(HttpCodes.CORPPresent, "CORP present");
                         }
                     }
                     if (OriginAgentClusterEnabled) {
-                        logger?.WriteInformationCode(HttpCodes.OACEnabled, "Origin-Agent-Cluster enabled");
+                        siteLogger?.WriteInformationCode(HttpCodes.OACEnabled, "Origin-Agent-Cluster enabled");
                     }
                 } catch { }
                 if (captureBody) {

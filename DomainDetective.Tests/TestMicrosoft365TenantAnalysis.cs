@@ -119,13 +119,13 @@ public class TestMicrosoft365TenantAnalysis
         Assert.Contains("authorization_code", analysis.SupportedGrantTypes);
         Assert.Contains("code id_token", analysis.SupportedResponseTypes);
         Assert.True(analysis.AuthenticationProbeSucceeded);
-        Assert.Equal(Microsoft365AuthExposureStatus.Exposed, analysis.UserEnumerationStatus);
+        Assert.Equal(Microsoft365AuthExposureStatus.Unknown, analysis.UserEnumerationStatus);
         Assert.Equal(Microsoft365AuthThrottlingStatus.ThrottlingObserved, analysis.ThrottlingStatus);
         Assert.Equal(1, analysis.AuthenticationProbe?.IfExistsResult);
         Assert.Equal(3, analysis.AuthenticationProbe?.DomainType);
         Assert.True(analysis.AuthenticationSummary.ProbeResponsive);
         Assert.Equal(Microsoft365DetectionConfidence.Strong, analysis.AuthenticationSummary.Confidence);
-        Assert.Equal(Microsoft365AuthExposureStatus.Exposed, analysis.AuthenticationSummary.UserEnumerationStatus);
+        Assert.Equal(Microsoft365AuthExposureStatus.Unknown, analysis.AuthenticationSummary.UserEnumerationStatus);
         Assert.Equal(Microsoft365AuthExposureStatus.Unknown, analysis.AuthenticationSummary.SmartLockoutStatus);
         Assert.Equal(Microsoft365AuthThrottlingStatus.ThrottlingObserved, analysis.AuthenticationSummary.ThrottlingStatus);
         Assert.Equal(1, analysis.AuthenticationSummary.IfExistsResult);
@@ -242,7 +242,6 @@ public class TestMicrosoft365TenantAnalysis
         Assert.Contains(analysis.EvidenceLedger, item => item.Id == "domain-microsoftmanagednamespace-contosotenant.onmicrosoft.com" && item.Category == Microsoft365EvidenceCategory.Domain);
         Assert.Contains(analysis.EvidenceLedger, item => item.Id == "auth-getcredentialtype" && item.Category == Microsoft365EvidenceCategory.Authentication && item.Confidence == Microsoft365DetectionConfidence.Strong);
         Assert.Contains(analysis.Assessments, assessment => assessment.Code == "m365-auth-probe-detected");
-        Assert.Contains(analysis.Assessments, assessment => assessment.Code == "m365-auth-user-enumeration-exposed");
         Assert.Contains(analysis.Assessments, assessment => assessment.Code == "m365-auth-managed-posture-detected" && assessment.Severity == AssessmentSeverity.Info);
         Assert.Contains(analysis.Assessments, assessment => assessment.Code == "m365-auth-redirect-flow-detected" && assessment.Severity == AssessmentSeverity.Info);
         Assert.Contains(analysis.Assessments, assessment => assessment.Code == "m365-auth-managed-redirect-path-detected" && assessment.Severity == AssessmentSeverity.Info);
@@ -253,7 +252,7 @@ public class TestMicrosoft365TenantAnalysis
         Assert.Equal("contosotenant", view.TenantName);
         Assert.Equal("contosotenant.onmicrosoft.com", view.TenantNamespaceDomain);
         Assert.Equal(Microsoft365AuthThrottlingStatus.ThrottlingObserved, view.ThrottlingStatus);
-        Assert.Equal(Microsoft365AuthExposureStatus.Exposed, view.AuthenticationSummary.UserEnumerationStatus);
+        Assert.Equal(Microsoft365AuthExposureStatus.Unknown, view.AuthenticationSummary.UserEnumerationStatus);
         Assert.Equal(3, view.AuthenticationSummary.DomainType);
         Assert.Equal(Microsoft365AuthDomainPostureKind.ManagedTenant, view.AuthenticationSummary.DomainPosture);
         Assert.Equal(Microsoft365AuthCredentialFlowKind.Redirect, view.AuthenticationSummary.CredentialFlow);
@@ -264,43 +263,35 @@ public class TestMicrosoft365TenantAnalysis
         Assert.Contains("(strong)", view.Summary);
         Assert.Contains("evidence-groups ", view.Summary);
         Assert.Contains("domain-evidence 2 (top Primary 1 (strong), Namespace-derived 1 (strong))", view.Summary);
-        Assert.Contains("auth Exposed / Unknown / throttling-observed (managed, redirect; DomainType 3; PrefCredential 4)", view.Summary);
+        Assert.Contains("auth Unknown / Unknown / throttling-observed (managed, redirect; DomainType 3; PrefCredential 4)", view.Summary);
         Assert.Equal("Auth path: managed-redirect", view.Highlights.First());
         Assert.Equal("Strong workloads: ExchangeOnline, SharePointOnline, Teams, IntuneEndpoint, EntraId, PowerBi", view.Highlights[1]);
         Assert.Contains(view.Highlights, item => item.StartsWith("App footprint: Productivity ", StringComparison.Ordinal) && item.Contains("(strong)", StringComparison.Ordinal));
         Assert.Contains(view.Highlights, item => item.StartsWith("Evidence groups: ", StringComparison.Ordinal) && item.Contains("(strong)", StringComparison.Ordinal) && (item.Contains("Services ", StringComparison.Ordinal) || item.Contains("Apps ", StringComparison.Ordinal) || item.Contains("Identity ", StringComparison.Ordinal)));
         Assert.Contains("Domain evidence: Primary 1 (strong), Namespace-derived 1 (strong)", view.Highlights);
-        Assert.Contains("User enumeration: exposed", view.Highlights);
-        Assert.Contains(view.Recommendations, advice => advice.Code == "m365-auth-user-enumeration-exposed");
         Assert.Contains(view.Positives, advice => advice.Code == "m365-auth-managed-posture-detected");
         Assert.Contains(view.Positives, advice => advice.Code == "m365-auth-redirect-flow-detected");
         Assert.Contains(view.Positives, advice => advice.Code == "m365-auth-managed-redirect-path-detected");
     }
 
     [Fact]
-    public async Task DoesNotFlagUserEnumerationAsExposedWhenProbeIsThrottled() {
-        var subdomains = new SubdomainsAnalysis();
-        SetBackingField(subdomains, nameof(SubdomainsAnalysis.Subject), "contoso.com");
-        SetBackingField(subdomains, nameof(SubdomainsAnalysis.QuerySucceeded), true);
-        SetBackingField(subdomains, nameof(SubdomainsAnalysis.Subdomains), new List<SubdomainDiscoveryEntry>());
+    public async Task MicrosoftAnswersForDomainsItDoesNotHost() {
+        var factory = new StubHttpClientFactory(request => request.RequestUri!.AbsoluteUri.Contains("GetCredentialType")
+            ? CreateJsonResponse(@"{ ""IfExistsResult"": 1, ""ThrottleStatus"": 0, ""Credentials"": { ""PrefCredential"": 1 }, ""EstsProperties"": { ""DomainType"": 1 } }")
+            : request.RequestUri.AbsoluteUri.Contains("userrealm")
+                ? CreateJsonResponse(@"{ ""NameSpaceType"": ""Unknown"", ""Login"": ""user@example.org"" }")
+                : new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new System.Net.Http.StringContent("{}") });
+        var idp = new IdpInfoAnalysis { HttpClientFactory = factory };
+        await idp.AnalyzeAsync("example.org", new InternalLogger(), CancellationToken.None);
+        Assert.False(idp.GetUserRealmSucceeded);
 
         var analysis = new Microsoft365TenantAnalysis();
-        analysis.Analyze("contoso.com", null, null, null, subdomains, null, null);
+        analysis.Analyze("example.org", idp, null, null, null, null, null);
+        await analysis.ProbeAuthenticationAsync("example.org", factory, new InternalLogger(), CancellationToken.None);
 
-        await analysis.ProbeAuthenticationAsync("contoso.com", new StubHttpClientFactory(_ => CreateJsonResponse(@"
-{
-  ""Username"": ""dd-authprobe@contoso.com"",
-  ""Display"": ""dd-authprobe@contoso.com"",
-  ""IfExistsResult"": 5,
-  ""ThrottleStatus"": 0,
-  ""Credentials"": { ""PrefCredential"": 4 },
-  ""EstsProperties"": { ""DomainType"": 3 }
-}")), new InternalLogger(), CancellationToken.None);
-
-        Assert.True(analysis.AuthenticationProbeSucceeded);
+        Assert.False(analysis.IsMicrosoft365Tenant);
         Assert.Equal(Microsoft365AuthExposureStatus.Unknown, analysis.UserEnumerationStatus);
-        Assert.Equal(Microsoft365AuthThrottlingStatus.NoThrottling, analysis.ThrottlingStatus);
-        Assert.DoesNotContain(analysis.Assessments, assessment => assessment.Code == "m365-auth-user-enumeration-exposed");
+        Assert.DoesNotContain(analysis.Assessments, static a => a.Severity != AssessmentSeverity.Info);
     }
 
     [Fact]

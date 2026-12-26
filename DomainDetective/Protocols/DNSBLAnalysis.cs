@@ -345,7 +345,7 @@ namespace DomainDetective {
                 return result;
             }
 
-            return reply.StartsWith("127.") ? (true, "Listed") : (true, string.Empty);
+            return reply.StartsWith("127.", StringComparison.Ordinal) ? (true, "Listed") : (false, string.Empty);
         }
 
         private static string FormatDnsblName(IPAddress ipAddress) {

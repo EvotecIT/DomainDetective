@@ -23,25 +23,28 @@ public static partial class AssessmentReportWording {
         int open = report.Domains.Sum(static d => d.Checks.Count(NeedsAttention));
         string need = open == 1 ? "needs" : "need";
         string attention = open == 0
-            ? report.Domains.Any(d => d.Checks.Any(c => !c.EvidenceComplete)) ? IncompleteEvidence(report.Domains.SelectMany(static d => d.Checks)) : "Every scored check passed."
+            ? report.Domains.Any(d => d.Checks.Any(c => !c.EvidenceComplete)) ? IncompleteEvidence(report.Domains.SelectMany(static d => d.Checks)) : NothingToFix(report.Domains.SelectMany(static d => d.Checks))
             : errors == 0
                 ? $"{Plural(open, "check")} {need} attention; none has errors."
                 : open == 1
                     ? "1 check has errors."
                     : $"{Plural(open, "check")} {need} attention, {errors.ToString(CultureInfo.InvariantCulture)} of them with errors.";
+        if (report.Domains.Count == 1 && report.Domains[0].NotFound) return DomainVerdict(report.Domains[0]);
         if (report.Domains.Count == 1) {
             string? strengths = DomainStrengths(report.Domains[0]);
             return strengths == null ? attention : strengths + " " + attention;
         }
+        int notFound = report.Domains.Count(static d => d.NotFound && d.ErrorChecks == 0 && d.WarningChecks == 0);
         int withErrors = report.Domains.Count(static d => d.ErrorChecks > 0);
         int warningsOnly = report.Domains.Count(static d => d.ErrorChecks == 0 && d.WarningChecks > 0);
-        int incomplete = report.Domains.Count(static d => d.ErrorChecks == 0 && d.WarningChecks == 0 && d.Checks.Any(c => !c.EvidenceComplete));
-        int clean = report.Domains.Count - withErrors - warningsOnly - incomplete;
+        int incomplete = report.Domains.Count(static d => d.ErrorChecks == 0 && d.WarningChecks == 0 && !d.NotFound && d.Checks.Any(c => !c.EvidenceComplete));
+        int clean = report.Domains.Count - withErrors - warningsOnly - incomplete - notFound;
         int total = report.Domains.Count;
         var groups = new List<(int Count, string One, string Many)>();
         if (withErrors > 0) groups.Add((withErrors, "has errors", "have errors"));
         if (warningsOnly > 0) groups.Add((warningsOnly, "has warnings only", "have warnings only"));
         if (incomplete > 0) groups.Add((incomplete, "has incomplete evidence", "have incomplete evidence"));
+        if (notFound > 0) groups.Add((notFound, "does not exist in DNS", "do not exist in DNS"));
         if (clean > 0) groups.Add((clean, "passes every check", "pass every check"));
         // "2 of 5 domains have errors, 1 has warnings only and 2 pass every check"; one group covering all reads "Both
         // domains have errors" or "All 5 domains have errors".
@@ -100,7 +103,7 @@ public static partial class AssessmentReportWording {
     /// One sentence on what holds and what to fix first, for the top of a domain page.
     /// </summary>
     public static string DomainVerdict(DomainAssessment domain) {
-        string? strengths = DomainStrengths(domain);
+        string? strengths = domain.NotFound ? "This domain does not exist in DNS, so there is nothing to grade." : DomainStrengths(domain);
         // Name the checks only: a finding cut short to fit a sentence reads as broken text, and each is printed in full
         // where the check is listed.
         string[] fixes = FixOrder(domain.Checks)
@@ -109,8 +112,9 @@ public static partial class AssessmentReportWording {
             .Take(3)
             .ToArray();
         string first = strengths == null ? string.Empty : strengths + " ";
+        if (domain.NotFound && fixes.Length == 0) return strengths!;
         string second = fixes.Length == 0 ? domain.Checks.Any(c => !c.EvidenceComplete)
-            ? IncompleteEvidence(domain.Checks) : "Every scored check passed." : "Fix first: " + JoinList(fixes.ToList()) + ".";
+            ? IncompleteEvidence(domain.Checks) : NothingToFix(domain.Checks) : "Fix first: " + JoinList(fixes.ToList()) + ".";
         return first + second;
     }
 
@@ -293,6 +297,9 @@ public static partial class AssessmentReportWording {
         int total = check.ErrorCount + check.WarningCount;
         return total > 1 ? $"{AreaLabel(check.Area)} · {Plural(total, "finding")}" : AreaLabel(check.Area);
     }
+
+    private static string NothingToFix(IEnumerable<CheckAssessment> checks) =>
+        checks.Any(static c => c.Scored) ? "Every scored check passed." : "Nothing needs attention, and no check could be graded.";
 
     private static string IncompleteEvidence(IEnumerable<CheckAssessment> checks) {
         int incomplete = checks.Count(static c => !c.EvidenceComplete);

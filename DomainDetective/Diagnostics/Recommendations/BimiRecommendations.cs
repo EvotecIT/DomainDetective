@@ -17,6 +17,24 @@ internal sealed class BimiRecommendations : IRecommendationProvider {
             Verify = "dig TXT default._bimi.example.com returns a v=BIMI1 record."
         };
 
+        map[BimiCodes.VmcRejected] = new RecommendationAdvice {
+            Code = BimiCodes.VmcRejected,
+            Title = "Replace the BIMI certificate",
+            Why = "Gmail and Apple Mail show the logo only with a current mark certificate that names the domain and comes from a mark certificate authority.",
+            How = "Order or renew the mark certificate for this domain and publish it with its issuer certificates at the a= address.",
+            Domain = RecommendationDomain.Branding,
+            Tags = new [] { "bimi", "certificate" },
+            Impact = "The logo is not shown."
+        };
+        map[BimiCodes.MultipleRecords] = new RecommendationAdvice {
+            Code = BimiCodes.MultipleRecords,
+            Title = "Publish one BIMI record",
+            Why = "Receivers ignore BIMI when a selector has more than one record.",
+            How = "Remove all but one TXT record that starts with v=BIMI1.",
+            Domain = RecommendationDomain.Branding,
+            Tags = new [] { "bimi", "dns" },
+            Impact = "The logo is not shown."
+        };
         map[BimiCodes.StartsInvalid] = new RecommendationAdvice {
             Code = BimiCodes.StartsInvalid,
             Title = "Fix BIMI version tag",

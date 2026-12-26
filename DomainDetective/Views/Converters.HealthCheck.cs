@@ -42,6 +42,8 @@ public static partial class Converters {
                 items.Add(new CheckFailureInfo(check, conversionFailure));
             }
         }
+        // Without this, the missing records of a name nobody registered read as findings about a real domain.
+        if (health.DomainExists == false && health.VerificationDomain is { } missing) items.Add(new DomainNotFoundInfo(missing));
         // The risk profile combines several checks, so it follows them when the selection includes one of its sources.
         IEnumerable<HealthCheckType> selected = checks ?? health.LastVerifiedChecks;
         if (selected.Any(DomainDetective.Profiles.DomainRiskProfileBuilder.SourceChecks.Contains)) {

@@ -1,5 +1,6 @@
 using DnsClientX;
 using DomainDetective.Tests.Fixtures;
+using RichardSzalay.MockHttp;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -38,7 +39,48 @@ namespace DomainDetective.Tests {
             }
         }
 
-        private static X509Certificate2 CreateTrustedVmc(out X509Certificate2 root) {
+        [Theory]
+        [InlineData("example.com", "example.com", true)]
+        [InlineData("news.example.com", "example.com", true)]
+        [InlineData("example.com", "default._bimi.example.com", true)]
+        [InlineData("notexample.com", "example.com", false)]
+        [InlineData("example.com", "news.example.com", false)]
+        public async Task CertificateMustNameTheDomain(string domain, string certificateName, bool accepted) {
+            using var vmc = CreateTrustedVmc(out var root, certificateName);
+            using var issuer = root;
+            var mock = new MockHttpMessageHandler();
+            mock.When("https://example.com/vmc.pem").Respond("application/x-pem-file", ToPem(vmc) + ToPem(root));
+            var analysis = new BimiAnalysis { Subject = domain, HttpHandlerFactory = () => mock };
+            analysis.TrustedRoots.Add(root);
+
+            await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=BIMI1; l=; a=https://example.com/vmc.pem", Type = DnsRecordType.TXT } }, new InternalLogger());
+
+            Assert.Equal(accepted, analysis.ValidVmc);
+            Assert.True(analysis.VmcSignedByKnownRoot);
+            Assert.Equal(accepted, analysis.Assessments.Any(static a => a.Code == BimiCodes.VmcVerified));
+            Assert.Equal(!accepted, analysis.Assessments.Any(static a => a.Code == BimiCodes.VmcRejected));
+        }
+
+        [Fact]
+        public async Task RecordsThatAreNotBimiAreNoBimiRecord() {
+            var analysis = new BimiAnalysis();
+            await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=spf1 -all", Type = DnsRecordType.TXT } }, new InternalLogger());
+            Assert.False(analysis.BimiRecordExists);
+        }
+
+        [Fact]
+        public async Task DecliningToPublishALogoIsNoProblem() {
+            var analysis = new BimiAnalysis();
+            await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=BIMI1; l=; a=;", Type = DnsRecordType.TXT } }, new InternalLogger());
+            Assert.True(analysis.DeclinedToPublish);
+            Assert.False(analysis.InvalidLocation);
+            Assert.DoesNotContain(analysis.Assessments, static a => a.Severity != AssessmentSeverity.Info);
+        }
+
+        private static string ToPem(X509Certificate2 certificate) =>
+            $"-----BEGIN CERTIFICATE-----\n{System.Convert.ToBase64String(certificate.RawData)}\n-----END CERTIFICATE-----\n";
+
+        private static X509Certificate2 CreateTrustedVmc(out X509Certificate2 root, string? domain = null) {
             using var rootKey = RSA.Create(2048);
             var rootReq = new CertificateRequest("CN=RootCA", rootKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             rootReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
@@ -49,6 +91,12 @@ namespace DomainDetective.Tests {
             using var leafKey = RSA.Create(2048);
             var leafReq = new CertificateRequest("CN=example", leafKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             leafReq.CertificateExtensions.Add(new X509Extension("1.3.6.1.5.5.7.1.12", Encoding.ASCII.GetBytes("image/svg+xml"), false));
+            leafReq.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new Oid("1.3.6.1.5.5.7.3.31") }, false));
+            if (domain != null) {
+                var names = new SubjectAlternativeNameBuilder();
+                names.AddDnsName(domain);
+                leafReq.CertificateExtensions.Add(names.Build());
+            }
             var serial = new byte[8];
             using (var rng = RandomNumberGenerator.Create()) {
                 rng.GetBytes(serial);

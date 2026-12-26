@@ -127,8 +127,8 @@
         },
         {
             "Domain": "dbl.spamhaus.org",
-            "Enabled": true,
-            "Comment": null
+            "Enabled": false,
+            "Comment": "Lists domains, not addresses. See domainBlockLists"
         },
         {
             "Domain": "dblack.mail.abusix.zone",
@@ -238,9 +238,17 @@
                     "IsListed": true,
                     "Meaning": "Blacklisted"
                 },
-                "127.0.0.4": {
+                "127.0.0.3": {
                     "IsListed": false,
-                    "Meaning": "Whitelisted"
+                    "Meaning": "Yellowlisted: sends both spam and wanted mail"
+                },
+                "127.0.0.4": {
+                    "IsListed": true,
+                    "Meaning": "Brownlisted: sends mostly spam"
+                },
+                "127.0.0.5": {
+                    "IsListed": false,
+                    "Meaning": "Not to be blacklisted (NOBL)"
                 }
             }
         },

@@ -66,12 +66,14 @@ public partial class BimiAnalysis : IHasAssessments {
         public bool ViewBoxValid { get; private set; }
         /// <summary>Gets a value indicating whether the SVG gives its shape, as a viewBox or as width and height.</summary>
         public bool SvgAttributesPresent { get; private set; }
-        /// <summary>Gets a value indicating whether the downloaded VMC is valid.</summary>
+        /// <summary>Gets a value indicating whether the downloaded certificate is a current mark certificate for the domain.</summary>
         public bool ValidVmc { get; private set; }
-        /// <summary>Gets a value indicating whether the VMC certificate is signed by a trusted CA.</summary>
+        /// <summary>Gets a value indicating whether the VMC certificate is issued by a mark certificate authority or a root in <see cref="TrustedRoots"/>.</summary>
         public bool VmcSignedByKnownRoot { get; private set; }
         /// <summary>Gets a value indicating whether the VMC contains a logotype.</summary>
         public bool VmcContainsLogo { get; private set; }
+        /// <summary>Why mail services will not accept the certificate; empty when nothing is wrong with it.</summary>
+        public IReadOnlyList<string> VmcProblems { get; private set; } = Array.Empty<string>();
         /// <summary>Gets the downloaded VMC certificate instance.</summary>
         public X509Certificate2? VmcCertificate { get; private set; }
         /// <summary>If an HTTP request fails, explains why.</summary>
@@ -93,7 +95,7 @@ public partial class BimiAnalysis : IHasAssessments {
 
         /// <summary>Skip downloading the BIMI indicator image.</summary>
         public bool SkipIndicatorDownload { get; set; }
-        /// <summary>Root certificates considered trusted when validating VMCs.</summary>
+        /// <summary>Root certificates to trust besides the public mark certificate authorities.</summary>
         public ICollection<X509Certificate2> TrustedRoots { get; } = new List<X509Certificate2>();
 
         /// <summary>Structured assessments captured during BIMI analysis.</summary>
@@ -119,9 +121,13 @@ public partial class BimiAnalysis : IHasAssessments {
                 return;
             }
 
-            // An aliased name answers with the CNAME records as well; only the TXT data is the BIMI record.
-            var recordList = dnsResults.Where(static record => record.Type != DnsRecordType.CNAME).ToList();
-            BimiRecordExists = recordList.Any();
+            // An aliased name answers with the CNAME records as well, and a wildcard with TXT records that have nothing to do with BIMI.
+            var records = dnsResults
+                .Where(static record => record.Type != DnsRecordType.CNAME)
+                .Select(static record => record.Data ?? string.Empty)
+                .Where(static data => data.IndexOf("BIMI", StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToList();
+            BimiRecordExists = records.Count > 0;
             if (!BimiRecordExists) {
                 logger.WriteVerbose("No BIMI record found.");
                 logger.WriteWarningCode(BimiCodes.MissingRecord, "No BIMI record found.");
@@ -129,12 +135,23 @@ public partial class BimiAnalysis : IHasAssessments {
             }
             logger.WriteInformationCode(BimiCodes.RecordPresent, "BIMI record present");
 
-            BimiRecord = string.Join(" ", recordList.Select(r => r.Data));
+            var published = records.Where(static data => IsBimiRecord(data)).ToList();
+            if (published.Count > 1) {
+                BimiRecord = string.Join(Environment.NewLine, published);
+                StartsCorrectly = true;
+                logger.WriteWarningCode(BimiCodes.MultipleRecords, "{0} BIMI records are published, so receivers ignore them all.", published.Count);
+                return;
+            }
+
+            BimiRecord = published.Count == 1 ? published[0] : records[0];
             logger.WriteVerbose($"Analyzing BIMI record {BimiRecord}");
 
-            ParseBimiHeader(BimiRecord!, logger);
+            ParseBimiHeader(BimiRecord, logger);
             if (!StartsCorrectly) {
                 logger.WriteWarningCode(BimiCodes.StartsInvalid, "BIMI record does not start with v=BIMI1.");
+            } else if (DeclinedToPublish) {
+                logger.WriteInformationCode(BimiCodes.Declined, "The domain states that it publishes no BIMI logo.");
+                return;
             }
 
             var location = Location;
@@ -166,8 +183,10 @@ public partial class BimiAnalysis : IHasAssessments {
                     logger.WriteWarningCode(BimiCodes.AuthorityNotHttps, "BIMI authority URL does not use HTTPS: {0}", authority);
                 }
 
-                (ValidVmc, VmcSignedByKnownRoot, VmcContainsLogo) = await DownloadAndValidateVmc(authority, logger, cancellationToken);
-                if (ValidVmc && VmcSignedByKnownRoot) {
+                await DownloadAndValidateVmc(authority, logger, cancellationToken);
+                if (VmcProblems.Count > 0) {
+                    logger.WriteWarningCode(BimiCodes.VmcRejected, "Mail services will not accept the BIMI certificate: {0}.", string.Join("; ", VmcProblems));
+                } else if (ValidVmc && VmcSignedByKnownRoot) {
                     logger.WriteInformationCode(BimiCodes.VmcVerified, "BIMI certificate valid and trusted");
                 }
             }
@@ -249,51 +268,21 @@ public partial class BimiAnalysis : IHasAssessments {
             return await reader.ReadToEndAsync();
         }
 
-        private async Task<(bool valid, bool signedByKnownRoot, bool hasLogo)> DownloadAndValidateVmc(string url, InternalLogger? logger, CancellationToken cancellationToken) {
+        private async Task DownloadAndValidateVmc(string url, InternalLogger? logger, CancellationToken cancellationToken) {
             try {
                 var (client, dispose) = GetOrCreateClient();
                 try {
                     using var response = await client.GetAsync(url, cancellationToken);
-                if (!response.IsSuccessStatusCode) {
-                    return (false, false, false);
-                }
-
-                var bytes = await Helpers.BoundedHttpContentReader.ReadAsync(response.Content, MaxDownloadBytes, cancellationToken);
-                X509Certificate2 cert;
-                try {
-                    cert = CertificateLoaderCompat.LoadCertificate(bytes);
-                } catch (CryptographicException) {
-                    var text = System.Text.Encoding.ASCII.GetString(bytes);
-                    var pem = DecodePem(text);
-                    cert = CertificateLoaderCompat.LoadCertificate(pem);
-                }
-                VmcCertificate = cert;
-                using var chain = new X509Chain();
-                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-                chain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
-                var signed = chain.Build(cert);
-                var notExpired = cert.NotAfter > DateTime.Now;
-
-                using var trustedChain = new X509Chain();
-                trustedChain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-#if NET8_0_OR_GREATER
-                if (TrustedRoots.Count > 0) {
-                    trustedChain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-                    foreach (var root in TrustedRoots) {
-                        trustedChain.ChainPolicy.CustomTrustStore.Add(root);
+                    if (!response.IsSuccessStatusCode) {
+                        FailureReason = $"The BIMI certificate answered with HTTP {(int)response.StatusCode}";
+                        logger?.WriteWarningCode(BimiCodes.DownloadFailed, "Failed to download the BIMI certificate from {0}: HTTP {1}", url, (int)response.StatusCode);
+                        return;
                     }
-                }
-#endif
-                var trusted = trustedChain.Build(cert);
-#if NETFRAMEWORK
-                if (TrustedRoots.Count > 0) {
-                    trusted = IsTrustedByRoots(cert, TrustedRoots);
-                }
-#endif
 
-                var hasLogo = CertificateHasLogo(cert);
-
-                    return (signed && notExpired, trusted && notExpired, hasLogo);
+                    var bytes = await Helpers.BoundedHttpContentReader.ReadAsync(response.Content, MaxDownloadBytes, cancellationToken);
+                    var certificates = ReadCertificates(bytes);
+                    VmcCertificate = certificates[0];
+                    ValidateVmc(certificates);
                 } finally {
                     if (dispose) {
                         client.Dispose();
@@ -302,11 +291,10 @@ public partial class BimiAnalysis : IHasAssessments {
             } catch (HttpRequestException ex) {
                 FailureReason = $"HTTP request failed: {ex.Message}";
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "HTTP request failed for {0}: {1}", url, ex.Message);
-                return (false, false, false);
             } catch (Exception ex) {
                 cancellationToken.ThrowIfCancellationRequested();
+                FailureReason = $"The BIMI certificate could not be read: {ex.Message}";
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "Error downloading BIMI VMC {0}: {1}", url, ex.Message);
-                return (false, false, false);
             }
         }
 
@@ -406,46 +394,4 @@ public partial class BimiAnalysis : IHasAssessments {
             }
             return false;
         }
-
-#if NETFRAMEWORK
-        private static bool IsTrustedByRoots(X509Certificate2 cert, ICollection<X509Certificate2> roots) {
-            if (roots == null || roots.Count == 0) {
-                return false;
-            }
-
-            using var chain = new X509Chain();
-            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-            chain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
-            foreach (var root in roots) {
-                chain.ChainPolicy.ExtraStore.Add(root);
-            }
-
-            if (!chain.Build(cert) || chain.ChainElements.Count == 0) {
-                return false;
-            }
-
-            var rootCert = chain.ChainElements[chain.ChainElements.Count - 1].Certificate;
-            return roots.Any(r => string.Equals(r.Thumbprint, rootCert.Thumbprint, StringComparison.OrdinalIgnoreCase));
-        }
-#endif
-
-        private static byte[] DecodePem(string pem) {
-            const string header = "-----BEGIN CERTIFICATE-----";
-            const string footer = "-----END CERTIFICATE-----";
-            var start = pem.IndexOf(header, StringComparison.Ordinal);
-            if (start >= 0) {
-                start += header.Length;
-                var end = pem.IndexOf(footer, start, StringComparison.Ordinal);
-                if (end >= 0) {
-                    pem = pem.Substring(start, end - start);
-                }
-            }
-            pem = pem.Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
-            try {
-                return Convert.FromBase64String(pem);
-            } catch (FormatException ex) {
-                throw new FormatException("Invalid PEM data", ex);
-            }
-        }
-
     }}

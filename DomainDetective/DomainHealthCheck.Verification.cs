@@ -102,6 +102,12 @@ public partial class DomainHealthCheck {
         }
 
         /// <summary>
+        /// Whether the domain of the last <see cref="Verify"/> run exists in DNS. False when a resolver answered that it
+        /// does not (NXDOMAIN); null when none of the checks established it.
+        /// </summary>
+        public bool? DomainExists { get; private set; }
+
+        /// <summary>
         /// Runs the requested health checks against a domain.
         /// </summary>
         /// <param name="domainName">Domain to validate.</param>
@@ -129,6 +135,7 @@ public partial class DomainHealthCheck {
             try {
                 VerificationCompleted = false;
                 VerificationError = null;
+                DomainExists = null;
                 VerificationPlainHttpCompleted = null;
                 VerificationTakeoverCompleted = null;
                 VerificationRequestedChecks = Array.Empty<HealthCheckType>();
@@ -157,6 +164,8 @@ public partial class DomainHealthCheck {
                     _runCheckAdmission = null;
                     _runDomain = null;
                     _selectedRunChecks = null;
+                    DomainExists = configuration.SubjectExistence?.Exists;
+                    configuration.SubjectExistence = null;
                     _runNeedsSmtpDane = false;
                     configuration.QueryAdmissionGate = previousAdmission;
                     configuration.BulkQueryAdmissionGate = previousBulkAdmission;
@@ -191,6 +200,7 @@ public partial class DomainHealthCheck {
             }
             ApplyExecutionOptions(exec);
             _logger.WriteVerbose("Running health checks for {0}", domainName);
+            DnsConfiguration.SubjectExistence = new NameExistence(domainName);
             if (healthCheckTypes == null) {
                 healthCheckTypes = DefaultChecks.ToArray();
             } else if (healthCheckTypes.Length == 0 && useDefaultChecksWhenEmpty) {

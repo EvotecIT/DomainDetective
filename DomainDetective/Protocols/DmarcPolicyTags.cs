@@ -14,10 +14,14 @@ internal static class DmarcPolicyTags {
             if (equals <= 0) return false;
             string name = term.Substring(0, equals).Trim();
             if (tags.ContainsKey(name)) return false;
-            tags.Add(name, term.Substring(equals + 1).Trim());
+            tags.Add(name, Normalize(name, term.Substring(equals + 1).Trim()));
         }
         return tags.TryGetValue("v", out string? version) && version.Equals("DMARC1", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Tag values are not case-sensitive unless their definition says so (RFC 9989), so <c>p=Reject</c> means <c>p=reject</c>.</summary>
+    internal static string Normalize(string name, string value) =>
+        name is "p" or "sp" or "np" or "t" or "psd" or "adkim" or "aspf" or "fo" ? value.ToLowerInvariant() : value;
 
     internal static bool PolicyValue(string? value) => value == "none" || value == "quarantine" || value == "reject";
 

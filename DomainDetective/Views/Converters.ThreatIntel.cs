@@ -19,6 +19,7 @@ public static partial class Converters
             Area = AreaForKind(HealthCheckType.THREATINTEL),
             Subject = analysis.Subject,
             RiskScore = analysis.RiskScore,
+            Reputation = analysis.Reputation,
             CompositeScore = analysis.CompositeScore,
             Severity = analysis.Severity,
             Confidence = analysis.Confidence,
@@ -48,6 +49,8 @@ public class ThreatIntelInfo
     public string? Subject { get; set; }
     /// <summary>Gets or sets the risk score value.</summary>
     public int? RiskScore { get; set; }
+    /// <summary>VirusTotal community votes: below zero for malicious, above zero for harmless.</summary>
+    public int? Reputation { get; set; }
     /// <summary>Gets or sets the composite score value.</summary>
     public int? CompositeScore { get; set; }
     /// <summary>Gets or sets the severity value.</summary>

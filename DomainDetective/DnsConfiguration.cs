@@ -77,6 +77,9 @@ namespace DomainDetective {
         /// <summary>Initializes configuration with the system DNS provider.</summary>
         public DnsConfiguration() : this(DnsEndpoint.System, DnsSelectionStrategy.First) { }
 
+        /// <summary>Records whether the domain of the current verification run exists.</summary>
+        internal NameExistence? SubjectExistence { get; set; }
+
         /// <summary>Copies DNS policy for an independent owner without sharing resolver clients or run admission gates.</summary>
         internal DnsConfiguration CloneForIndependentOwner() {
             var clone = new DnsConfiguration(DnsEndpoint, DnsSelectionStrategy) {
@@ -243,6 +246,7 @@ namespace DomainDetective {
             Action? queryAdmitted = null, bool bulkQuery = false) {
             // Borrow one admission context even if its owning verification finishes while queued.
             var admissionGate = QueryAdmissionGate;
+            var subject = SubjectExistence;
             var bulkGate = bulkQuery ? BulkQueryAdmissionGate : null;
             var resolverBulkGate = bulkQuery ? ResolverBulkQueryAdmissionGate : null;
             if (resolverBulkGate != null) { await resolverBulkGate.WaitAsync(cancellationToken).ConfigureAwait(false); }
@@ -252,7 +256,9 @@ namespace DomainDetective {
                     if (admissionGate != null) { await admissionGate.WaitAsync(cancellationToken).ConfigureAwait(false); }
                     try {
                         queryAdmitted?.Invoke();
-                        return await QueryResponseCoreAsync(name, recordType, cancellationToken).ConfigureAwait(false);
+                        DnsResponse response = await QueryResponseCoreAsync(name, recordType, cancellationToken).ConfigureAwait(false);
+                        subject?.Observe(name, response);
+                        return response;
                     } finally { admissionGate?.Release(); }
                 } finally { bulkGate?.Release(); }
             } finally { resolverBulkGate?.Release(); }

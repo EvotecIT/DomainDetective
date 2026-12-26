@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -19,6 +20,23 @@ namespace DomainDetective.Tests {
             Assert.Contains("ns1.example.net", analysis.NameServers);
             Assert.Contains("ns2.example.net", analysis.NameServers);
             Assert.Contains(RdapDomainStatus.Active, analysis.Status);
+        }
+
+        [Theory]
+        [InlineData("[\"192.0.2.1\",\"2001:db8::1\"]", "192.0.2.1", "2001:db8::1")]
+        [InlineData("{\"v4\":[\"192.0.2.1\"]}", "192.0.2.1", null)]
+        [InlineData("[{\"v4\":\"192.0.2.1\"}]", "192.0.2.1", null)]
+        [InlineData("\"none\"", null, null)]
+        public async Task UnusualNameserverAddressesDoNotDiscardTheAnswer(string addresses, string? v4, string? v6) {
+            var json = "{\"ldhName\":\"example.pl\",\"nameservers\":[{\"ldhName\":\"ns1.example.pl\",\"ipAddresses\":" + addresses + "}]}";
+            var analysis = new RdapAnalysis { CacheDuration = TimeSpan.Zero, QueryOverride = _ => Task.FromResult(json) };
+
+            await analysis.Analyze("example.pl", new InternalLogger());
+
+            var server = Assert.Single(analysis.DomainData!.Nameservers);
+            Assert.Equal("ns1.example.pl", server.LdhName);
+            Assert.Equal(v4, server.IpAddresses?.V4.FirstOrDefault());
+            Assert.Equal(v6, server.IpAddresses?.V6.FirstOrDefault());
         }
 
         [Fact]

@@ -56,6 +56,7 @@
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="..\Data\public_suffix_list.dat" />
+        <EmbeddedResource Include="..\Data\bimi_mark_roots.pem" LogicalName="DomainDetective.bimi_mark_roots.pem" />
         <EmbeddedResource Include="..\Data\email_disposable_domains.txt" LogicalName="DomainDetective.email_disposable_domains.txt" />
         <EmbeddedResource Include="..\Data\email_role_accounts.txt" LogicalName="DomainDetective.email_role_accounts.txt" />
         <EmbeddedResource Include="..\Data\email_free_providers.txt" LogicalName="DomainDetective.email_free_providers.txt" />

@@ -85,6 +85,12 @@ public class IdpInfoAnalysis : IHasAssessments
         if (realm != null)
         {
             NameSpaceType = realm.NameSpaceType;
+            // Microsoft answers for every domain; "Unknown" means that no tenant uses it.
+            if (!string.Equals(realm.NameSpaceType, "Managed", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(realm.NameSpaceType, "Federated", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
             DomainName = realm.DomainName;
             FederationBrandName = realm.FederationBrandName;
             FederatedAuthUrl = realm.AuthUrl;

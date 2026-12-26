@@ -89,8 +89,8 @@ public class TestThreatIntelAnalysis
         var vtWarn = new VirusTotalResponse {
             Data = new VirusTotalObject {
                 Attributes = new VirusTotalAttributes {
-                    LastAnalysisStats = new VirusTotalStats { Malicious = 1 },
-                    Reputation = 90
+                    LastAnalysisStats = new VirusTotalStats { Malicious = 6 },
+                    Reputation = 12
                 }
             }
         };
@@ -102,6 +102,7 @@ public class TestThreatIntelAnalysis
         await analysis.Analyze("example.com", null, null, "v", logger);
 
         Assert.Equal(90, analysis.RiskScore);
+        Assert.Equal(12, analysis.Reputation);
         Assert.Contains(warnings, w => w.FullMessage.Contains("risk score"));
     }
 
@@ -124,6 +125,51 @@ public class TestThreatIntelAnalysis
         await analysis.Analyze("example.com", null, null, "v", new InternalLogger());
 
         Assert.Contains(analysis.Listings, f => f.Source == ThreatIntelSource.VirusTotal && f.IsListed);
-        Assert.Equal(42, analysis.RiskScore);
+        Assert.Equal(15, analysis.RiskScore);
+        Assert.Equal(42, analysis.Reputation);
     }
+
+    [Fact]
+    public async Task GoodVirusTotalReputationIsNoRisk()
+    {
+        var analysis = VirusTotal(malicious: 0, reputation: 600);
+
+        await analysis.Analyze("example.com", null, null, "v", new InternalLogger());
+
+        Assert.Equal(0, analysis.RiskScore);
+        Assert.DoesNotContain(analysis.Assessments, static a => a.Severity != AssessmentSeverity.Info);
+    }
+
+    [Fact]
+    public async Task BadVirusTotalReputationIsARisk()
+    {
+        var analysis = VirusTotal(malicious: 0, reputation: -80);
+
+        await analysis.Analyze("example.com", null, null, "v", new InternalLogger());
+
+        Assert.Equal(80, analysis.RiskScore);
+        Assert.Contains(analysis.Assessments, static a => a.Code == ThreatIntelCodes.VirusTotalRiskHigh);
+    }
+
+    [Fact]
+    public async Task ListingIsAnErrorAndNoAnswerIsNotAllClear()
+    {
+        var listed = new ThreatIntelAnalysis { EnableUrlHaus = false, EnableOpenPhish = false, GoogleSafeBrowsingOverride = _ => Task.FromResult("{ \"matches\": [ { } ] }") };
+        await listed.Analyze("example.com", "g", null, null, new InternalLogger());
+        Assert.Contains(listed.Assessments, static a => a.Code == ThreatIntelCodes.Listed && a.Severity == AssessmentSeverity.Error);
+
+        var silent = new ThreatIntelAnalysis { EnableUrlHaus = false, EnableOpenPhish = false };
+        await silent.Analyze("example.com", null, null, null, new InternalLogger());
+        Assert.Empty(silent.Assessments);
+    }
+
+    private static ThreatIntelAnalysis VirusTotal(int malicious, int reputation) => new()
+    {
+        EnableUrlHaus = false,
+        EnableOpenPhish = false,
+        VirusTotalObjectOverride = _ => Task.FromResult<VirusTotalObject?>(new VirusTotalObject
+        {
+            Attributes = new VirusTotalAttributes { LastAnalysisStats = new VirusTotalStats { Malicious = malicious }, Reputation = reputation }
+        })
+    };
 }

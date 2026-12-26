@@ -22,6 +22,7 @@ public sealed partial class Microsoft365TenantAnalysis {
 
         domain = DomainHelper.ValidateIdn(domain);
         RemoveAuthenticationSummaryAssessments();
+        // One made-up name cannot tell whether Microsoft answers differently for an existing account, so this stays unknown.
         UserEnumerationStatus = Microsoft365AuthExposureStatus.Unknown;
         SmartLockoutStatus = Microsoft365AuthExposureStatus.Unknown;
         ThrottlingStatus = Microsoft365AuthThrottlingStatus.Unknown;
@@ -40,7 +41,6 @@ public sealed partial class Microsoft365TenantAnalysis {
         AuthenticationProbeSucceeded = true;
         AuthenticationProbeAddress = probeAddress;
         AuthenticationProbe = probe;
-        UserEnumerationStatus = MapUserEnumerationStatus(probe);
         SmartLockoutStatus = MapSmartLockoutStatus(probe);
         ThrottlingStatus = MapThrottlingStatus(probe);
 
@@ -50,16 +50,6 @@ public sealed partial class Microsoft365TenantAnalysis {
                 DetectionConfidence = Microsoft365DetectionConfidence.Moderate;
             }
             RemoveAssessmentByCode(Microsoft365Codes.NotDetected);
-        }
-
-        if (UserEnumerationStatus == Microsoft365AuthExposureStatus.Exposed) {
-            Assessments.Add(new Assessment {
-                Severity = AssessmentSeverity.Warning,
-                Category = "Microsoft 365",
-                Code = Microsoft365Codes.AuthUserEnumerationExposed,
-                Target = Subject ?? domain,
-                Message = $"Public Microsoft auth probe indicates user-enumeration style response for {domain} (IfExistsResult={FormatProbeValue(probe.IfExistsResult)})."
-            });
         }
 
         Assessments.Add(new Assessment {
@@ -299,7 +289,6 @@ public sealed partial class Microsoft365TenantAnalysis {
             var code = Assessments[i].Code;
             if (string.Equals(code, Microsoft365Codes.AuthManagedPostureDetected, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(code, Microsoft365Codes.AuthProbeDetected, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(code, Microsoft365Codes.AuthUserEnumerationExposed, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(code, Microsoft365Codes.AuthFederatedPostureDetected, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(code, Microsoft365Codes.AuthConsumerPostureDetected, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(code, Microsoft365Codes.AuthRedirectFlowDetected, StringComparison.OrdinalIgnoreCase) ||
@@ -325,20 +314,6 @@ public sealed partial class Microsoft365TenantAnalysis {
         EvidenceSummary = BuildEvidenceSummary(EvidenceLedger);
     }
 
-    private static Microsoft365AuthExposureStatus MapUserEnumerationStatus(MicrosoftCredentialTypeProbe probe) {
-        if (!probe.IfExistsResult.HasValue) {
-            return Microsoft365AuthExposureStatus.Unknown;
-        }
-
-        return probe.IfExistsResult.Value switch {
-            0 => Microsoft365AuthExposureStatus.Exposed,
-            1 => Microsoft365AuthExposureStatus.Exposed,
-            5 => Microsoft365AuthExposureStatus.Unknown,
-            6 => Microsoft365AuthExposureStatus.Unknown,
-            _ => Microsoft365AuthExposureStatus.Unknown
-        };
-    }
-
     // Public GetCredentialType responses do not reliably expose whether smart lockout is enabled,
     // so stay conservative and avoid implying a posture we cannot infer from this probe alone.
     private static Microsoft365AuthExposureStatus MapSmartLockoutStatus(MicrosoftCredentialTypeProbe probe) {
@@ -357,11 +332,10 @@ public sealed partial class Microsoft365TenantAnalysis {
         return Microsoft365AuthThrottlingStatus.ThrottlingObserved;
     }
 
-    private static bool IsAuthenticationProbeMicrosoft365Signal(MicrosoftCredentialTypeProbe probe) {
-        return probe.DomainType.HasValue ||
-               probe.PreferredCredential.HasValue ||
-               !string.IsNullOrWhiteSpace(probe.FederationRedirectUrl);
-    }
+    // Microsoft answers for every domain. Type 3 is a managed tenant and 4 a federated one; 1 is a domain it does not
+    // know and 2 a consumer domain such as outlook.com. A preferred credential is always sent.
+    private static bool IsAuthenticationProbeMicrosoft365Signal(MicrosoftCredentialTypeProbe probe) =>
+        probe.DomainType is 3 or 4;
 
     private static string? TryGetFederationRedirectHost(string? federationRedirectUrl) {
         if (string.IsNullOrWhiteSpace(federationRedirectUrl)) {

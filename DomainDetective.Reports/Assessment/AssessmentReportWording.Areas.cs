@@ -30,6 +30,9 @@ public static partial class AssessmentReportWording {
     private static string LowerFirst(string text) =>
         text.Length > 1 && char.IsUpper(text[0]) && char.IsLower(text[1]) ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;
 
+    /// <summary>The summary of a check that found no server or address to visit.</summary>
+    public const string NothingToCheck = "There was nothing to check: no server or address was found for this check.";
+
     /// <summary>Summary for a domain without a CAA policy.</summary>
     public const string NoCaaPolicy = "No CAA policy is published, so any certificate authority may issue certificates for this domain.";
 

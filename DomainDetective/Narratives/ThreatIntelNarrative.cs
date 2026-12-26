@@ -33,7 +33,11 @@ public static class ThreatIntelNarrative {
         }
 
         if (ti.RiskScore != null) {
-            hi.Add($"Reputation score: {ti.RiskScore}");
+            hi.Add($"VirusTotal risk: {ti.RiskScore}/100");
+        }
+
+        if (ti.Reputation != null) {
+            hi.Add($"VirusTotal community votes: {ti.Reputation}");
         }
 
         if (ti.CompositeScore != null) {

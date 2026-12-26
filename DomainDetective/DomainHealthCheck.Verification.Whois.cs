@@ -11,14 +11,21 @@ namespace DomainDetective {
             CompleteDirectCheckAsync(HealthCheckType.WHOIS, () => CheckWHOISDirectCore(domain, cancellationToken), cancellationToken, ownerDomain: domain);
 
         private async Task CheckWHOISDirectCore(string domain, CancellationToken cancellationToken = default) {
-            var timeout = WhoisAnalysis.Timeout;
+            var configured = WhoisAnalysis;
             WhoisAnalysis = new WhoisAnalysis {
-                Timeout = timeout,
+                Timeout = configured.Timeout,
+                FollowReferral = configured.FollowReferral,
+                MaxReferralDepth = configured.MaxReferralDepth,
                 DnsConfiguration = DnsConfiguration
             };
             domain = NormalizeDomain(domain);
             UpdateIsPublicSuffix(domain);
-            await WhoisAnalysis.QueryWhoisServer(domain, cancellationToken);
+            try {
+                await WhoisAnalysis.QueryWhoisServer(domain, cancellationToken);
+            } catch (UnsupportedTldException) when (domain.IndexOf('.') > 0) {
+                using var collector = AssessmentCollector.ForAnalysis(_logger, WhoisAnalysis, category: "WHOIS", target: domain);
+                _logger.WriteInformationCode(WhoisCodes.NoServer, "The .{0} registry offers no WHOIS service. RDAP may hold the registration data.", domain.Substring(domain.LastIndexOf('.') + 1));
+            }
             await WhoisAnalysis.QueryIana(domain, cancellationToken);
         }
 

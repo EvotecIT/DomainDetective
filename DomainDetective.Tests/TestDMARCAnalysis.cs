@@ -8,6 +8,17 @@ using Xunit.Sdk;
 namespace DomainDetective.Tests {
 public class TestDMARCAnalysis {
         [Fact]
+        public async Task PolicyValuesAreNotCaseSensitive() {
+            var health = new DomainHealthCheck();
+            await health.CheckDMARC("v=DMARC1; p=Reject; sp=QUARANTINE; adkim=S; aspf=R");
+
+            Assert.True(health.DmarcAnalysis.IsPolicyValid);
+            Assert.Equal("reject", health.DmarcAnalysis.EffectivePolicyShort);
+            Assert.Equal("quarantine", health.DmarcAnalysis.SubPolicyShort);
+            Assert.True(health.DmarcAnalysis.ValidDkimAlignment);
+        }
+
+        [Fact]
         public async Task IgnoresUnrelatedTxtBeforeCountingDmarcPolicies() {
             var analysis = new DmarcAnalysis();
             var records = new[] {
