@@ -223,15 +223,19 @@ public class TestMailPolicyReviewContracts {
             text => text.Contains("full enforcement"));
     }
 
-    [Fact]
-    public async Task TestModeDmarcDoesNotSuppressMissingWildcardSpfWarning() {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TestModeDmarcDoesNotSuppressMissingWildcardSpfWarning(bool dmarcChecked) {
         var (check, _) = Create(new() {
             [("_dmarc.example.com", DnsRecordType.TXT)] = new[] { Txt("v=DMARC1; p=reject; t=y") },
             [("example.com", DnsRecordType.TXT)] = new[] { Txt("v=spf1 -all") }
         });
-        await check.VerifyDMARC("example.com");
+        if (dmarcChecked) {
+            await check.VerifyDMARC("example.com");
+            Assert.Equal("quarantine", check.DmarcAnalysis.EffectiveSubdomainPolicyShort);
+        }
         await check.VerifySPF("example.com");
-        Assert.Equal("quarantine", check.DmarcAnalysis.EffectiveSubdomainPolicyShort);
         Assert.Contains(check.SpfAnalysis.Assessments, a => a.Code == SpfCodes.WildcardMissing);
     }
 

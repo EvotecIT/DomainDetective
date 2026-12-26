@@ -857,6 +857,9 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
     }
 
     private async Task<AgentHttpProbe?> FetchAsync(HttpClient client, Uri uri, Dictionary<string, string>? headers, AgentReadinessOptions options, CancellationToken cancellationToken) {
+        // The timeout of the client ends with the headers; this one covers the body too.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (options.Timeout > TimeSpan.Zero) deadline.CancelAfter(options.Timeout);
         try {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             if (headers != null) {
@@ -865,9 +868,9 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
                 }
             }
 
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             var body = response.Content != null
-                ? await ReadLimitedBodyAsync(response.Content, options.MaxBodyCharacters, cancellationToken).ConfigureAwait(false)
+                ? await ReadLimitedBodyAsync(response.Content, options.MaxBodyCharacters, deadline.Token).ConfigureAwait(false)
                 : string.Empty;
             var finalUri = response.RequestMessage?.RequestUri ?? uri;
             var probe = new AgentHttpProbe {
@@ -911,7 +914,7 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
             encoding = Encoding.UTF8;
         }
 
-        using var stream = await content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var stream = await content.ReadAsStreamAsync().WaitWithCancellation(cancellationToken).ConfigureAwait(false);
         using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 8192);
         var builder = new StringBuilder(Math.Min(limit, 8192));
         var buffer = new char[Math.Min(limit, 8192)];
@@ -919,7 +922,7 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
         while (builder.Length < limit) {
             cancellationToken.ThrowIfCancellationRequested();
             var remaining = limit - builder.Length;
-            var read = await reader.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining)).ConfigureAwait(false);
+            var read = await reader.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining)).WaitWithCancellation(cancellationToken).ConfigureAwait(false);
             if (read == 0) {
                 break;
             }

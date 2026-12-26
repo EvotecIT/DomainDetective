@@ -228,7 +228,7 @@ namespace DomainDetective {
 
                 // RFC 7672 section 3.1 recommends 3 1 1, which pins the key of the server, and 2 0 1, the certificate of its
                 // issuer. 2 1 1 pins the key of the issuer and stays valid when the issuer's certificate is renewed.
-                bool recommended = matchingTypeValue == 1 && (usageValue == 3 && selectorValue == 1 || usageValue == 2 && selectorValue <= 1);
+                bool recommended = matchingTypeValue == 1 && (usageValue == 3 && selectorValue == 1 || usageValue == 2 && selectorValue is 0 or 1);
                 analysis.IsValidChoiceForSmtp = analysis.ServiceType == ServiceType.SMTP && recommended;
                 if (analysis.ServiceType == ServiceType.SMTP && !analysis.IsValidChoiceForSmtp) {
                     logger.WriteWarningCode(DaneCodes.ComboNotRecommended, $"TLSA {usageValue} {selectorValue} {matchingTypeValue} is not recommended for SMTP; use 3 1 1, 2 0 1 or 2 1 1");

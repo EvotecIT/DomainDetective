@@ -167,6 +167,21 @@ public class TestDnsHealthCoverage {
         Assert.False(analysis.SoaSerialConsistent); // One endpoint is insufficient comparison evidence.
     }
 
+    [Theory]
+    [InlineData(true, AssessmentSeverity.Info)]
+    [InlineData(false, AssessmentSeverity.Warning)]
+    public async Task DifferentAddressesAreNormalOnlyWithEqualSerials(bool serialsKnown, AssessmentSeverity expected) {
+        var analysis = CreateAnalysis();
+        analysis.QueryResponseOverride = (address, query, _) => Task.FromResult<DnsResponse?>(
+            query.Type == DnsRecordType.SOA && !serialsKnown ? new DnsResponse { Status = DnsResponseCode.ServerFailure, Answers = Array.Empty<DnsAnswer>() }
+            : query.Type == DnsRecordType.A ? new DnsResponse {
+                Status = DnsResponseCode.NoError, IsAuthoritativeAnswer = true,
+                Answers = new[] { new DnsAnswer { Name = "example.com", Type = DnsRecordType.A, DataRaw = address.ToString() } }
+            } : Response(query.Type));
+        await analysis.Analyze("example.com", new InternalLogger());
+        Assert.Equal(expected, Assert.Single(analysis.Assessments, item => item.Code == DnsHealthCodes.ApexInconsistent).Severity);
+    }
+
     private static DnsHealthAnalysis CreateAnalysis(bool sharedAddress = false, bool includeIpv6 = false) => new() {
         DnsConfiguration = new DnsConfiguration {
             QueryDnsOverride = (name, type) => Task.FromResult((name, type) switch {

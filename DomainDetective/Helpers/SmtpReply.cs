@@ -27,16 +27,19 @@ internal sealed class SmtpReply {
     internal static string TextOf(string line) => line.Length > 4 ? line.Substring(4).Trim() : string.Empty;
 
     /// <summary>Reads a whole reply, or returns null when the server closed the connection.</summary>
-    internal static async Task<SmtpReply?> ReadAsync(StreamReader reader, CancellationToken cancellationToken) {
+    /// <exception cref="IOException">The reply does not end. What follows could be mistaken for the answer to the next command.</exception>
+    internal static async Task<SmtpReply?> ReadAsync(StreamReader reader, CancellationToken cancellationToken, Action? firstLineReceived = null) {
         var lines = new List<string>();
         string? line;
         do {
             line = await reader.ReadLineAsync().WaitWithCancellation(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (line == null) break;
+            if (lines.Count == 0) firstLineReceived?.Invoke();
+            if (lines.Count == MaxLines) throw new IOException($"The server sent a reply of more than {MaxLines} lines.");
             if (lines.Count > 0 && !line.StartsWith(Code(lines[0]), StringComparison.Ordinal)) break;
             lines.Add(line);
-        } while (line.Length > 3 && line[3] == '-' && lines.Count < MaxLines);
+        } while (line.Length > 3 && line[3] == '-');
         return lines.Count == 0 ? null : new SmtpReply(lines);
     }
 

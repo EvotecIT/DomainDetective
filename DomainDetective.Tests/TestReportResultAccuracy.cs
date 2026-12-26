@@ -29,7 +29,8 @@ public class TestReportResultAccuracy {
         Directory.CreateDirectory(root);
         try {
             CompositionExportResult result = await CompositionExportService.ExportAsync(new CompositionExportRequest {
-                Items = new object[] { Spf(text, AssessmentSeverity.Warning) },
+                // Whether a PDF can show an emoji depends on the fonts of the computer.
+                Items = new object[] { Spf(text.Replace("\ud83d\ude00", string.Empty), AssessmentSeverity.Warning) },
                 Formats = new[] { ReportFormat.Word, ReportFormat.Pdf, ReportFormat.Excel },
                 ExportPath = Path.Combine(root, "report.docx"), OpenInBrowser = false
             });
@@ -109,5 +110,30 @@ public class TestReportResultAccuracy {
         whois.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => throw new IOException("unreachable");
         await Record.ExceptionAsync(() => whois.QueryWhoisServer("example.unlisted"));
         Assert.Equal("unlisted.whois-servers.net", asked);
+    }
+
+    [Fact]
+    public void OnlyResultsFromDnsShowThatAMissingDomainIsBack() {
+        var whois = new WhoisInfo { Check = HealthCheckType.WHOIS, Subject = "example.com", Status = "OK", NameServers = Array.Empty<string>(), Assessments = Array.Empty<Assessment>() };
+        DomainAssessment domain = Assert.Single(DomainAssessmentBuilder.Build(new object[] {
+            Spf("No SPF record", AssessmentSeverity.Error), new DomainNotFoundInfo("example.com"), whois
+        }).Domains);
+        Assert.True(domain.NotFound);
+        Assert.All(domain.Checks, check => Assert.Equal(0, check.ErrorCount));
+    }
+
+    [Fact]
+    public void FindingsFromBeforeTheDomainWasMissingDoNotCountAgainstNewerResults() {
+        AssessmentEvidenceInfo Finding(string message) => new("example.com", new[] {
+            new Assessment { Severity = AssessmentSeverity.Error, Category = "SPF", Code = "SPF.Test", Message = message }
+        });
+        CheckAssessment check = Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] {
+            Finding("older"), new DomainNotFoundInfo("example.com"), Spf("SPF published")
+        }).Domains).Checks);
+        Assert.Equal(CheckOutcome.Pass, check.Outcome);
+        check = Assert.Single(Assert.Single(DomainAssessmentBuilder.Build(new object[] {
+            new DomainNotFoundInfo("example.com"), Spf("SPF published"), Finding("newer")
+        }).Domains).Checks);
+        Assert.Equal(CheckOutcome.Error, check.Outcome);
     }
 }

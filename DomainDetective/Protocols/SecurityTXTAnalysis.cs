@@ -108,6 +108,11 @@ public class SecurityTXTAnalysis : IHasAssessments {
                 fallback = true;
             }
 
+            // A file found at the second address makes up for a timeout at the first.
+            if (download == null && _timedOutUrl != null) {
+                Logger?.WriteWarningCode(SecurityTxtCodes.DownloadTimeout, "Download of {0} timed out, so the file was not checked", _timedOutUrl);
+            }
+
             if (download != null) {
                 var response = download.Content;
                 url = download.Url;
@@ -124,8 +129,11 @@ public class SecurityTXTAnalysis : IHasAssessments {
             }
         }
 
+        private string? _timedOutUrl;
+
         // The fields collect values while parsing, so an earlier file must not vouch for this one.
         private void ResetRecord() {
+            _timedOutUrl = null;
             RecordPresent = false;
             RecordValid = false;
             PGPSigned = false;
@@ -199,7 +207,7 @@ public class SecurityTXTAnalysis : IHasAssessments {
             } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;
             } catch (OperationCanceledException) {
-                Logger?.WriteWarningCode(SecurityTxtCodes.DownloadTimeout, "Download of {0} timed out, so the file was not checked", url);
+                _timedOutUrl = url;
                 return null;
             } catch (Exception ex) {
                 Logger?.WriteDebug("Failed to download security.txt from {0}: {1}", url, ex.Message);

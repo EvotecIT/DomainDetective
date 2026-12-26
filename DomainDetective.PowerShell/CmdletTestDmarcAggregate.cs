@@ -87,7 +87,7 @@ namespace DomainDetective.PowerShell {
                 try {
                     var report = DmarcReportParser.Parse(file, null, (long)MaxUncompressedMb * 1024L * 1024L);
                     if (Deduplicate.IsPresent && !string.IsNullOrWhiteSpace(report.ReportId)
-                        && !_seenReports.Add($"{report.ReportId}|{report.RangeBeginUtc?.UtcDateTime:o}|{report.RangeEndUtc?.UtcDateTime:o}")) {
+                        && !_seenReports.Add($"{report.ReportId}|{report.RangeBeginUtc?.UtcDateTime:o}|{report.RangeEndUtc?.UtcDateTime:o}|{report.ReporterOrgName}|{report.PolicyPublished?.Domain}")) {
                         continue;
                     }
                     _reports.Add(report);
@@ -171,8 +171,8 @@ namespace DomainDetective.PowerShell {
             IReadOnlyList<(DmarcAggregateReport Report, DmarcAggregateRecord Record)> items, IReadOnlyList<object> rows) {
             Subject = domain;
             Reports = items.Select(static item => item.Report).Distinct().Count();
-            Messages = items.Sum(static item => item.Record.Count);
-            FailedMessages = items.Where(static item => !item.Record.IsPass).Sum(static item => item.Record.Count);
+            Messages = items.Sum(static item => (long)item.Record.Count);
+            FailedMessages = items.Where(static item => !item.Record.IsPass).Sum(static item => (long)item.Record.Count);
             Summary = $"{Messages} messages in {Reports} reports, {FailedMessages} failed DMARC";
             if (by != DmarcAggregateSummarizeBy.Domain) Failures = rows;
         }
@@ -187,10 +187,10 @@ namespace DomainDetective.PowerShell {
         public int Reports { get; }
 
         /// <summary>Messages seen.</summary>
-        public int Messages { get; }
+        public long Messages { get; }
 
         /// <summary>Messages that failed DMARC.</summary>
-        public int FailedMessages { get; }
+        public long FailedMessages { get; }
 
         /// <summary>Failures in the requested grouping.</summary>
         public IReadOnlyList<object> Failures { get; } = Array.Empty<object>();
@@ -203,12 +203,12 @@ namespace DomainDetective.PowerShell {
         public string Domain { get; set; } = string.Empty;
 
         /// <summary>Total messages seen for the domain.</summary>
-        public int TotalCount { get; set; }
+        public long TotalCount { get; set; }
 
         /// <summary>Messages passing DMARC evaluation.</summary>
-        public int PassCount { get; set; }
+        public long PassCount { get; set; }
 
         /// <summary>Messages failing DMARC evaluation.</summary>
-        public int FailCount { get; set; }
+        public long FailCount { get; set; }
     }
 }

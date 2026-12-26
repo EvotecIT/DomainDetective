@@ -42,6 +42,7 @@ public class TestWebResultAccuracy {
     [InlineData("max-age = 31536000 ; includeSubDomains ; preload", 31536000, true)]
     [InlineData("max-age=31536000; max-age=0; includeSubDomains; preload", 31536000, false)]
     [InlineData("includeSubDomains; preload", null, false)]
+    [InlineData("max-age=\"31536000; includeSubDomains; preload", null, false)]
     public async Task HstsHeaderIsReadAsBrowsersReadIt(string header, int? maxAge, bool valid) {
         var analysis = await Headers(("Strict-Transport-Security", header));
         Assert.Equal(maxAge, analysis.HstsMaxAge);
@@ -54,6 +55,13 @@ public class TestWebResultAccuracy {
     [InlineData("script-src 'self' 'unsafe-inline'", true)]
     [InlineData("script-src 'nonce-abc' 'unsafe-inline'", false)]
     [InlineData("script-src 'nonce-abc' 'unsafe-eval'", true)]
+    [InlineData("script-src 'nonce-' 'unsafe-inline'", true)]
+    [InlineData("script-src 'sha1-YWJj' 'unsafe-inline'", true)]
+    [InlineData("script-src 'sha256-YWJj' 'unsafe-inline'", false)]
+    [InlineData("script-src 'strict-dynamic' 'unsafe-inline'", false)]
+    [InlineData("style-src 'strict-dynamic' 'unsafe-inline'", true)]
+    [InlineData("default-src 'strict-dynamic' 'unsafe-inline'", true)]
+    [InlineData("default-src 'strict-dynamic' 'unsafe-inline'; style-src 'self'", false)]
     [InlineData("script-src 'unsafe-inline', default-src 'self'", false)]
     [InlineData("script-src 'unsafe-inline', frame-ancestors 'none'", true)]
     public async Task CspIsUnsafeOnlyWhenBrowsersRunTheCode(string policy, bool isUnsafe) {
@@ -203,5 +211,71 @@ public class TestWebResultAccuracy {
             listener.Stop();
             await server;
         }
+    }
+
+    [Fact]
+    public async Task FirstHstsHeaderCountsWithoutTheHstsCheckToo() {
+        var analysis = new HttpAnalysis {
+            HttpHandlerFactory = () => new Site(_ => {
+                var response = Page();
+                response.Headers.TryAddWithoutValidation("Strict-Transport-Security", new[] { "max-age=31536000", "max-age=0" });
+                return response;
+            })
+        };
+        await analysis.AnalyzeUrl("https://example.com/", false, new InternalLogger(), collectHeaders: true);
+        Assert.Equal(31536000, analysis.HstsMaxAge);
+    }
+
+    [Theory]
+    [InlineData("require-corp", true)]
+    [InlineData("require-corp; report-to=\"endpoint\"", true)]
+    [InlineData("require-corp; report-to=", false)]
+    [InlineData("unsafe-none", false)]
+    public void EmbedderPolicyCountsOnlyWhenBrowsersCanParseIt(string header, bool isolates) {
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        Assert.Equal(isolates, typeof(HttpAnalysis).GetMethod("IsolatesEmbedder", hidden)!.Invoke(null, new object[] { header }));
+    }
+
+    [Fact]
+    public async Task SecurityTxtFoundAtTheSecondAddressMakesUpForATimeout() {
+        string text = $"Contact: mailto:security@example.com\nExpires: {DateTime.UtcNow.AddMonths(2):yyyy-MM-ddTHH:mm:ssZ}\n";
+        var analysis = new SecurityTXTAnalysis {
+            HttpHandlerFactory = () => new Site(request => request.RequestUri!.Scheme == "https" ? throw new TaskCanceledException("timed out") : Page(text, "text/plain"))
+        };
+        await analysis.AnalyzeSecurityTxtRecord("fallback.example", new InternalLogger());
+        Assert.True(analysis.RecordPresent);
+        Assert.DoesNotContain(analysis.Assessments, item => item.Code == SecurityTxtCodes.DownloadTimeout);
+    }
+
+    [Fact]
+    public void ServiceKeysCanBeRemovedAndAreNotWrittenWithResults() {
+        using var health = new DomainHealthCheck { UrlHausAuthKey = "secret-value" };
+        Assert.Equal("secret-value", health.ThreatIntelAnalysis.UrlHausAuthKey);
+        Assert.DoesNotContain("secret-value", System.Text.Json.JsonSerializer.Serialize(health.ThreatIntelAnalysis, DomainDetective.Helpers.JsonOptions.Default));
+        Assert.DoesNotContain("secret-value", System.Text.Json.JsonSerializer.Serialize(
+            new TyposquattingEnrichmentOptions { UrlHausAuthKey = "secret-value", VirusTotalApiKey = "secret-value" }, DomainDetective.Helpers.JsonOptions.Default));
+        health.UrlHausAuthKey = null;
+        Assert.Null(health.ThreatIntelAnalysis.UrlHausAuthKey);
+    }
+
+    // Sends its headers and then nothing.
+    private sealed class StalledContent : HttpContent {
+        private sealed class StalledStream : System.IO.MemoryStream {
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => new TaskCompletionSource<int>().Task;
+#if !NET472
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(new TaskCompletionSource<int>().Task);
+#endif
+        }
+        protected override Task<System.IO.Stream> CreateContentReadStreamAsync() => Task.FromResult<System.IO.Stream>(new StalledStream());
+        protected override Task SerializeToStreamAsync(System.IO.Stream stream, TransportContext? context) => new TaskCompletionSource<int>().Task;
+        protected override bool TryComputeLength(out long length) { length = 0; return false; }
+    }
+
+    [Fact]
+    public async Task AgentReadinessStopsWaitingForAStalledPage() {
+        var analysis = new AgentReadinessAnalysis { HttpHandlerFactory = () => new Site(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StalledContent() }) };
+        Task scan = analysis.AnalyzeAsync("example.com", new InternalLogger(), new AgentReadinessOptions { Timeout = TimeSpan.FromMilliseconds(100) });
+        Assert.Same(scan, await Task.WhenAny(scan, Task.Delay(TimeSpan.FromSeconds(30))));
+        await scan;
     }
 }

@@ -96,7 +96,10 @@ namespace DomainDetective {
         public string? PhishTankApiKey { get; set; }
 
         /// <summary>Key for URLhaus of abuse.ch. Without it URLhaus is not asked.</summary>
-        public string? UrlHausAuthKey { get; set; }
+        public string? UrlHausAuthKey {
+            get => ThreatIntelAnalysis.UrlHausAuthKey;
+            set => ThreatIntelAnalysis.UrlHausAuthKey = value;
+        }
 
         /// <summary>API key for VirusTotal.</summary>
         public string? VirusTotalApiKey { get; set; }

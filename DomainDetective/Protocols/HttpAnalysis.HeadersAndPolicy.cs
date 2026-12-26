@@ -2,6 +2,7 @@ using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 
 namespace DomainDetective {
     public partial class HttpAnalysis {
@@ -49,7 +50,8 @@ namespace DomainDetective {
                 }
                 if (name.Equals("max-age", StringComparison.OrdinalIgnoreCase)) {
                     // The value may be quoted, and it may be larger than any number we can hold.
-                    string value = equals < 0 ? string.Empty : trimmed.Substring(equals + 1).Trim().Trim('"');
+                    string value = equals < 0 ? string.Empty : trimmed.Substring(equals + 1).Trim();
+                    if (value.Length > 2 && value[0] == '"' && value[value.Length - 1] == '"') value = value.Substring(1, value.Length - 2);
                     if (value.Length > 0 && value.All(static c => c is >= '0' and <= '9')) {
                         HstsMaxAge = int.TryParse(value, out var seconds) ? seconds : int.MaxValue;
                     } else {
@@ -73,11 +75,13 @@ namespace DomainDetective {
                                   HstsMaxAge.Value >= 31536000;
         }
 
-        // The value may carry parameters, such as "require-corp; report-to=...".
-        private static bool IsolatesEmbedder(string? policy) {
-            string value = (policy ?? string.Empty).Split(';')[0].Trim();
-            return value.Equals("require-corp", StringComparison.OrdinalIgnoreCase) || value.Equals("credentialless", StringComparison.OrdinalIgnoreCase);
-        }
+        // A structured field (RFC 8941) that may carry parameters, such as require-corp; report-to="endpoint". Browsers ignore a
+        // value they cannot parse.
+        private static readonly Regex _isolatingEmbedderPolicy = new(
+            @"^(require-corp|credentialless)(; *[a-z*][a-z0-9_.*-]*(=(""([ !#-\[\]-~]|\\[""\\])*""|[A-Za-z*][A-Za-z0-9:/!#$%&'*+.^_`|~-]*|-?[0-9]+(\.[0-9]+)?|\?[01]|:[A-Za-z0-9+/=]*:))?)*$",
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+        private static bool IsolatesEmbedder(string? policy) => _isolatingEmbedderPolicy.IsMatch((policy ?? string.Empty).Trim());
 
         private void ParseContentSecurityPolicy(string headerValue) {
             CspUnsafeDirectives = false;
@@ -89,8 +93,8 @@ namespace DomainDetective {
             // Several headers, or a comma, give several policies. The browser applies all of them.
             var policies = headerValue.Split(',').Select(ParseCspPolicy).Where(static policy => policy.Count > 0).ToList();
             CspFrameAncestorsPresent = policies.Any(static policy => policy.ContainsKey("frame-ancestors"));
-            CspUnsafeDirectives = policies.Any(policy => policy.Any(directive => AllowsUnsafeCode(directive.Value)
-                && !policies.Any(other => !ReferenceEquals(other, policy) && ForbidsUnsafeCode(other, directive.Key))));
+            CspUnsafeDirectives = policies.Any(policy => policy.Any(directive => AllowsUnsafeCode(directive.Value, AppliesToStyles(policy, directive.Key))
+                && !policies.Any(other => !ReferenceEquals(other, policy) && ForbidsUnsafeCode(other, directive.Key, AppliesToStyles(policy, directive.Key)))));
         }
 
         private static Dictionary<string, string[]> ParseCspPolicy(string policy) {
@@ -105,20 +109,27 @@ namespace DomainDetective {
             return directives;
         }
 
-        private static bool AllowsUnsafeCode(string[] sources) {
+        private static readonly Regex _nonceOrHash = new("^'(nonce|sha256|sha384|sha512)-[A-Za-z0-9+/_-]+={0,2}'$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+        // default-src also covers styles unless the policy has a directive for them.
+        private static bool AppliesToStyles(Dictionary<string, string[]> policy, string directive) =>
+            directive.StartsWith("style-src", StringComparison.OrdinalIgnoreCase)
+            || directive.Equals("default-src", StringComparison.OrdinalIgnoreCase) && !policy.ContainsKey("style-src");
+
+        private static bool AllowsUnsafeCode(string[] sources, bool styles) {
             static bool Is(string source, string value) => source.Equals(value, StringComparison.OrdinalIgnoreCase);
             if (sources.Any(static source => Is(source, "'unsafe-eval'"))) return true;
-            // Browsers ignore 'unsafe-inline' next to a nonce, a hash or 'strict-dynamic'; it is there for old browsers.
-            return sources.Any(static source => Is(source, "'unsafe-inline'")) && !sources.Any(static source =>
-                source.StartsWith("'nonce-", StringComparison.OrdinalIgnoreCase) || source.StartsWith("'sha", StringComparison.OrdinalIgnoreCase)
-                || Is(source, "'strict-dynamic'"));
+            // Browsers ignore 'unsafe-inline' next to a nonce, a hash or, for scripts only, 'strict-dynamic'; it is there for old browsers.
+            return sources.Any(static source => Is(source, "'unsafe-inline'"))
+                && !sources.Any(source => _nonceOrHash.IsMatch(source) || !styles && Is(source, "'strict-dynamic'"));
         }
 
-        private static bool ForbidsUnsafeCode(Dictionary<string, string[]> policy, string directive) {
+        private static bool ForbidsUnsafeCode(Dictionary<string, string[]> policy, string directive, bool styles) {
             string general = directive.StartsWith("script-src-", StringComparison.OrdinalIgnoreCase) ? "script-src"
                 : directive.StartsWith("style-src-", StringComparison.OrdinalIgnoreCase) ? "style-src" : directive;
             return (policy.TryGetValue(directive, out var sources) || policy.TryGetValue(general, out sources) || policy.TryGetValue("default-src", out sources))
-                && !AllowsUnsafeCode(sources);
+                && !AllowsUnsafeCode(sources, styles);
         }
 
         private void ParseExpectCt(string headerValue) {

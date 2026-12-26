@@ -56,7 +56,9 @@ namespace DomainDetective {
                             includeAliasesInFilter: true, cancellationToken: cancellationToken).ConfigureAwait(false);
                         var policies = dmarc.Where(static answer => answer.Type == DnsRecordType.TXT && DmarcAnalysis.IsDmarcPolicyRecord(answer.TxtConcatenatedData)).ToArray();
                         dmarcStrongForSubdomains = policies.Length == 1 && DmarcPolicyTags.TryRead(policies[0].TxtConcatenatedData, out var tags)
-                            && DmarcPolicyTags.HasValidPolicy(tags) && (tags.TryGetValue("sp", out var policy) || tags.TryGetValue("p", out policy)) && policy == "reject";
+                            && DmarcPolicyTags.HasValidPolicy(tags) && (tags.TryGetValue("sp", out var policy) || tags.TryGetValue("p", out policy)) && policy == "reject"
+                            // Test mode asks receivers to apply one level less.
+                            && !(tags.TryGetValue("t", out var testMode) && testMode == "y");
                     }
 
                     var wildcard = "*." + domainName;

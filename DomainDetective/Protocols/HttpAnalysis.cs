@@ -358,7 +358,7 @@ namespace DomainDetective {
                     }
                     if (!HstsPresent && SecurityHeaders.TryGetValue("Strict-Transport-Security", out var hsts)) {
                         HstsPresent = true;
-                        hstsHeader = hsts.Value;
+                        hstsHeader ??= hsts.Value;
                     }
                     XssProtectionPresent = SecurityHeaders.ContainsKey("X-XSS-Protection");
                     if (SecurityHeaders.TryGetValue("X-XSS-Protection", out var xss))

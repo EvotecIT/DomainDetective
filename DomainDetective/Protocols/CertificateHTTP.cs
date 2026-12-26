@@ -486,7 +486,11 @@ namespace DomainDetective {
                         logger.WriteErrorCode(CertificateHttpCodes.ConnectFailed, "Exception reaching {0}: {1}", url, BuildFailureLogMessage(ex));
                         if (_redirectTargetFailed && Certificate != null) {
                             // The site itself answered and showed its certificate; only the page it points to failed.
-                            await FinalizeCapturedCertificateAsync(url, port, logger, cancellationToken).ConfigureAwait(false);
+                            try {
+                                await FinalizeCapturedCertificateAsync(url, port, logger, cancellationToken).ConfigureAwait(false);
+                            } catch (Exception detail) when (detail is not OperationCanceledException || !cancellationToken.IsCancellationRequested) {
+                                logger.WriteVerbose("Not every detail of the certificate of {0} could be read: {1}", url, detail.Message);
+                            }
                         }
                     }
                 }

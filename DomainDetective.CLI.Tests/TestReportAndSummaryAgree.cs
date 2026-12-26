@@ -27,21 +27,20 @@ public class TestReportAndSummaryAgree {
     [Fact]
     public async Task ResultIsSavedEvenWhenTheReportCannotBeWritten() {
         string root = Path.Combine(Path.GetTempPath(), "dd-save-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root, "report.html"));
+        Directory.CreateDirectory(root);
+        // The folder where the report should go is a file.
+        string file = Path.Combine(root, "file");
+        File.WriteAllText(file, string.Empty);
         string result = Path.Combine(root, "result.json");
         try {
             var settings = new GenerateReportCommand.Settings {
-                Domain = "example.com", Formats = new[] { "html" }, OutputPath = Path.Combine(root, "report.html"), ResultPath = result, OpenInBrowser = false
+                Domain = "example.com", Formats = new[] { "html" }, OutputPath = Path.Combine(file, "report.html"), ResultPath = result, OpenInBrowser = false
             };
-            // The folder where the report should go is a file.
-            Directory.Delete(settings.OutputPath);
-            File.WriteAllText(Path.Combine(root, "file"), string.Empty);
-            settings.OutputPath = Path.Combine(root, "report.html");
-            Directory.CreateDirectory(settings.OutputPath + Path.DirectorySeparatorChar + "keep");
-            await Record.ExceptionAsync(() => GenerateReportCommand.ExportReportsAsync(settings, new object[] {
+            Assert.NotNull(await Record.ExceptionAsync(() => GenerateReportCommand.ExportReportsAsync(settings, new object[] {
                 new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = "example.com", SpfRecordExists = true }
-            }));
-            Assert.True(File.Exists(result));
+            })));
+            using var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(result));
+            Assert.Contains("example.com", saved.RootElement.GetRawText());
         } finally {
             Directory.Delete(root, true);
         }

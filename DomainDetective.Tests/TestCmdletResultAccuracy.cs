@@ -16,11 +16,11 @@ public sealed class TestCmdletResultAccuracy : IDisposable {
 
     public void Dispose() => Directory.Delete(_root, true);
 
-    private string Report(string file, string id, string ip, int count) {
+    private string Report(string file, string id, string ip, int count, string reporter = "example.net") {
         string path = Path.Combine(_root, file);
         File.WriteAllText(path, $"""
             <feedback>
-              <report_metadata><org_name>example.net</org_name><email>reports@example.net</email><report_id>{id}</report_id>
+              <report_metadata><org_name>{reporter}</org_name><email>reports@example.net</email><report_id>{id}</report_id>
                 <date_range><begin>1700000000</begin><end>1700086399</end></date_range></report_metadata>
               <policy_published><domain>example.com</domain><p>reject</p></policy_published>
               <record>
@@ -59,6 +59,12 @@ public sealed class TestCmdletResultAccuracy : IDisposable {
         object[] input = { Report("a.xml", "1", "192.0.2.1", 2), Report("copy.xml", "1", "192.0.2.1", 2), Report("b.xml", "2", "192.0.2.1", 3) };
         Assert.Equal(7, Assert.IsType<DmarcAggregateSummary>(Assert.Single(Summarize(input).Output).BaseObject).TotalCount);
         Assert.Equal(5, Assert.IsType<DmarcAggregateSummary>(Assert.Single(Summarize(input, ("Deduplicate", null)).Output).BaseObject).TotalCount);
+    }
+
+    [Fact]
+    public void DeduplicationKeepsReportsOfDifferentReceiversAndLargeTotals() {
+        object[] input = { Report("a.xml", "1", "192.0.2.1", 1_500_000_000), Report("b.xml", "1", "192.0.2.1", 1_500_000_000, "example.org") };
+        Assert.Equal(3_000_000_000, Assert.IsType<DmarcAggregateSummary>(Assert.Single(Summarize(input, ("Deduplicate", null)).Output).BaseObject).TotalCount);
     }
 
     [Fact]

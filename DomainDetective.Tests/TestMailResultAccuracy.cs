@@ -154,6 +154,11 @@ public class TestMailResultAccuracy {
         Assert.DoesNotContain("No MTA-STS record", analysis.Advisory ?? string.Empty);
     }
 
+    private sealed class NoPage : System.Net.Http.HttpMessageHandler {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, System.Threading.CancellationToken cancellationToken) =>
+            Task.FromResult(new System.Net.Http.HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request });
+    }
+
     [Theory]
     [InlineData("20260101T000000", true)]
     [InlineData("2026-01-01", false)]
@@ -161,7 +166,8 @@ public class TestMailResultAccuracy {
     public async Task PolicyIdConsistsOfUpTo32LettersAndDigits(string id, bool valid) {
         var analysis = new MTASTSAnalysis {
             QueryDnsOverride = (_, _) => Task.FromResult(new[] { new DnsAnswer { DataRaw = $"v=STSv1; id={id}", Type = DnsRecordType.TXT } }),
-            DnsConfiguration = new DnsConfiguration()
+            DnsConfiguration = new DnsConfiguration(),
+            HttpHandlerFactory = () => new NoPage()
         };
         await analysis.AnalyzePolicy("example.invalid", new InternalLogger());
         Assert.Equal(valid, analysis.DnsRecordValid);
@@ -255,4 +261,36 @@ public class TestMailResultAccuracy {
         analysis.Parse($"From: Sender <sender@example.com>\r\nTo: user@example.net\r\nAuthentication-Results: mx.example.net; dmarc={result} header.from=example.com\r\n\r\n");
         Assert.Equal(failed, analysis.DmarcFailed);
     }
+
+    [Fact]
+    public Task AReplyWithoutAnEndIsNotTakenAsAnAnswer() =>
+        WithServer(Greeting, string.Join("\r\n", Enumerable.Repeat("250-more", 200)) + "\r\n250 OK", async port => {
+            var analysis = new SmtpRecipientAcceptanceAnalysis();
+            await analysis.AnalyzeServers(new[] { "localhost" }, port, "test@example.com", new InternalLogger());
+            Assert.False(Assert.Single(analysis.ServerResults).Value.Accepted);
+        });
+
+    [Fact]
+    public Task GreetingLimitAppliesToEachLine() =>
+        WithServer("220-mail.example.com ESMTP\r\n220-" + new string('a', 300) + "\r\n220 " + new string('b', 300), "250 OK", async port => {
+            var analysis = new SMTPBannerAnalysis();
+            await analysis.AnalyzeServer("localhost", port, new InternalLogger());
+            var result = Assert.Single(analysis.ServerResults).Value;
+            Assert.False(result.Truncated);
+            Assert.EndsWith("b", result.Banner);
+            Assert.True(result.Banner!.Length > 600);
+        });
+
+    [Fact]
+    public async Task NullMxNextToMailServersIsNotReportedAsAcceptingNoMail() {
+        const string noMail = "The domain states that it accepts no mail.";
+        Assert.Contains(noMail, DomainDetective.Narratives.MxNarrative.Build(await Mx("0 .")).Highlights);
+        var mixed = DomainDetective.Narratives.MxNarrative.Build(await Mx("0 .", "10 mail.example.com"));
+        Assert.DoesNotContain(noMail, mixed.Highlights);
+        Assert.Contains(mixed.Details, text => text.Contains("null MX"));
+    }
+
+    [Fact]
+    public void ServersNotAskedOverIpv6AreNoGoodNews() =>
+        Assert.False(RecommendationEngine.IsPositive(new Assessment { Severity = AssessmentSeverity.Info, Code = DnsHealthCodes.Ipv6NotUsed, Message = "x" }));
 }

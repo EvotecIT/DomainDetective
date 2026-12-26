@@ -141,12 +141,12 @@ public partial class DnsHealthAnalysis : IHasAssessments {
             logger.WriteInformationCode(DnsHealthCodes.SoaSerialConsistent, "SOA serial numbers consistent across authoritative servers");
         }
         if (ApexAddressesConsistency == DnsHealthConsistencyStatus.Inconsistent) {
-            // Load balancing by DNS gives different answers on purpose. Different serials point to servers out of step.
+            // Load balancing by DNS gives different answers on purpose. Without equal serials the servers may be out of step.
             const string message = "A/AAAA answers for zone apex differ across observed authoritative servers";
-            if (SoaSerialConsistency == DnsHealthConsistencyStatus.Inconsistent) {
-                logger.WriteWarningCode(DnsHealthCodes.ApexInconsistent, message);
-            } else {
+            if (SoaSerialConsistency == DnsHealthConsistencyStatus.Consistent) {
                 logger.WriteInformationCode(DnsHealthCodes.ApexInconsistent, message + "; this is normal for load balancing by DNS");
+            } else {
+                logger.WriteWarningCode(DnsHealthCodes.ApexInconsistent, message);
             }
         }
         ServersResponsive = ExpectedServerCount > 0 && DiscoveryComplete && UnresolvedNameServers.Count == 0

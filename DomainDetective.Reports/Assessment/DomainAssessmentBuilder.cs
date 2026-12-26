@@ -56,6 +56,7 @@ public static class DomainAssessmentBuilder {
         var postQuantum = new List<(string Domain, PostQuantumKeyExchange Result)>();
         // Domains a run reported as nonexistent, with the checks that a later run did after that.
         var missingDomains = new Dictionary<DomainAssessment, HashSet<CheckAssessment>>();
+        var leftoversBeforeMissing = new Dictionary<DomainAssessment, int>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -77,6 +78,7 @@ public static class DomainAssessmentBuilder {
                 }
                 owner.NotFound = true;
                 missingDomains[owner] = new HashSet<CheckAssessment>();
+                leftoversBeforeMissing[owner] = leftovers.Count;
                 continue;
             }
             if (item is DomainDetective.Views.DomainRiskProfileInfo riskProfile) {
@@ -110,7 +112,8 @@ public static class DomainAssessmentBuilder {
             // ones of the same check and are graded as usual.
             if (check.Check.HasValue && item is not DomainDetective.Views.CheckFailureInfo
                 && missingDomains.TryGetValue(assessment, out HashSet<CheckAssessment>? newer)) {
-                assessment.NotFound = false;
+                // A name can be registered and still be missing from DNS, for example while it is on hold.
+                if (check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP)) assessment.NotFound = false;
                 if (newer.Add(check)) check.Sources.RemoveRange(0, check.Sources.Count - 1);
             }
             if (WebsiteCertificate(item) is { } certificate) {
@@ -130,15 +133,18 @@ public static class DomainAssessmentBuilder {
         IEnumerable<string> order = options.DomainOrder == DomainOrder.Alphabetical
             ? firstSeen.OrderBy(static d => d, StringComparer.OrdinalIgnoreCase)
             : firstSeen;
-        foreach (var (owner, info) in leftovers) {
+        for (int i = 0; i < leftovers.Count; i++) {
+            var (owner, info) = leftovers[i];
             if (!domains.TryGetValue(owner, out DomainAssessment? target)) continue;
-            PlaceLeftovers(target, info);
+            // Findings from before the domain was missing do not belong to a check that ran again afterwards.
+            bool older = leftoversBeforeMissing.TryGetValue(target, out int count) && i < count;
+            PlaceLeftovers(target, info, older ? missingDomains[target] : null);
         }
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
             foreach (CheckAssessment check in domain.Checks) {
                 Finish(check, maxRows);
-                if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer) && !newer.Contains(check)) SetAside(check);
+                if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer) && (domain.NotFound || !newer.Contains(check))) SetAside(check);
             }
             Score(domain);
             report.Domains.Add(domain);
@@ -551,13 +557,14 @@ public static class DomainAssessmentBuilder {
     /// it is created under its real name and area (unscored, since only part of its evidence arrived); findings whose
     /// category names no check go to "Additional findings".
     /// </summary>
-    private static void PlaceLeftovers(DomainAssessment domain, AssessmentEvidenceInfo info) {
+    private static void PlaceLeftovers(DomainAssessment domain, AssessmentEvidenceInfo info, HashSet<CheckAssessment>? replaced) {
         foreach (Assessment assessment in info.Assessments) {
             if (string.IsNullOrWhiteSpace(assessment.Message)) continue;
             string category = (assessment.Category ?? string.Empty).Trim();
             HealthCheckType? kind = CategoryCheck(category);
             string key = kind?.ToString().ToLowerInvariant() ?? "additional-findings";
             CheckAssessment? check = domain.Checks.FirstOrDefault(c => c.Key == key);
+            if (check != null && replaced?.Contains(check) == true) continue;
             // An informational note on its own is not worth a check of its own.
             if (check == null && assessment.Severity == AssessmentSeverity.Info) continue;
             if (check == null) {
