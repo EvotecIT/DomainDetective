@@ -63,6 +63,19 @@ public class TestHostDnsStateResolver {
     }
 
     [Fact]
+    public async Task AFailedAliasLookupIsNotADanglingName() {
+        var resolver = Create((name, type) => type != DnsRecordType.CNAME ? Response(DnsResponseCode.NXDomain)
+            : name.StartsWith("app.", StringComparison.Ordinal) ? Response(DnsResponseCode.ServerFailure)
+            : Response(DnsResponseCode.NoError, Record(name, type, "app.azurewebsites.net")));
+
+        HostDnsStateResult result = await resolver.ResolveAsync(Host);
+
+        Assert.Equal(HostDnsState.ServerFailure, result.State);
+        Assert.Equal("app.azurewebsites.net", result.FinalTarget);
+        Assert.Single(result.Errors);
+    }
+
+    [Fact]
     public async Task UnicodeRootSeparatorIsDropped() {
         await AssertPublicAddressesResolve("www.example.test\u3002");
     }

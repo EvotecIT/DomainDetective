@@ -55,6 +55,29 @@ public class TestTlsCipherSuiteAnalysis {
     }
 
     [Fact]
+    public async Task AClosedConnectionLeavesTheListIncompleteAfterAnAcceptedSuite() {
+        using var server = new FakeServer(Refusal.Close, new() {
+            [0x0304] = new ushort[] { 0x1301 }, [0x0303] = new ushort[] { 0xC02B }, [0x0302] = new ushort[] { 0xC013 }, [0x0301] = new ushort[] { 0xC013 }, [0x0300] = new ushort[] { 0xC013 }
+        });
+
+        TlsCipherSuiteAnalysis analysis = await RunAsync(server);
+
+        Assert.Equal(5, analysis.Protocols.Count);
+        Assert.False(analysis.Complete);
+    }
+
+    [Fact]
+    public async Task SuitesForOlderClientsAreNotCalledClean() {
+        using var server = new FakeServer(Refusal.Alert, new() { [0x0303] = new ushort[] { 0xC02F, 0xC027, 0x009E } });
+
+        TlsCipherSuiteAnalysis analysis = await RunAsync(server);
+
+        Assert.True(analysis.Complete);
+        Assert.Equal(new string?[] { null, "CBC mode", "finite-field Diffie-Hellman" }, analysis.CipherSuites.OrderBy(suite => suite.Reason).Select(suite => suite.Reason));
+        Assert.Equal(TlsCodes.OlderCipherAccepted, Assert.Single(analysis.Assessments).Code);
+    }
+
+    [Fact]
     public async Task AServerErrorLeavesTheListIncomplete() {
         using var server = new FakeServer(Refusal.InternalError, new() { [0x0304] = new ushort[] { 0x1301 }, [0x0303] = new ushort[] { 0xC02B } });
 

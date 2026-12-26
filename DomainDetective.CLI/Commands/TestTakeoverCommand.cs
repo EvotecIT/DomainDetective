@@ -13,7 +13,7 @@ internal sealed class TestTakeoverSettings {
 internal sealed class TestTakeoverCommand {
     /// <inheritdoc/>
     public async Task<int> ExecuteAsync(TestTakeoverSettings settings, CancellationToken cancellationToken) {
-        var healthCheck = new DomainHealthCheck();
+        using var healthCheck = new DomainHealthCheck();
         await healthCheck.VerifyTakeoverCname(settings.Name, cancellationToken);
         TakeoverCnameAnalysis analysis = healthCheck.TakeoverCnameAnalysis;
 

@@ -105,6 +105,7 @@ As an illustration, a CAA record that is set on example.com is also applicable t
             CanIssueVmc = new List<string>();
             VmcIssuanceDenied = false;
             PersistentValidations = Array.Empty<PersistentValidationRecord>();
+            PersistentValidationsRead = false;
             ReportViolationEmail = new List<string>();
             Conflicting = false;
             ConflictingMailIssuance = false;

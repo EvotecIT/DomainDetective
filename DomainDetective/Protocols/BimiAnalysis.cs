@@ -302,7 +302,7 @@ public partial class BimiAnalysis : IHasAssessments {
                 FailureReason = $"HTTP request failed: {ex.Message}";
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "HTTP request failed for {0}: {1}", url, ex.Message);
                 return (false, false, false);
-            } catch (Exception ex) {
+            } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "Error downloading BIMI VMC {0}: {1}", url, ex.Message);
                 return (false, false, false);
             }

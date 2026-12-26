@@ -73,9 +73,11 @@ public partial class TakeoverCnameAnalysis {
 
         Status = TakeoverStatus.Unknown;
         if (host.State == HostDnsState.DanglingCname) {
-            bool claimable = ClaimableWhenMissing.Any(Under);
+            // The missing name counts, not an alias at a provider on the way to it: that one exists.
+            string missing = host.FinalTarget;
+            bool claimable = ClaimableWhenMissing.Any(suffix => DomainHelper.IsDomainOrSubdomainOf(missing, suffix));
             Status = claimable ? TakeoverStatus.Unclaimed : TakeoverStatus.Unknown;
-            Evidence = claimable ? $"{target} does not exist, and the provider lets anyone create it" : $"{target} does not exist";
+            Evidence = claimable ? $"{missing} does not exist, and the provider lets anyone create it" : $"{missing} does not exist";
             return;
         }
         if (host.State is not (HostDnsState.Resolves or HostDnsState.ResolvesMixed or HostDnsState.ResolvesInternalOnly)) {
@@ -92,10 +94,18 @@ public partial class TakeoverCnameAnalysis {
         if (texts == null || Under("amazonaws.com") && !target.Split('.').Any(label => label == "s3" || label.StartsWith("s3-", StringComparison.OrdinalIgnoreCase))) {
             return;
         }
+        if (host.State != HostDnsState.Resolves) {
+            // A page from the own network says nothing about the provider.
+            Evidence = HostDnsStateCodes.GetDescription(host.State);
+            return;
+        }
 
         var reply = await ReadPageAsync(domainName, ct).ConfigureAwait(false);
         if (reply is not { } page) {
             Evidence = "The provider did not answer over HTTP";
+        } else if (page.Status is >= 300 and < 400 or 429 or >= 500) {
+            // An outage, a rate limit or a redirect does not show whether somebody owns the name.
+            Evidence = $"The provider answered with status {page.Status}, which does not tell";
         } else if (texts.FirstOrDefault(text => page.Body.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) is { } text) {
             Status = TakeoverStatus.Unclaimed;
             Evidence = $"the provider answers \"{text}\"";
@@ -107,7 +117,6 @@ public partial class TakeoverCnameAnalysis {
             Status = TakeoverStatus.InUse;
             Evidence = "The bucket exists and is not public";
         } else {
-            // An outage, a rate limit or a redirect does not show that somebody owns the name.
             Evidence = $"The provider answered with status {page.Status}, which does not tell";
         }
     }

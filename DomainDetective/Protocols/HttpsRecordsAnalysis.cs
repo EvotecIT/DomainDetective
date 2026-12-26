@@ -254,6 +254,14 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         await Task.WhenAll(certificates.Concat(new[] { http2, quic }.Where(static task => task != null).Select(static task => task!))).ConfigureAwait(false);
 
         HttpsRecordProbeResult[] results = certificates.Select(static task => task.Result).ToArray();
+        if (quic != null) {
+            record.QuicAnswered = quic.Result == HttpsRecordProbeResult.Refused ? false : Known(quic.Result);
+            if (record.QuicAnswered == false) {
+                Add(AssessmentSeverity.Warning, HttpsRecordCodes.Http3NotAnswered, $"An HTTPS record offers HTTP/3, but {endpoint} does not accept QUIC version 1 over UDP", record.Name);
+            } else if (record.QuicAnswered == null) {
+                Add(AssessmentSeverity.Info, HttpsRecordCodes.Http3Unknown, $"An HTTPS record offers HTTP/3, but no answer came from {endpoint} over UDP. A firewall here or there can block it", record.Name);
+            }
+        }
         if (http2?.Result == HttpsRecordProbeResult.Refused || results.Contains(HttpsRecordProbeResult.Refused)) {
             Add(AssessmentSeverity.Error, HttpsRecordCodes.EndpointRefused, $"An HTTPS record sends browsers to {endpoint}, which refuses connections", record.Name);
             return;
@@ -262,14 +270,6 @@ public class HttpsRecordsAnalysis : IHasAssessments {
             record.Http2Negotiated = Known(http2.Result);
             if (record.Http2Negotiated == false) {
                 Add(AssessmentSeverity.Warning, HttpsRecordCodes.Http2NotNegotiated, "An HTTPS record offers HTTP/2, but the server does not negotiate it", record.Name);
-            }
-        }
-        if (quic != null) {
-            record.QuicAnswered = quic.Result == HttpsRecordProbeResult.Refused ? false : Known(quic.Result);
-            if (record.QuicAnswered == false) {
-                Add(AssessmentSeverity.Warning, HttpsRecordCodes.Http3NotAnswered, $"An HTTPS record offers HTTP/3, but {endpoint} does not accept QUIC version 1 over UDP", record.Name);
-            } else if (record.QuicAnswered == null) {
-                Add(AssessmentSeverity.Info, HttpsRecordCodes.Http3Unknown, $"An HTTPS record offers HTTP/3, but no answer came from {endpoint} over UDP. A firewall here or there can block it", record.Name);
             }
         }
         if (publicNames.Length > 0) {

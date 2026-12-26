@@ -66,6 +66,7 @@ public class TlsCipherSuiteAnalysis : IHasAssessments {
 
         string[] insecure = Names(TlsCipherStrength.Insecure);
         string[] weak = Names(TlsCipherStrength.Weak);
+        string[] older = Names(TlsCipherStrength.Acceptable);
         string[] old = Protocols.Where(version => version is "SSL 3.0" or "TLS 1.0" or "TLS 1.1").ToArray();
         if (old.Length > 0) {
             logger.WriteWarningCode(TlsCodes.LegacyOffered, "{0} accepts {1}", target, string.Join(", ", old));
@@ -76,11 +77,14 @@ public class TlsCipherSuiteAnalysis : IHasAssessments {
         if (weak.Length > 0) {
             logger.WriteInformationCode(TlsCodes.NoForwardSecrecyAccepted, "{0} accepts {1} cipher suite(s) without forward secrecy: {2}", target, weak.Length, string.Join(", ", weak));
         }
+        if (older.Length > 0) {
+            logger.WriteInformationCode(TlsCodes.OlderCipherAccepted, "{0} accepts {1} cipher suite(s) for older clients: {2}", target, older.Length, string.Join(", ", older));
+        }
         if (!Complete) {
             logger.WriteInformationCode(TlsCodes.CipherScanIncomplete, "{0} did not give a clear answer for {1}", target,
                 string.Join(", ", versions.Where(version => !version.Complete).Select(version => TlsServerFlight.VersionName(version.Version))));
-        } else if (CipherSuites.Count > 0 && insecure.Length == 0 && weak.Length == 0) {
-            logger.WriteInformationCode(TlsCodes.CipherScanClean, "All {0} cipher suites that {1} accepts have forward secrecy", CipherSuites.Select(suite => suite.Id).Distinct().Count(), target);
+        } else if (CipherSuites.Count > 0 && insecure.Length == 0 && weak.Length == 0 && older.Length == 0) {
+            logger.WriteInformationCode(TlsCodes.CipherScanClean, "All {0} cipher suites that {1} accepts are recommended", CipherSuites.Select(suite => suite.Id).Distinct().Count(), target);
         }
 
         string[] Names(TlsCipherStrength strength) => CipherSuites.Where(suite => suite.Strength == strength)

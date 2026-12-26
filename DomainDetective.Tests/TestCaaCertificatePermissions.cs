@@ -28,6 +28,7 @@ public class TestCaaCertificatePermissions {
     [InlineData("ca.example; accountdigest=sha-256/abc; persistUntil=4102444800; later=1; later=2", "sha-256/abc", false, null)]
     [InlineData("ca.example; accountdigest=sha-256/abc; persistUntil=1000000000", "sha-256/abc", false, "it ended on 2001-09-09")]
     [InlineData("ca.example; accountdigest=sha-256/abc; persistUntil=+5", "sha-256/abc", false, "persistUntil is not a UNIX time")]
+    [InlineData("ca.example; accounturi=not-a-uri", "not-a-uri", false, "its account is not an address")]
     [InlineData("ca.example; policy=wildcard", null, true, "it does not name an account")]
     [InlineData("ca.example; policy=wildcard; policy=wildcard", null, false, "it names policy more than once")]
     public async Task StandingPermissionsAreRead(string text, string? account, bool wildcard, string? problem) {
@@ -47,6 +48,7 @@ public class TestCaaCertificatePermissions {
         CAAAnalysis caa = await VerifyAsync(text);
 
         Assert.Empty(caa.PersistentValidations);
+        Assert.True(caa.PersistentValidationsRead);
         Assert.DoesNotContain(caa.Assessments, finding => finding.Code!.Contains("PersistentValidation"));
     }
 
@@ -55,6 +57,7 @@ public class TestCaaCertificatePermissions {
         CAAAnalysis caa = await VerifyAsync(null);
 
         Assert.Empty(caa.PersistentValidations);
+        Assert.False(caa.PersistentValidationsRead);
         Assert.Equal(new[] { "ca.example" }, caa.CanIssueCertificatesForDomain);
     }
 

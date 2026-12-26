@@ -31,7 +31,7 @@ namespace DomainDetective.PowerShell {
         protected override Task ProcessRecordAsync() => ForEachAsync(DomainName, async domain => {
             var logger = new InternalLogger(false);
             new InternalLoggerPowerShell(logger, WriteVerbose, WriteWarning, WriteDebug, WriteError, WriteProgress, WriteInformation).ResetActivityIdCounter();
-            var healthCheck = new DomainHealthCheck(DnsEndpoint, logger);
+            using var healthCheck = new DomainHealthCheck(DnsEndpoint, logger);
             ApplyExecutionOptions(healthCheck);
             await healthCheck.VerifyTakeoverCname(domain, CancelToken);
             WriteObject(healthCheck.TakeoverCnameAnalysis);

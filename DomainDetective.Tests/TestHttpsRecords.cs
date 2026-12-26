@@ -221,6 +221,15 @@ public class TestHttpsRecords {
     }
 
     [Fact]
+    public async Task TheUdpAnswerIsKeptWhenTcpIsRefused() {
+        using DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h3,h2" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        health.HttpsRecordsAnalysis.Http2Override = static (_, _, _) => Task.FromResult(HttpsRecordProbeResult.Refused);
+        await health.VerifyHttpsRecordsAsync("example.com");
+        Assert.True(Assert.Single(health.HttpsRecordsAnalysis.Records).QuicAnswered);
+        Assert.Equal(HttpsRecordCodes.EndpointRefused, Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
+    }
+
+    [Fact]
     public async Task ARecordForHttp3AloneIsCheckedOverUdpOnly() {
         using DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { $"1 . alpn=h3,h3-29 no-default-alpn port=8443 ech={Ech}" }, ["example.com A"] = new[] { "104.16.1.1" } });
         health.HttpsRecordsAnalysis.QuicOverride = static (_, _) => Task.FromResult(HttpsRecordProbeResult.Refused);

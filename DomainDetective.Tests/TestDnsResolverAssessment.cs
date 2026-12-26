@@ -163,4 +163,14 @@ public sealed class TestDnsResolverAssessment {
 
     private static DnsAnswer Answer(string name, DnsRecordType type) =>
         new() { Name = name, Type = type, DataRaw = type == DnsRecordType.AAAA ? "2001:db8::1" : "192.0.2.1" };
+
+    [Fact]
+    public void NamedProvidersBecomeResolvers() {
+        var analysis = new DnsResolverAssessmentAnalysis();
+
+        analysis.UseResolvers(DnsEndpoint.Cloudflare, DnsEndpoint.Quad9, DnsEndpoint.ComodoSecureDns, DnsEndpoint.Quad9Quic);
+
+        Assert.Equal(new[] { "https://1.1.1.1/dns-query", "https://dns.quad9.net/dns-query", "udp@8.26.56.26:53", "quic@dns.quad9.net:853" }, analysis.Resolvers);
+        Assert.Equal(4, EndpointParser.TryParseMany(analysis.Resolvers, out _).Select(endpoint => (endpoint.Transport, endpoint.ToString())).Distinct().Count());
+    }
 }

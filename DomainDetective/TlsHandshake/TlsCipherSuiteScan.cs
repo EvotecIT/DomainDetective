@@ -11,7 +11,7 @@ namespace DomainDetective;
 public enum TlsCipherStrength {
     /// <summary>Forward secrecy and authenticated encryption.</summary>
     Recommended,
-    /// <summary>Forward secrecy with CBC mode, for older clients.</summary>
+    /// <summary>Forward secrecy, but CBC mode or finite-field Diffie-Hellman, which RFC 9325 advises against. For older clients.</summary>
     Acceptable,
     /// <summary>No forward secrecy.</summary>
     Weak,
@@ -56,7 +56,6 @@ internal static class TlsCipherSuiteScan {
         ushort[] all = TlsCipherSuites.For(version).ToArray();
         bool complete = true;
         bool versionRefused = false;
-        int closed = 0;
         for (int start = 0; start < all.Length && !versionRefused; start += MaxOffered) {
             List<ushort> offered = all.Skip(start).Take(MaxOffered).ToList();
             while (offered.Count > 0) {
@@ -65,12 +64,11 @@ internal static class TlsCipherSuiteScan {
                     found.Add(Describe(flight));
                     continue;
                 }
-                if (flight.Kind == TlsServerFlightKind.Closed) {
-                    closed++;
-                } else if (flight.Kind == TlsServerFlightKind.ServerHello && flight.Version < version || flight.Kind == TlsServerFlightKind.Alert && flight.AlertDescription == 70) {
+                if (flight.Kind == TlsServerFlightKind.ServerHello && flight.Version < version || flight.Kind == TlsServerFlightKind.Alert && flight.AlertDescription == 70) {
                     // Another version, or an alert that names the version. Both hold for the remaining suites too.
                     versionRefused = found.Count == 0;
                 } else if (flight.Kind != TlsServerFlightKind.Alert || !IsRefusal(flight.AlertDescription)) {
+                    // A closed connection can be a refusal or a limit on connections.
                     complete = false;
                     // A server that does not answer will not answer the other suites either.
                     if (flight.Kind == TlsServerFlightKind.None) { start = all.Length; }
@@ -78,8 +76,6 @@ internal static class TlsCipherSuiteScan {
                 break;
             }
         }
-        // Many servers close the connection instead of naming the reason. That is a refusal once the server has shown that it speaks this version.
-        if (closed > 0 && found.Count == 0) { complete = false; }
         return new VersionResult(version, found.Count > 0 ? true : complete ? false : null, complete, found);
 
         async Task<TlsServerFlight> AskAsync(IReadOnlyList<ushort> suites) {

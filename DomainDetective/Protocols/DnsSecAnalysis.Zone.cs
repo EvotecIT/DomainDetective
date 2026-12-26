@@ -130,6 +130,10 @@ public partial class DnsSecAnalysis {
         string[] names = (await LookupAsync(zone, DnsRecordType.NS).ConfigureAwait(false))
             .Select(name => name.TrimEnd('.')).Where(name => name.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (names.Length == 0) {
+            logger.WriteInformationCode(DnssecCodes.NameServerNotChecked, "DNSSEC could not be checked on the name servers of {0}, because their names could not be looked up", zone);
+            return;
+        }
         string[] addresses = await AuthoritativeDnsProbes.RunAsync(names, async name => {
             foreach (DnsRecordType type in new[] { DnsRecordType.A, DnsRecordType.AAAA }) {
                 AddressFamily family = type == DnsRecordType.A ? AddressFamily.InterNetwork : AddressFamily.InterNetworkV6;
@@ -156,6 +160,12 @@ public partial class DnsSecAnalysis {
             DnsResponse? Reply(DnsRecordType type) => responses.Where((_, index) => probes[index].Server == server && probes[index].Type == type).FirstOrDefault();
             var result = new DnssecNameServerResult { NameServer = names[server], Address = addresses[server] };
             results.Add(result);
+            if (Reply(DnsRecordType.CDS) is { } cds) {
+                result.CdsRecords = Values(cds, DnsRecordType.CDS);
+            }
+            if (Reply(DnsRecordType.CDNSKEY) is { } cdnskey) {
+                result.CdnskeyRecords = Values(cdnskey, DnsRecordType.CDNSKEY);
+            }
             if (Reply(DnsRecordType.DNSKEY) is not { } keyReply) {
                 continue;
             }
@@ -163,12 +173,6 @@ public partial class DnsSecAnalysis {
             string? code = InspectNameServer(zone, result, keyReply, Reply(DnsRecordType.SOA), DateTimeOffset.UtcNow);
             if (code != null) {
                 problems.Add((code, result));
-            }
-            if (Reply(DnsRecordType.CDS) is { } cds) {
-                result.CdsRecords = Values(cds, DnsRecordType.CDS);
-            }
-            if (Reply(DnsRecordType.CDNSKEY) is { } cdnskey) {
-                result.CdnskeyRecords = Values(cdnskey, DnsRecordType.CDNSKEY);
             }
         }
         NameServers = results;

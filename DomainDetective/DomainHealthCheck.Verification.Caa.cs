@@ -49,7 +49,7 @@ namespace DomainDetective {
                 }
                 candidate = candidate.Substring(separator + 1);
             }
-            DnsAnswer[] permissions = Array.Empty<DnsAnswer>();
+            DnsAnswer[]? permissions = null;
             try {
                 permissions = await DnsConfiguration.QueryPolicyDNS($"{CAAAnalysis.PersistentValidationLabel}.{domainName}", DnsRecordType.TXT, cancellationToken: cancellationToken);
             } catch (Exception error) when (!cancellationToken.IsCancellationRequested && !DomainDetective.Helpers.ExceptionHelper.IsFatal(error)) {

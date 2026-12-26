@@ -115,6 +115,16 @@ internal sealed class TlsRecommendations : IRecommendationProvider {
             Tags = new [] { "cipher" }
         };
 
+        map[TlsCodes.OlderCipherAccepted] = new RecommendationAdvice {
+            Code = TlsCodes.OlderCipherAccepted,
+            Title = "Server accepts cipher suites for older clients",
+            Why = "CBC mode is only safe with the encrypt-then-MAC extension, and finite-field Diffie-Hellman is easy to configure badly. Current clients need neither.",
+            How = "Remove the listed suites when no client from before 2014 has to connect.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9325#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "cipher" }
+        };
+
         map[TlsCodes.CipherScanClean] = new RecommendationAdvice {
             Code = TlsCodes.CipherScanClean,
             Title = "Server accepts only good cipher suites",

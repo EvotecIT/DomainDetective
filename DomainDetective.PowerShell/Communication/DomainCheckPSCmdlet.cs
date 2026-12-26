@@ -25,12 +25,16 @@ namespace DomainDetective.PowerShell {
         /// <summary>Reads the view of the finished check.</summary>
         private protected abstract object View(DomainHealthCheck healthCheck);
 
+        /// <summary>Settings that only this check has.</summary>
+        private protected virtual void Configure(DomainHealthCheck healthCheck) { }
+
         /// <inheritdoc/>
         protected override Task ProcessRecordAsync() => ForEachAsync(DomainName, async domain => {
             var logger = new InternalLogger(false);
             new InternalLoggerPowerShell(logger, WriteVerbose, WriteWarning, WriteDebug, WriteError, WriteProgress, WriteInformation).ResetActivityIdCounter();
-            var healthCheck = new DomainHealthCheck(DnsEndpoint, logger);
+            using var healthCheck = new DomainHealthCheck(DnsEndpoint, logger);
             ApplyExecutionOptions(healthCheck);
+            Configure(healthCheck);
             await healthCheck.Verify(domain, new[] { Check }, cancellationToken: CancelToken);
             object view = View(healthCheck);
             WriteObject(view);

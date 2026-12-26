@@ -96,6 +96,20 @@ public sealed class TestDnssecZoneRecords {
     }
 
     [Fact]
+    public async Task CdsRecordsCountWhenTheKeysWereNotAnswered() {
+        _servers[("192.0.2.1", DnsRecordType.CDS)] = new[] { Ds(Key) };
+        _servers[("2001:db8::2", DnsRecordType.CDS)] = new[] { Ds(Key) };
+        _servers[("2001:db8::2", DnsRecordType.DNSKEY)] = null;
+        Assert.Equal(new[] { "DNSSEC.NameServer.NotChecked" }, Findings(await RunAsync()));
+    }
+
+    [Fact]
+    public async Task MissingNamesOfTheNameServersAreReported() {
+        _resolver.Remove((Zone, DnsRecordType.NS));
+        Assert.Equal(new[] { "DNSSEC.NameServer.NotChecked" }, Findings(await RunAsync()));
+    }
+
+    [Fact]
     public async Task Nsec3IterationsAreReported() {
         _resolver[(Zone, DnsRecordType.NSEC3PARAM)] = new[] { "1 0 100 ABCD" };
         DnsSecAnalysis analysis = await RunAsync();

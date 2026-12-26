@@ -81,6 +81,31 @@ public class TestTakeoverCnameAnalysis
         Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
     }
 
+    [Fact]
+    public async Task AProviderNameThatPointsToAMissingNameIsNotFree()
+    {
+        TakeoverCnameAnalysis analysis = Create("app.azurewebsites.net");
+        analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = "missing.example.net", State = HostDnsState.DanglingCname });
+
+        await analysis.Analyze("shop.example.com", new InternalLogger());
+
+        Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
+    }
+
+    [Theory]
+    [InlineData(HostDnsState.ResolvesInternalOnly)]
+    [InlineData(HostDnsState.ResolvesMixed)]
+    public async Task ServersOfTheOwnNetworkAreNotContacted(HostDnsState state)
+    {
+        TakeoverCnameAnalysis analysis = Create("shop.github.io");
+        analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = "shop.github.io", State = state });
+        analysis.ReadPageOverride = (_, _) => throw new InvalidOperationException("a page was read");
+
+        await analysis.Analyze("shop.example.com", new InternalLogger());
+
+        Assert.Equal(TakeoverStatus.Unknown, analysis.Status);
+    }
+
     [Theory]
     [InlineData("shop.github.io", 503, TakeoverStatus.Unknown)]
     [InlineData("shop.github.io", 429, TakeoverStatus.Unknown)]
@@ -90,7 +115,7 @@ public class TestTakeoverCnameAnalysis
     {
         TakeoverCnameAnalysis analysis = Create(target);
         analysis.ResolveHostOverride = (name, _) => Task.FromResult(new HostDnsStateResult { HostName = name, FinalTarget = target, State = HostDnsState.Resolves });
-        analysis.ReadPageOverride = (_, _) => Task.FromResult<(int, Uri?, string)?>((status, null, "Please try again later"));
+        analysis.ReadPageOverride = (_, _) => Task.FromResult<(int, Uri?, string)?>((status, null, status == 403 ? "Access denied" : "There isn't a GitHub Pages site here."));
 
         await analysis.Analyze("shop.example.com", new InternalLogger());
 

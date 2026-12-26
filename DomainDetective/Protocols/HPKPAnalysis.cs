@@ -111,7 +111,7 @@ namespace DomainDetective {
         /// <param name="logger">Receives the findings.</param>
         /// <param name="cancellationToken">Cancels the request.</param>
         public async Task AnalyzeUrl(string url, InternalLogger logger, CancellationToken cancellationToken) {
-            AssessmentCollector.StartRun(this);
+            AssessmentCollector.StartRun(this, cancellationToken);
             using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "HPKP", target: url);
             Subject = url;
             HeaderPresent = false;

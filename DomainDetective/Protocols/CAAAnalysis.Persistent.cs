@@ -31,7 +31,12 @@ public partial class CAAAnalysis {
     /// </summary>
     public IReadOnlyList<PersistentValidationRecord> PersistentValidations { get; private set; } = Array.Empty<PersistentValidationRecord>();
 
-    internal void AnalyzePersistentValidations(IEnumerable<DnsAnswer> answers, string domainName, DateTimeOffset now, InternalLogger logger) {
+    /// <summary>Whether <see cref="PersistentValidations"/> could be looked up. When false, an empty list does not mean that there are none.</summary>
+    public bool PersistentValidationsRead { get; private set; }
+
+    internal void AnalyzePersistentValidations(IEnumerable<DnsAnswer>? answers, string domainName, DateTimeOffset now, InternalLogger logger) {
+        PersistentValidationsRead = answers != null;
+        if (answers == null) { return; }
         PersistentValidations = answers.Where(static answer => answer.Type == DnsRecordType.TXT).Select(static answer => ParsePersistent(answer.Data ?? string.Empty))
             .Where(static record => record != null).Select(static record => record!).ToArray();
         if (PersistentValidations.Count == 0) { return; }
@@ -80,6 +85,8 @@ public partial class CAAAnalysis {
         }
         if (record.Account == null) {
             record.Problem = "it does not name an account";
+        } else if (!parameters["accountdigest"].Any(static digest => digest.Length > 0) && !IsAbsoluteUri(record.Account)) {
+            record.Problem = "its account is not an address";
         }
         return record;
     }

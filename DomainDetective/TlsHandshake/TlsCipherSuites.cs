@@ -199,7 +199,8 @@ internal static class TlsCipherSuites {
         if (dhPrimeBits < 2048) { return (TlsCipherStrength.Insecure, $"{dhPrimeBits}-bit Diffie-Hellman"); }
         if (suite >> 8 == 0x13) { return (TlsCipherStrength.Recommended, null); }
         if (Starts(name, "TLS_RSA_") || Starts(name, "TLS_ECDH_")) { return (TlsCipherStrength.Weak, "no forward secrecy"); }
-        return Has("_CBC_") ? (TlsCipherStrength.Acceptable, "CBC mode") : (TlsCipherStrength.Recommended, null);
+        if (Has("_CBC_")) { return (TlsCipherStrength.Acceptable, "CBC mode"); }
+        return Starts(name, "TLS_DHE_") ? (TlsCipherStrength.Acceptable, "finite-field Diffie-Hellman") : (TlsCipherStrength.Recommended, null);
     }
 
     private static bool Starts(string name, string start) => name.StartsWith(start, StringComparison.Ordinal);

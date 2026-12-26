@@ -35,6 +35,12 @@ public sealed class DnsResolverAssessmentAnalysis : IHasAssessments
     [JsonIgnore]
     public IReadOnlyList<string> Resolvers { get; set; } = DefaultResolvers;
 
+    /// <summary>Sets <see cref="Resolvers"/> to known providers, with the first address of each.</summary>
+    /// <param name="providers">Providers to compare.</param>
+    public void UseResolvers(params DnsEndpoint[] providers) => Resolvers = (providers ?? throw new ArgumentNullException(nameof(providers)))
+        .Select(static provider => DnsResolverEndpointFactory.From(provider)[0])
+        .Select(static endpoint => endpoint.DohUrl != null ? endpoint.ToString() : $"{endpoint.Transport.ToString().ToLowerInvariant()}@{endpoint}").ToArray();
+
     /// <summary>Record types to ask for (default: A and AAAA).</summary>
     public IReadOnlyList<DnsRecordType> RecordTypes { get; set; } = new[] { DnsRecordType.A, DnsRecordType.AAAA };
 

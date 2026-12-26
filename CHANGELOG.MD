@@ -68,13 +68,13 @@
 
 ### Certificates, cookies and HTTP/3
 - The CAA check reads `issuevmc`, which limits who may issue the certificate of a BIMI logo (`CanIssueVmc`, `VmcIssuanceDenied`)
-- Standing permissions at `_validation-persist` are listed (`CAAAnalysis.PersistentValidations`). With such a record a certificate authority can issue again without a new DNS challenge (ACME `dns-persist-01`). Records that have ended or cannot be read get a warning
+- Standing permissions at `_validation-persist` are listed (`CAAAnalysis.PersistentValidations`; `PersistentValidationsRead` is false when the lookup failed). With such a record a certificate authority can issue again without a new DNS challenge (ACME `dns-persist-01`). Records that have ended or cannot be read get a warning
 - The HTTP check lists cookies without their values and warns about cookies without `Secure`, login cookies without `HttpOnly` and cookies that browsers reject
 - The `HTTPSRECORDS` check asks over UDP whether a server that offers HTTP/3 answers (`QuicAnswered`), also on computers without HTTP/3 support
 - Canceling a BIMI, robots.txt, TLS-RPT, subdomain, IP address, email address, passive DNS or HPKP check stops it instead of logging a failure
 
 ### New cmdlets for existing checks
-- Added `Test-DDDnsTrace`, `Get-DDDnsInventory`, `Test-DDDnsHttpsRecord`, `Test-DDDnsResolver`, `Get-DDMicrosoft365Info`, `Get-DDNetworkIpInfo`, `Test-DDNetworkNtp` and `Test-DDNetworkSnmp`. These checks could only be run through `Test-DDDomainOverallHealth` or .NET
+- Added `Test-DDDnsTrace`, `Get-DDDnsInventory`, `Test-DDDnsHttpsRecord`, `Test-DDDnsResolver` (`-DnsEndpoints` chooses the resolvers to compare), `Get-DDMicrosoft365Info`, `Get-DDNetworkIpInfo`, `Test-DDNetworkNtp` and `Test-DDNetworkSnmp`. These checks could only be run through `Test-DDDomainOverallHealth` or .NET
 - Autodiscover says that a connection timed out instead of "The operation was canceled"
 
 ### Stability

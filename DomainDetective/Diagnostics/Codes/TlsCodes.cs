@@ -10,6 +10,8 @@ internal static class TlsCodes {
     public const string WeakCipherNegotiated = "TLS.Cipher.WeakNegotiated";
     public const string InsecureCipherAccepted = "TLS.Cipher.InsecureAccepted";
     public const string NoForwardSecrecyAccepted = "TLS.Cipher.NoForwardSecrecyAccepted";
+    /// <summary>Suites with forward secrecy that are meant for older clients only.</summary>
+    public const string OlderCipherAccepted = "TLS.Cipher.OlderAccepted";
     public const string CipherScanClean = "TLS.Cipher.ScanClean";
     public const string CipherScanIncomplete = "TLS.Cipher.ScanIncomplete";
     public const string WeakKeyExchange = "TLS.Kex.Weak";
