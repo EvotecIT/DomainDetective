@@ -170,6 +170,37 @@ public class TestDaneHostAlias {
     }
 
     [Theory]
+    [InlineData(DnsSecValidationStatus.Insecure, "alias.example", DnsRecordType.A, "_443._tcp.alias.example")]
+    [InlineData(DnsSecValidationStatus.Secure, "alias.example", DnsRecordType.A, "_443._tcp.alias.example")]
+    [InlineData(DnsSecValidationStatus.Secure, "alias.example", DnsRecordType.CNAME, "_443._tcp.target.example")]
+    [InlineData(DnsSecValidationStatus.Secure, "target.example", DnsRecordType.A, null)]
+    [InlineData(DnsSecValidationStatus.Bogus, "alias.example", DnsRecordType.A, null)]
+    [InlineData(DnsSecValidationStatus.Indeterminate, "alias.example", DnsRecordType.A, null)]
+    public async Task AddressLookupDecidesWhenServerRejectsCnameQueries(
+        DnsSecValidationStatus validation, string owner, DnsRecordType answerType, string? expectedQuery) {
+        using var check = new DomainHealthCheck();
+        check.DaneCertificateEvidenceOverride = (_, _, _) => Task.FromResult<DaneCertificateEvidence?>(null);
+        check.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => {
+            if (type == DnsRecordType.CNAME && name == "alias.example") {
+                return Task.FromResult(Response(DnsSecValidationStatus.Indeterminate, status: DnsResponseCode.ServerFailure));
+            }
+            if (type == DnsRecordType.A) {
+                Assert.Equal("alias.example", name);
+                return Task.FromResult(Response(validation, new DnsAnswer { Name = owner, Type = answerType,
+                    DataRaw = answerType == DnsRecordType.A ? "192.0.2.1" : "target.example" }));
+            }
+            return Task.FromResult(Response(DnsSecValidationStatus.Secure, type == DnsRecordType.TLSA
+                ? new DnsAnswer { Name = name, Type = type, DataRaw = "3 1 1 " + new string('A', 64) }
+                : null));
+        };
+
+        await check.VerifyDANE("alias.example", new[] { 443 });
+
+        Assert.Equal(expectedQuery == null ? Array.Empty<string>() : new[] { expectedQuery }, check.DaneAnalysis.QueriedNames);
+        Assert.Equal(expectedQuery == null, check.DaneAnalysis.DnsQueryFailed);
+    }
+
+    [Theory]
     [InlineData(DnsSecValidationStatus.Bogus)]
     [InlineData(DnsSecValidationStatus.Indeterminate)]
     [InlineData(DnsSecValidationStatus.NotRequested)]

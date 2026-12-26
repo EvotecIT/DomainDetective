@@ -117,6 +117,14 @@ namespace DomainDetective {
                 try {
                     response = await DnsSecAnalysis.QueryValidatedSubjectResponseAsync(
                         current, DnsRecordType.CNAME, DnsConfiguration, cancellationToken);
+                    // Some name servers, such as those of Microsoft 365 mail hosts, only answer address queries.
+                    // RFC 7672 section 2.2.2 takes aliases and their security from the address lookup anyway.
+                    if (response?.Status == DnsResponseCode.ServerFailure &&
+                        response.DnsSecValidationStatus == DnsSecValidationStatus.Indeterminate) {
+                        DnsResponse address = await DnsSecAnalysis.QueryValidatedSubjectResponseAsync(
+                            current, DnsRecordType.A, DnsConfiguration, cancellationToken);
+                        if (ShowsHostAlias(address, current)) { response = address; }
+                    }
                 } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                     throw;
                 } catch (Exception exception) when (exception is TimeoutException || exception is TaskCanceledException ||
@@ -221,6 +229,15 @@ namespace DomainDetective {
                     .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1
                 ? mxRecords : Array.Empty<DnsAnswer>();
         }
+
+        /// <summary>Whether an address answer tells if <paramref name="host"/> is an alias, directly or because it is not signed.</summary>
+        private static bool ShowsHostAlias(DnsResponse? address, string host) =>
+            address != null && string.IsNullOrEmpty(address.Error) &&
+            (address.DnsSecValidationStatus == DnsSecValidationStatus.Insecure ||
+             address.DnsSecValidationStatus == DnsSecValidationStatus.Secure &&
+             (address.Answers ?? Array.Empty<DnsAnswer>()).Any(answer =>
+                 (answer.Type == DnsRecordType.A || answer.Type == DnsRecordType.CNAME) &&
+                 string.Equals(answer.Name?.TrimEnd('.'), host, StringComparison.OrdinalIgnoreCase)));
 
         private static string DescribeDaneDnsFailure(DnsResponse? response) {
             string? error = response?.Error;
