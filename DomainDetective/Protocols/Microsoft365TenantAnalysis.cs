@@ -267,7 +267,6 @@ internal static class Microsoft365Codes {
     public const string ServicesDetected = "m365-services-detected";
     public const string DnsAppsDetected = "m365-dns-apps-detected";
     public const string AuthProbeDetected = "m365-auth-probe-detected";
-    public const string AuthUserEnumerationExposed = "m365-auth-user-enumeration-exposed";
     public const string AuthManagedPostureDetected = "m365-auth-managed-posture-detected";
     public const string AuthFederatedPostureDetected = "m365-auth-federated-posture-detected";
     public const string AuthConsumerPostureDetected = "m365-auth-consumer-posture-detected";

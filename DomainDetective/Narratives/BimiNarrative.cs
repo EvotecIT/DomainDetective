@@ -44,11 +44,11 @@ public static class BimiNarrative
                 : $"BIMI SVG failed validation: {bimi.SvgInvalidReason ?? "unknown reason"}.");
         }
 
-        if (bimi.ValidVmc)
+        if (bimi.VmcCertificate != null)
         {
-            hi.Add(bimi.VmcSignedByKnownRoot
+            hi.Add(bimi.VmcProblems.Count == 0
                 ? "BIMI certificate is valid and trusted."
-                : "BIMI certificate present but not issued by a trusted authority.");
+                : $"Mail services will not accept the BIMI certificate: {string.Join("; ", bimi.VmcProblems)}.");
         }
 
         if (!string.IsNullOrWhiteSpace(bimi.Location))

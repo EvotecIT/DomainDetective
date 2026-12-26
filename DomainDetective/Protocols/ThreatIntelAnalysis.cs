@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -28,8 +29,13 @@ public class ThreatIntelAnalysis : IHasAssessments
 
     /// <summary>Results returned from the consulted sources.</summary>
     public List<ThreatIntelFinding> Listings { get; } = new();
-    /// <summary>Risk score returned by the reputation service.</summary>
+    /// <summary>
+    /// Risk from 0 to 100 according to VirusTotal: 15 points for each engine that calls the domain malicious and 5 for
+    /// each that calls it suspicious, or how far the community votes are below zero when that is more.
+    /// </summary>
     public int? RiskScore { get; private set; }
+    /// <summary>VirusTotal community votes: below zero for malicious, above zero for harmless.</summary>
+    public int? Reputation { get; private set; }
     /// <summary>If feed queries fail, explains why.</summary>
     public string? FailureReason { get; private set; }
 
@@ -293,6 +299,7 @@ public class ThreatIntelAnalysis : IHasAssessments
         using var _collector = AssessmentCollector.ForAnalysis(logger, this, category: "THREATINTEL", target: domainName);
         Listings.Clear();
         RiskScore = null;
+        Reputation = null;
         FailureReason = null;
         Subject = domainName;
 
@@ -345,12 +352,13 @@ public class ThreatIntelAnalysis : IHasAssessments
             {
                 var result = await QueryVirusTotal(domainName, virusTotalApiKey, ct).ConfigureAwait(false);
                 vtListed = result?.Attributes?.LastAnalysisStats?.Malicious > 0;
-                RiskScore = result?.Attributes?.Reputation;
+                Reputation = result?.Attributes?.Reputation;
+                RiskScore = VirusTotalRisk(result?.Attributes);
                 // A response without analysis statistics answers nothing, so it is a failed query, not a clean one.
                 vtState = result?.Attributes?.LastAnalysisStats == null ? ThreatIntelQueryState.Failed : StateFor(vtListed);
                 if (RiskScore.HasValue && RiskScore.Value >= 70)
                 {
-                    logger?.WriteWarningCode(ThreatIntelCodes.VirusTotalRiskHigh, "VirusTotal risk score {0} for {1} is high.", RiskScore.Value, domainName);
+                    logger?.WriteWarningCode(ThreatIntelCodes.VirusTotalRiskHigh, "VirusTotal risk score {0} for {1} is high: {2} engines call it malicious.", RiskScore.Value, domainName, result?.Attributes?.LastAnalysisStats?.Malicious ?? 0);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -397,9 +405,20 @@ public class ThreatIntelAnalysis : IHasAssessments
 
         // Compute composite score and confidence
         ComputeComposite(domainName, googleListed, phishListed, vtListed, urlHausListed, openPhishListed, RiskScore);
-        if (!googleListed && !phishListed && !vtListed && !urlHausListed && !openPhishListed && (!RiskScore.HasValue || RiskScore.Value <= 0)) {
+        foreach (var listing in Listings.Where(static l => l.IsListed && l.Source != ThreatIntelSource.VirusTotal)) {
+            logger?.WriteErrorCode(ThreatIntelCodes.Listed, "{0} lists {1} as harmful.", listing.Source, domainName);
+        }
+        // Services that were not asked, or did not answer, say nothing about the domain.
+        if (Listings.Any(static l => l.State == ThreatIntelQueryState.Clean) && !Listings.Any(static l => l.IsListed) && (RiskScore ?? 0) == 0) {
             logger?.WriteInformationCode(ThreatIntelCodes.NoListings, "No threat intelligence listings for {0}", domainName);
         }
+    }
+
+    private static int? VirusTotalRisk(VirusTotalAttributes? attributes) {
+        // Without engine results only a bad reputation says anything; the rest is unknown, not harmless.
+        if (attributes == null || attributes.LastAnalysisStats == null && !(attributes.Reputation < 0)) return null;
+        long engines = 15L * (attributes.LastAnalysisStats?.Malicious ?? 0) + 5L * (attributes.LastAnalysisStats?.Suspicious ?? 0);
+        return (int)Math.Min(100, Math.Max(engines, -(long)(attributes.Reputation ?? 0)));
     }
 
     private static ThreatIntelQueryState StateFor(bool listed) => listed ? ThreatIntelQueryState.Listed : ThreatIntelQueryState.Clean;

@@ -13,6 +13,15 @@ internal sealed class ThreatIntelRecommendations : IRecommendationProvider {
             Domain = RecommendationDomain.ThreatIntel,
             Tags = new [] { "reputation" }
         };
+        map[ThreatIntelCodes.Listed] = new RecommendationAdvice {
+            Code = ThreatIntelCodes.Listed,
+            Title = "Listed by a threat intelligence service",
+            Why = "Browsers and mail systems use these services to block or warn about domains that spread malware or phishing.",
+            How = "Look for injected pages, uploads and compromised accounts, remove them, then ask the service for a review.",
+            Links = new [] { "https://search.google.com/search-console/security-issues", "https://urlhaus.abuse.ch/browse/" },
+            Domain = RecommendationDomain.ThreatIntel,
+            Tags = new [] { "reputation" }
+        };
         map[ThreatIntelCodes.NoListings] = new RecommendationAdvice {
             Code = ThreatIntelCodes.NoListings,
             Title = "No threats detected",

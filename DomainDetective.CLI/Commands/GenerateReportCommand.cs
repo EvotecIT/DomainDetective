@@ -93,6 +93,7 @@ internal sealed class GenerateReportCommand {
                 HealthCheckType.DANE,
                 HealthCheckType.DNSSEC,
                 HealthCheckType.HTTP,
+                HealthCheckType.CERT,
                 HealthCheckType.CTTIMELINE,
                 HealthCheckType.SUBDOMAINS,
                 HealthCheckType.DNSINVENTORY,

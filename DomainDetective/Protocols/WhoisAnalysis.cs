@@ -158,8 +158,15 @@ public partial class WhoisAnalysis : IHasAssessments {
         RegexOptions.IgnoreCase);
 
     private static readonly Regex _whoisServerRegex = new(
-        "whois:\\s*([A-Za-z0-9:._-]+)",
+        "whois:[ \\t]*([A-Za-z0-9:._-]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    // IANA leaves the field empty for a registry without a server, and finds no object for an unknown top-level domain.
+    private static readonly Regex _noWhoisServerRegex = new(
+        "whois:[ \\t]*\\r?$|returned 0 objects",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
+    private static readonly Regex _replyDomainRegex = new(
+        "^[ \\t]*domain(?: name)?:[ \\t]*(\\S+)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
     private static readonly Regex _referralServerRegex1 = new(
         "Registrar\\s+WHOIS\\s+Server:\\s*([A-Za-z0-9:._-]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -173,7 +180,8 @@ public partial class WhoisAnalysis : IHasAssessments {
     private void SetExpiryDate(string value) {
         if (RegistryDate.TryParse(value, out var expiry)) {
             ExpiryDate = expiry.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        } else {
+        } else if (!RegistryDate.TryParse(ExpiryDate ?? string.Empty, out _)) {
+            // Text such as "REDACTED" from a registrar does not replace the registry's date.
             ExpiryDate = value.Trim();
         }
     }
@@ -223,41 +231,37 @@ public partial class WhoisAnalysis : IHasAssessments {
     private readonly Dictionary<string, string> WhoisServers =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
         {"ac", "whois.nic.ac"},
-        {"ad", "whois.ripe.net"},
+        {"ad", "whois.nic.ad"},
         {"ae", "whois.aeda.net.ae"},
         {"aero", "whois.aero"},
         {"af", "whois.nic.af"},
         {"ag", "whois.nic.ag"},
-        {"ai", "whois.ai"},
-        {"al", "whois.ripe.net"},
+        {"ai", "whois.nic.ai"},
         {"am", "whois.amnic.net"},
         {"as", "whois.nic.as"},
         {"asia", "whois.nic.asia"},
         {"at", "whois.nic.at"},
-        {"au", "whois.aunic.net"},
+        {"au", "whois.auda.org.au"},
         {"aw", "whois.nic.aw"},
         {"ax", "whois.ax"},
-        {"az", "whois.ripe.net"},
-        {"ba", "whois.ripe.net"},
         {"bar", "whois.nic.bar"},
         {"be", "whois.dns.be"},
         {"berlin", "whois.nic.berlin"},
         {"best", "whois.nic.best"},
         {"bg", "whois.register.bg"},
-        {"bi", "whois.nic.bi"},
-        {"biz", "whois.neulevel.biz"},
-        {"bj", "www.nic.bj"},
+        {"bi", "whois1.nic.bi"},
+        {"biz", "whois.nic.biz"},
+        {"bj", "whois.nic.bj"},
         {"bo", "whois.nic.bo"},
-        {"br", "whois.nic.br"},
+        {"br", "whois.registro.br"},
         {"br.com", "whois.centralnic.com"},
-        {"bt", "whois.netnames.net"},
         {"bw", "whois.nic.net.bw"},
         {"by", "whois.cctld.by"},
         {"bz", "whois.belizenic.bz"},
-        {"bzh", "whois-bzh.nic.fr"},
+        {"bzh", "whois.nic.bzh"},
         {"ca", "whois.cira.ca"},
-        {"cat", "whois.cat"},
-        {"cc", "whois.nic.cc"},
+        {"cat", "whois.nic.cat"},
+        {"cc", "ccwhois.verisign-grs.com"},
         {"cd", "whois.nic.cd"},
         {"ceo", "whois.nic.ceo"},
         {"cf", "whois.dot.cf"},
@@ -267,24 +271,21 @@ public partial class WhoisAnalysis : IHasAssessments {
         {"cl", "whois.nic.cl"},
         {"cloud", "whois.nic.cloud"},
         {"club", "whois.nic.club"},
-        {"cn", "whois.cnnic.net.cn"},
+        {"cn", "whois.cnnic.cn"},
         {"cn.com", "whois.centralnic.com"},
-        {"co", "whois.nic.co"},
+        {"co", "whois.registry.co"},
         {"co.nl", "whois.co.nl"},
         {"com", "whois.verisign-grs.com"},
         {"coop", "whois.nic.coop"},
         {"cx", "whois.nic.cx"},
-        {"cy", "whois.ripe.net"},
-        //{"cz", "whois.nic.cz"},
-        {"cz", "cz.whois-servers.net" },
+        {"cz", "whois.nic.cz"},
         {"de", "whois.denic.de"},
-        {"dk", "whois.dk-hostmaster.dk"},
-        {"dm", "whois.nic.cx"},
+        {"dk", "whois.punktum.dk"},
+        {"dm", "whois.dmdomains.dm"},
         {"dz", "whois.nic.dz"},
         {"ec", "whois.nic.ec"},
-        {"edu", "whois.educause.net"},
+        {"edu", "whois.educause.edu"},
         {"ee", "whois.tld.ee"},
-        {"eg", "whois.ripe.net"},
         {"es", "whois.nic.es"},
         {"eu", "whois.eu"},
         {"eu.com", "whois.centralnic.com"},
@@ -292,117 +293,106 @@ public partial class WhoisAnalysis : IHasAssessments {
         {"fi", "whois.fi"},
         {"fo", "whois.nic.fo"},
         {"fr", "whois.nic.fr"},
-        {"gb", "whois.ripe.net"},
         {"gb.com", "whois.centralnic.com"},
         {"gb.net", "whois.centralnic.com"},
         {"qc.com", "whois.centralnic.com"},
-        {"ge", "whois.ripe.net"},
+        {"ge", "whois.nic.ge"},
         {"gg", "whois.gg"},
-        {"gi", "whois2.afilias-grs.net"},
+        {"gi", "whois.identitydigital.services"},
         {"gl", "whois.nic.gl"},
-        {"gm", "whois.ripe.net"},
         {"gov", "whois.nic.gov"},
-        {"gr", "whois.ripe.net"},
         {"gs", "whois.nic.gs"},
         {"gy", "whois.registry.gy"},
         {"hamburg", "whois.nic.hamburg"},
-        {"hiphop", "whois.uniregistry.net"},
-        {"hk", "whois.hknic.net.hk"},
+        {"hiphop", "whois.nic.hiphop"},
+        {"hk", "whois.hkirc.hk"},
         {"hm", "whois.registry.hm"},
-        {"hn", "whois2.afilias-grs.net"},
+        {"hn", "whois.nic.hn"},
         {"host", "whois.nic.host"},
         {"hr", "whois.dns.hr"},
         {"ht", "whois.nic.ht"},
         {"hu", "whois.nic.hu"},
         {"hu.com", "whois.centralnic.com"},
-        {"id", "whois.pandi.or.id"},
-        {"ie", "whois.domainregistry.ie"},
+        {"id", "whois.id"},
+        {"ie", "whois.weare.ie"},
         {"il", "whois.isoc.org.il"},
         {"im", "whois.nic.im"},
-        {"in", "whois.inregistry.net"},
-        {"info", "whois.afilias.info"},
-        {"ing", "domain-registry-whois.l.google.com"},
-        {"ink", "whois.centralnic.com"},
-        {"int", "whois.isi.edu"},
+        {"in", "whois.nixiregistry.in"},
+        {"ink", "whois.nic.ink"},
+        {"int", "whois.iana.org"},
         {"io", "whois.nic.io"},
         {"iq", "whois.cmc.iq"},
         {"ir", "whois.nic.ir"},
         {"is", "whois.isnic.is"},
         {"it", "whois.nic.it"},
         {"je", "whois.je"},
-        {"jobs", "jobswhois.verisign-grs.com"},
         {"jp", "whois.jprs.jp"},
         {"ke", "whois.kenic.or.ke"},
-        {"kg", "whois.domain.kg"},
+        {"kg", "whois.kg"},
         {"ki", "whois.nic.ki"},
         {"kr", "whois.kr"},
         {"kz", "whois.nic.kz"},
-        {"la", "whois2.afilias-grs.net"},
+        {"la", "whois.nic.la"},
         {"li", "whois.nic.li"},
         {"london", "whois.nic.london"},
         {"lt", "whois.domreg.lt"},
-        {"lu", "whois.restena.lu"},
+        {"lu", "whois.dns.lu"},
         {"lv", "whois.nic.lv"},
-        {"ly", "whois.lydomains.com"},
-        {"ma", "whois.iam.net.ma"},
-        {"mc", "whois.ripe.net"},
+        {"ly", "whois.nic.ly"},
+        {"ma", "whois.registre.ma"},
+        {"mc", "whois.nic.mc"},
         {"md", "whois.nic.md"},
         {"me", "whois.nic.me"},
         {"mg", "whois.nic.mg"},
-        {"mil", "whois.nic.mil"},
-        {"mk", "whois.ripe.net"},
-        {"ml", "whois.dot.ml"},
+        {"mk", "whois.marnet.mk"},
+        {"ml", "whois.nic.ml"},
         {"mo", "whois.monic.mo"},
-        {"mobi", "whois.dotmobiregistry.net"},
+        {"mobi", "whois.nic.mobi"},
         {"ms", "whois.nic.ms"},
-        {"mt", "whois.ripe.net"},
-        {"mu", "whois.nic.mu"},
-        {"museum", "whois.museum"},
-        {"mx", "whois.nic.mx"},
-        {"my", "whois.mynic.net.my"},
+        {"mu", "whois.tld.mu"},
+        {"museum", "whois.nic.museum"},
+        {"mx", "whois.mx"},
+        {"my", "whois.mynic.my"},
         {"mz", "whois.nic.mz"},
-        {"na", "whois.na-nic.com.na"},
         {"name", "whois.nic.name"},
         {"nc", "whois.nc"},
         {"net", "whois.verisign-grs.com"},
-        {"nf", "whois.nic.cx"},
+        {"nf", "whois.nic.nf"},
         {"ng", "whois.nic.net.ng"},
         {"nl", "whois.domain-registry.nl"},
         {"no", "whois.norid.no"},
         {"no.com", "whois.centralnic.com"},
-        {"nu", "whois.nic.nu"},
-        {"nz", "whois.srs.net.nz"},
+        {"nu", "whois.iis.nu"},
+        {"nz", "whois.irs.net.nz"},
         {"om", "whois.registry.om"},
-        {"ong", "whois.publicinterestregistry.net"},
+        {"ong", "whois.nic.ong"},
         {"ooo", "whois.nic.ooo"},
-        {"org", "whois.pir.org"},
-        {"paris", "whois-paris.nic.fr"},
+        {"org", "whois.publicinterestregistry.org"},
+        {"paris", "whois.nic.paris"},
         {"pe", "kero.yachay.pe"},
         {"pf", "whois.registry.pf"},
-        {"pics", "whois.uniregistry.net"},
+        {"pics", "whois.nic.pics"},
         {"pl", "whois.dns.pl"},
         {"pm", "whois.nic.pm"},
-        {"pr", "whois.nic.pr"},
+        {"pr", "whois.identitydigital.services"},
         {"press", "whois.nic.press"},
-        {"pro", "whois.registrypro.pro"},
         {"pt", "whois.dns.pt"},
-        {"pub", "whois.unitedtld.com"},
         {"pw", "whois.nic.pw"},
         {"qa", "whois.registry.qa"},
         {"re", "whois.nic.re"},
         {"ro", "whois.rotld.ro"},
         {"rs", "whois.rnids.rs"},
         {"ru", "whois.tcinet.ru"},
-        {"sa", "saudinic.net.sa"},
+        {"sa", "whois.nic.net.sa"},
         {"sa.com", "whois.centralnic.com"},
         {"sb", "whois.nic.net.sb"},
-        {"sc", "whois2.afilias-grs.net"},
-        {"se", "whois.nic-se.se"},
+        {"sc", "whois.nic.sc"},
+        {"se", "whois.iis.se"},
         {"se.com", "whois.centralnic.com"},
         {"se.net", "whois.centralnic.com"},
-        {"sg", "whois.nic.net.sg"},
+        {"sg", "whois.sgnic.sg"},
         {"sh", "whois.nic.sh"},
-        {"si", "whois.arnes.si"},
+        {"si", "whois.register.si"},
         {"sk", "whois.sk-nic.sk"},
         {"sm", "whois.nic.sm"},
         {"st", "whois.nic.st"},
@@ -410,20 +400,17 @@ public partial class WhoisAnalysis : IHasAssessments {
         {"su", "whois.tcinet.ru"},
         {"sx", "whois.sx"},
         {"sy", "whois.tld.sy"},
-        {"tc", "whois.adamsnames.tc"},
+        {"tc", "whois.nic.tc"},
         {"tel", "whois.nic.tel"},
         {"tf", "whois.nic.tf"},
-        {"th", "whois.thnic.net"},
-        {"tj", "whois.nic.tj"},
-        {"tk", "whois.nic.tk"},
-        {"tl", "whois.domains.tl"},
+        {"th", "whois.thnic.co.th"},
+        {"tk", "whois.dot.tk"},
+        {"tl", "whois.nic.tl"},
         {"tm", "whois.nic.tm"},
         {"tn", "whois.ati.tn"},
-        {"to", "whois.tonic.to"},
+        {"to", "whois.tonicregistry.to"},
         {"top", "whois.nic.top"},
-        {"tp", "whois.domains.tl"},
-        {"tr", "whois.nic.tr"},
-        {"travel", "whois.nic.travel"},
+        {"tr", "whois.trabis.gov.tr"},
         {"tw", "whois.twnic.net.tw"},
         {"tv", "whois.nic.tv"},
         {"tz", "whois.tznic.or.tz"},
@@ -436,28 +423,26 @@ public partial class WhoisAnalysis : IHasAssessments {
         {"gov.uk","whois.ja.net"},
         {"us","whois.nic.us"},
         {"us.com","whois.centralnic.com"},
-        {"uy","nic.uy"},
+        {"uy","whois.nic.org.uy"},
         {"uy.com","whois.centralnic.com"},
         {"uz","whois.cctld.uz"},
-        {"va","whois.ripe.net"},
-        {"vc","whois2.afilias-grs.net"},
+        {"vc","whois.identitydigital.services"},
         {"ve","whois.nic.ve"},
-        {"vg","ccwhois.ksregistry.net"},
-        {"vu","vunic.vu"},
-        {"wang","whois.nic.wang"},
+        {"vg","whois.nic.vg"},
+        {"vu","whois.dnrs.vu"},
+        {"wang","whois.gtld.zdns.cn"},
         {"wf","whois.nic.wf"},
         {"wiki","whois.nic.wiki"},
         {"ws","whois.website.ws"},
         {"xxx","whois.nic.xxx"},
         {"xyz","whois.nic.xyz"},
-        {"yu","whois.ripe.net"},
         {"za.com","whois.centralnic.com"}
     };
 
     /// <summary>Initializes a new instance of the WhoisAnalysis class.</summary>
     public WhoisAnalysis() { }
 
-    private async Task<string?> GetWhoisServer(string domain) {
+    private async Task<string?> GetWhoisServer(string domain, CancellationToken cancellationToken) {
         string[] domainParts = domain.Split('.');
         if (domainParts.Length > 2) {
             string compoundTld = string.Join(".", domainParts.Skip(domainParts.Length - 2));
@@ -496,7 +481,7 @@ public partial class WhoisAnalysis : IHasAssessments {
             }
         }
 
-        string? dynamicServer = await LookupWhoisServerAsync(singleTld).ConfigureAwait(false);
+        string? dynamicServer = await LookupWhoisServerAsync(singleTld, cancellationToken).ConfigureAwait(false);
         if (dynamicServer != null) {
             lock (_whoisServersLock) {
                 WhoisServers[singleTld] = dynamicServer;
@@ -508,48 +493,55 @@ public partial class WhoisAnalysis : IHasAssessments {
         return dynamicServer;
     }
 
-    private async Task<string?> LookupWhoisServerAsync(string tld) {
-        var host = $"{tld}.whois-servers.net";
-        try {
-            // Prefer configured DNS resolver when available
-            DnsAnswer[] answers = Array.Empty<DnsAnswer>();
-            try {
-                answers = await DnsConfiguration.QueryDNS(host, DnsRecordType.A).ConfigureAwait(false);
-            } catch { }
-            if (answers != null && answers.Length > 0) {
-                _logger?.WriteVerbose("WHOIS server autodetected via DNS (configured resolver): {0}", host);
-                WhoisLookupSource = "whois-servers.net";
-                return host;
-            }
-            // Fallback to system DNS
-            _ = await System.Net.Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
-            _logger?.WriteVerbose("WHOIS server autodetected via DNS (system resolver): {0}", host);
-            WhoisLookupSource = "whois-servers.net";
-            return host;
-        } catch (Exception) {
-            // Fallback to IANA lookup below.
-        }
+    // Set when IANA answered that the registry runs no WHOIS server, as opposed to nobody answering.
+    private bool _registryHasNoServer;
 
-        string response;
+    private async Task<string?> LookupWhoisServerAsync(string tld, CancellationToken cancellationToken) {
+        // IANA knows the current server of every top-level domain, and which ones have none.
+        string? response = null;
         if (IanaQueryOverride != null) {
             response = await IanaQueryOverride(tld).ConfigureAwait(false);
         } else {
+            // Leaves time for the other lookup when IANA is slow.
+            using var ianaLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (Timeout > TimeSpan.Zero) ianaLimit.CancelAfter(TimeSpan.FromTicks(Timeout.Ticks / 2));
             try {
-                using var httpResponse = await SharedHttpClient.Instance.GetAsync($"https://www.iana.org/whois?q={tld}").ConfigureAwait(false);
-                response = await httpResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
-            } catch (HttpRequestException) {
-                return null;
+                using var httpResponse = await SharedHttpClient.Instance.GetAsync($"https://www.iana.org/whois?q={tld}", ianaLimit.Token).ConfigureAwait(false);
+                if (httpResponse.IsSuccessStatusCode) {
+                    response = await httpResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            } catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested) {
+                _logger?.WriteVerbose("IANA did not answer for TLD '{0}': {1}", tld, ex.Message);
             }
         }
 
-        Match match = _whoisServerRegex.Match(response);
-        if (match.Success) {
-            var server = match.Groups[1].Value;
-            _logger?.WriteVerbose("WHOIS server discovered via IANA: {0}", server);
-            WhoisLookupSource = "IANA";
-            return server;
+        if (response != null) {
+            Match match = _whoisServerRegex.Match(response);
+            if (match.Success) {
+                var server = match.Groups[1].Value;
+                _logger?.WriteVerbose("WHOIS server discovered via IANA: {0}", server);
+                WhoisLookupSource = "IANA";
+                return server;
+            }
+            if (_noWhoisServerRegex.IsMatch(response)) {
+                _logger?.WriteVerbose("IANA lists no WHOIS server for TLD '{0}'", tld);
+                _registryHasNoServer = true;
+                return null;
+            }
+            _logger?.WriteVerbose("IANA sent an unexpected answer for TLD '{0}'", tld);
         }
-        _logger?.WriteVerbose("WHOIS server not found via IANA for TLD '{0}'", tld);
+
+        var host = $"{tld}.whois-servers.net";
+        try {
+            var answers = await DnsConfiguration.QueryDNS(host, DnsRecordType.A, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (answers != null && answers.Length > 0) {
+                _logger?.WriteVerbose("WHOIS server autodetected via DNS: {0}", host);
+                WhoisLookupSource = "whois-servers.net";
+                return host;
+            }
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
+            _logger?.WriteVerbose("WHOIS server lookup failed for {0}: {1}", host, ex.Message);
+        }
         return null;
     }
 
@@ -563,15 +555,15 @@ public partial class WhoisAnalysis : IHasAssessments {
         AssessmentCollector.StartRun(this, cancellationToken);
         DomainName = domain;
         ResetReply();
-        var whoisServer = await GetWhoisServer(domain).ConfigureAwait(false);
-        if (whoisServer == null) {
-            throw new UnsupportedTldException(domain, TLD);
-        }
-
-
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(Timeout);
+        string? whoisServer = null;
         try {
+            whoisServer = await GetWhoisServer(domain, timeoutCts.Token).ConfigureAwait(false);
+            if (whoisServer == null) {
+                if (_registryHasNoServer) throw new UnsupportedTldException(domain, TLD);
+                throw new IOException($"neither IANA nor whois-servers.net said which server serves .{TLD}");
+            }
             var serverParts = whoisServer.Split(':');
             var host = serverParts[0];
             var port = 43;
@@ -636,12 +628,12 @@ public partial class WhoisAnalysis : IHasAssessments {
             }
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not UnsupportedTldException) {
             using var collector = AssessmentCollector.ForAnalysis(_logger, this, category: "WHOIS", target: domain);
             _logger.WriteErrorCode(
                 WhoisCodes.QueryFailed,
                 "Error querying WHOIS server {0} for domain {1}: {2}",
-                whoisServer,
+                whoisServer ?? "(not found)",
                 domain,
                 ex.Message);
         }
@@ -656,6 +648,7 @@ public partial class WhoisAnalysis : IHasAssessments {
         RegistrarAbuseEmail = RegistrarAbusePhone = RegistrarId = WhoisServerUsed = WhoisLookupSource = null;
         NameServers = new List<string>();
         ReferralChain = new List<string>();
+        _registryHasNoServer = false;
         ExpiresSoon = IsExpired = RegistrarLocked = PrivacyProtected = false;
         DaysUntilExpiration = null;
     }
@@ -682,11 +675,20 @@ public partial class WhoisAnalysis : IHasAssessments {
             _logger?.WriteVerbose("Following referral to WHOIS server: {0}", current);
             string? nextResponse = await QueryWhoisRawAsyncInternal(current!, domain, ct, callerCancellationToken).ConfigureAwait(false);
             if (nextResponse == null || string.IsNullOrWhiteSpace(nextResponse)) break;
+            string replyDomain = _replyDomainRegex.Match(nextResponse).Groups[1].Value.TrimEnd('.');
+            if (!replyDomain.Equals(domain.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)
+                && !replyDomain.Equals(DomainName?.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+            {
+                _logger?.WriteVerbose("WHOIS server {0} did not answer for {1}; keeping the earlier reply", current, domain);
+                break;
+            }
 
             // Overwrite data with registrar WHOIS details
             WhoisServerUsed = current;
             WhoisLookupSource = "Referral";
             WhoisData = nextResponse;
+            // The registrar's date replaces the registry's, and so does what it means.
+            Assessments.RemoveAll(static a => a.Code is WhoisCodes.ExpirySoon or WhoisCodes.Expired or WhoisCodes.ExpiryFuture);
             using (var _collector = AssessmentCollector.ForAnalysis(_logger!, this, category: "WHOIS", target: domain))
             {
                 ParseWhoisData();

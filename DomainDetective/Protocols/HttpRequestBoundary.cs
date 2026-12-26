@@ -75,6 +75,9 @@ internal static class HttpRequestBoundary {
                     AddHeader(request, header.Key, header.Value, headerNames);
                 }
             }
+            if (!request.Headers.Contains("User-Agent") && client.DefaultRequestHeaders.UserAgent.Count == 0) {
+                request.Headers.TryAddWithoutValidation("User-Agent", SharedHttpClient.UserAgent);
+            }
             AddServerCookies(request, currentUri, cookies);
             var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             StoreServerCookies(response, currentUri, cookies);

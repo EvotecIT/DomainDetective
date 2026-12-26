@@ -66,6 +66,16 @@ public static class DomainAssessmentBuilder {
                 leftovers.Add((owner, evidenceInfo));
                 continue;
             }
+            if (item is DomainDetective.Views.DomainNotFoundInfo notFound) {
+                if (NormalizeDomain(notFound.Subject) is not { } missing) continue;
+                if (!domains.TryGetValue(missing, out DomainAssessment? owner)) {
+                    owner = new DomainAssessment { Domain = missing };
+                    domains[missing] = owner;
+                    firstSeen.Add(missing);
+                }
+                owner.NotFound = true;
+                continue;
+            }
             if (item is DomainDetective.Views.DomainRiskProfileInfo riskProfile) {
                 string? profileDomain = NormalizeDomain(riskProfile.Subject);
                 if (profileDomain == null) continue;
@@ -116,7 +126,10 @@ public static class DomainAssessmentBuilder {
         }
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
-            foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
+            foreach (CheckAssessment check in domain.Checks) {
+                Finish(check, maxRows);
+                if (domain.NotFound) SetAside(check);
+            }
             Score(domain);
             report.Domains.Add(domain);
         }
@@ -367,15 +380,22 @@ public static class DomainAssessmentBuilder {
             && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().All(static v => v.NumberOfRecords == 0)) {
             check.Scored = false;
         }
+        // A check of servers or addresses that found none looked at nothing, so it neither passed nor failed.
+        bool examinedNothing = check.Scored && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
+            && check.Sources.Count > 0 && check.Sources.All(ExaminedNothing);
+        if (examinedNothing) {
+            check.Scored = false;
+            check.Summary = AssessmentReportWording.NothingToCheck;
+        }
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.
         // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage. So are certificates
         // from an issuer the domain does not use.
+        // A registration that is about to end, or that the registry has put on hold, takes the whole domain down.
         if (check.Check.HasValue && DomainAssessmentCatalog.GathersData(check.Check.Value)
             && check.Check is not (HealthCheckType.TYPOSQUATTING or HealthCheckType.SUBDOMAINS)) {
-            check.WarningCount = check.Check == HealthCheckType.CTTIMELINE
-                ? check.Findings.Count(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning && f.Code is ManualRenewalCode or UnexpectedIssuerCode)
-                : 0;
+            check.WarningCount = check.Findings.Count(static f => !f.IsEvidenceGap && f.Severity == AssessmentSeverity.Warning
+                && f.Code is ManualRenewalCode or UnexpectedIssuerCode or RdapExpirySoonCode or RdapHoldCode or WhoisExpirySoonCode);
         }
         check.Outcome = check.ErrorCount > 0 ? CheckOutcome.Error
             : check.WarningCount > 0 ? CheckOutcome.Warning
@@ -383,8 +403,39 @@ public static class DomainAssessmentBuilder {
             : check.Scored ? CheckOutcome.Pass
             : CheckOutcome.Info;
         // Missing evidence lowers coverage, never the score: a check that already shows errors or warnings keeps them.
-        check.Score = check.EvidenceComplete || check.ErrorCount + check.WarningCount > 0
+        check.Score = !examinedNothing && check.EvidenceComplete || check.ErrorCount + check.WarningCount > 0
             ? DomainAssessmentCatalog.ScoreFor(check.ErrorCount, check.WarningCount) : null;
+    }
+
+    // Views of checks that visit servers or addresses, when there were none to visit.
+    private static bool ExaminedNothing(object view) => view switch {
+        DomainDetective.Views.ZoneTransferInfo v => v.TotalChecked == 0 && v.UnverifiedServers.Count == 0,
+        DomainDetective.Views.OpenResolverInfo v => v.TotalChecked == 0,
+        DomainDetective.Views.OpenRelayInfo v => v.TotalChecked == 0,
+        DomainDetective.Views.FcrDnsInfo v => v.TotalChecked == 0,
+        DomainDetective.Views.ReverseDnsInfo v => v.ResultsCount == 0,
+        DomainDetective.Views.EdnsSupportSummary v => v.TotalChecked == 0,
+        DomainDetective.Views.DnsOverTlsSummary v => v.PlannedEndpointCount == 0,
+        DomainDetective.Views.DnsAmplificationSummary v => v.TotalChecked == 0,
+        DomainDetective.Views.StartTlsInfo v => v.Servers.Count == 0,
+        DomainDetective.Views.MailTlsInfo v => v.Servers.Count == 0,
+        DomainDetective.Views.SmtpAuthInfo v => v.Servers.Count == 0,
+        DomainDetective.Views.SmtpBannerInfo v => v.Servers.Count == 0,
+        DomainDetective.Views.MailLatencyInfo v => v.Servers.Count == 0,
+        DomainDetective.Views.DnsblInfo v => v.HostsChecked == 0,
+        DomainDetective.Views.ThreatIntelInfo v => v.Listings.All(static l => l.State == nameof(ThreatIntelQueryState.NotQueried)),
+        _ => false
+    };
+
+    // Missing records of a domain that does not exist are not defects. Its registration still counts: a domain that is
+    // expired or on hold disappears from DNS.
+    private static void SetAside(CheckAssessment check) {
+        check.Scored = false;
+        check.Score = null;
+        if (check.Check is HealthCheckType.RDAP or HealthCheckType.WHOIS) return;
+        check.ErrorCount = 0;
+        check.WarningCount = 0;
+        check.Outcome = check.EvidenceComplete ? CheckOutcome.Info : CheckOutcome.Incomplete;
     }
 
     /// <summary>
@@ -447,6 +498,10 @@ public static class DomainAssessmentBuilder {
     // CtTimelineCodes: the CT timeline findings that ask for a fix.
     internal const string ManualRenewalCode = "CTTL.ManualRenewal";
     internal const string UnexpectedIssuerCode = "CTTL.UnexpectedIssuer";
+    // RdapCodes and WhoisCodes: the registration findings that ask for a fix.
+    internal const string RdapExpirySoonCode = "RDAP.Expiry.Soon";
+    internal const string RdapHoldCode = "RDAP.Status.Hold";
+    internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
 
     private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked" };
 

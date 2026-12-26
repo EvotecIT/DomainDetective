@@ -38,11 +38,11 @@ public class TestAssessmentRenewalCadence {
         Assert.Contains("Renewed every 60 days, 30 days before expiry", html);
 
         // A yearly certificate renewed by hand next lands under the 100-day limit, so it needs attention next to the
-        // other certificate checks; the domain without one still passes.
+        // other certificate checks; the domain without one has nothing to grade.
         CheckAssessment contoso = CtCheck(report, "contoso.example");
         Assert.Equal((CheckOutcome.Warning, AnalysisArea.Web), (contoso.Outcome, contoso.Area));
         Assert.Equal(CheckOutcome.Info, CtCheck(report, "tailspin.example").Outcome);
-        Assert.Equal("2 of 3 domains have warnings only and 1 passes every check.", AssessmentReportWording.ReportVerdict(report, 0, 2));
+        Assert.Equal("2 of 3 domains have warnings only and 1 has no check that could be graded.", AssessmentReportWording.ReportVerdict(report, 0, 2));
         Assert.Contains(contoso, AssessmentReportWording.FixOrder(report.Domains.SelectMany(static d => d.Checks)));
         // The action is named for what to fix and says the lifetime schedule only once, in the renewal panel.
         Assert.Equal("Certificates renewed by hand", AssessmentReportWording.DoFirstTitle(contoso));

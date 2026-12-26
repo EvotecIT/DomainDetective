@@ -1115,10 +1115,11 @@ public sealed partial class Microsoft365TenantAnalysis {
     }
 
     private static Microsoft365FederationMode MapFederationMode(string? nameSpaceType) {
-        if (string.IsNullOrWhiteSpace(nameSpaceType)) return Microsoft365FederationMode.Unknown;
-        return nameSpaceType!.Equals("Federated", StringComparison.OrdinalIgnoreCase)
-            ? Microsoft365FederationMode.Federated
-            : Microsoft365FederationMode.CloudManaged;
+        if (string.Equals(nameSpaceType, "Federated", StringComparison.OrdinalIgnoreCase)) return Microsoft365FederationMode.Federated;
+        // Microsoft answers "Unknown" for domains it does not host.
+        return string.Equals(nameSpaceType, "Managed", StringComparison.OrdinalIgnoreCase)
+            ? Microsoft365FederationMode.CloudManaged
+            : Microsoft365FederationMode.Unknown;
     }
 
     private static TenantCloudInstanceKind MapCloudInstance(string? cloudInstanceName) {

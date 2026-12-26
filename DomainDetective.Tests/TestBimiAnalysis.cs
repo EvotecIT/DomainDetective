@@ -13,6 +13,16 @@ using System.Text;
 
 namespace DomainDetective.Tests {
     public partial class TestBimiAnalysis {
+        [Theory]
+        [InlineData("v=BIMI1; l=; a=;", true)]
+        [InlineData(" v = BIMI1 ; l=; a=;", true)]
+        [InlineData("v=BIMI 1; l=; a=;", false)]
+        public void TheVersionMustBeExact(string record, bool valid) {
+            var analysis = new BimiAnalysis();
+            analysis.ParseBimiHeader(record, null);
+            Assert.Equal(valid, analysis.StartsCorrectly);
+        }
+
         [Fact]
         public async Task ParseBimiRecord() {
             using var cert = CreateSelfSigned();
@@ -214,7 +224,7 @@ namespace DomainDetective.Tests {
         }
 
         [Fact]
-        public async Task ValidVmcCertificate() {
+        public async Task OrdinaryCertificateIsNoMarkCertificate() {
             using var cert = CreateSelfSigned();
             var server = new TcpListenerFixture((l, t) => RunServer(l, cert, path => path.EndsWith(".svg")
                 ? ("image/svg+xml", Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg' version='1.2' baseProfile='tiny-ps' viewBox='0 0 64 64'><title>Example</title></svg>"))
@@ -229,7 +239,8 @@ namespace DomainDetective.Tests {
                 await analysis.AnalyzeBimiRecords(answers, new InternalLogger());
 
                 Assert.True(analysis.SvgValid);
-                Assert.True(analysis.ValidVmc);
+                Assert.False(analysis.ValidVmc);
+                Assert.Contains("it is not a mark certificate", analysis.VmcProblems);
                 Assert.False(analysis.VmcSignedByKnownRoot);
             } finally {
                 await server.DisposeAsync();
@@ -505,6 +516,7 @@ namespace DomainDetective.Tests {
         private static X509Certificate2 CreateVmc() {
             using var rsa = System.Security.Cryptography.RSA.Create(2048);
             var req = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=example", rsa, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+            req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new System.Security.Cryptography.OidCollection { new System.Security.Cryptography.Oid("1.3.6.1.5.5.7.3.31") }, false));
             var data = System.Text.Encoding.ASCII.GetBytes("image/svg+xml");
             req.CertificateExtensions.Add(new X509Extension("1.3.6.1.5.5.7.1.12", data, false));
             var cert = req.CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(30));

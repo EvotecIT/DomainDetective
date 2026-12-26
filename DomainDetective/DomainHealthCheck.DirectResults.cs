@@ -33,14 +33,18 @@ public partial class DomainHealthCheck {
             try {
                 using var run = AssessmentCollector.BeginRun();
                 var version = PrepareDirectRetry(check);
+                var existence = ObserveVerificationDomain();
                 try {
                     await operation().ConfigureAwait(false);
                 } catch (DnsQueryFailureException exception) {
                     ReplaceWithQueryFailure(check, version, ownerDomain, owners, exception);
                     throw;
+                } finally {
+                    ApplyExistence(version, existence);
                 }
                 CompleteDirectResult(check, version, ownerDomain, owners);
             } finally {
+                DnsConfiguration.SubjectExistence = null;
                 _ownsVerification.Value = false;
                 _verificationAdmission.Release();
             }
@@ -63,10 +67,17 @@ public partial class DomainHealthCheck {
             try {
                 using var run = AssessmentCollector.BeginRun();
                 var version = PrepareDirectRetry(check);
-                var result = await operation().ConfigureAwait(false);
+                var existence = ObserveVerificationDomain();
+                T result;
+                try {
+                    result = await operation().ConfigureAwait(false);
+                } finally {
+                    ApplyExistence(version, existence);
+                }
                 CompleteDirectResult(check, version, ownerDomain, owners);
                 return result;
             } finally {
+                DnsConfiguration.SubjectExistence = null;
                 _ownsVerification.Value = false;
                 _verificationAdmission.Release();
             }
@@ -120,6 +131,17 @@ public partial class DomainHealthCheck {
                 }
             }
             return _executionStateVersion;
+        }
+    }
+
+    // A direct check may find that the domain has been registered, or removed, since the run.
+    private NameExistence? ObserveVerificationDomain() =>
+        DnsConfiguration.SubjectExistence = VerificationDomain == null ? null : new NameExistence(VerificationDomain);
+
+    // One conclusive answer about the domain stands, even when a later lookup of the same check failed.
+    private void ApplyExistence(long version, NameExistence? existence) {
+        lock (_executionLock) {
+            if (existence?.Exists is bool exists && OwnsStoredResult(version, null, null)) { DomainExists = exists; }
         }
     }
 

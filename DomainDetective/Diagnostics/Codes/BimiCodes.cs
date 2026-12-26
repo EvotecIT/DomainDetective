@@ -13,6 +13,9 @@ internal static class BimiCodes {
     public const string SvgProfile = "BIMI.SVG.Profile";
     public const string SvgValid = "BIMI.SVG.Valid";
     public const string VmcVerified = "BIMI.VMC.Verified";
+    public const string VmcRejected = "BIMI.VMC.Rejected";
+    public const string MultipleRecords = "BIMI.Record.Multiple";
+    public const string Declined = "BIMI.Record.Declined";
     public const string MissingRecord = "BIMI.Record.Missing";
     public const string StartsInvalid = "BIMI.Record.StartsInvalid";
     public const string RecordPresent = "BIMI.Record.Present";

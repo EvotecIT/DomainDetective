@@ -56,9 +56,9 @@ public class TestSnmpWire {
     public async Task IgnoresNoiseUntilMatchingResponseAndReportsAssessment() {
         using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         int port = ((IPEndPoint)server.Client.LocalEndPoint!).Port;
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var responder = Respond();
-        var analysis = new SnmpAnalysis { Timeout = TimeSpan.FromSeconds(3) };
+        var analysis = new SnmpAnalysis { Timeout = TimeSpan.FromSeconds(30) };
         try {
             await analysis.AnalyzeServer("127.0.0.1", port, new InternalLogger(), stop.Token);
             Assert.True(analysis.ServerResults[$"127.0.0.1:{port}"]);

@@ -37,6 +37,7 @@ public static partial class Converters
             SvgAttributesPresent = analysis.SvgAttributesPresent,
             SvgProfileProblems = analysis.SvgProfileProblems,
             ValidVmc = analysis.ValidVmc,
+            VmcProblems = analysis.VmcProblems,
             VmcSignedByKnownRoot = analysis.VmcSignedByKnownRoot,
             VmcContainsLogo = analysis.VmcContainsLogo,
             FailureReason = analysis.FailureReason ?? string.Empty,
@@ -112,6 +113,8 @@ public class BimiRecordInfo
     public IReadOnlyList<string> SvgProfileProblems { get; set; } = System.Array.Empty<string>();
     /// <summary>Gets or sets the valid vmc value.</summary>
     public bool ValidVmc { get; set; }
+    /// <summary>Why mail services will not accept the mark certificate; empty when nothing is wrong with it.</summary>
+    public IReadOnlyList<string> VmcProblems { get; set; } = System.Array.Empty<string>();
     /// <summary>Gets or sets the vmc signed by known root value.</summary>
     public bool VmcSignedByKnownRoot { get; set; }
     /// <summary>Gets or sets the vmc contains logo value.</summary>

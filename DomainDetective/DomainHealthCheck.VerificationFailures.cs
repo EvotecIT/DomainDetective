@@ -89,6 +89,7 @@ public partial class DomainHealthCheck : IHasAssessments {
     private void CopyExecutionFailuresTo(DomainHealthCheck filtered, HashSet<HealthCheckType> active) {
         filtered.LastVerifiedChecks = LastVerifiedChecks.Where(active.Contains).ToArray();
         filtered.VerificationDomain = VerificationDomain;
+        filtered.DomainExists = DomainExists;
         lock (_executionLock) {
             foreach (var failure in _checkFailures) {
                 if (!active.Contains(failure.Key)) { continue; }

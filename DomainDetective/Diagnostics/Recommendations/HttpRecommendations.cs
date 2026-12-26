@@ -4,6 +4,15 @@ namespace DomainDetective.Recommendations;
 
 internal sealed class HttpRecommendations : IRecommendationProvider {
     public void Register(IDictionary<string, RecommendationAdvice> map) {
+        map[HttpCodes.StatusNotSuccessful] = new RecommendationAdvice {
+            Code = HttpCodes.StatusNotSuccessful,
+            Title = "Make the website answer with a page",
+            Why = "Visitors get an error instead of the website, and the headers of an error page say nothing about the site.",
+            How = "Check the server and its logs for the reported status, then run the check again.",
+            Domain = RecommendationDomain.Http,
+            Tags = new [] { "http", "availability" },
+            Impact = "The website may be unavailable."
+        };
         map[HttpCodes.HpkpDeprecated] = new RecommendationAdvice {
             Code = HttpCodes.HpkpDeprecated,
             Title = "HPKP header is obsolete",

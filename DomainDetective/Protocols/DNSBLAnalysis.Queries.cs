@@ -217,6 +217,12 @@ public partial class DNSBLAnalysis {
         "zen.spamhaus.org" or "sbl.spamhaus.org" or "xbl.spamhaus.org" or "pbl.spamhaus.org" or
         "dbl.spamhaus.org" or "hbl.spamhaus.org" || zone.EndsWith(".dq.spamhaus.net", StringComparison.OrdinalIgnoreCase);
 
+    // Replies that refuse the query instead of describing the target: 127.255.0.0/16 and, for these two lists, an
+    // address asked of a domain list (Spamhaus) or too many queries through a public resolver (URIBL).
+    private static bool IsRefusal(string zone, string reply) => reply.StartsWith("127.255.", StringComparison.Ordinal)
+        || reply == "127.0.1.255" && zone.TrimEnd('.').Equals("dbl.spamhaus.org", StringComparison.OrdinalIgnoreCase)
+        || reply == "127.0.0.1" && ("." + zone.TrimEnd('.')).EndsWith(".uribl.com", StringComparison.OrdinalIgnoreCase);
+
     private async IAsyncEnumerable<DNSBLRecord> QueryDNSBL(IEnumerable<string> dnsblList, string ipAddressOrHostname, QueryRun run, DnsblIpSource? ipSource = null, string? sourceHost = null) {
         if (dnsblList == null) { yield break; }
         var zones = dnsblList.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -242,10 +248,17 @@ public partial class DNSBLAnalysis {
                     continue;
                 }
                 var reserved = new HashSet<string>(StringComparer.Ordinal);
+                var unusable = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var answer in response.Answers) {
                     var value = string.IsNullOrWhiteSpace(answer.Data) ? answer.DataRaw ?? string.Empty : answer.Data;
-                    if (value.StartsWith("127.255.", StringComparison.Ordinal)) { reserved.Add(value); }
+                    if (IsRefusal(zones[i], value)) { reserved.Add(value); }
+                    // Lists answer inside 127.0.0.0/8 (RFC 5782, section 2.1). Any other address is a parked or
+                    // redirected zone, unless the configuration gives it a meaning.
+                    else if (!value.StartsWith("127.", StringComparison.Ordinal) && !HasConfiguredMeaning(zones[i], value)) { unusable.Add(value); }
                     else { yield return Record(value, null, true); }
+                }
+                if (unusable.Count > 0) {
+                    yield return Record(unusable.First(), $"{response.Type}: Provider answered {string.Join(", ", unusable)}, which is not a block list reply.", false);
                 }
                 if (reserved.Count > 0) {
                     yield return Record(reserved.First(), $"{response.Type}: Provider returned error response {string.Join(", ", reserved)}.", false);

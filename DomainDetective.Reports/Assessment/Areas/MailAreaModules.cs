@@ -394,7 +394,8 @@ internal sealed class BimiAreaModule : IAssessmentAreaModule {
         bool logo = bimi.SvgFetched && bimi.SvgValid;
         check.Metrics.Add(Metric("Logo", logo ? "Valid" : bimi.SvgFetched ? "Invalid" : "Not reachable", logo ? MetricState.Good : MetricState.Error));
         bool hasVmc = !string.IsNullOrWhiteSpace(bimi.Authority);
-        check.Metrics.Add(Metric("Mark certificate", !hasVmc ? "None" : bimi.ValidVmc ? "Valid" : "Invalid", !hasVmc ? MetricState.Neutral : bimi.ValidVmc ? MetricState.Good : MetricState.Error, hasVmc ? null : "required by Gmail and Apple Mail"));
+        bool acceptedVmc = bimi.ValidVmc && bimi.VmcSignedByKnownRoot;
+        check.Metrics.Add(Metric("Mark certificate", !hasVmc ? "None" : acceptedVmc ? "Valid" : "Invalid", !hasVmc ? MetricState.Neutral : acceptedVmc ? MetricState.Good : MetricState.Error, hasVmc ? null : "required by Gmail and Apple Mail"));
         if (bimi.VmcNotAfter.HasValue) {
             int days = (int)Math.Floor((bimi.VmcNotAfter.Value.ToUniversalTime() - DateTime.UtcNow).TotalDays);
             check.Metrics.Add(Metric("Certificate expires", Day(bimi.VmcNotAfter.Value), days < 0 ? MetricState.Error : days <= 30 ? MetricState.Warning : MetricState.Good));
@@ -403,6 +404,7 @@ internal sealed class BimiAreaModule : IAssessmentAreaModule {
         Fact(check, "Logo location", bimi.Location);
         Fact(check, "Certificate location", bimi.Authority);
         Fact(check, "Logo problem", bimi.SvgInvalidReason);
+        Fact(check, "Certificate problem", string.Join("; ", bimi.VmcProblems));
         Fact(check, "Certificate subject", bimi.VmcSubject);
         Fact(check, "Certificate issuer", bimi.VmcIssuer);
         Fact(check, "Problem", bimi.FailureReason);

@@ -6,19 +6,6 @@ internal sealed class Microsoft365Recommendations : IRecommendationProvider
 {
     public void Register(IDictionary<string, RecommendationAdvice> map)
     {
-        map[Microsoft365Codes.AuthUserEnumerationExposed] = new RecommendationAdvice
-        {
-            Code = Microsoft365Codes.AuthUserEnumerationExposed,
-            Title = "Microsoft auth probe exposes account existence hints",
-            Why = "A public GetCredentialType-style response that varies by account state can help attackers validate usernames before password spraying or phishing.",
-            How = "Review Microsoft Entra ID authentication hardening, monitor sign-in abuse, validate smart lockout and risk policies, and minimize public identifiers where possible.",
-            Domain = RecommendationDomain.Infrastructure,
-            Tags = new[] { "microsoft365", "entra", "authentication", "enumeration" },
-            Impact = "Improves attacker reconnaissance against the tenant's public sign-in surface.",
-            Effort = RecommendationEffort.Medium,
-            Verify = "Repeat the public probe and confirm the tenant's exposed auth behavior is understood and compensated for with monitoring and controls."
-        };
-
         map[Microsoft365Codes.AuthManagedPostureDetected] = new RecommendationAdvice
         {
             Code = Microsoft365Codes.AuthManagedPostureDetected,

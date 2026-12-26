@@ -45,6 +45,12 @@ public sealed class DomainAssessment {
     /// <summary>Domain name (lower case, no trailing dot).</summary>
     public string Domain { get; set; } = string.Empty;
 
+    /// <summary>
+    /// DNS reported that the domain does not exist (NXDOMAIN). It gets no score, and only its registration can need
+    /// attention: a registry removes a domain that is on hold from DNS.
+    /// </summary>
+    public bool NotFound { get; set; }
+
     /// <summary>Weighted score (0–100), or null when no scored check ran or scored evidence is incomplete.</summary>
     public int? Score { get; set; }
 

@@ -16,7 +16,7 @@ namespace DomainDetective.Tests {
             // Call GetWhoisServer via reflection to avoid network connect
             var mi = typeof(DomainDetective.WhoisAnalysis).GetMethod("GetWhoisServer", BindingFlags.NonPublic | BindingFlags.Instance)
                 ?? throw new InvalidOperationException("GetWhoisServer not found");
-            var task = (Task<string?>)(mi.Invoke(analysis, new object[] { "example.zz" })!);
+            var task = (Task<string?>)(mi.Invoke(analysis, new object[] { "example.zz", System.Threading.CancellationToken.None })!);
             var server = await task;
 
             Assert.Equal("whois.example.test", server);

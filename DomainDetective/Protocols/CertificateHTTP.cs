@@ -625,6 +625,7 @@ namespace DomainDetective {
             try {
                 while (true) {
                     using var request = new HttpRequestMessage(HttpMethod.Get, currentUri);
+                    request.Headers.TryAddWithoutValidation("User-Agent", SharedHttpClient.UserAgent);
 #if NET8_0_OR_GREATER
                     request.Version = HttpVersion.Version30;
                     request.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
