@@ -88,14 +88,15 @@ public class TestWhoisReplyFormats {
     [InlineData("example.referring", "Domain Name: example.referring", true)]
     [InlineData("example.otherdomain", "Domain Name: other.otherdomain", false)]
     [InlineData("example.nomatch", "No match", false)]
-    public async System.Threading.Tasks.Task TheRegistrarsExpiryReplacesTheOneFromTheRegistry(string domain, string registrarReply, bool replaces) {
+    [InlineData("example.redacted", "Domain Name: example.redacted", false, "REDACTED")]
+    public async System.Threading.Tasks.Task TheRegistrarsExpiryReplacesTheOneFromTheRegistry(string domain, string registrarReply, bool replaces, string registrarExpiry = "2040-10-26T15:00:00Z") {
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         listener.Start();
         var address = $"localhost:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}";
         var soon = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-ddTHH:mm:ssZ");
         var replies = new[] {
             $"Domain Name: {domain}\nRegistrar: Example Registrar\nRegistry Expiry Date: {soon}\nRegistrar WHOIS Server: {address}\n",
-            $"{registrarReply}\nRegistrar: Example Registrar\nRegistrar Registration Expiration Date: 2040-10-26T15:00:00Z\n"
+            $"{registrarReply}\nRegistrar: Example Registrar\nRegistrar Registration Expiration Date: {registrarExpiry}\n"
         };
         var server = System.Threading.Tasks.Task.Run(async () => {
             foreach (var reply in replies) {

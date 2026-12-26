@@ -61,6 +61,21 @@ namespace DomainDetective.Tests {
             Assert.Equal(!accepted, analysis.Assessments.Any(static a => a.Code == BimiCodes.VmcRejected));
         }
 
+        [Theory]
+        [InlineData("example.com", false)]
+        [InlineData(null, true)]
+        public async Task AVerifiedCertificateSaysWhenItsNamesWereNotChecked(string? domain, bool notChecked) {
+            using var vmc = CreateTrustedVmc(out var root, "example.com");
+            using var issuer = root;
+            var mock = new MockHttpMessageHandler();
+            mock.When("https://example.com/vmc.pem").Respond("application/x-pem-file", ToPem(vmc) + ToPem(root));
+            var analysis = new BimiAnalysis { Subject = domain, HttpHandlerFactory = () => mock };
+            analysis.TrustedRoots.Add(root);
+            await analysis.AnalyzeBimiRecords(new[] { new DnsAnswer { DataRaw = "v=BIMI1; l=; a=https://example.com/vmc.pem", Type = DnsRecordType.TXT } }, new InternalLogger());
+            var verified = Assert.Single(analysis.Assessments, static a => a.Code == BimiCodes.VmcVerified);
+            Assert.Equal(notChecked, verified.Message.Contains("not checked"));
+        }
+
         [Fact]
         public async Task ARecordWithoutADomainIgnoresTheDomainCheckedBefore() {
             var healthCheck = new DomainHealthCheck();

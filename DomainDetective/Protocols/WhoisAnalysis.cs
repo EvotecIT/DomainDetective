@@ -180,7 +180,8 @@ public partial class WhoisAnalysis : IHasAssessments {
     private void SetExpiryDate(string value) {
         if (RegistryDate.TryParse(value, out var expiry)) {
             ExpiryDate = expiry.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        } else {
+        } else if (!RegistryDate.TryParse(ExpiryDate ?? string.Empty, out _)) {
+            // Text such as "REDACTED" from a registrar does not replace the registry's date.
             ExpiryDate = value.Trim();
         }
     }

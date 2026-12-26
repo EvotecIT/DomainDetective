@@ -187,7 +187,9 @@ public partial class BimiAnalysis : IHasAssessments {
                 if (VmcProblems.Count > 0) {
                     logger.WriteWarningCode(BimiCodes.VmcRejected, "Mail services will not accept the BIMI certificate: {0}.", string.Join("; ", VmcProblems));
                 } else if (ValidVmc && VmcSignedByKnownRoot) {
-                    logger.WriteInformationCode(BimiCodes.VmcVerified, "BIMI certificate valid and trusted");
+                    logger.WriteInformationCode(BimiCodes.VmcVerified, string.IsNullOrWhiteSpace(Subject)
+                        ? "BIMI certificate valid and trusted; whether it names the domain was not checked, because no domain was given"
+                        : "BIMI certificate valid and trusted");
                 }
             }
         }
