@@ -101,6 +101,14 @@ public static class DnssecNarrative
         } else if (analysis.DsRecords.Count > 0) {
             hi.Add("Local validation did not confirm a DS and DNSKEY match.");
         }
+        int answered = analysis.NameServers.Count(server => server.Answered);
+        if (answered > 0)
+        {
+            int faulty = analysis.NameServers.Count(server => server.Problem != null);
+            hi.Add(faulty == 0
+                ? $"{answered} of {analysis.NameServers.Count} name servers were checked; their keys and signature dates are in order."
+                : $"{faulty} of {analysis.NameServers.Count} name servers send DNSSEC data that breaks validation.");
+        }
         if (analysis.KeyExpiresSoon)
         {
             hi.Add("Some signatures expire soon.");

@@ -127,11 +127,11 @@ namespace DomainDetective {
         /// <param name="dnsConfiguration">Optional DNS configuration.</param>
         /// <param name="ct">Cancellation token.</param>
         public Task Analyze(string domainName, InternalLogger? logger, DnsConfiguration? dnsConfiguration = null, CancellationToken ct = default) {
-            return AnalyzeRecord(domainName, DnsRecordType.SOA, logger, dnsConfiguration, ct);
+            return AnalyzeRecord(domainName, DnsRecordType.SOA, logger, dnsConfiguration, ct, inspectZone: true);
         }
 
-        /// <summary>Validates DNSSEC evidence for the requested subject RRset.</summary>
-        internal async Task AnalyzeRecord(string domainName, DnsRecordType subjectRecordType, InternalLogger? logger, DnsConfiguration? dnsConfiguration = null, CancellationToken ct = default) {
+        /// <summary>Validates DNSSEC evidence for the requested subject RRset, and with <paramref name="inspectZone"/> also the records and name servers of its zone.</summary>
+        internal async Task AnalyzeRecord(string domainName, DnsRecordType subjectRecordType, InternalLogger? logger, DnsConfiguration? dnsConfiguration = null, CancellationToken ct = default, bool inspectZone = false) {
             ct.ThrowIfCancellationRequested();
             _queryTimeout = dnsConfiguration?.DnsSecQueryTimeout ?? TimeSpan.FromSeconds(5);
             _queryAdmissionGate = dnsConfiguration?.QueryAdmissionGate;
@@ -144,7 +144,7 @@ namespace DomainDetective {
             AssessmentCollector.StartRun(this, ct);
             using var collector = AssessmentCollector.ForAnalysis(effectiveLogger, this, category: "DNSSEC", target: domainName);
             try {
-                await AnalyzeRecordCore(domainName, subjectRecordType, effectiveLogger, dnsConfiguration, deadline.Token).ConfigureAwait(false);
+                await AnalyzeRecordCore(domainName, subjectRecordType, effectiveLogger, dnsConfiguration, inspectZone, deadline.Token).ConfigureAwait(false);
                 deadline.Token.ThrowIfCancellationRequested();
                 ct.ThrowIfCancellationRequested();
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested) {
@@ -161,7 +161,7 @@ namespace DomainDetective {
         }
 
         private async Task AnalyzeRecordCore(string domainName, DnsRecordType subjectRecordType, InternalLogger? logger,
-            DnsConfiguration? dnsConfiguration, CancellationToken ct) {
+            DnsConfiguration? dnsConfiguration, bool inspectZone, CancellationToken ct) {
             var effectiveLogger = logger ?? new InternalLogger();
             Subject = domainName;
             Func<string, DnsRecordType, CancellationToken, Task<DnsResponse>>? responseOverride =
@@ -171,9 +171,6 @@ namespace DomainDetective {
                 : new[] { dnsConfiguration?.DnsEndpoint ?? DnsEndpoint.System };
             using DnsMultiResolver? validationResolver = responseOverride == null
                 ? CreateResolver(endpoints, dnsConfiguration, validateDnsSec: true)
-                : null;
-            using DnsMultiResolver? metadataResolver = responseOverride == null
-                ? CreateResolver(endpoints, dnsConfiguration, validateDnsSec: false)
                 : null;
 
             ResetValidationState();
@@ -212,6 +209,12 @@ namespace DomainDetective {
                     ValidationStatus, domainName, validationMessage);
             }
 
+            // Validating resolvers withhold the records of a broken zone unless they are told not to check them.
+            // They then leave out the AD flag, so this is not done for other zones.
+            using DnsMultiResolver? metadataResolver = responseOverride == null
+                ? CreateResolver(endpoints, dnsConfiguration, validateDnsSec: false,
+                    checkingDisabled: ValidationStatus is not (DnssecValidationStatus.Secure or DnssecValidationStatus.Insecure))
+                : null;
             var current = domainName.TrimEnd('.');
             DnsResponse? dnskeyResponse = null;
             while (!string.IsNullOrWhiteSpace(current)) {
@@ -250,10 +253,14 @@ namespace DomainDetective {
             effectiveLogger.WriteVerbose("DNSSEC validation for {0}: {1}, chain valid: {2}",
                 domainName, ValidationStatus, ChainValid);
 
+            // The closest signed zone above an unsigned name, such as com above example.com, is not the zone of that name.
+            string? ownZone = ValidationStatus is DnssecValidationStatus.Secure or DnssecValidationStatus.Bogus
+                || string.Equals(ValidatedZone, domainName.TrimEnd('.'), StringComparison.OrdinalIgnoreCase) ? ValidatedZone : null;
+
             // Check NSEC3/NSEC3PARAM for Opt-Out usage (risk advisory)
             try {
                 bool hasOptOut = await HasNsec3OptOutAsync(
-                    domainName, metadataResolver, responseOverride, ct).ConfigureAwait(false);
+                    ownZone ?? domainName, metadataResolver, responseOverride, effectiveLogger, ct).ConfigureAwait(false);
                 if (hasOptOut) {
                     effectiveLogger.WriteWarningCode(DnssecCodes.Nsec3OptOutRisk, "Zone uses NSEC3 Opt-Out");
                 }
@@ -279,6 +286,13 @@ namespace DomainDetective {
                     effectiveLogger.WriteInformationCode(DnssecCodes.DsPresent, "DS record for {0} present at its parent zone", ValidatedZone ?? domainName);
                 }
             } catch (Exception ex) when (IsNonFatalDnssecProbeException(ex, ct)) { /* non-fatal */ }
+
+            if (inspectZone && ownZone is { } zone) {
+                CdsRecords = Values(await Resolve(metadataResolver, zone, DnsRecordType.CDS, responseOverride, ct).ConfigureAwait(false), DnsRecordType.CDS);
+                CdnskeyRecords = Values(await Resolve(metadataResolver, zone, DnsRecordType.CDNSKEY, responseOverride, ct).ConfigureAwait(false), DnsRecordType.CDNSKEY);
+                InspectChildRecords(zone, effectiveLogger);
+                await InspectNameServersAsync(zone, metadataResolver, responseOverride, effectiveLogger, ct).ConfigureAwait(false);
+            }
 
             ct.ThrowIfCancellationRequested();
             MetadataQueriesComplete = _metadataQueryFailures.Count == 0;
@@ -308,6 +322,10 @@ namespace DomainDetective {
             DsRecordsRead = false;
             DsTtls = Array.Empty<int>();
             RootKeyTag = 0;
+            NameServers = Array.Empty<DnssecNameServerResult>();
+            CdsRecords = Array.Empty<string>();
+            CdnskeyRecords = Array.Empty<string>();
+            Nsec3Iterations = null;
         }
 
         internal static DnssecValidationStatus MapValidationStatus(DnsSecValidationStatus status) => status switch {
@@ -403,10 +421,13 @@ namespace DomainDetective {
 
         private async Task<bool> HasNsec3OptOutAsync(string domain, DnsMultiResolver? resolver,
             Func<string, DnsRecordType, CancellationToken, Task<DnsResponse>>? responseOverride,
-            CancellationToken ct) {
+            InternalLogger logger, CancellationToken ct) {
             foreach (DnsRecordType type in new[] { (DnsRecordType)51, (DnsRecordType)50 }) {
                 DnsResponse response = await Resolve(
                     resolver, domain, type, responseOverride, ct).ConfigureAwait(false);
+                if (type == DnsRecordType.NSEC3PARAM) {
+                    InspectNsec3Parameters(domain, Values(response, type), logger);
+                }
                 foreach (string data in Values(response, type)) {
                     string[] parts = data.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     if (parts.Length >= 2 && int.TryParse(parts[1], out int flags) && (flags & 0x01) != 0) {
@@ -434,15 +455,15 @@ namespace DomainDetective {
         }
 
         private static DnsMultiResolver CreateResolver(DnsEndpoint[] endpoints,
-            DnsConfiguration? dnsConfiguration, bool validateDnsSec) {
+            DnsConfiguration? dnsConfiguration, bool validateDnsSec, bool checkingDisabled = false) {
             DnsResolverEndpoint[] resolverEndpoints = DnsResolverEndpointFactory.From(endpoints);
             return new DnsMultiResolver(resolverEndpoints, CreateResolverOptions(
-                resolverEndpoints.Length, dnsConfiguration, validateDnsSec));
+                resolverEndpoints.Length, dnsConfiguration, validateDnsSec, checkingDisabled));
         }
 
         /// <summary>Creates DNSSEC resolver options while honoring the shared multi-resolver policy.</summary>
         internal static MultiResolverOptions CreateResolverOptions(int endpointCount,
-            DnsConfiguration? dnsConfiguration, bool validateDnsSec) {
+            DnsConfiguration? dnsConfiguration, bool validateDnsSec, bool checkingDisabled = false) {
             return new MultiResolverOptions {
                 Strategy = dnsConfiguration?.GetEffectiveMultiResolverStrategy()
                     ?? MultiResolverStrategy.SequentialFallback,
@@ -454,6 +475,7 @@ namespace DomainDetective {
                 UserAgent = dnsConfiguration?.UserAgent ?? DnsConfiguration.DefaultUserAgent,
                 RequestDnsSec = true,
                 ValidateDnsSec = validateDnsSec,
+                CheckingDisabled = checkingDisabled,
                 TypedRecords = true
             };
         }
@@ -461,7 +483,7 @@ namespace DomainDetective {
         private async Task<DnsResponse> Resolve(DnsMultiResolver? resolver, string name,
             DnsRecordType type,
             Func<string, DnsRecordType, CancellationToken, Task<DnsResponse>>? responseOverride,
-            CancellationToken ct, bool isSubject = false) {
+            CancellationToken ct, bool isSubject = false, bool optional = false) {
             ct.ThrowIfCancellationRequested();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(_queryTimeout);
@@ -488,7 +510,7 @@ namespace DomainDetective {
             } catch (Exception ex) when (!isSubject && IsNonFatalDnssecProbeException(ex, ct)) {
                 response = new DnsResponse { Status = DnsResponseCode.ServerFailure, Error = ex.Message };
             }
-            if (!isSubject && (!string.IsNullOrEmpty(response.Error)
+            if (!isSubject && !optional && (!string.IsNullOrEmpty(response.Error)
                 || response.Status != DnsResponseCode.NoError && response.Status != DnsResponseCode.NXDomain)) {
                 MetadataQueriesComplete = false;
                 _metadataQueryFailures.Add($"{name} {type}: {response.Error ?? response.Status.ToString()}");

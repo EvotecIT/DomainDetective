@@ -113,6 +113,116 @@ internal sealed class DnssecRecommendations : IRecommendationProvider {
             Verify = "Query NSEC3PARAM/NSEC3; Flags should be 0 when Opt-Out is not used."
         };
 
+        map[DnssecCodes.Nsec3Iterations] = new RecommendationAdvice {
+            Code = DnssecCodes.Nsec3Iterations,
+            Title = "NSEC3 uses extra hash iterations",
+            Why = "Extra iterations add no protection. Resolvers may treat such a zone as unsigned or refuse its answers.",
+            How = "Set the NSEC3 iterations to 0 and use no salt, or use NSEC.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9276" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.CdsDelete] = new RecommendationAdvice {
+            Code = DnssecCodes.CdsDelete,
+            Title = "CDS record asks to turn DNSSEC off",
+            Why = "A parent zone that follows CDS records removes the DS record, and the domain is no longer protected.",
+            How = "Remove the CDS and CDNSKEY delete records unless DNSSEC is being turned off on purpose.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8078" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.CdsUnusable] = new RecommendationAdvice {
+            Code = DnssecCodes.CdsUnusable,
+            Title = "CDS records match no key of the zone",
+            Why = "A parent zone that follows them would publish a DS record that matches no key, and validating resolvers would stop resolving the domain.",
+            How = "Publish CDS and CDNSKEY records for a key that is in the zone and signs its DNSKEY records.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7344" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.CdsInconsistent] = new RecommendationAdvice {
+            Code = DnssecCodes.CdsInconsistent,
+            Title = "CDS and CDNSKEY records disagree",
+            Why = "Both must describe the same keys. Parent zones read one or the other, so the result depends on the registry.",
+            How = "Generate both from the same keys.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc7344" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.CdsPending] = new RecommendationAdvice {
+            Code = DnssecCodes.CdsPending,
+            Title = "The parent zone has not applied the CDS records",
+            Why = "A key change stays unfinished until the DS records at the parent follow. Not every registry reads CDS records.",
+            How = "Check that your registry supports CDS or CDNSKEY; otherwise update the DS records at the registrar.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8078" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.NameServerUnsigned] = new RecommendationAdvice {
+            Code = DnssecCodes.NameServerUnsigned,
+            Title = "A name server answers without DNSSEC",
+            Why = "Validating resolvers that ask this server cannot resolve the domain.",
+            How = "Check that the server receives the signed zone and has DNSSEC enabled.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc4035" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.NameServerDsMismatch] = new RecommendationAdvice {
+            Code = DnssecCodes.NameServerDsMismatch,
+            Title = "The keys of a name server do not match the DS record",
+            Why = "Validating resolvers that ask this server cannot resolve the domain.",
+            How = "Update the zone on this server, or finish the key change at the parent zone.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc4035" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.NameServerSignatureExpired] = new RecommendationAdvice {
+            Code = DnssecCodes.NameServerSignatureExpired,
+            Title = "A name server sends expired signatures",
+            Why = "Validating resolvers that ask this server cannot resolve the domain. Usually the server stopped receiving updates.",
+            How = "Restore the zone transfer to this server and check its clock and the signing job.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc4035" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.NameServerKeysDiffer] = new RecommendationAdvice {
+            Code = DnssecCodes.NameServerKeysDiffer,
+            Title = "Name servers publish different keys",
+            Why = "A resolver may get the keys from one server and signatures from another, and then fail to validate. This is normal only for a short time after a key change.",
+            How = "Check that every server has the current zone. With several signing providers, every one must publish the keys of all.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8901" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.NameServerCdsDiffer] = new RecommendationAdvice {
+            Code = DnssecCodes.NameServerCdsDiffer,
+            Title = "Name servers publish different CDS records",
+            Why = "A parent zone must see the same CDS and CDNSKEY records on every server before it changes the DS records.",
+            How = "Check that every server has the current zone. With several signing providers, publish the same records everywhere.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc9975" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
+        map[DnssecCodes.NameServerNotChecked] = new RecommendationAdvice {
+            Code = DnssecCodes.NameServerNotChecked,
+            Title = "DNSSEC was not checked on every name server",
+            Why = "A server that does not answer may send old keys or signatures once it is back.",
+            How = "Check that the server is reachable over UDP and TCP port 53.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc4035" },
+            Domain = RecommendationDomain.Dnssec,
+            Tags = new [] { "dnssec" }
+        };
+
         map[DnssecCodes.SignaturesValid] = new RecommendationAdvice {
             Code = DnssecCodes.SignaturesValid,
             Title = "DNSSEC signatures validated",

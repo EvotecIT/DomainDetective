@@ -53,6 +53,12 @@
 - A notification that could not be sent is sent again at the next check, and an uptime snapshot that cannot be saved no longer hides an outage
 - **Changed:** `DnsPropagationMonitor` no longer writes to the console. `Start-DDDnsPropagationMonitor` still does when no webhook is given
 
+### DNSSEC on every name server
+- The DNSSEC check asks each authoritative name server of a signed zone. Servers with keys that do not match the DS record, expired signatures or no DNSSEC at all are errors that name the server (`DnsSecAnalysis.NameServers`), and different keys on different servers are a warning. Validation through a resolver finds such a server only by chance. Dates and key tags are compared; the signatures of each server are not verified
+- CDS and CDNSKEY records are read. Records that would break or remove DNSSEC once the parent zone follows them, that disagree with each other or that differ between name servers get a warning; a DS change that the parent zone has not applied yet is reported as information
+- NSEC3 with extra hash iterations gets a warning, as RFC 9276 requires none
+- A domain with broken DNSSEC shows its keys and name servers. Validating resolvers withhold them, so the check used to end with failed lookups
+
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library
 - A test keeps assessments stored as JSON readable, with every value
