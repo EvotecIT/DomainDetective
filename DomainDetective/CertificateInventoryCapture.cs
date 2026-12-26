@@ -1087,7 +1087,7 @@ public sealed partial class CertificateInventoryCapture {
                         }
                         mxByDomain[domain] = hosts;
                         logger.WriteVerbose("Resolved {0} MX host(s) for {1}.", hosts.Count, domain);
-                    } catch (Exception ex) {
+                    } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                         lock (warnings) {
                             warnings.Add($"MX discovery failed for {domain}: {ex.Message}");
                         }

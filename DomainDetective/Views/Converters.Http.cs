@@ -72,6 +72,7 @@ public static partial class Converters
 	            DeprecatedHeadersPresent = analysis.DeprecatedHeadersPresent,
 	            MissingDeprecatedHeaders = analysis.MissingDeprecatedHeaders,
 	            MissingSecurityHeaders = analysis.MissingSecurityHeaders,
+                Cookies = analysis.Cookies,
 	            Grade = grade,
 	            Assessments = analysis.Assessments.ToArray(),
 	            Status = status,
@@ -216,6 +217,8 @@ public class HttpInfo
     public bool CspFrameAncestorsPresent { get; set; }
     /// <summary>Gets or sets the security headers value.</summary>
     public IReadOnlyDictionary<string, string> SecurityHeaders { get; set; } = null!;
+    /// <summary>Cookies set by the website, without their values.</summary>
+    public IReadOnlyList<HttpCookie> Cookies { get; set; } = System.Array.Empty<HttpCookie>();
     /// <summary>Gets or sets the visited urls value.</summary>
     public IReadOnlyList<string> VisitedUrls { get; set; } = null!;
     /// <summary>Gets or sets the information disclosure headers value.</summary>

@@ -26,6 +26,8 @@ public static partial class Converters
             CanIssueCertificatesForDomain = analysis.CanIssueCertificatesForDomain,
             CanIssueWildcardCertificatesForDomain = analysis.CanIssueWildcardCertificatesForDomain,
             CanIssueMail = analysis.CanIssueMail,
+            CanIssueVmc = analysis.CanIssueVmc,
+            PersistentValidations = analysis.PersistentValidations,
             ReportViolationEmail = analysis.ReportViolationEmail,
             Assessments = analysis.Assessments.ToArray(),
             Status = status,
@@ -71,6 +73,10 @@ public class CaaInfo
     public IReadOnlyList<string> CanIssueWildcardCertificatesForDomain { get; set; } = System.Array.Empty<string>();
     /// <summary>Issuers authorized for S/MIME.</summary>
     public IReadOnlyList<string> CanIssueMail { get; set; } = System.Array.Empty<string>();
+    /// <summary>Issuers authorized for Verified Mark Certificates.</summary>
+    public IReadOnlyList<string> CanIssueVmc { get; set; } = System.Array.Empty<string>();
+    /// <summary>Standing permissions for certificate authorities at <c>_validation-persist</c>.</summary>
+    public IReadOnlyList<PersistentValidationRecord> PersistentValidations { get; set; } = System.Array.Empty<PersistentValidationRecord>();
     /// <summary>Email addresses for iodef report notifications.</summary>
     public IReadOnlyList<string> ReportViolationEmail { get; set; } = System.Array.Empty<string>();
     /// <summary>Assessment list.</summary>

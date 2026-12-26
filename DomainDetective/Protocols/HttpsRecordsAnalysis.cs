@@ -41,9 +41,14 @@ public class HttpsRecordsAnalysis : IHasAssessments {
     /// <summary>Assessment collection for report-friendly output.</summary>
     public List<Assessment> Assessments { get; private set; } = new();
 
+    // A server that answers at all does so at once.
+    private static readonly TimeSpan QuicTimeout = TimeSpan.FromSeconds(3);
+
     internal Func<IPAddress, int, string, Task<HttpsRecordProbeResult>>? CertificateOverride { get; set; }
 
     internal Func<IPAddress, int, string, Task<HttpsRecordProbeResult>>? Http2Override { get; set; }
+
+    internal Func<IPAddress, int, Task<HttpsRecordProbeResult>>? QuicOverride { get; set; }
 
     /// <summary>Checks the records of a domain and of its www name.</summary>
     /// <param name="domain">Domain to check.</param>
@@ -234,8 +239,9 @@ public class HttpsRecordsAnalysis : IHasAssessments {
         string[] publicNames = allPublicNames.Take(MaxPublicNames).ToArray();
         bool offersHttp2 = record.Alpn.Contains("h2", StringComparer.Ordinal) && (Http2Override != null || HttpsRecordProbe.CanTestHttp2);
         // The certificate for the site itself belongs to the certificate check. It is read here only to see whether the port answers.
+        bool offersHttp3 = record.Alpn.Contains("h3", StringComparer.Ordinal);
         bool portOnly = !offersHttp2 && publicNames.Length == 0 && record.Port != null;
-        if (!offersHttp2 && publicNames.Length == 0 && !portOnly) {
+        if (!offersHttp2 && publicNames.Length == 0 && !portOnly && !offersHttp3) {
             return;
         }
         record.CheckedAddress = address.ToString();
@@ -243,7 +249,8 @@ public class HttpsRecordsAnalysis : IHasAssessments {
             ? Http2Override?.Invoke(address, port, record.Name) ?? HttpsRecordProbe.Http2Async(address, port, record.Name, Timeout, token) : null;
         var certificates = (portOnly ? new[] { record.Name } : publicNames)
             .Select(name => CertificateOverride?.Invoke(address, port, name) ?? HttpsRecordProbe.CertificateAsync(address, port, name, Timeout, token)).ToArray();
-        await Task.WhenAll(http2 == null ? certificates : certificates.Concat(new[] { http2 })).ConfigureAwait(false);
+        Task<HttpsRecordProbeResult>? quic = offersHttp3 ? QuicOverride?.Invoke(address, port) ?? HttpsRecordProbe.QuicAsync(address, port, QuicTimeout, token) : null;
+        await Task.WhenAll(certificates.Concat(new[] { http2, quic }.Where(static task => task != null).Select(static task => task!))).ConfigureAwait(false);
 
         HttpsRecordProbeResult[] results = certificates.Select(static task => task.Result).ToArray();
         if (http2?.Result == HttpsRecordProbeResult.Refused || results.Contains(HttpsRecordProbeResult.Refused)) {
@@ -254,6 +261,14 @@ public class HttpsRecordsAnalysis : IHasAssessments {
             record.Http2Negotiated = Known(http2.Result);
             if (record.Http2Negotiated == false) {
                 Add(AssessmentSeverity.Warning, HttpsRecordCodes.Http2NotNegotiated, "An HTTPS record offers HTTP/2, but the server does not negotiate it", record.Name);
+            }
+        }
+        if (quic != null) {
+            record.QuicAnswered = quic.Result == HttpsRecordProbeResult.Refused ? false : Known(quic.Result);
+            if (record.QuicAnswered == false) {
+                Add(AssessmentSeverity.Warning, HttpsRecordCodes.Http3NotAnswered, $"An HTTPS record offers HTTP/3, but {endpoint} does not accept QUIC version 1 over UDP", record.Name);
+            } else if (record.QuicAnswered == null) {
+                Add(AssessmentSeverity.Info, HttpsRecordCodes.Http3Unknown, $"An HTTPS record offers HTTP/3, but no answer came from {endpoint} over UDP. A firewall here or there can block it", record.Name);
             }
         }
         if (publicNames.Length > 0) {

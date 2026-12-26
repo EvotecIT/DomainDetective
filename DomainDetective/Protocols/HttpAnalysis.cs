@@ -332,6 +332,7 @@ namespace DomainDetective {
                     HstsPresent = hstsHeader != null;
                 }
                 if (collectHeaders) {
+                    CheckCookies(response, effectiveScheme == Uri.UriSchemeHttps, logger);
                     foreach (var headerName in _securityHeaderNames) {
                         if (response.Headers.TryGetValues(headerName, out var values) ||
                             response.Content.Headers.TryGetValues(headerName, out values)) {

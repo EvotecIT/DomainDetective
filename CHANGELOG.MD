@@ -64,6 +64,13 @@
 - `TakeoverCnameAnalysis` now checks whether the name at the provider is free (`Status`, `Evidence`). A free name is an error, a name in use is information, and the warning stays when the answers do not tell. Nothing is claimed at the provider. Also as `Test-DDDnsTakeoverCname` and `TestTakeover`
 - `HostDnsStateResolver` finds the CNAME records that the resolver left out of an address answer. Names behind an alias were reported as having no address, and missing targets as missing names
 
+### Certificates, cookies and HTTP/3
+- The CAA check reads `issuevmc`, which limits who may issue the certificate of a BIMI logo (`CanIssueVmc`, `VmcIssuanceDenied`)
+- Standing permissions at `_validation-persist` are listed (`CAAAnalysis.PersistentValidations`). With such a record a certificate authority can issue again without a new DNS challenge (ACME `dns-persist-01`). Records that have ended or cannot be read get a warning
+- The HTTP check lists cookies without their values and warns about cookies without `Secure`, login cookies without `HttpOnly` and cookies that browsers reject
+- The `HTTPSRECORDS` check asks over UDP whether a server that offers HTTP/3 answers (`QuicAnswered`), also on computers without HTTP/3 support
+- Canceling a BIMI, robots.txt, TLS-RPT, subdomain, IP address, email address, passive DNS or HPKP check stops it instead of logging a failure
+
 ### New cmdlets for existing checks
 - Added `Test-DDDnsTrace`, `Get-DDDnsInventory`, `Test-DDDnsHttpsRecord`, `Test-DDDnsResolver`, `Get-DDMicrosoft365Info`, `Get-DDNetworkIpInfo`, `Test-DDNetworkNtp` and `Test-DDNetworkSnmp`. These checks could only be run through `Test-DDDomainOverallHealth` or .NET
 - Autodiscover says that a connection timed out instead of "The operation was canceled"

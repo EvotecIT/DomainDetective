@@ -50,6 +50,9 @@ public sealed class HttpsServiceRecord {
     /// <summary>Whether the endpoint negotiates HTTP/2; null when it was not advertised or not checked.</summary>
     public bool? Http2Negotiated { get; internal set; }
 
+    /// <summary>Whether the server answers over QUIC, which HTTP/3 needs. Null when the record does not offer h3 or no answer came, which a firewall on either side can cause.</summary>
+    public bool? QuicAnswered { get; internal set; }
+
     /// <summary>Whether the server has a valid certificate for every ECH public name; null when that was not checked.</summary>
     public bool? EchPublicNameTrusted { get; internal set; }
 }

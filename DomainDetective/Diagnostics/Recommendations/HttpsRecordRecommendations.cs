@@ -64,6 +64,12 @@ internal sealed class HttpsRecordRecommendations : IRecommendationProvider {
             "Browsers rely on the record to choose a protocol.", RecommendationEffort.Low,
             "The server negotiates h2.");
 
+        Add(map, HttpsRecordCodes.Http3NotAnswered, "HTTP/3 is offered but not available",
+            "The record says that the server speaks HTTP/3, and nothing on that UDP port accepts QUIC version 1.",
+            "Enable HTTP/3 on the server and open UDP on the port, or remove h3 from alpn.",
+            "Browsers try HTTP/3 first and lose time before they fall back.", RecommendationEffort.Low,
+            "The server answers QUIC over UDP.");
+
         Add(map, HttpsRecordCodes.EchMalformed, "The ECH configuration cannot be read",
             "The value of the ech parameter is damaged or cut off.",
             "Copy the configuration list from the web server or provider again, as Base64 and on one line.",

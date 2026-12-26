@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using DnsClientX;
 using DomainDetective.Reports;
@@ -55,6 +56,7 @@ public class TestHttpsRecords {
     [Fact]
     public async Task AServerThatDoesNotKeepThePromiseIsReported() {
         DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { $"1 . alpn=h2 ech={Ech}" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        health.HttpsRecordsAnalysis.QuicOverride = static (_, _) => Task.FromResult(HttpsRecordProbeResult.Confirmed);
         health.HttpsRecordsAnalysis.Http2Override = static (_, _, _) => Task.FromResult(HttpsRecordProbeResult.Denied);
         health.HttpsRecordsAnalysis.CertificateOverride = static (_, _, name) => Task.FromResult(name == "cloudflare-ech.com" ? HttpsRecordProbeResult.Denied : HttpsRecordProbeResult.Confirmed);
         await health.VerifyHttpsRecordsAsync("example.com");
@@ -167,6 +169,7 @@ public class TestHttpsRecords {
     [Fact]
     public async Task AServerThatCannotBeCheckedIsNotReportedAsCorrect() {
         DomainHealthCheck health = Create(new() { ["example.com HTTPS"] = new[] { "1 . alpn=h2" }, ["example.com A"] = new[] { "104.16.1.1" } });
+        health.HttpsRecordsAnalysis.QuicOverride = static (_, _) => Task.FromResult(HttpsRecordProbeResult.Confirmed);
         health.HttpsRecordsAnalysis.Http2Override = static (_, _, _) => Task.FromResult(HttpsRecordProbeResult.Unknown);
         await health.VerifyHttpsRecordsAsync("example.com");
         Assert.Equal("HTTPSRECORDS.ProbeFailed", Assert.Single(health.HttpsRecordsAnalysis.Assessments).Code);
@@ -198,8 +201,46 @@ public class TestHttpsRecords {
             Answers = records.TryGetValue($"{name} {type}", out string[]? values)
                 ? values.Select(value => new DnsAnswer { Name = name, Type = type, DataRaw = value }).ToArray() : Array.Empty<DnsAnswer>()
         });
+        health.HttpsRecordsAnalysis.QuicOverride = static (_, _) => Task.FromResult(HttpsRecordProbeResult.Confirmed);
         health.HttpsRecordsAnalysis.Http2Override = static (_, port, _) => Task.FromResult(port == 443 ? HttpsRecordProbeResult.Confirmed : HttpsRecordProbeResult.Refused);
         health.HttpsRecordsAnalysis.CertificateOverride = static (_, port, _) => Task.FromResult(port == 443 ? HttpsRecordProbeResult.Confirmed : HttpsRecordProbeResult.Refused);
         return health;
+    }
+
+    [Theory]
+    [InlineData(HttpsRecordProbeResult.Confirmed, true, null)]
+    [InlineData(HttpsRecordProbeResult.Denied, false, "HTTPSRECORDS.Http3.NotAnswered")]
+    [InlineData(HttpsRecordProbeResult.Refused, false, "HTTPSRECORDS.Http3.NotAnswered")]
+    [InlineData(HttpsRecordProbeResult.Unknown, null, "HTTPSRECORDS.Http3.Unknown")]
+    internal async Task OfferedHttp3IsCheckedOverUdp(HttpsRecordProbeResult reply, bool? answered, string? code) {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => Task.FromResult(new DnsResponse {
+            Status = DnsResponseCode.NoError,
+            Answers = name != "example.com" ? Array.Empty<DnsAnswer>()
+                : type == DnsRecordType.HTTPS ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "1 . alpn=\"h3\"" } }
+                : type == DnsRecordType.A ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "93.184.216.34" } } : Array.Empty<DnsAnswer>()
+        });
+        health.HttpsRecordsAnalysis.QuicOverride = (_, _) => Task.FromResult(reply);
+
+        await health.VerifyHttpsRecordsAsync("example.com");
+
+        Assert.Equal(answered, Assert.Single(health.HttpsRecordsAnalysis.Records).QuicAnswered);
+        Assert.Equal(code, health.HttpsRecordsAnalysis.Assessments.Select(finding => finding.Code).SingleOrDefault(found => found!.Contains("Http3")));
+    }
+
+    [Theory]
+    [InlineData(1, HttpsRecordProbeResult.Confirmed)]
+    [InlineData(0x1D, HttpsRecordProbeResult.Denied)]
+    internal async Task QuicVersionsAreReadFromTheServer(byte version, HttpsRecordProbeResult expected) {
+        using var server = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        Task<HttpsRecordProbeResult> probe = HttpsRecordProbe.QuicAsync(IPAddress.Loopback, ((IPEndPoint)server.Client.LocalEndPoint!).Port, TimeSpan.FromSeconds(10), default);
+        var request = await server.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1200, request.Buffer.Length);
+
+        byte[] reply = new byte[] { 0x80, 0, 0, 0, 0, 8 }.Concat(request.Buffer.Skip(15).Take(8)).Concat(new byte[] { 8 })
+            .Concat(request.Buffer.Skip(6).Take(8)).Concat(new byte[] { 0, 0, 0, version }).ToArray();
+        await server.SendAsync(reply, request.RemoteEndPoint);
+
+        Assert.Equal(expected, await probe);
     }
 }

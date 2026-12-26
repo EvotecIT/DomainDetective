@@ -131,7 +131,7 @@ public sealed partial class EmailAddressValidationAnalysis {
                 }
             }
             return false;
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             logger.WriteVerbose("Yahoo provider check failed: {0}", ex.Message);
             return null;
         }
@@ -156,7 +156,7 @@ public sealed partial class EmailAddressValidationAnalysis {
                 6 => true,
                 _ => null
             };
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             logger.WriteVerbose("Microsoft provider check failed: {0}", ex.Message);
             return null;
         }
@@ -189,7 +189,7 @@ public sealed partial class EmailAddressValidationAnalysis {
                 exists = await TryQueryProtonAvailabilityAsync(client, ProtonAvailabilityLegacyApi, username, emailAddress, cookieHeader, uidHeader, timeoutCts.Token).ConfigureAwait(false);
             }
             return exists;
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
             logger.WriteVerbose("Proton provider check failed: {0}", ex.Message);
             return null;
         }

@@ -283,7 +283,7 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             QuerySucceeded = false;
             FailureReason = ex.Message;
@@ -656,7 +656,7 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
             }
             rdnsOk = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger?.WriteVerbose("PTR lookup failed for {0}: {1}", canonical, ex.Message);
         }
@@ -707,7 +707,7 @@ public sealed class IpEnrichmentAnalysis : IHasAssessments
             }
             rdapOk = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger?.WriteVerbose("RDAP lookup failed for {0}: {1}", canonical, ex.Message);
         }

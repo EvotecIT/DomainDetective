@@ -5,6 +5,11 @@ using System.Linq;
 namespace DomainDetective;
 
 public partial class CAAAnalysis {
+    /// <summary>Issuers that may issue Verified Mark Certificates for BIMI logos. Without an <c>issuevmc</c> record any of them may.</summary>
+    public List<string> CanIssueVmc { get; set; } = new();
+    /// <summary>Whether the <c>issuevmc</c> records forbid Verified Mark Certificates from every issuer.</summary>
+    public bool VmcIssuanceDenied { get; private set; }
+
     // The IANA registry of ACME validation methods, and drafts that certificate authorities already use.
     private static readonly HashSet<string> ValidationMethods = new(StringComparer.OrdinalIgnoreCase) {
         "http-01", "dns-01", "tls-sni-01", "tls-sni-02", "tls-alpn-01", "email-reply-00", "tkauth-01", "onion-csr-01",

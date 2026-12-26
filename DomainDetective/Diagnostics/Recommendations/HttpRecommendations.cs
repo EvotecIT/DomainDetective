@@ -17,6 +17,45 @@ internal sealed class HttpRecommendations : IRecommendationProvider {
             Verify = "Confirm 'Public-Key-Pins' header is no longer present."
         };
 
+        map[HttpCodes.CookieNotSecure] = new RecommendationAdvice {
+            Code = HttpCodes.CookieNotSecure,
+            Title = "Send cookies only over HTTPS",
+            Why = "A browser also sends a cookie without Secure over plain HTTP, where others on the network can read it.",
+            How = "Add Secure to every cookie, in the application or its framework settings.",
+            Links = new [] { "https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Set-Cookie" },
+            Domain = RecommendationDomain.Http,
+            Tags = new [] { "headers", "cookies" },
+            Impact = "Somebody on the same network can take over a session.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Check that each Set-Cookie header contains Secure."
+        };
+
+        map[HttpCodes.CookieNotHttpOnly] = new RecommendationAdvice {
+            Code = HttpCodes.CookieNotHttpOnly,
+            Title = "Hide session cookies from scripts",
+            Why = "A script that gets into the page can copy a session cookie without HttpOnly.",
+            How = "Add HttpOnly to cookies that only the server needs.",
+            Links = new [] { "https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Set-Cookie" },
+            Domain = RecommendationDomain.Http,
+            Tags = new [] { "headers", "cookies" },
+            Impact = "One cross-site scripting bug is enough to take over sessions.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Check that the Set-Cookie header of the session contains HttpOnly."
+        };
+
+        map[HttpCodes.CookieRejected] = new RecommendationAdvice {
+            Code = HttpCodes.CookieRejected,
+            Title = "Correct the cookie attributes",
+            Why = "Browsers drop __Secure- and SameSite=None cookies without Secure, and __Host- cookies that also have a Domain or a Path other than /.",
+            How = "Add Secure. For __Host- cookies set Path=/ and leave out Domain.",
+            Links = new [] { "https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Set-Cookie" },
+            Domain = RecommendationDomain.Http,
+            Tags = new [] { "headers", "cookies" },
+            Impact = "The cookie is never stored, so what depends on it does not work.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Open the site and check in the browser tools that the cookie is stored."
+        };
+
         map[HttpCodes.HstsMissing] = new RecommendationAdvice {
             Code = HttpCodes.HstsMissing,
             Title = "Enable HSTS",

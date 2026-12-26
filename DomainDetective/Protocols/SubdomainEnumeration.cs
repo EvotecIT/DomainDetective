@@ -248,7 +248,7 @@ public class SubdomainEnumeration
             var passive = await QueryPassive(domain, ct);
             PassiveResults = passive.ToList();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger?.WriteErrorCode(SubdomainCodes.PassiveQueryFailed, "Passive enumeration failed: {0}", ex.Message);
         }

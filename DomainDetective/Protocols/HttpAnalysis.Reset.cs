@@ -57,6 +57,7 @@ public partial class HttpAnalysis {
         OriginAgentClusterPresent = false;
         OriginAgentClusterEnabled = false;
         CspFrameAncestorsPresent = false;
+        Cookies = Array.Empty<HttpCookie>();
         SecurityHeaders.Clear();
         MissingSecurityHeaders.Clear();
     }

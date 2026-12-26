@@ -69,6 +69,19 @@ internal sealed class CaaRecommendations : IRecommendationProvider {
             Verify = "Query CAA and compare accounturi with the account URL in your ACME client."
         };
 
+        map[CaaCodes.PersistentValidationUnusable] = new RecommendationAdvice {
+            Code = CaaCodes.PersistentValidationUnusable,
+            Title = "Renew or remove the standing certificate permission",
+            Why = "Certificate authorities ignore a _validation-persist record that has ended or that they cannot read.",
+            How = "Publish the record that your ACME client shows for dns-persist-01, or delete it when you no longer use this method.",
+            Links = new [] { "https://datatracker.ietf.org/doc/draft-ietf-acme-dns-persist/" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "caa", "tls" },
+            Impact = "Renewals that rely on the record fail.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Query TXT at _validation-persist and renew a certificate with a test run of your ACME client."
+        };
+
         map[CaaCodes.IodefInvalid] = new RecommendationAdvice {
             Code = CaaCodes.IodefInvalid,
             Title = "Correct the CAA report address",

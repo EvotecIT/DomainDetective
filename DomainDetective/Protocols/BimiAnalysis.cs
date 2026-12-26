@@ -226,7 +226,7 @@ public partial class BimiAnalysis : IHasAssessments {
                 FailureReason = $"HTTP request failed: {ex.Message}";
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "HTTP request failed for {0}: {1}", url, ex.Message);
                 return (null, 0);
-            } catch (Exception ex) {
+            } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 logger?.WriteErrorCode(BimiCodes.DownloadFailed, "Error downloading BIMI indicator {0}: {1}", url, ex.Message);
                 return (null, 0);
             }

@@ -15,5 +15,7 @@ public enum CAATagType
     /// <summary>Provides incident report contact information.</summary>
     Iodef,
     /// <summary>Authorizes issuance for S/MIME certificates.</summary>
-    IssueMail
+    IssueMail,
+    /// <summary>Authorizes issuance of Verified Mark Certificates for BIMI logos.</summary>
+    IssueVmc
 }

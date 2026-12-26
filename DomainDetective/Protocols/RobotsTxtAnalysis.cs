@@ -196,7 +196,7 @@ public class RobotsTxtAnalysis : IHasAssessments
                 return await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!token.IsCancellationRequested)
         {
             Logger?.WriteDebug("Failed to download robots.txt from {0}: {1}", url, ex.Message);
             Assessments.Add(new Assessment {
