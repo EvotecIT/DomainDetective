@@ -38,7 +38,7 @@ public sealed class Sections : NarrativeSections { }
         if (mx.HasNullMx && !acceptsNoMail) det.Add("A null MX is published next to mail servers, so some senders may not deliver mail.");
         if (!acceptsNoMail) {
             det.Add(mx.HasBackupServers ? "Multiple MX preferences provide redundancy."
-                : mx.MxRecords?.Count > 1 ? "Several MX hosts share the same preference." : "Only a single MX host detected.");
+                : mx.MxRecords?.Count > (mx.HasNullMx ? 2 : 1) ? "Several MX hosts share the same preference." : "Only a single MX host detected.");
         }
         if (!mx.Ipv6Supported && !acceptsNoMail)
             det.Add("Consider adding AAAA records for IPv6 reachability.");

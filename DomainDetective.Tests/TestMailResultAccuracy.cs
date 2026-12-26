@@ -288,6 +288,7 @@ public class TestMailResultAccuracy {
         var mixed = DomainDetective.Narratives.MxNarrative.Build(await Mx("0 .", "10 mail.example.com"));
         Assert.DoesNotContain(noMail, mixed.Highlights);
         Assert.Contains(mixed.Details, text => text.Contains("null MX"));
+        Assert.Contains("Only a single MX host detected.", mixed.Details);
     }
 
     [Fact]

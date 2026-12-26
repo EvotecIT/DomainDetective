@@ -112,8 +112,6 @@ public static class DomainAssessmentBuilder {
             // ones of the same check and are graded as usual.
             if (check.Check.HasValue && item is not DomainDetective.Views.CheckFailureInfo
                 && missingDomains.TryGetValue(assessment, out HashSet<CheckAssessment>? newer)) {
-                // A name can be registered and still be missing from DNS, for example while it is on hold.
-                if (check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP)) assessment.NotFound = false;
                 if (newer.Add(check)) check.Sources.RemoveRange(0, check.Sources.Count - 1);
             }
             if (WebsiteCertificate(item) is { } certificate) {
@@ -142,9 +140,14 @@ public static class DomainAssessmentBuilder {
         }
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
-            foreach (CheckAssessment check in domain.Checks) {
-                Finish(check, maxRows);
-                if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer) && (domain.NotFound || !newer.Contains(check))) SetAside(check);
+            foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
+            if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer)) {
+                // A failed lookup does not show that the domain is back. Neither does its registration: a name on hold is
+                // registered and still missing from DNS.
+                domain.NotFound = !newer.Any(static check => check.EvidenceComplete && check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP));
+                foreach (CheckAssessment check in domain.Checks) {
+                    if (domain.NotFound || !newer.Contains(check)) SetAside(check);
+                }
             }
             Score(domain);
             report.Domains.Add(domain);

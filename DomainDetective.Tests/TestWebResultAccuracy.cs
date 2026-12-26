@@ -254,6 +254,13 @@ public class TestWebResultAccuracy {
         Assert.DoesNotContain("secret-value", System.Text.Json.JsonSerializer.Serialize(health.ThreatIntelAnalysis, DomainDetective.Helpers.JsonOptions.Default));
         Assert.DoesNotContain("secret-value", System.Text.Json.JsonSerializer.Serialize(
             new TyposquattingEnrichmentOptions { UrlHausAuthKey = "secret-value", VirusTotalApiKey = "secret-value" }, DomainDetective.Helpers.JsonOptions.Default));
+        var snakeCase = new System.Text.Json.JsonSerializerOptions(DomainDetective.Helpers.JsonOptions.Default) { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower };
+        Assert.DoesNotContain("secret-value", System.Text.Json.JsonSerializer.Serialize(health.ThreatIntelAnalysis, snakeCase));
+        using var limited = health.FilterAnalyses(new[] { HealthCheckType.TYPOSQUATTING });
+        // A copy carries results, not keys. Without a threat analysis the setting still works.
+        Assert.Null(limited.UrlHausAuthKey);
+        limited.UrlHausAuthKey = "secret-value";
+        Assert.Equal("secret-value", limited.UrlHausAuthKey);
         health.UrlHausAuthKey = null;
         Assert.Null(health.ThreatIntelAnalysis.UrlHausAuthKey);
     }

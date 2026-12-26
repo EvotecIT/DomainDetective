@@ -123,6 +123,12 @@ public class TestReportResultAccuracy {
     }
 
     [Fact]
+    public void AFailedLookupDoesNotShowThatAMissingDomainIsBack() {
+        var failed = new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = "example.com", DnsQueryFailed = true };
+        Assert.True(Assert.Single(DomainAssessmentBuilder.Build(new object[] { new DomainNotFoundInfo("example.com"), failed }).Domains).NotFound);
+    }
+
+    [Fact]
     public void FindingsFromBeforeTheDomainWasMissingDoNotCountAgainstNewerResults() {
         AssessmentEvidenceInfo Finding(string message) => new("example.com", new[] {
             new Assessment { Severity = AssessmentSeverity.Error, Category = "SPF", Code = "SPF.Test", Message = message }
