@@ -56,6 +56,13 @@
       "powershell": "Get-DDRdap -DomainName contoso.example | Show-DDResult"
     },
     {
+      "id": "dns-benchmark",
+      "title": "Find the fastest DNS server",
+      "text": "Compares the server you use now with others, with half of the answers and the slow ones apart. It names a winner only when the difference is real. Without --servers it asks five public ones.",
+      "cli": "dnsbenchmark --servers Office=192.0.2.53,Branch=198.51.100.53,Cloud=203.0.113.53 --domains contoso.example --attempts 20",
+      "powershell": "Test-DnsBenchmark -Name contoso.example -DnsProvider System `\n    -ResolverEndpoint 'udp@192.0.2.53:53','udp@198.51.100.53:53','udp@203.0.113.53:53'"
+    },
+    {
       "id": "dns-records",
       "title": "Several record types, one question",
       "text": "Ask for as many types as you need and get one table back, ready for the pipeline.",
