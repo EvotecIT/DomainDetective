@@ -61,8 +61,10 @@ public static class RecommendationEngine {
 
     /// <summary>Whether a finding is good news. A check that could not be finished is no problem of the domain, but no good news either.</summary>
     internal static bool IsPositive(Assessment? assessment) => assessment is { Severity: AssessmentSeverity.Info }
-        && assessment.Code?.EndsWith("NotChecked", StringComparison.OrdinalIgnoreCase) != true
-        && assessment.Code?.EndsWith("Incomplete", StringComparison.OrdinalIgnoreCase) != true;
+        && !UnfinishedCodes.Any(ending => assessment.Code?.EndsWith(ending, StringComparison.OrdinalIgnoreCase) == true);
+
+    // Codes of checks without a result end in one of these.
+    private static readonly string[] UnfinishedCodes = { "NotChecked", "NotVerified", "Incomplete", "Unknown" };
 
     /// <summary>
     /// Groups assessments by code and returns a summary view of each recommendation
