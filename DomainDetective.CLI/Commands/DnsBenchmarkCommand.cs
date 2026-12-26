@@ -67,7 +67,8 @@ internal sealed class DnsBenchmarkCommand {
             throw new CliUsageException("Use at least 1 attempt, 1 to 32 questions at the same time and a timeout of 100 to 60000 ms.");
         }
         List<ResolverExecutionTarget> targets = Targets(settings.Servers, settings.Https);
-        long questions = (long)targets.Count * domains.Length * types.Length * settings.Attempts;
+        // One more for each server, because the first question is not measured.
+        long questions = targets.Count * ((long)domains.Length * types.Length * settings.Attempts + 1);
         if (questions > MaxQuestions) {
             throw new CliUsageException($"This asks {questions} questions. Public servers may block you after so many, so the limit is {MaxQuestions}.");
         }
@@ -102,7 +103,7 @@ internal sealed class DnsBenchmarkCommand {
         if (settings.Json) {
             Console.WriteLine(JsonSerializer.Serialize(summary, JsonOptions.Default));
         } else {
-            Terminal.Write(DnsBenchmarkConsoleView.Build(summary, settings.Https ? "DNS over HTTPS" : null));
+            Terminal.Write(DnsBenchmarkConsoleView.Build(summary));
         }
         return summary.Servers.Any(static server => server.Answered > 0) ? 0 : 1;
     }

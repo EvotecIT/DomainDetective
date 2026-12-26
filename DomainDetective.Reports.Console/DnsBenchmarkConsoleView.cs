@@ -13,13 +13,13 @@ namespace DomainDetective.Reports.Console;
 public static class DnsBenchmarkConsoleView {
     /// <summary>Builds the view.</summary>
     /// <param name="summary">The ranked servers.</param>
-    /// <param name="method">How the servers were asked, such as "plain DNS".</param>
-    public static IWidget Build(DnsBenchmarkSummary summary, string? method = null) {
+    public static IWidget Build(DnsBenchmarkSummary summary) {
         if (summary == null) throw new ArgumentNullException(nameof(summary));
         IReadOnlyList<DnsBenchmarkServer> servers = summary.Servers;
+        var transports = servers.Where(static server => server.Transport != null).GroupBy(static server => Transport(server.Transport!)).ToList();
         var page = new Rows { Gap = 1 };
         page.Add(new HeaderBar("DNS benchmark") {
-            Subtitle = method ?? string.Empty,
+            Subtitle = transports.Count == 1 ? transports[0].Key : string.Empty,
             Detail = $"{ViewParts.Plural(servers.Count, "server")}, {ViewParts.Plural(servers.Count == 0 ? 0 : servers.Max(static server => server.Questions), "question")} each"
         });
 
@@ -34,6 +34,10 @@ public static class DnsBenchmarkConsoleView {
         page.Add(ViewParts.Pair(
             new Panel(Bars(servers, static server => server.MedianMs, rated: true), "Typical answer (median)"),
             new Panel(Bars(servers, static server => server.Percentile95Ms, rated: false), "Slow answer (95th percentile)")));
+        if (transports.Count > 1) {
+            // Encryption takes time, so the reader has to know who used it.
+            page.Add(TextBlock.Plain(string.Join(". ", transports.Select(static group => $"{group.Key}: {string.Join(", ", group.Select(static server => server.Name))}")) + ".", ThemeToken.Muted));
+        }
 
         List<DnsBenchmarkServer> incomplete = servers.Where(static server => server.Answered < server.Questions).ToList();
         if (incomplete.Count > 0) {
@@ -54,15 +58,17 @@ public static class DnsBenchmarkConsoleView {
                 return (StatusKind.Fail, "No server answered reliably", "Check the connection. Some networks block DNS servers other than their own.");
             case DnsBenchmarkVerdict.TooFewAnswers:
                 return (StatusKind.Info, "Too few answers to compare", "Ask more questions with --attempts or --domains.");
+            case DnsBenchmarkVerdict.OnlyOneReliable when summary.Servers.Count == 1:
+                return (StatusKind.Info, $"{best[0].Name} typically answers in {Time(best[0].MedianMs!.Value)}", "Add other servers with --servers to compare it.");
+            case DnsBenchmarkVerdict.OnlyOneReliable:
+                return (StatusKind.Info, best[0].IsCurrent ? "Only the server you use now is reliable" : $"Only {best[0].Name} is reliable",
+                    $"It typically answers in {Time(best[0].MedianMs!.Value)}. The others left too many questions unanswered to compare their speed.");
             case DnsBenchmarkVerdict.Clear:
-                DnsBenchmarkServer? next = summary.Servers.FirstOrDefault(static server => server.Standing == DnsBenchmarkStanding.Slower);
+                DnsBenchmarkServer next = summary.Servers.First(static server => server.Standing == DnsBenchmarkStanding.Slower);
                 return (StatusKind.Pass, best[0].IsCurrent ? "The server you use now is the fastest" : $"{best[0].Name} is the fastest",
-                    $"It typically answers in {Time(best[0].MedianMs!.Value)}" + (next == null ? "; the others were not reliable." : $", {Time(next.MedianMs!.Value - best[0].MedianMs!.Value)} sooner than {next.Name}."));
+                    $"It typically answers in {Time(best[0].MedianMs!.Value)}, {Time(next.MedianMs!.Value - best[0].MedianMs!.Value)} sooner than {next.Name}.");
             default:
-                if (summary.Servers.Count == 1) {
-                    return (StatusKind.Info, $"{best[0].Name} typically answers in {Time(best[0].MedianMs!.Value)}", "Add other servers with --servers to compare it.");
-                }
-                return (StatusKind.Info, "Too close to call", $"{Names(best)} are equally fast. The differences are too small to notice, or may be chance.");
+                return (StatusKind.Info, "Too close to call", $"There is no clear difference between {Names(best)}. It is too small to notice, or may be chance.");
         }
     }
 
@@ -72,10 +78,14 @@ public static class DnsBenchmarkConsoleView {
             return null;
         }
         DnsBenchmarkServer best = summary.Servers[0];
+        string[] missing = best.NamesNotFound.Except(current.NamesNotFound, StringComparer.OrdinalIgnoreCase).ToArray();
         return current.Standing switch {
             DnsBenchmarkStanding.Fastest => null,
+            DnsBenchmarkStanding.AsFast when summary.Verdict == DnsBenchmarkVerdict.OnlyOneReliable => null,
+            DnsBenchmarkStanding.Slower when missing.Length > 0 => (StatusKind.Warn, "Faster, but it does not know every name",
+                $"{WithAddress(best)} does not find {string.Join(", ", missing)}, which the server you use now does."),
             DnsBenchmarkStanding.AsFast => (StatusKind.Pass, "No reason to change", "The server you use now is as fast as any of the others."),
-            DnsBenchmarkStanding.Slower => (StatusKind.Warn, "You could switch", $"{WithAddress(best)} typically answers {Time(current.MedianMs!.Value - best.MedianMs!.Value)} sooner than the server you use now."),
+            DnsBenchmarkStanding.Slower => (StatusKind.Warn, "You could switch", $"{WithAddress(best)} typically answers {Time(current.MedianMs!.Value - best.MedianMs!.Value)} sooner than the server you use now. Names that only your network knows may not work there."),
             _ => (StatusKind.Warn, "The server you use now is not reliable", $"It left {ViewParts.Number(current.Questions - current.Answered)} of {ViewParts.Number(current.Questions)} questions without a usable answer.")
         };
     }
@@ -99,6 +109,14 @@ public static class DnsBenchmarkConsoleView {
 
     private static string Names(IReadOnlyList<DnsBenchmarkServer> servers) =>
         string.Join(", ", servers.Take(servers.Count - 1).Select(static server => server.Name)) + " and " + servers[servers.Count - 1].Name;
+
+    private static string Transport(string transport) => transport.ToUpperInvariant() switch {
+        "UDP" or "TCP" => "Plain DNS",
+        "DOH" => "DNS over HTTPS",
+        "DOT" => "DNS over TLS",
+        "DOQ" or "QUIC" => "DNS over QUIC",
+        _ => transport
+    };
 
     private static string WithAddress(DnsBenchmarkServer server) =>
         server.Address == null || server.Address == server.Name ? server.Name : $"{server.Name} ({server.Address})";

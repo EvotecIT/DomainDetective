@@ -47,12 +47,12 @@ public sealed class TestDnsBenchmarkSummary {
     public void AFastServerThatDropsQuestionsDoesNotWin() {
         DnsBenchmarkSummary summary = Create((Current, Around(30)), ("Drops", Around(5).Select((time, index) => index < 2 ? 0 : time)), ("Dead", new double[20]));
 
-        Assert.Equal(DnsBenchmarkVerdict.Clear, summary.Verdict);
+        Assert.Equal(DnsBenchmarkVerdict.OnlyOneReliable, summary.Verdict);
         Assert.Equal(new[] { Current, "Drops", "Dead" }, summary.Servers.Select(server => server.Name));
         Assert.Equal((DnsBenchmarkStanding.Unreliable, 18, 20), (summary.Servers[1].Standing, summary.Servers[1].Answered, summary.Servers[1].Questions));
         string text = Render(summary);
-        Assert.Contains("The server you use now is the fastest", text);
-        Assert.Contains("the others were not reliable", text);
+        Assert.Contains("Only the server you use now is reliable", text);
+        Assert.DoesNotContain("fastest", text);
         Assert.Contains("Drops 2 of 20 without a usable answer", text);
         Assert.Matches("Dead +no answer", text);
     }
@@ -62,6 +62,7 @@ public sealed class TestDnsBenchmarkSummary {
         DnsBenchmarkSummary summary = Create((Current, Around(30).Take(5)), ("Near", Around(5).Take(5)));
 
         Assert.Equal(DnsBenchmarkVerdict.TooFewAnswers, summary.Verdict);
+        Assert.All(summary.Servers, server => Assert.Equal(DnsBenchmarkStanding.AsFast, server.Standing));
         string text = Render(summary);
         Assert.Contains("Too few answers to compare", text);
         Assert.DoesNotContain("You could switch", text);
@@ -83,19 +84,46 @@ public sealed class TestDnsBenchmarkSummary {
         Assert.Contains("Current server typically answers in 32 ms", Render(summary));
     }
 
+    [Fact]
+    public void AFasterServerThatDoesNotKnowTheNamesIsNoReplacement() {
+        ResolverQueryAttemptResult[] attempts = Attempts(DnsResponseCode.NoError, (Current, Around(30))).Concat(Attempts(DnsResponseCode.NXDomain, ("Near", Around(8)))).ToArray();
+        DnsBenchmarkSummary summary = Create(attempts);
+
+        Assert.Equal(DnsBenchmarkVerdict.Clear, summary.Verdict);
+        Assert.Equal(new[] { "example.com" }, summary.Servers[0].NamesNotFound);
+        string text = Render(summary);
+        Assert.Contains("does not find example.com, which the server you use now does", text);
+        Assert.DoesNotContain("You could switch", text);
+    }
+
+    [Theory]
+    [InlineData("Udp", "Plain DNS  ")]
+    [InlineData("Doh", "DNS over HTTPS: Near. Plain DNS: Current server.")]
+    public void TheScreenTellsWhoUsedEncryption(string transport, string expected) {
+        ResolverBenchmarkReport report = Report(Attempts(DnsResponseCode.NoError, (Current, Around(30)), ("Near", Around(8))).ToArray());
+        report.Results.Single(result => result.Target == "Near").Transport = transport;
+
+        Assert.Contains(expected, Render(DnsBenchmarkSummary.Create(report, Current)));
+    }
+
     /// <summary>Twenty times within four milliseconds, in no particular order.</summary>
     private static IEnumerable<double> Around(double fastest) => Enumerable.Range(0, 20).Select(index => fastest + index * 7 % 20 * 0.2);
 
     private static DnsBenchmarkSummary Create(params (string Name, IEnumerable<double> Times)[] servers) => Create(DnsResponseCode.NoError, servers);
 
     /// <summary>A time of zero stands for a server failure.</summary>
-    private static DnsBenchmarkSummary Create(DnsResponseCode status, params (string Name, IEnumerable<double> Times)[] servers) {
-        ResolverQueryAttemptResult[] attempts = servers.SelectMany((server, index) => server.Times.Select(time => new ResolverQueryAttemptResult {
+    private static DnsBenchmarkSummary Create(DnsResponseCode status, params (string Name, IEnumerable<double> Times)[] servers) => Create(Attempts(status, servers).ToArray());
+
+    private static IEnumerable<ResolverQueryAttemptResult> Attempts(DnsResponseCode status, params (string Name, IEnumerable<double> Times)[] servers) =>
+        servers.SelectMany((server, index) => server.Times.Select(time => new ResolverQueryAttemptResult {
             Target = server.Name, CandidateId = server.Name, Name = "example.com", RecordType = DnsRecordType.A, Resolver = $"192.0.2.{index + 1}",
             Elapsed = TimeSpan.FromTicks((long)(time * TimeSpan.TicksPerMillisecond)), Response = new DnsResponse { Status = time > 0 ? status : DnsResponseCode.ServerFailure }
-        })).ToArray();
-        return DnsBenchmarkSummary.Create(ResolverBenchmarkReportBuilder.Build(attempts, new[] { "example.com" }, new[] { DnsRecordType.A }, 20, 1, 2000, new ResolverBenchmarkPolicy()), Current);
-    }
+        }));
+
+    private static DnsBenchmarkSummary Create(ResolverQueryAttemptResult[] attempts) => DnsBenchmarkSummary.Create(Report(attempts), Current);
+
+    private static ResolverBenchmarkReport Report(ResolverQueryAttemptResult[] attempts) =>
+        ResolverBenchmarkReportBuilder.Build(attempts, new[] { "example.com" }, new[] { DnsRecordType.A }, 20, 1, 2000, new ResolverBenchmarkPolicy());
 
     private static string Render(DnsBenchmarkSummary summary) =>
         Terminal.RenderText(DnsBenchmarkConsoleView.Build(summary), TerminalProfile.Fixed(110, 60, ColorDepth.None, GlyphTier.Ascii));

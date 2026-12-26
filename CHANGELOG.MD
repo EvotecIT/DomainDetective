@@ -75,7 +75,7 @@
 
 ### DNS benchmark
 - Added `DnsBenchmark`, which compares the DNS server you use now with Cloudflare, Google, Quad9, OpenDNS and AdGuard, or with servers of your choice (`--servers Quad9,Office=10.0.0.53`). It shows median and slow answer times and unanswered questions, and names a winner only when the difference is noticeable and unlikely to be chance (`DnsBenchmarkSummary`, `DnsBenchmarkConsoleView`)
-- All servers are asked with plain DNS by default, so that encryption does not count against some of them. `--https` asks the named public servers with DNS over HTTPS
+- The current and the named public servers are asked with plain DNS, so that encryption does not count against some of them. `--https` asks the named ones with DNS over HTTPS. Servers given as an `https://` address always use it
 
 ### New cmdlets for existing checks
 - Added `Test-DDDnsTrace`, `Get-DDDnsInventory`, `Test-DDDnsHttpsRecord`, `Test-DDDnsResolver` (`-DnsEndpoints` chooses the resolvers to compare), `Get-DDMicrosoft365Info`, `Get-DDNetworkIpInfo`, `Test-DDNetworkNtp` and `Test-DDNetworkSnmp`. These checks could only be run through `Test-DDDomainOverallHealth` or .NET

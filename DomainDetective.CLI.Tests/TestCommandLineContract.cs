@@ -14,7 +14,7 @@ public class TestCommandLineContract {
     [InlineData("--file or --header", "AnalyzeARC", "--json")]
     [InlineData("Cloudfare", "DnsBenchmark", "--servers", "Cloudfare")]
     [InlineData("listed twice", "DnsBenchmark", "--servers", "Quad9,quad9")]
-    [InlineData("the limit is 5000", "DnsBenchmark", "--attempts", "5000")]
+    [InlineData("the limit is 5000", "DnsBenchmark", "--servers", "Quad9", "--domains", "example.com", "--attempts", "2500")]
     [InlineData("'NOPE' is not a record type", "DnsBenchmark", "--types", "A,NOPE")]
     public async Task MistakesInTheCommandAreRejectedBeforeAnythingRuns(string expected, params string[] args) {
         using var output = new ConsoleCapture();

@@ -258,25 +258,25 @@
         "wide_dark": {
           "image": "/terminal/dns-benchmark-wide-dark.svg",
           "width": 1036,
-          "height": 364
+          "height": 381
         },
         "wide_light": {
           "image": "/terminal/dns-benchmark-wide-light.svg",
           "width": 1036,
-          "height": 364
+          "height": 381
         },
         "narrow_dark": {
           "image": "/terminal/dns-benchmark-narrow-dark.svg",
           "width": 482,
-          "height": 499
+          "height": 516
         },
         "narrow_light": {
           "image": "/terminal/dns-benchmark-narrow-light.svg",
           "width": 482,
-          "height": 499
+          "height": 516
         }
       },
-      "plain": " DNS benchmark                                                                             4 servers, 20 questions each\n\n╭─ Result ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ✓ Office is the fastest                                                                                              │\n│   It typically answers in 9.4 ms, 9 ms sooner than Branch.                                                           │\n│                                                                                                                      │\n│ ▲ You could switch                                                                                                   │\n│   Office (192.0.2.53) typically answers 18 ms sooner than the server you use now.                                    │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Typical answer (median) ───────────────────────────────╮ ╭─ Slow answer (95th percentile) ──────────────────────────╮\n│ Office                     ▆▆▆▆▆               ✓ 9.4 ms │ │ Office                     ▆▆▆                     13 ms │\n│ Branch                     ▆▆▆▆▆▆▆▆▆▆             18 ms │ │ Branch                     ▆▆▆▆▆                   22 ms │\n│ Current server (192.0.2.1) ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆        27 ms │ │ Current server (192.0.2.1) ▆▆▆▆▆▆▆                 31 ms │\n│ Cloud                      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆  ▲ 34 ms │ │ Cloud                      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆ ▲ 96 ms │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯\n\n╭─ Unanswered questions ───────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ▲ Cloud 3 of 20 without a usable answer                                                                              │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
+      "plain": " DNS benchmark · Plain DNS                                                                 4 servers, 20 questions each\n\n╭─ Result ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ✓ Office is the fastest                                                                                              │\n│   It typically answers in 9.4 ms, 9 ms sooner than Branch.                                                           │\n│                                                                                                                      │\n│ ▲ You could switch                                                                                                   │\n│   Office (192.0.2.53) typically answers 18 ms sooner than the server you use now. Names that only your network knows │\n│   may not work there.                                                                                                │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n\n╭─ Typical answer (median) ───────────────────────────────╮ ╭─ Slow answer (95th percentile) ──────────────────────────╮\n│ Office                     ▆▆▆▆▆               ✓ 9.4 ms │ │ Office                     ▆▆▆                     13 ms │\n│ Branch                     ▆▆▆▆▆▆▆▆▆▆             18 ms │ │ Branch                     ▆▆▆▆▆                   22 ms │\n│ Current server (192.0.2.1) ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆        27 ms │ │ Current server (192.0.2.1) ▆▆▆▆▆▆▆                 31 ms │\n│ Cloud                      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆  ▲ 34 ms │ │ Cloud                      ▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆ ▲ 96 ms │\n╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯\n\n╭─ Unanswered questions ───────────────────────────────────────────────────────────────────────────────────────────────╮\n│ ▲ Cloud 3 of 20 without a usable answer                                                                              │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
     },
     {
       "id": "dns-records",
