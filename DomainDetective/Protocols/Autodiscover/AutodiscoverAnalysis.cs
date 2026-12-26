@@ -59,12 +59,16 @@ namespace DomainDetective {
                 return await config.QueryPolicyDNS(name, type, cancellationToken: cancellationToken).ConfigureAwait(false);
             } catch (DnsQueryFailureException) {
                 // The addresses can still be tried. Without an answer there, the failed lookup is reported.
-                lock (_failedLookups) _failedLookups.Add(name);
+                lock (_failedLookups) {
+                    _failedLookups.Add(name);
+                }
                 return Array.Empty<DnsAnswer>();
             }
         }
 
         private readonly HashSet<string> _failedLookups = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Gets the names whose DNS lookup failed, so nothing shows whether they have a record.</summary>
+        public IReadOnlyCollection<string> FailedLookups => _failedLookups;
 
         /// <summary>Gets the assessments value.</summary>
         public List<Assessment> Assessments { get; } = new();

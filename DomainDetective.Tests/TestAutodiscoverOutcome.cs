@@ -48,6 +48,26 @@ public class TestAutodiscoverOutcome {
         Assert.Single(analysis.Assessments, finding => finding.Code == AutodiscoverCodes.EndpointDiscovered);
     }
 
+    [Fact]
+    public async Task ContentBelongsToTheReportedStatus() {
+        var analysis = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new PageThenSignIn() };
+        await analysis.Analyze(Domain, new InternalLogger());
+
+        AutodiscoverEndpointResult found = analysis.Endpoints.Last();
+        Assert.True(found.AuthenticationRequired);
+        Assert.False(found.ContentLooksHtml);
+        Assert.Null(found.ContentSnippet);
+    }
+
+    private sealed class PageThenSignIn : HttpMessageHandler {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+            bool post = request.Method == HttpMethod.Post;
+            var response = new HttpResponseMessage(post ? HttpStatusCode.Unauthorized : HttpStatusCode.OK) { Content = new StringContent(post ? string.Empty : "<html></html>") };
+            if (post) response.Headers.Add("X-FEServer", "WA0P291CA0004");
+            return Task.FromResult(response);
+        }
+    }
+
     /// <summary>A password on the whole website proves nothing, but it is an answer.</summary>
     [Theory]
     [InlineData(Domain, true)]
@@ -74,6 +94,7 @@ public class TestAutodiscoverOutcome {
         };
         var dns = new AutodiscoverAnalysis();
         await dns.Analyze(Domain, config, new InternalLogger());
+        Assert.Equal(failing, Assert.Single(dns.FailedLookups));
         var http = new AutodiscoverHttpAnalysis { HttpHandlerFactory = () => new Service(false) };
         await http.Analyze(Domain, new InternalLogger());
         await dns.AssessServiceAsync(http, config, new InternalLogger(), CancellationToken.None);

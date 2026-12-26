@@ -53,7 +53,7 @@ public partial class AutodiscoverHttpAnalysis {
                     received = await ReadRequestAsync(client, current, HttpMethod.Post, BuildAutodiscoverRequestXml(email), false,
                         requests, deadline.Token, caller).ConfigureAwait(false);
                     status = received.Status;
-                    if (!string.IsNullOrWhiteSpace(received.Body)) {
+                    if (received.SignIn || !string.IsNullOrWhiteSpace(received.Body)) {
                         contentType = received.ContentType;
                         snippet = Snippet(received.Body);
                         html = received.Body.TrimStart().StartsWith("<html", StringComparison.OrdinalIgnoreCase)
