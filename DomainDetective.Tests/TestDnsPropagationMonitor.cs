@@ -85,12 +85,11 @@ public class TestDnsPropagationMonitor {
             RecordType = DnsClientX.DnsRecordType.A,
             QueryOverride = (_, _) => Task.FromResult(new List<DnsPropagationResult>())
         };
-        var timerField = typeof(DnsPropagationMonitor).GetField("_timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         for (int i = 0; i < 3; i++) {
             monitor.Start();
-            Assert.NotNull(timerField.GetValue(monitor));
+            Assert.True(monitor.IsRunning);
             monitor.Stop();
-            Assert.Null(timerField.GetValue(monitor));
+            Assert.False(monitor.IsRunning);
         }
     }
 }

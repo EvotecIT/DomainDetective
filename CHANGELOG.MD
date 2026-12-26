@@ -41,6 +41,17 @@
 - The website scan follows the longest matching robots.txt rule, so `Disallow: /shop/cart` works next to `Allow: /shop`
 - A new WHOIS query on the same object no longer keeps the registrar, dates and name servers of the previous domain
 
+### Monitoring
+- Monitors keep running when a check or a notification fails. One failed lookup or webhook used to end the DNS propagation, BGP and scheduler monitors silently. `LastError` and `OnError` tell what went wrong
+- `Stop` on the DNS propagation and BGP monitors cancels the check that is running, `StopAsync` waits for it to end, and `IsRunning` tells whether they are active. `Stop-DDDnsPropagationMonitor` waits too
+- **Changed:** uptime and DNS propagation monitors notify once when a problem starts and once when it ends, instead of at every check. The uptime callbacks (`OnDown`, `OnAny` and so on) still run for every probe
+- **Changed:** `MonitorScheduler` reports a certificate 30, 14, 7, 3 and 1 days before it expires and once it has expired, instead of at every run. Hosts without a certificate are no longer reported as expiring on 0001-01-01
+- `MonitorScheduler` says what changed, no longer takes failed SPF, DMARC or WHOIS lookups for changes, and completes its other checks when one fails
+- **Changed:** the first check of `BgpPrefixMonitor` is the baseline and sends nothing. All networks that announce a prefix are compared, so an additional origin is reported and their order does not matter
+- Webhook notifications are tried up to three times after timeouts and temporary errors. A reply such as 404 is an error instead of a success, and URLs that are not HTTP or HTTPS are refused
+- A notification that could not be sent is sent again at the next check, and an uptime snapshot that cannot be saved no longer hides an outage
+- **Changed:** `DnsPropagationMonitor` no longer writes to the console. `Start-DDDnsPropagationMonitor` still does when no webhook is given
+
 ### Stability
 - `Build/Test-ApiCompatibility.ps1` and a CI check find public API changes that break projects building on the library
 - A test keeps assessments stored as JSON readable, with every value

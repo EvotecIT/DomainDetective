@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace DomainDetective.PowerShell {
     /// <summary>Stops a running DNS propagation monitor.</summary>
-    /// <para>Part of the DomainDetective project.</para>
+    /// <para>Cancels the running check and waits for it to end.</para>
     /// <example>
     ///   <summary>Stop monitoring.</summary>
     ///   <code>Stop-DDDnsPropagationMonitor -Monitor $monitor</code>
@@ -19,10 +19,9 @@ namespace DomainDetective.PowerShell {
         /// <summary>
         /// Stops the specified DNS propagation monitor instance.
         /// </summary>
-        /// <returns>A completed task.</returns>
+        /// <returns>A task that completes after the running check has ended.</returns>
         protected override Task ProcessRecordAsync() {
-            Monitor.Stop();
-            return Task.CompletedTask;
+            return Monitor.StopAsync();
         }
     }
 }

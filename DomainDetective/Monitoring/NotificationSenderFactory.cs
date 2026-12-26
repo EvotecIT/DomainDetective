@@ -10,12 +10,17 @@ public static class NotificationSenderFactory
     /// <summary>
     /// Creates a webhook notification sender.
     /// </summary>
-    /// <param name="url">Webhook URL.</param>
+    /// <param name="url">Absolute HTTP or HTTPS webhook URL.</param>
     public static INotificationSender CreateWebhook(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
         {
             throw new ArgumentException("URL cannot be null or empty", nameof(url));
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new ArgumentException("The webhook URL must be an absolute HTTP or HTTPS URL", nameof(url));
         }
 
         return new WebhookNotificationSender(url);

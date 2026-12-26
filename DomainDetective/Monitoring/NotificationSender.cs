@@ -22,11 +22,14 @@ public interface INotificationSender
 
 /// <summary>Sends notifications via HTTP webhook.</summary>
 /// <remarks>
-/// The message payload is sent as UTF-8 plain text to the configured URL.
+/// The message payload is sent as UTF-8 plain text to the configured URL. Timeouts, connection
+/// failures and temporary server errors are tried up to three times; a reply other than success is an error.
 /// </remarks>
 public class WebhookNotificationSender : INotificationSender
 {
-    private readonly HttpClient _client = new();
+    private const int Attempts = 3;
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
     /// <summary>Gets the url value.</summary>
     public string Url { get; }
 
@@ -39,8 +42,50 @@ public class WebhookNotificationSender : INotificationSender
     /// <summary>Executes the send async operation.</summary>
     public async Task SendAsync(string message, CancellationToken ct = default)
     {
-        using var content = new StringContent(message, Encoding.UTF8, "text/plain");
-        await _client.PostAsync(Url, content, ct);
+        for (int attempt = 1; ; attempt++)
+        {
+            string failure;
+            bool temporary = true;
+            Exception? cause = null;
+            TimeSpan delay = TimeSpan.FromSeconds(attempt);
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                timeout.CancelAfter(AttemptTimeout);
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = new StringContent(message, Encoding.UTF8, "text/plain") };
+                    using var response = await SharedHttpClient.Instance.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        return;
+                    }
+                    int status = (int)response.StatusCode;
+                    failure = $"it replied with status {status}";
+                    temporary = status == 408 || status == 429 || status >= 500;
+                    if (response.Headers.RetryAfter?.Delta is { } requested && requested > delay)
+                    {
+                        delay = requested < MaxRetryDelay ? requested : MaxRetryDelay;
+                    }
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    failure = "it did not reply in time";
+                }
+                catch (HttpRequestException error)
+                {
+                    failure = "the connection failed";
+                    cause = error;
+                }
+            }
+
+            if (!temporary || attempt == Attempts)
+            {
+                // The path of a webhook URL is often its password, so the message names only the host.
+                string host = Uri.TryCreate(Url, UriKind.Absolute, out var uri) ? uri.Host : "the webhook";
+                throw new HttpRequestException($"The notification was not delivered to {host}: {failure}.", cause);
+            }
+            await Task.Delay(delay, ct).ConfigureAwait(false);
+        }
     }
 }
 

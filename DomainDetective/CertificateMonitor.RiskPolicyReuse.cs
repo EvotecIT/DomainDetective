@@ -9,7 +9,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Helpers;
-using PeriodicTimer = System.Threading.PeriodicTimer;
 
 namespace DomainDetective {
     public partial class CertificateMonitor {
