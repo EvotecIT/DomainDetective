@@ -201,13 +201,14 @@ public class MonitorScheduler
 
         var warning = (domain.ToLowerInvariant(), cert.ExpiryDate);
         // Without a notifier nobody was told, so one that is set later still gets the warning.
-        if (Notifier == null || (_certificateWarnings.TryGetValue(warning, out int reported) && reported <= stage))
+        var notifier = Notifier;
+        if (notifier == null || (_certificateWarnings.TryGetValue(warning, out int reported) && reported <= stage))
         {
             return;
         }
         await SendNotificationAsync(expired
             ? $"Certificate expired for {domain}"
-            : $"Certificate for {domain} expires on {cert.ExpiryDate:yyyy-MM-dd}", ct).ConfigureAwait(false);
+            : $"Certificate for {domain} expires on {cert.ExpiryDate:yyyy-MM-dd}", notifier, ct).ConfigureAwait(false);
         _certificateWarnings[warning] = stage;
     }
 
@@ -221,14 +222,11 @@ public class MonitorScheduler
         PeriodicAnalysisLoop.ThrowIfAny(prefixes.Failures);
     }
 
-    private async Task SendNotificationAsync(string message, CancellationToken ct)
-    {
-        var notifier = Notifier;
-        if (notifier == null)
-        {
-            return;
-        }
+    private Task SendNotificationAsync(string message, CancellationToken ct) =>
+        Notifier is { } notifier ? SendNotificationAsync(message, notifier, ct) : Task.CompletedTask;
 
+    private async Task SendNotificationAsync(string message, INotificationSender notifier, CancellationToken ct)
+    {
         await _notifyLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
