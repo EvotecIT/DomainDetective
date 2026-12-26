@@ -14,3 +14,6 @@ public class DnssecCacheCollection : ICollectionFixture<object> { }
 [CollectionDefinition("CtSharedState", DisableParallelization = true)]
 public class CtSharedStateCollection { }
 
+// DNSBL reply codes from a configuration file are shared by every analysis.
+[CollectionDefinition("DnsblConfiguration", DisableParallelization = true)]
+public class DnsblConfigurationCollection { }

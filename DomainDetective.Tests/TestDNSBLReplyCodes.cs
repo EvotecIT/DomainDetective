@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace DomainDetective.Tests {
+    [Collection("DnsblConfiguration")]
     public class TestDnsblReplyCodes {
         [Fact]
         public void HostkarmaMapping() {

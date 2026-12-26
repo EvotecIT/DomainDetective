@@ -78,7 +78,7 @@ public static partial class Converters
 	            Status = status,
 	            WarningCount = warnCount,
 	            ErrorCount = errCount,
-	            Summary = $"{analysis.RequestMethodUsed}; {(analysis.Http2Supported ? "H2" : "no H2")}/{(analysis.Http3Supported ? "H3" : "no H3")}; HSTS {(analysis.HstsPresent ? "yes" : "no")}; forms {(analysis.InsecureFormsCount > 0 ? $"insecure {analysis.InsecureFormsCount}" : "ok")}; missing {analysis.MissingSecurityHeaders?.Count ?? 0}; grade {grade.ToLetter()}; {(analysis.StatusCode?.ToString() ?? "")}",
+	            Summary = $"{analysis.RequestMethodUsed}; {(analysis.Http2Supported ? "H2" : "no H2")}/{(analysis.Http3Supported ? "H3" : "no H3")}; HSTS {(analysis.HstsPresent ? "yes" : "no")}; forms {(!analysis.IsReachable ? "not checked" : analysis.InsecureFormsCount > 0 ? $"insecure {analysis.InsecureFormsCount}" : "ok")}; missing {(analysis.IsReachable ? (analysis.MissingSecurityHeaders?.Count ?? 0).ToString() : "not checked")}; grade {grade.ToLetter()}; {(analysis.StatusCode?.ToString() ?? "")}",
                 Narrative = narrative,
                 Highlights = narrative.Highlights,
                 Details = narrative.Details,

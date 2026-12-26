@@ -76,6 +76,21 @@ public class TestNothingToCheck {
         Assert.True(health.DomainExists);
     }
 
+    [Fact]
+    public async Task ALaterLookupFailureDoesNotHideThatTheDomainExists() {
+        var registered = false;
+        var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, type, _) => Task.FromResult(new DnsResponse {
+            Status = !registered ? DnsResponseCode.NXDomain : type == DnsRecordType.SOA ? DnsResponseCode.NoError : DnsResponseCode.ServerFailure
+        });
+        await health.Verify("missing.example", new[] { HealthCheckType.SOA });
+        Assert.False(health.DomainExists);
+
+        registered = true;
+        await Assert.ThrowsAsync<DnsQueryFailureException>(() => health.VerifySOA("missing.example"));
+        Assert.True(health.DomainExists);
+    }
+
     [Theory]
     [InlineData("RDAP.Expiry.Soon", AssessmentSeverity.Warning, CheckOutcome.Warning)]
     [InlineData("RDAP.Status.Hold", AssessmentSeverity.Warning, CheckOutcome.Warning)]

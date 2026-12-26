@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 
 namespace DomainDetective.Tests {
+    [Collection("DnsblConfiguration")]
     public class TestDnsblConfig {
         [Fact]
         public void LoadConfigWithClear() {

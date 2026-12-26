@@ -1,42 +1,45 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.Sockets;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using DomainDetective.Views;
 
 namespace DomainDetective.Tests;
 
-[Collection("HttpListener")]
 public class TestHttpRefusedRequests {
     [Theory]
     [InlineData(403, HttpCodes.NotChecked, GradeLevel.Unknown)]
     [InlineData(503, HttpCodes.StatusNotSuccessful, GradeLevel.F)]
     public async Task ErrorPageSaysNothingAboutTheHeadersOfTheSite(int status, string code, GradeLevel grade) {
-        var reservation = new TcpListener(IPAddress.Loopback, 0);
-        reservation.Start();
-        var origin = $"http://127.0.0.1:{((IPEndPoint)reservation.LocalEndpoint).Port}/";
-        reservation.Stop();
-        using var listener = new HttpListener();
-        listener.Prefixes.Add(origin);
-        listener.Start();
         string? userAgent = null;
-        var server = Task.Run(async () => {
-            var context = await listener.GetContextAsync();
-            userAgent = context.Request.UserAgent;
-            context.Response.StatusCode = status;
-            context.Response.Close(System.Text.Encoding.UTF8.GetBytes("<form action=\"http://example.test/\">"), false);
-        });
-
-        var analysis = new HttpAnalysis();
-        await analysis.AnalyzeUrl(origin, checkHsts: true, logger: new InternalLogger(), collectHeaders: true, captureBody: true);
-        await server;
+        var analysis = new HttpAnalysis {
+            HttpHandlerFactory = () => new RefusingHandler(request => {
+                userAgent ??= request.Headers.UserAgent.ToString();
+                return new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent("<form action=\"http://example.test/\">") };
+            })
+        };
+        // Insecure forms are only looked for on HTTPS pages.
+        await analysis.AnalyzeUrl("https://example.test/", checkHsts: true, logger: new InternalLogger(), collectHeaders: true, captureBody: true);
 
         Assert.False(string.IsNullOrWhiteSpace(userAgent));
         var finding = Assert.Single(analysis.Assessments, static a => a.Severity != AssessmentSeverity.Info);
         Assert.Equal(code, finding.Code);
         Assert.Contains(status.ToString(), finding.Message);
         Assert.Empty(analysis.MissingSecurityHeaders);
-        Assert.Equal(grade, Converters.Convert(analysis).Grade);
+        Assert.Equal(0, analysis.InsecureFormsCount);
+        var view = Converters.Convert(analysis);
+        Assert.Equal(grade, view.Grade);
+        Assert.Contains("forms not checked; missing not checked", view.Summary);
+    }
+
+    private sealed class RefusingHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+            var response = respond(request);
+            response.RequestMessage = request;
+            return Task.FromResult(response);
+        }
     }
 }
