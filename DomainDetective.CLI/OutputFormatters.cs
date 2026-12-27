@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using DomainDetective.Reports;
 using DomainDetective.Views;
 
 namespace DomainDetective.CLI;
@@ -22,14 +23,31 @@ internal static class OutputFormatters {
             }
             analyses.TryGetValue(check, out var analysis);
             var (status, summary) = SummarizeAnalysis(analysis);
+            status = ReportStatus(health, check) ?? status;
             table.Row(check.ToString(), StatusCell(status), Markup.Escape(summary));
         }
         Terminal.Write(table);
     }
 
+    /// <summary>The status the report gives this check, so the summary and the report never disagree.</summary>
+    private static string? ReportStatus(DomainHealthCheck health, HealthCheckType check) {
+        var views = Converters.ConvertChecks(health, new[] { check });
+        var assessment = DomainAssessmentBuilder.Build(views, new DomainAssessmentOptions { NameWithoutDomain = "domain" })
+            .Domains.SelectMany(static domain => domain.Checks).FirstOrDefault(item => item.Check == check);
+        return assessment?.Outcome switch {
+            CheckOutcome.Pass => "OK",
+            CheckOutcome.Warning => "Warning",
+            CheckOutcome.Error => "Error",
+            CheckOutcome.Incomplete => "Incomplete",
+            CheckOutcome.Info => "Info",
+            _ => null
+        };
+    }
+
     private static TableCell StatusCell(string status) => status switch {
         "OK" => TableCell.ForStatus(StatusKind.Pass, "OK"),
         "Warning" => TableCell.ForStatus(StatusKind.Warn, "Warning"),
+        "Incomplete" => TableCell.ForStatus(StatusKind.Warn, "Incomplete"),
         "Error" => TableCell.ForStatus(StatusKind.Fail, "Error"),
         _ => Markup.Escape(status)
     };

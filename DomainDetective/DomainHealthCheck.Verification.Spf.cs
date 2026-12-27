@@ -50,6 +50,15 @@ namespace DomainDetective {
                     bool dmarcStrongForSubdomains = false;
                     if (string.Equals(DmarcAnalysis.Subject, domainName, StringComparison.OrdinalIgnoreCase) && DmarcAnalysis.DmarcRecordExists) {
                         dmarcStrongForSubdomains = string.Equals(DmarcAnalysis.EffectiveSubdomainPolicyShort, "reject", StringComparison.OrdinalIgnoreCase);
+                    } else {
+                        // The advice must not depend on whether the DMARC check was selected too.
+                        var dmarc = await DnsConfiguration.QueryPolicyDNS("_dmarc." + domainName, DnsRecordType.TXT,
+                            includeAliasesInFilter: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+                        var policies = dmarc.Where(static answer => answer.Type == DnsRecordType.TXT && DmarcAnalysis.IsDmarcPolicyRecord(answer.TxtConcatenatedData)).ToArray();
+                        dmarcStrongForSubdomains = policies.Length == 1 && DmarcPolicyTags.TryRead(policies[0].TxtConcatenatedData, out var tags)
+                            && DmarcPolicyTags.HasValidPolicy(tags) && (tags.TryGetValue("sp", out var policy) || tags.TryGetValue("p", out policy)) && policy == "reject"
+                            // Test mode asks receivers to apply one level less.
+                            && !(tags.TryGetValue("t", out var testMode) && testMode == "y");
                     }
 
                     var wildcard = "*." + domainName;

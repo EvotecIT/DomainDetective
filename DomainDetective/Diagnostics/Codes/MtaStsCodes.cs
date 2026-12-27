@@ -14,6 +14,8 @@ internal static class MtaStsCodes {
     public const string MxStartTlsMissing = "MTASTS.MX.STARTTLS.Missing";
     public const string MxTlsNotVerified = "MTASTS.MX.TLS.NotVerified";
     public const string MxTlsWeak = "MTASTS.MX.TLS.Weak";
+    public const string MxTlsFailed = "MTASTS.MX.TlsFailed";
+    public const string MxCertificateInvalid = "MTASTS.MX.Certificate.Invalid";
     public const string MxTlsModernAll = "MTASTS.MX.TLS.ModernAll";
     public const string ProviderRecommended = "MTASTS.Provider.Recommended";
 }

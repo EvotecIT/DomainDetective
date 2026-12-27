@@ -311,22 +311,14 @@ namespace DomainDetective {
                 return;
             }
 
-            var records = dnsResults.ToList();
+            // A wildcard TXT record answers for this name too, so only text that looks like ADSP counts.
+            var records = dnsResults.Where(static record => (record.Data ?? string.Empty).TrimStart().StartsWith("dkim=", StringComparison.OrdinalIgnoreCase)).ToList();
             AdspRecordExists = records.Any();
             if (!AdspRecordExists) {
                 return;
             }
 
-            var chunks = records
-                .Select(r => r.Data)
-                .Where(d => !string.IsNullOrEmpty(d))
-                .ToList();
-
-            if (!chunks.Any()) {
-                return;
-            }
-
-            AdspRecord = string.Join(" ", chunks);
+            AdspRecord = string.Join(" ", records.Select(static record => record.Data));
             logger?.WriteWarningCode(DkimCodes.AdspObsolete, "ADSP record found but ADSP is obsolete.");
         }
 

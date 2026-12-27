@@ -34,6 +34,11 @@ public partial class SpfAnalysis {
             throw new ArgumentNullException(nameof(ip));
         }
 
+        // A dual-stack listener reports IPv4 clients as ::ffff:192.0.2.1.
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        // The %{p} macro counts its lookups here, and an earlier evaluation must not use up the limit.
+        ExpDnsLookupsCount = 0;
+        ExpExceedsDnsLookups = false;
         domain = domain.Trim().TrimEnd('.');
         var evaluation = new SpfHostEvaluation {
             Subject = domain,
@@ -261,24 +266,27 @@ public partial class SpfAnalysis {
                             if (!ConsumeVoidLookup(isVoid)) {
                                 return HostEvaluationResult.Match("permerror", rawToken, "ptr", currentDomain, chain);
                             }
-                            if (ptrAnswers.Length > 10) {
-                                return HostEvaluationResult.Match("permerror", rawToken, "ptr", currentDomain, chain);
-                            }
-                            foreach (var ptrAnswer in ptrAnswers) {
+                            // Only the first ten names count, and a failed lookup means no match (RFC 7208 sections 4.6.4 and 5.5).
+                            foreach (var ptrAnswer in ptrAnswers.Take(10)) {
                                 var ptrHost = (ptrAnswer.Data ?? ptrAnswer.DataRaw ?? string.Empty).Trim().TrimEnd('.');
                                 if (!IsSameOrSubdomain(ptrHost, target)) {
                                     continue;
                                 }
                                 var type = ip.AddressFamily == AddressFamily.InterNetwork ? DnsRecordType.A : DnsRecordType.AAAA;
-                                var forward = await QueryAsync(ptrHost, type);
+                                DnsAnswer[] forward;
+                                try {
+                                    forward = await QueryAsync(ptrHost, type);
+                                } catch (Exception ex) when (ex is not OperationCanceledException) {
+                                    continue;
+                                }
                                 if (AnswersContainAddress(forward, ip, ip.AddressFamily == AddressFamily.InterNetwork ? 32 : 128)) {
                                     return HostEvaluationResult.Match(qualifiedVerdict, rawToken, "ptr", currentDomain, chain);
                                 }
                             }
                         } catch (OperationCanceledException) {
                             throw;
-                        } catch {
-                            return HostEvaluationResult.Match("temperror", rawToken, "ptr", currentDomain, chain);
+                        } catch (Exception ex) {
+                            logger?.WriteVerbose("PTR lookup for {0} failed, so 'ptr' does not match: {1}", ip, ex.Message);
                         }
                         continue;
                     }

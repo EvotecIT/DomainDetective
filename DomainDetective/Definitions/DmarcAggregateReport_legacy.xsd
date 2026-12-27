@@ -2,7 +2,8 @@
 <!--
 Legacy compatibility schema based on RFC 7489, Appendix C. The target namespace
 is supplied by the parser for the selected legacy form; version and the optional
-failure-reporting policy tag fo may be absent in deployed legacy reports. The
+failure-reporting policy tag fo may be absent in deployed legacy reports, and so
+may sp, pct, envelope_from and the SPF scope; np may be present. The
 legacy IP pattern is replaced by literal validation in the parser so that valid
 compressed IPv6 addresses are accepted. Other schema declarations are retained.
 https://www.rfc-editor.org/rfc/rfc7489.html#appendix-C
@@ -94,9 +95,13 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
     <!-- The policy to apply to messages from the domain. -->
     <xs:element name="p" type="DispositionType"/>
     <!-- The policy to apply to messages from subdomains. -->
-    <xs:element name="sp" type="DispositionType"/>
+    <xs:element name="sp" type="DispositionType"
+                minOccurs="0"/>
+    <!-- The policy to apply to nonexistent subdomains (RFC 9091). -->
+    <xs:element name="np" type="DispositionType"
+                minOccurs="0"/>
     <!-- The percent of messages to which policy applies. -->
-    <xs:element name="pct" type="xs:integer"/>
+    <xs:element name="pct" type="xs:integer" minOccurs="0"/>
     <!-- Failure reporting options in effect. -->
     <xs:element name="fo" type="xs:string" minOccurs="0"/>
   </xs:all>
@@ -193,7 +198,7 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
                 minOccurs="0"/>
     <!-- The RFC5321.MailFrom domain. -->
     <xs:element name="envelope_from" type="xs:string"
-                minOccurs="1"/>
+                minOccurs="0"/>
     <!-- The RFC5322.From domain. -->
     <xs:element name="header_from" type="xs:string"
                 minOccurs="1"/>
@@ -273,7 +278,7 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
     <!-- The checked domain. -->
     <xs:element name="domain" type="xs:string" minOccurs="1"/>
     <!-- The scope of the checked domain. -->
-    <xs:element name="scope" type="SPFDomainScope" minOccurs="1"/>
+    <xs:element name="scope" type="SPFDomainScope" minOccurs="0"/>
     <!-- The SPF verification result. -->
     <xs:element name="result" type="SPFResultType"
                 minOccurs="1"/>

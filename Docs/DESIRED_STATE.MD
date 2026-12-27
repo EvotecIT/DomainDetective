@@ -37,23 +37,7 @@ Test-DDDesiredState -DomainName example.com -Configuration $Configuration
 Test-DDDesiredState -DomainName example.com -DesiredStatePath .\desired-state.json
 ```
 
-### Run delta vs previous bundle
-
-Desired State can compare the current run against a **previous bundle** (JSON) and report:
-
-- Conformance score delta
-- New failing codes
-- Cleared failing codes
-
-PowerShell example:
-
-```powershell
-# First run (export bundle alongside report)
-Test-DDDesiredState -DomainName example.com -DesiredStatePath .\desired-state.json -ExportPath .\Reports
-
-# Next run with delta
-Test-DDDesiredState -DomainName example.com -DesiredStatePath .\desired-state.json -PreviousBundlePath .\Reports\report-desired-state-bundle.json
-```
+### Report exports
 
 CLI report exports:
 
@@ -72,9 +56,6 @@ successful outputs.
 In a multi-format batch, MarkdownHtml uses `<base>.markdown.html` with a `<base>.markdown.md` sidecar,
 leaving `<base>.html` and `<base>.md` for HTML and Markdown. Single-format filenames are unchanged.
 
-The previous-bundle comparison above is a PowerShell option. When supplied there, delta evidence is part of the
-assessment model used by HTML, Word, PDF, Excel and Markdown exports.
-
 ### Report output snapshot (baseline metadata + coverage)
 
 When a baseline is loaded, the Desired State section includes:
@@ -82,7 +63,6 @@ When a baseline is loaded, the Desired State section includes:
 - Baseline Metadata (mode, version, hash, source, overrides)
 - Effective Policy Snapshot (resolved checks and overrides)
 - Coverage Summary (configured vs executed checks)
-- Run Delta (when PowerShell `-PreviousBundlePath` is provided)
 
 Example Baseline Metadata block (format varies by output type):
 

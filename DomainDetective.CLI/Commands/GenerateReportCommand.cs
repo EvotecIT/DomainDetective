@@ -190,6 +190,8 @@ internal sealed class GenerateReportCommand {
         if (includeJson && healthCheck == null) {
             throw new ArgumentNullException(nameof(healthCheck), "The JSON report requires the collected health-check results.");
         }
+        // The result comes first: a report that cannot be written must not cost the collected results.
+        if (items.Count > 0) { await SaveResultAsync(settings, items, cancellationToken).ConfigureAwait(false); }
         var assessmentFormats = formats.Where(format => format != ReportFormat.Json).ToArray();
         string? assessmentPath = includeJson && assessmentFormats.Length == 1 && assessmentFormats[0] == ReportFormat.MarkdownHtml
             ? ReportPathHelper.ResolveOutputPathForFormat(settings.OutputPath, null, settings.Domain, ReportFormat.MarkdownHtml, formats)
@@ -213,20 +215,22 @@ internal sealed class GenerateReportCommand {
         }
         if (result.Reports.Count == 0) { throw new InvalidOperationException("No completed report inputs are available to export."); }
         foreach (var report in result.Reports) { EnsureReportSucceeded(report); }
-        if (!string.IsNullOrWhiteSpace(settings.ResultPath)) {
-            EnsureSeparateResult(settings, result.Reports.Select(static report => (report.Format, (string?)report.FilePath)));
-            string path = Path.GetFullPath(settings.ResultPath);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // An earlier result stays as it is until the new one is written completely.
-            string partial = $"{path}.{Guid.NewGuid():N}.tmp";
-            try {
-                await File.WriteAllTextAsync(partial, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
-                File.Move(partial, path, overwrite: true);
-            } finally {
-                File.Delete(partial);
-            }
-        }
+        EnsureSeparateResult(settings, result.Reports.Select(static report => (report.Format, (string?)report.FilePath)));
         return result;
+    }
+
+    private static async Task SaveResultAsync(Settings settings, IReadOnlyList<object> items, CancellationToken cancellationToken) {
+        if (string.IsNullOrWhiteSpace(settings.ResultPath)) { return; }
+        string path = Path.GetFullPath(settings.ResultPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // An earlier result stays as it is until the new one is written completely.
+        string partial = $"{path}.{Guid.NewGuid():N}.tmp";
+        try {
+            await File.WriteAllTextAsync(partial, DomainAssessmentJson.Serialize(DomainAssessmentBuilder.Build(items)), cancellationToken).ConfigureAwait(false);
+            File.Move(partial, path, overwrite: true);
+        } finally {
+            File.Delete(partial);
+        }
     }
 
     internal static void EnsureReportSucceeded(ReportResult result)

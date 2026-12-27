@@ -60,75 +60,78 @@ namespace DomainDetective.PowerShell {
         [Parameter(Mandatory = false)]
         public SwitchParameter Json { get; set; }
 
-        /// <summary>
-        /// Parses the specified DMARC aggregate report and writes each summary.
-        /// </summary>
-        /// <returns>A completed task.</returns>
-        protected override async Task ProcessRecordAsync() {
-            var files = ExpandPaths(FileSystemPathResolver.Resolve(this, Path));
-            var reports = new List<DmarcAggregateReport>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            IReadOnlyList<object> exportItems;
-            foreach (var f in files) {
+        private readonly List<DmarcAggregateReport> _reports = new();
+        private readonly HashSet<string> _seenReports = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Reads the reports. The summary covers every input, so it is written once all of them are read.</summary>
+        protected override Task ProcessRecordAsync() {
+            string path = FileSystemPathResolver.Resolve(this, Path);
+            string[] files;
+            try {
+                files = ExpandPaths(path).ToArray();
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                WriteError(new ErrorRecord(ex, "ReportPathFailed", ErrorCategory.ReadError, path));
+                return Task.CompletedTask;
+            }
+            if (files.Length == 0) {
+                if (Directory.Exists(path) || path.IndexOf('*') >= 0 || path.IndexOf('?') >= 0) {
+                    WriteWarning($"No DMARC aggregate reports (.xml, .gz, .zip) found in '{path}'.");
+                } else {
+                    WriteError(new ErrorRecord(new FileNotFoundException($"DMARC aggregate report not found: {path}", path),
+                        "ReportNotFound", ErrorCategory.ObjectNotFound, path));
+                }
+                return Task.CompletedTask;
+            }
+            foreach (string file in files) {
+                CancelToken.ThrowIfCancellationRequested();
                 try {
-                    var report = DmarcReportParser.Parse(f, null, (long)MaxUncompressedMb * 1024L * 1024L);
-                    if (Deduplicate.IsPresent) {
-                        var key = $"{report.ReportId}|{report.RangeBeginUtc?.UtcDateTime:o}|{report.RangeEndUtc?.UtcDateTime:o}";
-                        if (!string.IsNullOrWhiteSpace(report.ReportId) && !seen.Add(key)) {
-                            continue;
-                        }
+                    var report = DmarcReportParser.Parse(file, null, (long)MaxUncompressedMb * 1024L * 1024L);
+                    if (Deduplicate.IsPresent && !string.IsNullOrWhiteSpace(report.ReportId)
+                        && !_seenReports.Add($"{report.ReportId}|{report.RangeBeginUtc?.UtcDateTime:o}|{report.RangeEndUtc?.UtcDateTime:o}|{report.ReporterOrgName}|{report.PolicyPublished?.Domain}")) {
+                        continue;
                     }
-                    reports.Add(report);
+                    _reports.Add(report);
                 } catch (Exception ex) {
-                    WriteWarning($"Failed to parse '{f}': {ex.Message}");
+                    WriteWarning($"Failed to parse '{file}': {ex.Message}");
                 }
             }
+            return Task.CompletedTask;
+        }
 
-            var allRecords = reports.SelectMany(r => r.Records).ToList();
-            switch (SummarizeBy) {
-                case DmarcAggregateSummarizeBy.Ip:
-                    var ip = allRecords.SummarizeFailuresByIp().OrderByDescending(x => x.Count).ToList();
-                    WriteObject(ip, true);
-                    ExportIfRequested(ip);
-                    exportItems = ip.Cast<object>().ToList();
-                    break;
-                case DmarcAggregateSummarizeBy.HeaderFrom:
-                    var hf = allRecords.SummarizeFailuresByHeaderFrom().OrderByDescending(x => x.Count).ToList();
-                    WriteObject(hf, true);
-                    ExportIfRequested(hf);
-                    exportItems = hf.Cast<object>().ToList();
-                    break;
-                case DmarcAggregateSummarizeBy.Reporter:
-                    var pairs = reports.SelectMany(r => r.Records.Select(rec => (Report: r, Record: rec))).ToList();
-                    var rep = pairs.SummarizeFailuresByReporter().OrderByDescending(x => x.Count).ToList();
-                    WriteObject(rep, true);
-                    ExportIfRequested(rep);
-                    exportItems = rep.Cast<object>().ToList();
-                    break;
-                case DmarcAggregateSummarizeBy.Asn:
-                    // Enrich with ASN & Country prior to summarizing
-                    DmarcAggregateEnrichment.EnrichAsync(allRecords).GetAwaiter().GetResult();
-                    var asn = allRecords.SummarizeFailuresByAsn().OrderByDescending(x => x.Count).ToList();
-                    WriteObject(asn, true);
-                    ExportIfRequested(asn);
-                    exportItems = asn.Cast<object>().ToList();
-                    break;
-                case DmarcAggregateSummarizeBy.Country:
-                    DmarcAggregateEnrichment.EnrichAsync(allRecords).GetAwaiter().GetResult();
-                    var ctry = allRecords.SummarizeFailuresByCountry().OrderByDescending(x => x.Count).ToList();
-                    WriteObject(ctry, true);
-                    ExportIfRequested(ctry);
-                    exportItems = ctry.Cast<object>().ToList();
-                    break;
-                default:
-                    var byDomain = SummarizeByDomain(allRecords).OrderByDescending(x => x.TotalCount).ToList();
-                    WriteObject(byDomain, true);
-                    ExportIfRequested(byDomain);
-                    exportItems = byDomain.Cast<object>().ToList();
-                    break;
+        /// <summary>Writes one summary over all reports.</summary>
+        protected override async Task EndProcessingAsync() {
+            if (_reports.Count > 0) {
+                var records = _reports.SelectMany(static report => report.Records.Select(record => (Report: report, Record: record))).ToList();
+                if (SummarizeBy is DmarcAggregateSummarizeBy.Asn or DmarcAggregateSummarizeBy.Country) {
+                    await DmarcAggregateEnrichment.EnrichAsync(records.Select(static item => item.Record), CancelToken);
+                }
+                IReadOnlyList<object> rows = Summarize(records);
+                if (Json.IsPresent) {
+                    WriteObject(System.Text.Json.JsonSerializer.Serialize(rows, DomainDetective.Helpers.JsonOptions.Default));
+                } else {
+                    WriteObject(rows, true);
+                }
+                // A report is organized by domain, so each From domain has its own rows there.
+                var views = records.Where(static item => !string.IsNullOrWhiteSpace(item.Record.HeaderFrom))
+                    .GroupBy(static item => item.Record.HeaderFrom, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => new DmarcAggregateSummaryInfo(group.Key, SummarizeBy, group.ToList(), Summarize(group.ToList())))
+                    .Cast<object>().ToArray();
+                AddExport($"dmarc-aggregate-{SummarizeBy.ToString().ToLowerInvariant()}", "DMARC Aggregate Report", views, rows,
+                    $"DMARC Aggregate Report - {SummarizeBy}");
             }
-            AddExport($"dmarc-aggregate-{SummarizeBy.ToString().ToLowerInvariant()}", "DMARC Aggregate Report", exportItems, exportItems,
-                $"DMARC Aggregate Report - {SummarizeBy}");
+            await base.EndProcessingAsync();
+        }
+
+        private IReadOnlyList<object> Summarize(IReadOnlyList<(DmarcAggregateReport Report, DmarcAggregateRecord Record)> items) {
+            var records = items.Select(static item => item.Record).ToList();
+            return SummarizeBy switch {
+                DmarcAggregateSummarizeBy.Ip => records.SummarizeFailuresByIp().OrderByDescending(static x => x.Count).Cast<object>().ToList(),
+                DmarcAggregateSummarizeBy.HeaderFrom => records.SummarizeFailuresByHeaderFrom().OrderByDescending(static x => x.Count).Cast<object>().ToList(),
+                DmarcAggregateSummarizeBy.Reporter => items.SummarizeFailuresByReporter().OrderByDescending(static x => x.Count).Cast<object>().ToList(),
+                DmarcAggregateSummarizeBy.Asn => records.SummarizeFailuresByAsn().OrderByDescending(static x => x.Count).Cast<object>().ToList(),
+                DmarcAggregateSummarizeBy.Country => records.SummarizeFailuresByCountry().OrderByDescending(static x => x.Count).Cast<object>().ToList(),
+                _ => SummarizeByDomain(records).OrderByDescending(static x => x.TotalCount).Cast<object>().ToList()
+            };
         }
 
         private static IEnumerable<string> ExpandPaths(string input) {
@@ -160,13 +163,37 @@ namespace DomainDetective.PowerShell {
             }
             return table.Values;
         }
+    }
 
-        private void ExportIfRequested<T>(IEnumerable<T> data) {
-            if (Json.IsPresent) {
-                var json = System.Text.Json.JsonSerializer.Serialize(data, DomainDetective.Helpers.JsonOptions.Default);
-                WriteObject(json);
-            }
+    /// <summary>Rows of one From domain, in the form reports read.</summary>
+    internal sealed class DmarcAggregateSummaryInfo {
+        internal DmarcAggregateSummaryInfo(string domain, DmarcAggregateSummarizeBy by,
+            IReadOnlyList<(DmarcAggregateReport Report, DmarcAggregateRecord Record)> items, IReadOnlyList<object> rows) {
+            Subject = domain;
+            Reports = items.Select(static item => item.Report).Distinct().Count();
+            Messages = items.Sum(static item => (long)item.Record.Count);
+            FailedMessages = items.Where(static item => !item.Record.IsPass).Sum(static item => (long)item.Record.Count);
+            Summary = $"{Messages} messages in {Reports} reports, {FailedMessages} failed DMARC";
+            if (by != DmarcAggregateSummarizeBy.Domain) Failures = rows;
         }
+
+        /// <summary>From domain.</summary>
+        public string Subject { get; }
+
+        /// <summary>Short result.</summary>
+        public string Summary { get; }
+
+        /// <summary>Number of reports that mention the domain.</summary>
+        public int Reports { get; }
+
+        /// <summary>Messages seen.</summary>
+        public long Messages { get; }
+
+        /// <summary>Messages that failed DMARC.</summary>
+        public long FailedMessages { get; }
+
+        /// <summary>Failures in the requested grouping.</summary>
+        public IReadOnlyList<object> Failures { get; } = Array.Empty<object>();
     }
 
     /// <summary>Summarized DMARC aggregate statistics for a domain.</summary>
@@ -176,12 +203,12 @@ namespace DomainDetective.PowerShell {
         public string Domain { get; set; } = string.Empty;
 
         /// <summary>Total messages seen for the domain.</summary>
-        public int TotalCount { get; set; }
+        public long TotalCount { get; set; }
 
         /// <summary>Messages passing DMARC evaluation.</summary>
-        public int PassCount { get; set; }
+        public long PassCount { get; set; }
 
         /// <summary>Messages failing DMARC evaluation.</summary>
-        public int FailCount { get; set; }
+        public long FailCount { get; set; }
     }
 }

@@ -44,12 +44,23 @@ namespace DomainDetective {
             UpdateIsPublicSuffix(domainName);
             BimiAnalysis = new BimiAnalysis { SkipIndicatorDownload = skipIndicatorDownload };
             BimiAnalysis.Subject = domainName;
-            var bimi = await DnsConfiguration.QueryPolicyDNS(
-                $"default._bimi.{domainName}",
+            Task<DnsAnswer[]> QueryAsync(string domain) => DnsConfiguration.QueryPolicyDNS(
+                $"default._bimi.{domain}",
                 DnsRecordType.TXT,
                 filter: string.Empty,
                 includeAliasesInFilter: true,
                 cancellationToken: cancellationToken);
+            var bimi = await QueryAsync(domainName);
+            BimiAnalysis.RecordDomain = domainName;
+            var organizationalDomain = _publicSuffixList.GetRegistrableDomain(domainName);
+            if (!BimiAnalysis.HasRecord(bimi) && !string.IsNullOrWhiteSpace(organizationalDomain)
+                && !organizationalDomain.Equals(domainName, StringComparison.OrdinalIgnoreCase)) {
+                var inherited = await QueryAsync(organizationalDomain);
+                if (BimiAnalysis.HasRecord(inherited)) {
+                    bimi = inherited;
+                    BimiAnalysis.RecordDomain = organizationalDomain;
+                }
+            }
             await BimiAnalysis.AnalyzeBimiRecords(bimi, _logger, cancellationToken: cancellationToken);
         }
     }

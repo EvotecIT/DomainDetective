@@ -17,7 +17,7 @@ public class TestMTASTSAnalysis {
             var analysis = new MTASTSAnalysis {
                 QueryDnsOverride = (_, _) => Task.FromResult(new[] {
                     new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "unrelated=value" },
-                    new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=STSv1; id=policy-1" }
+                    new DnsAnswer { Type = DnsRecordType.TXT, DataRaw = "v=STSv1; id=policy1" }
                 })
             };
 
@@ -25,7 +25,7 @@ public class TestMTASTSAnalysis {
 
             Assert.False(analysis.MultipleDnsRecords);
             Assert.True(analysis.DnsRecordValid);
-            Assert.Equal("policy-1", analysis.PolicyId);
+            Assert.Equal("policy1", analysis.PolicyId);
         }
         [Fact]
         public void ParseValidPolicy() {
@@ -80,13 +80,13 @@ public class TestMTASTSAnalysis {
         }
 
         [Fact]
-        public void DuplicateFieldsInvalidatePolicy() {
+        public void DuplicateFieldsAreReportedAndKeepThePolicyValid() {
             var policy = "version: STSv1\nmode: enforce\nmode: enforce\nmx: mail.example.com\nmax_age: 86400";
             var analysis = new MTASTSAnalysis();
             analysis.AnalyzePolicyText(policy);
 
             Assert.True(analysis.HasDuplicateFields);
-            Assert.False(analysis.PolicyValid);
+            Assert.True(analysis.PolicyValid);
         }
 
         [Fact]

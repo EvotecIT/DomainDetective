@@ -354,9 +354,10 @@ namespace DomainDetective {
             DebugAllAfterParts = AllMechanism ?? string.Empty;
 
             // check if the SPF record contains characters after "all"
+            // Modifiers such as "exp=" may stand anywhere; only "redirect=" has no effect next to "all".
             ContainsCharactersAfterAll = parts
-                .Where(part => IsAllMechanism(part))
-                .Any(part => !part.Equals(parts.Last(), StringComparison.OrdinalIgnoreCase));
+                .SkipWhile(part => !IsAllMechanism(part)).Skip(1)
+                .Any(part => !TryGetSpfModifier(part, out var modifier, out _) || modifier.Equals("redirect", StringComparison.OrdinalIgnoreCase));
 
             if (ContainsCharactersAfterAll) {
                 logger?.WriteWarningCode(SpfCodes.AllTrailingContent, "SPF has mechanisms after 'all' that are never evaluated.");

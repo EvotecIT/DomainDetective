@@ -477,5 +477,18 @@ internal sealed class HttpRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Low,
             Verify = "Confirm header absent and CSP enforced."
         };
+
+        map[HttpCodes.HstsInvalid] = new RecommendationAdvice {
+            Code = HttpCodes.HstsInvalid,
+            Title = "Correct the Strict-Transport-Security header",
+            Why = "Browsers ignore an HSTS header they cannot parse, so visitors get no protection from it.",
+            How = "Send one header with a single max-age in seconds, for example 'Strict-Transport-Security: max-age=31536000; includeSubDomains'.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc6797#section-6.1" },
+            Domain = RecommendationDomain.Http,
+            Tags = new [] { "headers", "hsts" },
+            Impact = "Visitors can still be moved to plain HTTP.",
+            Effort = RecommendationEffort.Low,
+            Verify = "Request the site over HTTPS and confirm the header has exactly one numeric max-age."
+        };
     }
 }

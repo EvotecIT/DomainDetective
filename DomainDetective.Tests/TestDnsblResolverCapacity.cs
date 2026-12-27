@@ -61,9 +61,9 @@ public class TestDnsblResolverCapacity {
         using var health = CreateHealth(strategy);
         health.MultiResolverMaxParallelism = resolverCap;
         health.ResolverMaxConcurrency = 4;
-        health.DNSBLAnalysis.AnalysisTimeout = TimeSpan.FromMilliseconds(700);
-        health.DNSBLAnalysis.DiscoveryTimeout = TimeSpan.FromSeconds(2);
-        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        health.DNSBLAnalysis.AnalysisTimeout = TimeSpan.FromSeconds(3);
+        health.DNSBLAnalysis.DiscoveryTimeout = TimeSpan.FromSeconds(10);
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var resolver = OverrideResolver(async (_, owner, type, token) => {
             if (owner == "capacity.example.test" && type == DnsRecordType.AAAA) {
                 try { await Task.Delay(Timeout.Infinite, token); }

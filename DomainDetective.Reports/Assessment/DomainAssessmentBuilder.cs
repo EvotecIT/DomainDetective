@@ -54,6 +54,9 @@ public static class DomainAssessmentBuilder {
         bool renewalHistoryPartial = false;
         bool renewalEvaluated = false;
         var postQuantum = new List<(string Domain, PostQuantumKeyExchange Result)>();
+        // Domains a run reported as nonexistent, with the checks that a later run did after that.
+        var missingDomains = new Dictionary<DomainAssessment, HashSet<CheckAssessment>>();
+        var leftoversBeforeMissing = new Dictionary<DomainAssessment, int>();
         foreach (object item in CompositionUtilities.Flatten(items ?? Array.Empty<object>())) {
             // Findings no check view carried belong to the check they name; they are placed once every check exists.
             if (item is AssessmentEvidenceInfo evidenceInfo) {
@@ -74,6 +77,8 @@ public static class DomainAssessmentBuilder {
                     firstSeen.Add(missing);
                 }
                 owner.NotFound = true;
+                missingDomains[owner] = new HashSet<CheckAssessment>();
+                leftoversBeforeMissing[owner] = leftovers.Count;
                 continue;
             }
             if (item is DomainDetective.Views.DomainRiskProfileInfo riskProfile) {
@@ -102,7 +107,19 @@ public static class DomainAssessmentBuilder {
                 domains[domain] = assessment;
                 firstSeen.Add(domain);
             }
-            AddView(assessment, item, reader);
+            CheckAssessment check = AddView(assessment, item, reader);
+            // Results that follow the statement come from a newer run, which found the domain again: they replace the older
+            // ones of the same check and are graded as usual.
+            if (check.Check.HasValue && item is not DomainDetective.Views.CheckFailureInfo
+                && missingDomains.TryGetValue(assessment, out HashSet<CheckAssessment>? newer)) {
+                if (newer.Add(check)) check.Sources.RemoveRange(0, check.Sources.Count - 1);
+                if (IsConclusive(item, check.Check)) {
+                    // A later answer also makes up for a lookup that failed.
+                    check.Sources.RemoveAll(view => !IsConclusive(view, check.Check));
+                    // A name can be registered and still be missing from DNS, for example while it is on hold.
+                    if (check.Check is not (HealthCheckType.WHOIS or HealthCheckType.RDAP)) assessment.NotFound = false;
+                }
+            }
             if (WebsiteCertificate(item) is { } certificate) {
                 websiteCertificates.Add(ChromeP256Exposure.Site(domain, certificate));
             }
@@ -120,15 +137,20 @@ public static class DomainAssessmentBuilder {
         IEnumerable<string> order = options.DomainOrder == DomainOrder.Alphabetical
             ? firstSeen.OrderBy(static d => d, StringComparer.OrdinalIgnoreCase)
             : firstSeen;
-        foreach (var (owner, info) in leftovers) {
+        for (int i = 0; i < leftovers.Count; i++) {
+            var (owner, info) = leftovers[i];
             if (!domains.TryGetValue(owner, out DomainAssessment? target)) continue;
-            PlaceLeftovers(target, info);
+            // Findings from before the domain was missing do not belong to a check that ran again afterwards.
+            bool older = leftoversBeforeMissing.TryGetValue(target, out int count) && i < count;
+            PlaceLeftovers(target, info, older ? missingDomains[target] : null);
         }
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
-            foreach (CheckAssessment check in domain.Checks) {
-                Finish(check, maxRows);
-                if (domain.NotFound) SetAside(check);
+            foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
+            if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer)) {
+                foreach (CheckAssessment check in domain.Checks) {
+                    if (domain.NotFound || !newer.Contains(check)) SetAside(check);
+                }
             }
             Score(domain);
             report.Domains.Add(domain);
@@ -145,6 +167,7 @@ public static class DomainAssessmentBuilder {
         }
         PostQuantumReadinessSummary pq = PostQuantumReadinessSummary.Summarize(postQuantum);
         report.PostQuantum = pq.Evaluated + pq.Unknown == 0 ? null : pq;
+        AssessmentText.Clean(report);
         return report;
     }
 
@@ -179,7 +202,14 @@ public static class DomainAssessmentBuilder {
         return value;
     }
 
-    private static void AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {
+    // Whether a view shows what DNS holds. A published SPF or DMARC record does, even when a lookup it leads to failed.
+    private static bool IsConclusive(object view, HealthCheckType? check) {
+        DomainAssessmentViewReader reader = DomainAssessmentViewReader.For(view.GetType());
+        return reader.EvidenceComplete(view)
+            && (check is HealthCheckType.SPF or HealthCheckType.DMARC || !reader.Assessments(view).Any(static a => a.Severity >= AssessmentSeverity.Warning && DescribesFailedLookup(a.Code, a.Message)));
+    }
+
+    private static CheckAssessment AddView(DomainAssessment domain, object view, DomainAssessmentViewReader reader) {
         HealthCheckType? kind = reader.Check(view);
         // Views built by hand (for example in PowerShell) often leave Check at its default, DMARC; the view type then
         // tells which check it is. A non-DMARC view whose type names no check is kept as its own, unnamed check.
@@ -217,11 +247,13 @@ public static class DomainAssessmentBuilder {
             domain.Checks.Add(check);
         }
         check.Sources.Add(view);
+        return check;
     }
 
     // Views that describe history rather than one check (imported reports, drift over time); informational, but named.
     private static readonly Dictionary<string, (string Key, string Title, AnalysisArea Area)> DescriptiveViews = new(StringComparer.Ordinal) {
         ["DmarcAggregateTimeSeriesInfo"] = ("dmarc-reports", "DMARC aggregate reports", AnalysisArea.Mail),
+        ["DmarcAggregateSummaryInfo"] = ("dmarc-summary", "DMARC aggregate summary", AnalysisArea.Mail),
         ["TlsRptReportsTimeSeriesInfo"] = ("tlsrpt-reports", "TLS-RPT reports", AnalysisArea.Mail),
         ["RegistrationDriftInfo"] = ("registration-drift", "Registration changes", AnalysisArea.Security),
         ["DesiredStateInfo"] = (DesiredStateAreaModule.Key, "Desired state", AnalysisArea.General)
@@ -503,7 +535,9 @@ public static class DomainAssessmentBuilder {
     internal const string RdapHoldCode = "RDAP.Status.Hold";
     internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
 
-    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked" };
+    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked",
+        // The check itself did not run to its end.
+        "Check.Failed", "Check.Canceled", "Check.NotRun" };
 
     private static readonly string[] FailedLookupPhrases = {
         "query failed", "probe failed", "lookup failed", "request failed", "timed out", "query did not complete",
@@ -536,13 +570,14 @@ public static class DomainAssessmentBuilder {
     /// it is created under its real name and area (unscored, since only part of its evidence arrived); findings whose
     /// category names no check go to "Additional findings".
     /// </summary>
-    private static void PlaceLeftovers(DomainAssessment domain, AssessmentEvidenceInfo info) {
+    private static void PlaceLeftovers(DomainAssessment domain, AssessmentEvidenceInfo info, HashSet<CheckAssessment>? replaced) {
         foreach (Assessment assessment in info.Assessments) {
             if (string.IsNullOrWhiteSpace(assessment.Message)) continue;
             string category = (assessment.Category ?? string.Empty).Trim();
             HealthCheckType? kind = CategoryCheck(category);
             string key = kind?.ToString().ToLowerInvariant() ?? "additional-findings";
             CheckAssessment? check = domain.Checks.FirstOrDefault(c => c.Key == key);
+            if (check != null && replaced?.Contains(check) == true) continue;
             // An informational note on its own is not worth a check of its own.
             if (check == null && assessment.Severity == AssessmentSeverity.Info) continue;
             if (check == null) {

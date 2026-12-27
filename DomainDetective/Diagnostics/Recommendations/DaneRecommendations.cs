@@ -76,7 +76,7 @@ internal sealed class DaneRecommendations : IRecommendationProvider {
             Code = DaneCodes.ComboNotRecommended,
             Title = "Non-recommended TLSA selector/matching combination",
             Why = "Certain combinations are discouraged for SMTP/HTTPS interoperability.",
-            How = "Prefer SPKI (1) with SHA-256 (1) or SHA-512 (2) for pinning.",
+            How = "Publish 3 1 1 (the key of the server) or 2 0 1 or 2 1 1 (the certificate or key of its issuer).",
             Domain = RecommendationDomain.Tls,
             Tags = new [] { "dane", "tlsa" },
             Verify = "Confirm clients can validate using the published TLSA."

@@ -85,6 +85,11 @@ namespace DomainDetective {
             /// so a missing PTR record is unknown rather than confirmed.
             /// </summary>
             public bool PtrLookupFailed { get; set; }
+            /// <summary>
+            /// True when a PTR name could not be looked up, and no other name resolves back to <see cref="IpAddress"/>. Whether
+            /// it does is then unknown.
+            /// </summary>
+            public bool ForwardLookupFailed { get; set; }
         }
 
         private static bool IsConclusive(DnsResponse response) =>
@@ -120,6 +125,14 @@ namespace DomainDetective {
             }
 
             return await DnsConfiguration.QueryDNS(name, type, cancellationToken: ct);
+        }
+
+        private async Task<(DnsAnswer[] Answers, bool Conclusive)> QueryForward(string name, DnsRecordType type, CancellationToken ct) {
+            if (QueryDnsOverride != null) {
+                return (await QueryDnsOverride(name, type).WaitWithCancellation(ct), true);
+            }
+            DnsResponse response = await DnsConfiguration.QueryDNSResponse(name, type, cancellationToken: ct);
+            return (response.Answers ?? Array.Empty<DnsAnswer>(), IsConclusive(response));
         }
 
         private async Task<IEnumerable<DnsResponse>> QueryDnsFull(string name, DnsRecordType type, CancellationToken ct) {
@@ -231,19 +244,24 @@ namespace DomainDetective {
                 if (ptrs.Count > 0) {
                     logger?.WriteInformationCode(ReverseDnsCodes.PtrRecordPresent, "PTR record present for {0}", ip);
                     foreach (var p in ptrs) {
-                        var fwdATask = QueryDns(p, DnsRecordType.A, cancellationToken);
-                        var fwdAaaaTask = QueryDns(p, DnsRecordType.AAAA, cancellationToken);
+                        var fwdATask = QueryForward(p, DnsRecordType.A, cancellationToken);
+                        var fwdAaaaTask = QueryForward(p, DnsRecordType.AAAA, cancellationToken);
                         await Task.WhenAll(fwdATask, fwdAaaaTask);
-                        if (fwdATask.Result.Concat(fwdAaaaTask.Result).Any(r => string.Equals(r.Data ?? r.DataRaw, ip.ToString(), StringComparison.Ordinal))) {
+                        if (fwdATask.Result.Answers.Concat(fwdAaaaTask.Result.Answers).Any(r => IPAddress.TryParse(r.Data ?? r.DataRaw, out var address) && address.Equals(ip))) {
                             result.FcrDnsValid = true;
+                            result.ForwardLookupFailed = false;
                             break;
                         }
+                        var sameFamily = ip.AddressFamily == AddressFamily.InterNetworkV6 ? fwdAaaaTask.Result : fwdATask.Result;
+                        result.ForwardLookupFailed |= !sameFamily.Conclusive;
                     }
                     if (result.IsValid) {
                         logger?.WriteInformationCode(ReverseDnsCodes.PtrMatchesMx, "PTR {0} matches MX host {1}", ptr, host);
                     }
                     if (result.FcrDnsValid) {
                         logger?.WriteInformationCode(ReverseDnsCodes.ForwardConfirmed, "PTR {0} resolves back to {1}", string.Join(", ", ptrs), ip);
+                    } else if (result.ForwardLookupFailed) {
+                        logger?.WriteWarningCode(ReverseDnsCodes.ForwardLookupFailed, "PTR {0} could not be looked up, so whether it maps back to {1} is unknown", string.Join(", ", ptrs), ip);
                     } else {
                         logger?.WriteWarningCode(ReverseDnsCodes.ForwardMismatch, "PTR {0} does not map back to {1}", string.Join(", ", ptrs), ip);
                     }

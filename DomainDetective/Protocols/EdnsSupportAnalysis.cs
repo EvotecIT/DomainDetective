@@ -190,7 +190,12 @@ public class EdnsSupportAnalysis : IHasAssessments
             } finally { discoveryGate.Release(); }
         })).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        var targets = discoveries.SelectMany(item => item.Addresses.Select(address => (item.Host, Address: address))).ToArray();
+        bool ipv6 = QueryServerOverride != null || Helpers.Ipv6Route.Exists();
+        static bool IsIpv6(string address) => address.IndexOf(':') >= 0;
+        var targets = discoveries.SelectMany(item => item.Addresses
+            // Without an IPv6 connection here, the other addresses of the server still answer the question.
+            .Where(address => ipv6 || !IsIpv6(address) || item.Addresses.All(IsIpv6))
+            .Select(address => (item.Host, Address: address))).ToArray();
         using var gate = new SemaphoreSlim(8);
         var results = await Task.WhenAll(targets.Select(async target => {
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);

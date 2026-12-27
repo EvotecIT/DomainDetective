@@ -189,12 +189,12 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
     private async Task<AgentHttpProbe?> FetchMainPageAsync(HttpClient client, string subject, AgentReadinessOptions options, CancellationToken cancellationToken) {
         if (Uri.TryCreate(subject, UriKind.Absolute, out var absolute) &&
             (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)) {
-            return await FetchAsync(client, absolute, null, options, cancellationToken).ConfigureAwait(false);
+            return await FetchPageAsync(client, absolute, options, cancellationToken).ConfigureAwait(false);
         }
 
         var trimmed = subject.Trim().TrimEnd('/');
         var https = new Uri("https://" + trimmed + "/");
-        var first = await FetchAsync(client, https, null, options, cancellationToken).ConfigureAwait(false);
+        var first = await FetchPageAsync(client, https, options, cancellationToken).ConfigureAwait(false);
         if (first != null && first.StatusCode >= 200 && first.StatusCode < 300) {
             return first;
         }
@@ -204,8 +204,29 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
         }
 
         var http = new Uri("http://" + trimmed + "/");
-        var fallback = await FetchAsync(client, http, null, options, cancellationToken).ConfigureAwait(false);
+        var fallback = await FetchPageAsync(client, http, options, cancellationToken).ConfigureAwait(false);
         return fallback ?? first;
+    }
+
+    // Many sites answer at example.com only to point to www.example.com. A client limited to the origin does not follow
+    // redirects itself, and the page they lead to is the one to assess.
+    private async Task<AgentHttpProbe?> FetchPageAsync(HttpClient client, Uri uri, AgentReadinessOptions options, CancellationToken cancellationToken) {
+        var probe = await FetchAsync(client, uri, null, options, cancellationToken).ConfigureAwait(false);
+        for (int redirects = 0; redirects < 5 && probe != null && probe.StatusCode is 301 or 302 or 303 or 307 or 308; redirects++) {
+            if (!probe!.Headers.TryGetValue("Location", out var location) || !Uri.TryCreate(probe.FinalUri, location, out var next)
+                || next.Scheme != Uri.UriSchemeHttps && (next.Scheme != Uri.UriSchemeHttp || probe.FinalUri.Scheme == Uri.UriSchemeHttps)) {
+                break;
+            }
+            probe = await FetchAsync(client, next, null, options, cancellationToken).ConfigureAwait(false);
+        }
+        return probe;
+    }
+
+    // Many sites answer every address with their start page.
+    private static bool IsHtml(AgentHttpProbe probe) {
+        var body = (probe.Body ?? string.Empty).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+        return body.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase) || body.StartsWith("<html", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(probe.ContentType, "text/html", StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task AnalyzeRobotsAsync(HttpClient client, AgentReadinessOptions options, CancellationToken cancellationToken) {
@@ -215,7 +236,7 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
 
         var robotsUri = new Uri(OriginUri, "/robots.txt");
         var probe = await FetchAsync(client, robotsUri, null, options, cancellationToken).ConfigureAwait(false);
-        if (probe == null || probe.StatusCode < 200 || probe.StatusCode >= 300 || string.IsNullOrWhiteSpace(probe.Body)) {
+        if (probe == null || probe.StatusCode < 200 || probe.StatusCode >= 300 || string.IsNullOrWhiteSpace(probe.Body) || IsHtml(probe)) {
             RobotsPresent = false;
             return;
         }
@@ -343,7 +364,7 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
 
         result.StatusCode = probe.StatusCode;
         result.ContentType = probe.ContentType;
-        result.Present = probe.StatusCode >= 200 && probe.StatusCode < 300;
+        result.Present = probe.StatusCode >= 200 && probe.StatusCode < 300 && !IsHtml(probe);
         if (result.Present && LooksLikeJson(result.ContentType, probe.Body)) {
             ApplyJsonShape(result, probe.Body);
             if (result.Kind.Equals("api-catalog", StringComparison.OrdinalIgnoreCase)) {
@@ -836,6 +857,9 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
     }
 
     private async Task<AgentHttpProbe?> FetchAsync(HttpClient client, Uri uri, Dictionary<string, string>? headers, AgentReadinessOptions options, CancellationToken cancellationToken) {
+        // The timeout of the client ends with the headers; this one covers the body too.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (options.Timeout > TimeSpan.Zero) deadline.CancelAfter(options.Timeout);
         try {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             if (headers != null) {
@@ -844,9 +868,9 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
                 }
             }
 
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             var body = response.Content != null
-                ? await ReadLimitedBodyAsync(response.Content, options.MaxBodyCharacters, cancellationToken).ConfigureAwait(false)
+                ? await ReadLimitedBodyAsync(response.Content, options.MaxBodyCharacters, deadline.Token).ConfigureAwait(false)
                 : string.Empty;
             var finalUri = response.RequestMessage?.RequestUri ?? uri;
             var probe = new AgentHttpProbe {
@@ -890,7 +914,7 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
             encoding = Encoding.UTF8;
         }
 
-        using var stream = await content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var stream = await content.ReadAsStreamAsync().WaitWithCancellation(cancellationToken).ConfigureAwait(false);
         using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 8192);
         var builder = new StringBuilder(Math.Min(limit, 8192));
         var buffer = new char[Math.Min(limit, 8192)];
@@ -898,7 +922,7 @@ public sealed class AgentReadinessAnalysis : IHasAssessments {
         while (builder.Length < limit) {
             cancellationToken.ThrowIfCancellationRequested();
             var remaining = limit - builder.Length;
-            var read = await reader.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining)).ConfigureAwait(false);
+            var read = await reader.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining)).WaitWithCancellation(cancellationToken).ConfigureAwait(false);
             if (read == 0) {
                 break;
             }

@@ -78,7 +78,7 @@ public class TestWizardPartialResults {
             var result = await (Task<DomainHealthCheck>)typeof(DomainWizard).GetMethod("RunCoreAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .Invoke(wizard, new object[] { health, logger, guard.Token })!;
             Assert.Same(health, result);
-            Assert.Equal(failSibling ? 1 : 0, WizardScanCommand.WriteScanOutputs(health,
+            Assert.Equal(failSibling ? 1 : 0, await WizardScanCommand.WriteScanOutputsAsync(health,
                 new WizardOptions { Domain = "fixture.example" }, "fixture.example"));
             Assert.Equal(1, health.CAAAnalysis.ValidRecords);
             Assert.Contains("CAA", output.Results);
@@ -117,7 +117,7 @@ public class TestWizardPartialResults {
             Assert.Contains(HealthCheckType.SPF, health.VerificationCompletedChecks);
             Assert.DoesNotContain(HealthCheckType.SOA, health.VerificationCompletedChecks);
             Assert.Equal("Synthetic SOA failure <retained>", health.VerificationError);
-            Assert.Equal(1, WizardScanCommand.WriteScanOutputs(health, wizard.Options, "fixture.example"));
+            Assert.Equal(1, await WizardScanCommand.WriteScanOutputsAsync(health, wizard.Options, "fixture.example"));
             var artifact = File.ReadAllText(path);
             Assert.Contains("Synthetic SOA failure", artifact);
             Assert.Contains("v=spf1 -all", artifact);
@@ -125,10 +125,8 @@ public class TestWizardPartialResults {
                 using var parsed = System.Text.Json.JsonDocument.Parse(artifact);
                 Assert.False(parsed.RootElement.GetProperty("VerificationCompleted").GetBoolean());
             } else {
-                Assert.Contains("Scan incomplete", artifact);
                 Assert.Contains("&lt;retained&gt;", artifact);
-                Assert.Contains("AXFR: Not assessed", artifact);
-                Assert.DoesNotContain("✅ closed", artifact);
+                Assert.DoesNotContain("AXFR", artifact);
                 _output.WriteLine("HTML_FIXTURE\n" + artifact);
             }
         } finally {

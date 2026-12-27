@@ -28,6 +28,10 @@ namespace DomainDetective.PowerShell;
     [Parameter(Mandatory = false)]
     public string? PhishTankApiKey;
 
+    /// <summary>URLhaus Auth-Key from abuse.ch. Without it URLhaus is not asked.</summary>
+    [Parameter(Mandatory = false)]
+    public string? UrlHausAuthKey;
+
     /// <summary>VirusTotal API key.</summary>
     [Parameter(Mandatory = false)]
     public string? VirusTotalApiKey;
@@ -59,6 +63,7 @@ namespace DomainDetective.PowerShell;
         _healthCheck.GoogleSafeBrowsingApiKey = GoogleApiKey;
         _healthCheck.PhishTankApiKey = PhishTankApiKey;
         _healthCheck.VirusTotalApiKey = VirusTotalApiKey;
+        _healthCheck.UrlHausAuthKey = UrlHausAuthKey;
 
         _logger.WriteVerbose("Querying threat intel for {0}", NameOrIpAddress);
         await _healthCheck.VerifyThreatIntel(NameOrIpAddress);

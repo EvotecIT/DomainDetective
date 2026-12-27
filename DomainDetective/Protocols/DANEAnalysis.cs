@@ -149,6 +149,10 @@ namespace DomainDetective {
                 // RFC 6698 section 2: certificate usage, selector, matching
                 // type and certificate association data.
                 var components = record.Data.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                // The hexadecimal data may be written in several groups (RFC 6698 section 2.2).
+                if (components.Length > 4 && components.Skip(3).All(IsHexadecimal)) {
+                    components = components.Take(3).Concat(new[] { string.Concat(components.Skip(3)) }).ToArray();
+                }
 
                 analysis.NumberOfFields = components.Length;
                 // A TLSA record must contain exactly four fields as per RFC 6698
@@ -222,20 +226,17 @@ namespace DomainDetective {
                 // RFC 6698 does not restrict selector or matching type based on
                 // certificate usage, so all combinations are considered valid.
 
-                // Check if the DANE record is appropriate for SMTP
-                // For SMTP, the recommended configuration is:
-                // - Usage: 3 (DANE-EE: Domain Issued Certificate)
-                // - Selector: 1 (SPKI: SubjectPublicKeyInfo)
-                // - Matching Type: 1 (SHA-256: SHA-256 of Certificate or SPKI)
-                analysis.IsValidChoiceForSmtp = analysis.ServiceType == ServiceType.SMTP && usageValue == 3 && selectorValue == 1 && matchingTypeValue == 1;
+                // RFC 7672 section 3.1 recommends 3 1 1, which pins the key of the server, and 2 0 1, the certificate of its
+                // issuer. 2 1 1 pins the key of the issuer and stays valid when the issuer's certificate is renewed.
+                bool recommended = matchingTypeValue == 1 && (usageValue == 3 && selectorValue == 1 || usageValue == 2 && selectorValue is 0 or 1);
+                analysis.IsValidChoiceForSmtp = analysis.ServiceType == ServiceType.SMTP && recommended;
                 if (analysis.ServiceType == ServiceType.SMTP && !analysis.IsValidChoiceForSmtp) {
-                    logger.WriteWarningCode(DaneCodes.ComboNotRecommended, $"TLSA selector {selectorValue} and matching type {matchingTypeValue} are not recommended for SMTP");
+                    logger.WriteWarningCode(DaneCodes.ComboNotRecommended, $"TLSA {usageValue} {selectorValue} {matchingTypeValue} is not recommended for SMTP; use 3 1 1, 2 0 1 or 2 1 1");
                 }
 
-                // For HTTPS, RFC 7671 recommends the same parameters
-                analysis.IsValidChoiceForHttps = analysis.ServiceType == ServiceType.HTTPS && usageValue == 3 && selectorValue == 1 && matchingTypeValue == 1;
+                analysis.IsValidChoiceForHttps = analysis.ServiceType == ServiceType.HTTPS && recommended;
                 if (analysis.ServiceType == ServiceType.HTTPS && !analysis.IsValidChoiceForHttps) {
-                    logger.WriteWarningCode(DaneCodes.ComboNotRecommended, $"TLSA selector {selectorValue} and matching type {matchingTypeValue} are not recommended for HTTPS");
+                    logger.WriteWarningCode(DaneCodes.ComboNotRecommended, $"TLSA {usageValue} {selectorValue} {matchingTypeValue} is not recommended for HTTPS; use 3 1 1, 2 0 1 or 2 1 1");
                 }
 
                 analysis.ValidDANERecord = analysis.ValidUsage && analysis.ValidSelector && analysis.ValidMatchingType && analysis.CorrectNumberOfFields && analysis.CorrectLengthOfCertificateAssociationData && analysis.ValidCertificateAssociationData;

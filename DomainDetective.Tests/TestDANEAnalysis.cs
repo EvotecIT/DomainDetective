@@ -55,7 +55,7 @@ namespace DomainDetective.Tests {
             await healthCheck.CheckDANE(daneRecord);
 
             Assert.False(healthCheck.DaneAnalysis.HasDuplicateRecords);
-            Assert.True(healthCheck.DaneAnalysis.HasInvalidRecords);
+            Assert.False(healthCheck.DaneAnalysis.HasInvalidRecords);
             Assert.Equal(1, healthCheck.DaneAnalysis.NumberOfRecords);
         }
 
@@ -295,7 +295,7 @@ namespace DomainDetective.Tests {
             var answers = new List<DnsAnswer> {
                 new DnsAnswer {
                     Name = "_443._tcp.example.com",
-                    DataRaw = $"2 0 1 {new string('A', 64)}",
+                    DataRaw = $"3 0 1 {new string('A', 64)}",
                     Type = DnsRecordType.TLSA
                 }
             };

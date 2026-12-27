@@ -3,7 +3,7 @@ using DomainDetective.CLI.Wizard;
 namespace DomainDetective.CLI;
 
 internal sealed partial class WizardScanCommand {
-    internal static int WriteScanOutputs(DomainHealthCheck health, WizardOptions options, string domain) {
+    internal static async Task<int> WriteScanOutputsAsync(DomainHealthCheck health, WizardOptions options, string domain, CancellationToken cancellationToken = default) {
         switch (options.Output) {
             case "json":
                 if (!string.IsNullOrWhiteSpace(options.Out)) {
@@ -14,7 +14,7 @@ internal sealed partial class WizardScanCommand {
                 }
                 break;
             case "html":
-                var htmlPath = WizardExportUtilities.WriteHtml(health, domain, options.Out);
+                var htmlPath = await WizardExportUtilities.WriteHtmlAsync(health, domain, options.Out, cancellationToken).ConfigureAwait(false);
                 CliOutput.Note($"HTML written to {htmlPath}");
                 break;
         }

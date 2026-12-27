@@ -36,6 +36,7 @@ namespace DomainDetective {
             TyposquattingAnalysis.EnrichmentOptions.CaptureHttpBody = TyposquattingCaptureHttpBody || TyposquattingEnableContentSimilarity;
             TyposquattingAnalysis.EnrichmentOptions.GoogleSafeBrowsingApiKey = GoogleSafeBrowsingApiKey;
             TyposquattingAnalysis.EnrichmentOptions.PhishTankApiKey = PhishTankApiKey;
+            TyposquattingAnalysis.EnrichmentOptions.UrlHausAuthKey = UrlHausAuthKey;
             TyposquattingAnalysis.EnrichmentOptions.VirusTotalApiKey = VirusTotalApiKey;
             TyposquattingAnalysis.OwnershipProfileOptions.Enabled = TyposquattingCompareOwnershipSignals;
             TyposquattingAnalysis.OwnershipProfileOptions.IncludeWhois = TyposquattingOwnershipIncludeWhois;

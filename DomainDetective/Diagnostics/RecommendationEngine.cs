@@ -64,7 +64,7 @@ public static class RecommendationEngine {
         && !UnfinishedCodes.Any(ending => assessment.Code?.EndsWith(ending, StringComparison.OrdinalIgnoreCase) == true);
 
     // Codes of checks without a result end in one of these.
-    private static readonly string[] UnfinishedCodes = { "NotChecked", "NotVerified", "Incomplete", "Unknown" };
+    private static readonly string[] UnfinishedCodes = { "NotChecked", "NotVerified", "Incomplete", "Unknown", "NotUsed" };
 
     /// <summary>
     /// Groups assessments by code and returns a summary view of each recommendation

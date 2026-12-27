@@ -156,7 +156,7 @@ internal sealed class ValidateEmailCommand {
 
         var dnsEndpoint = DnsEndpoint.System;
         if (!string.IsNullOrWhiteSpace(settings.DnsEndpoint) &&
-            !Enum.TryParse(settings.DnsEndpoint, true, out dnsEndpoint)) {
+            (!Enum.TryParse(settings.DnsEndpoint, true, out dnsEndpoint) || !Enum.IsDefined(dnsEndpoint))) {
             throw new CliUsageException($"Unknown DNS endpoint '{settings.DnsEndpoint}'. Use: {string.Join(", ", Enum.GetNames<DnsEndpoint>())}.");
         }
 

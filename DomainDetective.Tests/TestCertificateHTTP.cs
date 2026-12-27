@@ -144,6 +144,25 @@ namespace DomainDetective.Tests {
             }
         }
 
+        [Fact]
+        public async Task CertificateIsCheckedWhenOnlyTheRedirectTargetFails() {
+            using var cert = CreateSelfSigned("localhost");
+            string target = $"Location: https://localhost:{PortHelper.GetFreePort()}/";
+            var server = new TcpListenerFixture((l, t) => Task.Run(() =>
+                RunServer(l, cert, SslProtocols.Tls12, t, "HTTP/1.1 302 Found", new[] { target }), t));
+            await server.InitializeAsync();
+            try {
+                var analysis = new CertificateAnalysis { CtLogQueryOverride = _ => Task.FromResult("[]") };
+                await analysis.AnalyzeUrl("https://localhost/", server.Port, new InternalLogger());
+                Assert.False(analysis.IsReachable);
+                Assert.False(string.IsNullOrEmpty(analysis.FailureReason));
+                Assert.NotNull(analysis.Certificate);
+                Assert.True(analysis.DaysToExpire > 0);
+            } finally {
+                await server.DisposeAsync();
+            }
+        }
+
 #if NET472
         [Fact]
         public async Task FrameworkFullHttpUsesCertificateFromHttpConnection() {

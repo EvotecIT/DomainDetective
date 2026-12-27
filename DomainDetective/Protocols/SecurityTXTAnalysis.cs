@@ -108,6 +108,11 @@ public class SecurityTXTAnalysis : IHasAssessments {
                 fallback = true;
             }
 
+            // A file found at the second address makes up for a timeout at the first.
+            if (download == null && _timedOutUrl != null) {
+                Logger?.WriteWarningCode(SecurityTxtCodes.DownloadTimeout, "Download of {0} timed out, so the file was not checked", _timedOutUrl);
+            }
+
             if (download != null) {
                 var response = download.Content;
                 url = download.Url;
@@ -117,18 +122,18 @@ public class SecurityTXTAnalysis : IHasAssessments {
                 Logger?.WriteInformationCode(SecurityTxtCodes.RecordPresent, "security.txt present");
                 ParseSecurityTxt(response, pgpPublicKey, url);
 
-                if (DateTimeOffset.TryParse(Expires, out var expires)) {
-                    entry = new CacheEntry(response, url, fallback, expires);
-                } else {
-                    entry = new CacheEntry(response, url, fallback, DateTimeOffset.UtcNow.AddHours(1));
-                }
-
-                _cache[domainName] = entry;
+                // Expires says how long the contacts are valid, not how long the file stays the same, so it only shortens the hour.
+                DateTimeOffset cachedUntil = DateTimeOffset.UtcNow.AddHours(1);
+                if (DateTimeOffset.TryParse(Expires, out var expires) && expires < cachedUntil) cachedUntil = expires;
+                _cache[domainName] = new CacheEntry(response, url, fallback, cachedUntil);
             }
         }
 
+        private string? _timedOutUrl;
+
         // The fields collect values while parsing, so an earlier file must not vouch for this one.
         private void ResetRecord() {
+            _timedOutUrl = null;
             RecordPresent = false;
             RecordValid = false;
             PGPSigned = false;
@@ -199,8 +204,11 @@ public class SecurityTXTAnalysis : IHasAssessments {
                 }
 
                 return null;
-            } catch (OperationCanceledException) {
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;
+            } catch (OperationCanceledException) {
+                _timedOutUrl = url;
+                return null;
             } catch (Exception ex) {
                 Logger?.WriteDebug("Failed to download security.txt from {0}: {1}", url, ex.Message);
                 return null;
@@ -359,8 +367,8 @@ public class SecurityTXTAnalysis : IHasAssessments {
                         RecordValid = false;
                     }
                     if (expiresDate > DateTime.UtcNow.AddYears(1)) {
+                        // RFC 9116 section 2.5.5 recommends less than a year and does not require it.
                         Logger.WriteWarningCode(SecurityTxtCodes.ExpiresTooFarFuture, "Expires date more than one year in the future");
-                        RecordValid = false;
                     }
                 }
             }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using DnsClientX;
 using System;
 using System.Collections.Concurrent;
@@ -339,7 +340,7 @@ public class MTASTSAnalysis : IHasAssessments {
             AssessmentCollector.StartRun(this);
             Reset();
             ParsePolicy(text);
-            UpdateAdvisory();
+            UpdateAdvisory(checkRecord: false);
         }
 
         /// <summary>Gets the assessments value.</summary>
@@ -347,11 +348,11 @@ public class MTASTSAnalysis : IHasAssessments {
         /// <summary>Represents the recommendations value.</summary>
         public IReadOnlyList<RecommendationAdvice> Recommendations => RecommendationEngine.From(Assessments);
 
-        private void UpdateAdvisory() {
-            if (!DnsRecordPresent) {
+        private void UpdateAdvisory(bool checkRecord = true) {
+            if (checkRecord && !DnsRecordPresent) {
                 Advisory = "No MTA-STS record published.";
                 Logger?.WriteWarningCode(MtaStsCodes.MissingRecord, Advisory);
-            } else if (MultipleDnsRecords) {
+            } else if (checkRecord && MultipleDnsRecords) {
                 Advisory = "Multiple MTA-STS DNS bootstrap records published; policy discovery is invalid.";
                 Logger?.WriteWarningCode(MtaStsCodes.PolicyInvalid, Advisory);
             } else if (!PolicyValid) {
@@ -439,6 +440,9 @@ public class MTASTSAnalysis : IHasAssessments {
             return await DnsConfiguration.QueryPolicyDNS(name, type, cancellationToken: cancellationToken);
         }
 
+        // About one year (RFC 8461 section 3.2).
+        private const int MaxPolicyLifetime = 31557600;
+
         private void ParseDnsRecord(string record) {
             DnsRecordValid = false;
             PolicyId = string.Empty;
@@ -460,6 +464,7 @@ public class MTASTSAnalysis : IHasAssessments {
 
                 if (!seen.Add(key)) {
                     HasDuplicateFields = true;
+                    continue;
                 }
 
                 switch (key) {
@@ -472,7 +477,9 @@ public class MTASTSAnalysis : IHasAssessments {
                 }
             }
 
-            DnsRecordValid = hasVersion && !string.IsNullOrEmpty(PolicyId);
+            // 1 to 32 letters and digits (RFC 8461 section 3.1).
+            DnsRecordValid = hasVersion && PolicyId.Length is > 0 and <= 32
+                && PolicyId.All(static c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9');
         }
 
         /// <summary>
@@ -508,7 +515,9 @@ public class MTASTSAnalysis : IHasAssessments {
                 string value = trimmed.Substring(colonIndex + 1).Trim();
                 var lowerKey = key.ToLowerInvariant();
                 if (lowerKey != "mx" && !seen.Add(lowerKey)) {
+                    // The first value counts (RFC 8461 section 3.2).
                     HasDuplicateFields = true;
+                    continue;
                 }
 
                 switch (lowerKey) {
@@ -521,9 +530,9 @@ public class MTASTSAnalysis : IHasAssessments {
                         ValidMode = value == "enforce" || value == "testing" || value == "none";
                         break;
                     case "max_age":
-                        if (int.TryParse(value, out int ma)) {
+                        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int ma)) {
                             MaxAge = ma;
-                            ValidMaxAge = ma >= 0;
+                            ValidMaxAge = ma <= MaxPolicyLifetime;
                         }
                         break;
                     case "mx":
@@ -536,7 +545,7 @@ public class MTASTSAnalysis : IHasAssessments {
             }
 
             PolicyValid = PolicyValid && VersionPresent && ValidVersion && ValidMode && ValidMaxAge
-                && (Mode == "none" || HasMx) && !HasDuplicateFields;
+                && (Mode == "none" || HasMx);
         }
 
         private static bool PatternMatches(string pattern, string host)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -124,9 +125,12 @@ namespace DomainDetective {
                 using var reader = new StreamReader(network);
                 using var writer = new StreamWriter(network) { AutoFlush = true, NewLine = "\r\n" };
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var banner = await reader.ReadLineAsync().WaitWithCancellation(timeoutCts.Token);
+                var greeting = await Helpers.SmtpReply.ReadAsync(reader, timeoutCts.Token, sw.Stop);
                 sw.Stop();
-                if (banner != null && banner.Length > MaxBannerTextLength) {
+                var banner = greeting?.Text;
+                // The limit applies to each line, not to the whole greeting.
+                bool truncated = greeting?.Lines.Any(static line => line.Length > MaxBannerTextLength) == true;
+                if (truncated && banner!.Length > MaxBannerTextLength) {
                     logger?.WriteWarningCode(SmtpBannerCodes.Truncated, "Banner from {0}:{1} exceeded {2} bytes and was truncated.", host, port, MaxBannerLength);
                     banner = banner.Substring(0, MaxBannerTextLength);    
                 }
@@ -188,7 +192,7 @@ namespace DomainDetective {
                     ValidFormat = validFormat,
                     GreetingCode = code,
                     ServerDomain = domain,
-                    Truncated = banner != null && banner.Length >= MaxBannerTextLength,
+                    Truncated = truncated,
                     ResponseTimeMs = (int)sw.ElapsedMilliseconds,
                     TlsAdvertised = tlsAdvertised
                 };

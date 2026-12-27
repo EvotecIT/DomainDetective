@@ -13,6 +13,7 @@ internal static class HttpCodes {
     public const string HstsMissing = "HTTP.HSTS.Missing";
     public const string HstsMaxAgeZero = "HTTP.HSTS.MaxAgeZero";
     public const string HstsTooShort = "HTTP.HSTS.TooShort";
+    public const string HstsInvalid = "HTTP.HSTS.Invalid";
     public const string HstsUnknownDirective = "HTTP.HSTS.UnknownDirective";
     public const string MixedContent = "HTTP.MixedContent.Detected";
     public const string CspUnsafe = "HTTP.CSP.UnsafeDirectives";

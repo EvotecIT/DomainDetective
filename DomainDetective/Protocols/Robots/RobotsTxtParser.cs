@@ -36,33 +36,20 @@ public static class RobotsTxtParser
                 case "user-agent":
                     if (group == null || group.Directives.Count > 0 || group.UserAgents.Count == 0)
                     {
-                        group = new RobotsGroup();
-                        file.Groups.Add(group);
+                        group = AddGroup(file);
                     }
                     group.UserAgents.Add(value);
                     break;
                 case "allow":
-                    group ??= new RobotsGroup();
-                    if (!file.Groups.Contains(group))
-                    {
-                        file.Groups.Add(group);
-                    }
+                    group ??= AddGroup(file);
                     group.Directives.Add(new RobotsDirective { Type = RobotsDirectiveType.Allow, Value = value });
                     break;
                 case "disallow":
-                    group ??= new RobotsGroup();
-                    if (!file.Groups.Contains(group))
-                    {
-                        file.Groups.Add(group);
-                    }
+                    group ??= AddGroup(file);
                     group.Directives.Add(new RobotsDirective { Type = RobotsDirectiveType.Disallow, Value = value });
                     break;
                 case "crawl-delay":
-                    group ??= new RobotsGroup();
-                    if (!file.Groups.Contains(group))
-                    {
-                        file.Groups.Add(group);
-                    }
+                    group ??= AddGroup(file);
                     group.Directives.Add(new RobotsDirective { Type = RobotsDirectiveType.CrawlDelay, Value = value });
                     break;
                 case "sitemap":
@@ -72,17 +59,20 @@ public static class RobotsTxtParser
                     file.Host = value;
                     break;
                 default:
-                    group ??= new RobotsGroup();
-                    if (!file.Groups.Contains(group))
-                    {
-                        file.Groups.Add(group);
-                    }
+                    group ??= AddGroup(file);
                     group.Directives.Add(new RobotsDirective { Type = RobotsDirectiveType.Unknown, Value = field + ":" + value });
                     break;
             }
         }
 
         return file;
+    }
+
+    private static RobotsGroup AddGroup(RobotsFile file)
+    {
+        var group = new RobotsGroup();
+        file.Groups.Add(group);
+        return group;
     }
 }
 

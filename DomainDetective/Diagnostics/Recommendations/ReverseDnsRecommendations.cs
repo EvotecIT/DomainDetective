@@ -34,6 +34,16 @@ internal sealed class ReverseDnsRecommendations : IRecommendationProvider {
             Tags = new [] { "dns", "ptr", "fcrdns" }
         };
 
+        map[ReverseDnsCodes.ForwardLookupFailed] = new RecommendationAdvice {
+            Code = ReverseDnsCodes.ForwardLookupFailed,
+            Title = "PTR name could not be looked up",
+            Why = "The DNS servers of the PTR name gave no usable answer, so it is unknown whether the name maps back to the address.",
+            How = "Repeat the check. If it keeps failing, check the DNS servers of the domain that the PTR name belongs to.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc1912#section-2.1" },
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "dns", "ptr", "fcrdns" }
+        };
+
         map[ReverseDnsCodes.SharedCloudManyToOne] = new RecommendationAdvice {
             Code = ReverseDnsCodes.SharedCloudManyToOne,
             Title = "PTR indicates shared cloud infrastructure",

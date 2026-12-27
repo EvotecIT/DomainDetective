@@ -66,8 +66,8 @@ internal sealed class MxRecommendations : IRecommendationProvider {
         map[MxCodes.NullMxPresent] = new RecommendationAdvice {
             Code = MxCodes.NullMxPresent,
             Title = "Null MX indicates no inbound mail",
-            Why = "A 0 . MX signals the domain does not accept mail; ensure this is intentional.",
-            How = "If you intend to receive mail, remove Null MX and publish valid MX hosts.",
+            Why = "A 0 . MX states that the domain does not accept mail, so senders give up at once instead of retrying (RFC 7505).",
+            How = "Nothing to do for a domain that receives no mail. A domain that receives mail must not publish a null MX.",
             Domain = RecommendationDomain.EmailAuth,
             Tags = new [] { "mx" }
         };

@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -77,35 +78,14 @@ public partial class WebStaticScanAnalysis
     {
         var rules = new RobotsRules();
         if (string.IsNullOrWhiteSpace(text)) return rules;
-        bool inGlobal = false;
-        foreach (var raw in text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        RobotsFile file = RobotsTxtParser.Parse(text);
+        rules.Sitemaps.AddRange(file.Sitemaps.Where(static url => !string.IsNullOrWhiteSpace(url)));
+        // One group may name several agents, and several groups may name "*" (RFC 9309 section 2.2.1).
+        foreach (var directive in file.Groups.Where(static group => group.UserAgents.Contains("*")).SelectMany(static group => group.Directives))
         {
-            var line = raw.Trim();
-            if (line.StartsWith("#")) continue;
-            if (line.StartsWith("User-agent:", StringComparison.OrdinalIgnoreCase))
-            {
-                var ua = line.Substring("User-agent:".Length).Trim();
-                inGlobal = ua == "*";
-                continue;
-            }
-            if (!inGlobal) continue;
-            if (line.StartsWith("Disallow:", StringComparison.OrdinalIgnoreCase))
-            {
-                var path = line.Substring("Disallow:".Length).Trim();
-                if (string.IsNullOrEmpty(path)) continue;
-                rules.AddDisallow(path);
-            }
-            else if (line.StartsWith("Allow:", StringComparison.OrdinalIgnoreCase))
-            {
-                var path = line.Substring("Allow:".Length).Trim();
-                if (string.IsNullOrEmpty(path)) continue;
-                rules.AddAllow(path);
-            }
-            else if (line.StartsWith("Sitemap:", StringComparison.OrdinalIgnoreCase))
-            {
-                var url = line.Substring("Sitemap:".Length).Trim();
-                if (!string.IsNullOrWhiteSpace(url)) rules.Sitemaps.Add(url);
-            }
+            if (string.IsNullOrEmpty(directive.Value)) continue;
+            if (directive.Type == RobotsDirectiveType.Disallow) rules.AddDisallow(directive.Value);
+            else if (directive.Type == RobotsDirectiveType.Allow) rules.AddAllow(directive.Value);
         }
         return rules;
     }

@@ -279,7 +279,7 @@ namespace DomainDetective.Tests {
             var analysis = new DkimAnalysis();
             await analysis.AnalyzeAdspRecord(answers, new InternalLogger());
 
-            Assert.True(analysis.AdspRecordExists);
+            Assert.False(analysis.AdspRecordExists);
             Assert.Null(analysis.AdspRecord);
         }
 

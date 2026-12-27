@@ -30,11 +30,17 @@ public sealed class Sections : NarrativeSections { }
         var remediations = new List<string>();
 
         hi.Add($"MX records: {mx.MxRecords?.Count ?? 0}");
-        hi.Add(mx.PrioritiesInOrder ? "Priorities are in ascending order." : "Priorities appear out of order.");
-        hi.Add(mx.Ipv6Supported ? "IPv6 supported on at least one MX host." : "No IPv6 support detected on MX hosts.");
+        // A null MX next to mail servers is a mistake; only on its own it says that the domain accepts no mail.
+        bool acceptsNoMail = mx.HasNullMx && mx.MxRecords?.Count == 1;
+        if (acceptsNoMail) hi.Add("The domain states that it accepts no mail.");
+        else hi.Add(mx.Ipv6Supported ? "IPv6 supported on at least one MX host." : "No IPv6 support detected on MX hosts.");
 
-        det.Add(mx.HasBackupServers ? "Multiple MX preferences provide redundancy." : "Only a single MX preference detected.");
-        if (!mx.Ipv6Supported)
+        if (mx.HasNullMx && !acceptsNoMail) det.Add("A null MX is published next to mail servers, so some senders may not deliver mail.");
+        if (!acceptsNoMail) {
+            det.Add(mx.HasBackupServers ? "Multiple MX preferences provide redundancy."
+                : mx.MxRecords?.Count > (mx.HasNullMx ? 2 : 1) ? "Several MX hosts share the same preference." : "Only a single MX host detected.");
+        }
+        if (!mx.Ipv6Supported && !acceptsNoMail)
             det.Add("Consider adding AAAA records for IPv6 reachability.");
 
         // Provider summary from MX hosts (best-effort; fuller detection happens at DomainHealthCheck level)

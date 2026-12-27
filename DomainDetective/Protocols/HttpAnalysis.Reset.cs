@@ -11,6 +11,7 @@ public partial class HttpAnalysis {
         Http2Supported = false;
         Http3Supported = false;
         HstsPresent = false;
+        _hstsProblem = null;
         BodyTruncated = false;
         DeclaredContentLength = null;
         RequestMethodUsed = HttpRequestMethod.Get;

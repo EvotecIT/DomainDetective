@@ -67,6 +67,8 @@ public sealed class TyposquattingEnrichmentOptions
 
     /// <summary>Optional PhishTank API key for threat enrichment.</summary>
     public string? PhishTankApiKey { get; set; }
+    /// <summary>Key for URLhaus of abuse.ch. Without it URLhaus is not asked.</summary>
+    public string? UrlHausAuthKey { get; set; }
 
     /// <summary>Optional VirusTotal API key for threat enrichment.</summary>
     public string? VirusTotalApiKey { get; set; }

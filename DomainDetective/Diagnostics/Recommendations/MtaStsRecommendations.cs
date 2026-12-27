@@ -90,6 +90,32 @@ internal sealed class MtaStsRecommendations : IRecommendationProvider {
             Verify = "EHLO lists STARTTLS on each MX; STARTTLS negotiation succeeds."
         };
 
+        map[MtaStsCodes.MxTlsFailed] = new RecommendationAdvice {
+            Code = MtaStsCodes.MxTlsFailed,
+            Title = "TLS does not work on some MX hosts",
+            Why = "A sender that follows an enforced MTA-STS policy does not deliver when TLS cannot be set up.",
+            How = "Check the certificate, key and TLS settings of the mail server, then repeat the STARTTLS test.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8461" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "tls", "mta-sts" },
+            Impact = "Mail from senders that enforce the policy is delayed or returned.",
+            Effort = RecommendationEffort.Medium,
+            Verify = "STARTTLS completes on every MX host."
+        };
+
+        map[MtaStsCodes.MxCertificateInvalid] = new RecommendationAdvice {
+            Code = MtaStsCodes.MxCertificateInvalid,
+            Title = "MX certificates do not pass MTA-STS validation",
+            Why = "MTA-STS needs a trusted, unexpired certificate that names the MX host.",
+            How = "Install a certificate from a public certificate authority whose names include the MX host.",
+            Links = new [] { "https://www.rfc-editor.org/rfc/rfc8461#section-4.2" },
+            Domain = RecommendationDomain.Tls,
+            Tags = new [] { "certificate", "mta-sts" },
+            Impact = "Mail from senders that enforce the policy is delayed or returned.",
+            Effort = RecommendationEffort.Low,
+            Verify = "The certificate of every MX host is trusted and names that host."
+        };
+
         map[MtaStsCodes.MxTlsWeak] = new RecommendationAdvice {
             Code = MtaStsCodes.MxTlsWeak,
             Title = "Weak TLS negotiated on some MX hosts",

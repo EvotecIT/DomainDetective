@@ -32,10 +32,18 @@ internal sealed class DnsHealthRecommendations : IRecommendationProvider {
             Effort = RecommendationEffort.Medium,
             Verify = "Query SOA serial from each NS and confirm they match.",
         };
+        map[DnsHealthCodes.Ipv6NotUsed] = new RecommendationAdvice {
+            Code = DnsHealthCodes.Ipv6NotUsed,
+            Title = "Name servers were not asked over IPv6",
+            Why = "The computer that ran the check has no IPv6 connection, so nothing is known about the IPv6 addresses of the name servers.",
+            How = "Repeat the check from a network with IPv6 to cover those addresses.",
+            Domain = RecommendationDomain.Infrastructure,
+            Tags = new [] { "dns", "ipv6" }
+        };
         map[DnsHealthCodes.ApexInconsistent] = new RecommendationAdvice {
             Code = DnsHealthCodes.ApexInconsistent,
             Title = "A/AAAA answers for apex differ across NS",
-            Why = "All authoritative servers should return the same RRset for the same name and class.",
+            Why = "Load balancing by DNS returns different addresses on purpose. Without it, the servers hold different copies of the zone.",
             How = "Check zone contents on each nameserver; ensure updates are applied consistently and caches cleared.",
             Links = new [] { "https://datatracker.ietf.org/doc/html/rfc1034" },
             Domain = RecommendationDomain.Infrastructure,

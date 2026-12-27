@@ -11,7 +11,7 @@ Queries reputation services for a domain or IP address.
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Test-DDDomainThreatIntel [-NameOrIpAddress] <string> [-ExportFormat <ReportFormat[]>] [-ExportPath <string>] [-OpenInBrowser] [-ExportArtifacts] [-ArtifactsDirectory <string>] [-DisableParallel] [-ThrottleLimit <Int32>] [-MaxParallelism <Int32>] [-DnsParallelism <Int32>] [-DnsEndpoints <DnsEndpoint[]>] [-MultiResolverStrategy <MultiResolverStrategy>] [-MultiResolverMaxParallelism <Int32>] [-DnsEndpoint <DnsEndpoint>] [-GoogleApiKey <string>] [-PhishTankApiKey <string>] [-VirusTotalApiKey <string>] [<CommonParameters>]
+Test-DDDomainThreatIntel [-NameOrIpAddress] <string> [-ExportFormat <ReportFormat[]>] [-ExportPath <string>] [-OpenInBrowser] [-ExportArtifacts] [-ArtifactsDirectory <string>] [-DisableParallel] [-ThrottleLimit <Int32>] [-MaxParallelism <Int32>] [-DnsParallelism <Int32>] [-DnsEndpoints <DnsEndpoint[]>] [-MultiResolverStrategy <MultiResolverStrategy>] [-MultiResolverMaxParallelism <Int32>] [-DnsEndpoint <DnsEndpoint>] [-GoogleApiKey <string>] [-PhishTankApiKey <string>] [-UrlHausAuthKey <string>] [-VirusTotalApiKey <string>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -272,6 +272,22 @@ Maximum number of concurrent items for cmdlet-level parallel work.
 
 ```yaml
 Type: Int32
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -UrlHausAuthKey
+URLhaus Auth-Key from abuse.ch. Without it URLhaus is not asked.
+
+```yaml
+Type: String
 Parameter Sets: __AllParameterSets
 Aliases: None
 Possible values:

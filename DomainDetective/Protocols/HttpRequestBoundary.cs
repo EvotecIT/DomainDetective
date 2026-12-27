@@ -58,7 +58,8 @@ internal static class HttpRequestBoundary {
                 throw new HttpRequestException("Only HTTP and HTTPS URLs are supported.");
             }
             string endpointUrl = EndpointHostNormalizer.FormatUri(currentUri);
-            if (!visited.Add(endpointUrl)) {
+            // A site may set a cookie and send the visitor back to the same address, which is not a loop.
+            if (!visited.Add(endpointUrl + "\n" + cookies?.GetCookieHeader(currentUri))) {
                 throw new InvalidOperationException("Redirect loop detected.");
             }
             visitedUrls?.Add(endpointUrl);
