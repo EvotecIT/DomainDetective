@@ -16,6 +16,7 @@ layout: docs
 | `FastestWins` | Warms the endpoints, prefers the fastest successful one and caches that choice for a while. |
 | `SequentialFallback` | Tries endpoints in order and returns the first terminal answer or the best transport error. |
 | `RoundRobin` | Spreads queries across endpoints to balance load, with fallback on failure. |
+| `Hedged` | Asks a second server only when the first has not answered within `HedgeDelay` (200 ms by default) or fails. |
 
 ```csharp
 using DnsClientX;

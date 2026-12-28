@@ -16,8 +16,8 @@ DnsClientX keeps every transport behind one client. Built-in profiles cover the 
 | TCP | `DnsOverTCP` | Persistent, pipelined sessions; required for zone transfers and updates. |
 | DNS over TLS | `DnsOverTLS` | RFC 7858 with pooled sessions and the `dot` ALPN on modern .NET. |
 | DNS over HTTPS | `DnsOverHttps`, `DnsOverHttpsPOST`, `DnsOverHttpsJSON` | RFC 8484 wire format over GET or POST, or a provider's JSON API. |
-| DNS over HTTP/3 | `DnsOverHttp3` | .NET 8 and .NET 10, no extra packages. |
-| DNS over QUIC | `DnsOverQuic` | RFC 9250 on .NET 8 and .NET 10 when the runtime exposes QUIC. |
+| DNS over HTTP/3 | `DnsOverHttp3` | .NET 10, no extra packages. |
+| DNS over QUIC | `DnsOverQuic` | RFC 9250 on .NET 10 when the runtime exposes QUIC. |
 | DNS over gRPC | `DnsOverGrpc` | For resolvers that publish a gRPC DNS service; capability is reported at runtime. |
 | Multicast DNS | `Multicast` | mDNS queries and DNS-SD browsing on the local link. |
 
@@ -96,7 +96,7 @@ In .NET, `DnsTransportCapabilities` answers the same question before you send a 
 
 ## Privacy transports
 
-Oblivious DoH (RFC 9230) and DNSCrypt v2 are separate packages, `DnsClientX.Odoh` and `DnsClientX.DnsCrypt`. They are merged in source and arrive with the next public release. Neither falls back to direct DoH or plaintext DNS when an exchange fails.
+Oblivious DoH (RFC 9230) and DNSCrypt v2 are separate packages, `DnsClientX.Odoh` and `DnsClientX.DnsCrypt`. Install them from NuGet with the same version as `DnsClientX`. Neither falls back to direct DoH or plaintext DNS when an exchange fails.
 
 You configure them from role-specific DNS stamps or HTTPS endpoints: a DNSCrypt resolver stamp with an optional anonymizing relay, or an ODoH target with its required relay. You choose the provider DLL explicitly, so the core package and CLI gain no cryptography dependencies.
 

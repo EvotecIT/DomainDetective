@@ -67,7 +67,7 @@
       "id": "build-dnsclientx-powershell",
       "dependsOn": "verify-site",
       "project": "./projects/dnsclientx/DnsClientX.PowerShell/DnsClientX.PowerShell.csproj",
-      "framework": "net8.0",
+      "framework": "net10.0",
       "configuration": "Release",
       "skipIfProjectMissing": true
     },
@@ -161,7 +161,7 @@
       "nav": "./site.json",
       "navContextPath": "/",
       "sourceRoot": "./projects/dnsclientx",
-      "sourceUrl": "https://github.com/EvotecIT/DnsClientX/blob/cb6682576ed763b62390602c6b984c211b1e3a3a/{path}#L{line}",
+      "sourceUrl": "https://github.com/EvotecIT/DnsClientX/blob/14993c32dab5acfb7e9b8450bd94acc16d8c4ec8/{path}#L{line}",
       "includeNamespace": "DnsClientX",
       "socialAutoGenerate": false
     },

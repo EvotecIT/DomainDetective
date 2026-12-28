@@ -31,7 +31,7 @@
           <li class="dd-chip">{{ x.downloads }} NuGet downloads</li>
           <li class="dd-chip">MIT licensed</li>
           <li class="dd-chip">No dependencies in core</li>
-          <li class="dd-chip">PowerShell 5.1 and 7.4+</li>
+          <li class="dd-chip">PowerShell 5.1 and 7.6+</li>
         </ul>
       </div>
 
@@ -86,7 +86,7 @@
         <li class="dx-transport dx-transport--{{ t.status }}">
           <div class="dx-transport__top">
             <h3>{{ t.name }}</h3>
-            <span class="dx-status dx-status--{{ t.status }}">{{ case t.status }}{{ when "core" }}Core{{ when "modern" }}.NET 8 and 10{{ when "next" }}Next release{{ else }}{{ t.status }}{{ end }}</span>
+            <span class="dx-status dx-status--{{ t.status }}">{{ case t.status }}{{ when "core" }}Core{{ when "modern" }}.NET 10{{ when "package" }}Optional package{{ when "next" }}Next release{{ else }}{{ t.status }}{{ end }}</span>
           </div>
           <p>{{ t.detail }}</p>
           <code>{{ t.syntax }}</code>
@@ -150,7 +150,7 @@
           <p class="dd-eyebrow">PowerShell module</p>
           <h2 id="dx-ps-title">{{ x.cmdlets.size }} cmdlets<br /><span class="dd-trace">for DNS work.</span></h2>
         </div>
-        <p>Thin commands over the same engine, with typed output that pipes into the rest of your scripts. Windows PowerShell 5.1, and PowerShell 7.4 or later on Windows, macOS and Linux.</p>
+        <p>Thin commands over the same engine, with typed output that pipes into the rest of your scripts. Windows PowerShell 5.1, and PowerShell 7.6 or later on Windows, macOS and Linux.</p>
       </div>
       <ul class="dx-cmdlets">
         {{~ for c in x.cmdlets ~}}

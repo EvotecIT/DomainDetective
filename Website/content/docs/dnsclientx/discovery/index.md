@@ -56,7 +56,7 @@ if (designated is not null) {
 }
 ```
 
-Discovery never changes the original client and never falls back to cleartext. DDR and the `Get-DnsDesignatedResolver` and `Receive-DnsService` cmdlets are merged in source and arrive with the next public release.
+Discovery never changes the original client and never falls back to cleartext.
 
 ## Next steps
 

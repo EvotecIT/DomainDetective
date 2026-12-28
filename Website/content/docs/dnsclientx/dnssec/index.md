@@ -34,7 +34,7 @@ Authenticated denial is checked through NSEC and NSEC3 proofs with delegation-cu
 
 ## Algorithms
 
-The dependency-free validator supports RSA/SHA-1 (algorithms 5 and 7, for compatibility), RSA/SHA-256 and RSA/SHA-512 on every target, plus ECDSA P-256 and P-384 on .NET 8 and .NET 10. Ed25519 and Ed448, and ECDSA on older targets, come from the optional `DnsClientX.DnsSec.EdDsa` package, which you enable explicitly per client.
+The dependency-free validator supports RSA/SHA-1 (algorithms 5 and 7, for compatibility), RSA/SHA-256, RSA/SHA-512, and ECDSA P-256 and P-384 on every target. Ed25519 and Ed448 come from the optional `DnsClientX.DnsSec.EdDsa` package, which you enable explicitly per client.
 
 ## Resolve from the root
 

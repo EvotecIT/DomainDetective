@@ -5,7 +5,7 @@
       "repoInput": "EvotecIT/DnsClientX",
       "repo": "https://github.com/EvotecIT/DnsClientX.git",
       "destination": "./projects/dnsclientx",
-      "commit": "cb6682576ed763b62390602c6b984c211b1e3a3a"
+      "commit": "14993c32dab5acfb7e9b8450bd94acc16d8c4ec8"
     }
   ]
 }

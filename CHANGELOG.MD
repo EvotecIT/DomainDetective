@@ -94,7 +94,8 @@
 - CDS and CDNSKEY records are read. Records that would break or remove DNSSEC once the parent zone follows them, that disagree with each other or that differ between name servers get a warning; a DS change that the parent zone has not applied yet is reported as information
 - NSEC3 with extra hash iterations gets a warning, as RFC 9276 requires none
 - A domain with broken DNSSEC shows its keys and name servers. Validating resolvers withhold them, so the check used to end with failed lookups
-- DNSSEC verdicts follow DnsClientX 2.3.4. Correctly signed records of different lengths, such as the MX records of `cloudflare.com`, are no longer reported as broken. Missing names in zones that use NSEC3 Opt-Out, such as `com`, `net` and `org`, are "insecure" with the reason instead of "indeterminate"
+- DNS lookups use DnsClientX 2.4.0. A lost UDP packet no longer fails a lookup, forged replies are harder to slip in, and zones signed with ECDSA are also validated in Windows PowerShell 5.1
+- DNSSEC verdicts follow DnsClientX 2.4.0. Correctly signed records of different lengths, such as the MX records of `cloudflare.com`, are no longer reported as broken. Missing names in zones that use NSEC3 Opt-Out, such as `com`, `net` and `org`, are "insecure" with the reason instead of "indeterminate"
 - One DNS response can no longer cause unlimited DNSSEC signature or hash work (CVE-2023-50387, CVE-2023-50868)
 
 ### TLS cipher suites and subdomain takeover

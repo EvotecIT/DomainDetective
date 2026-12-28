@@ -96,6 +96,7 @@ if (-not $resolvedRepoRoot) {
 }
 
 $helpCandidates = @(
+    (Join-Path $resolvedRepoRoot 'Module\en-US\DnsClientX-help.xml'),
     (Join-Path $resolvedRepoRoot 'Module\Artefacts\Unpacked\Modules\DnsClientX\Lib\Core\en-US\DnsClientX.PowerShell.dll-Help.xml'),
     (Join-Path $resolvedRepoRoot 'Module\Artefacts\Unpacked\Modules\DnsClientX\Lib\Default\en-US\DnsClientX.PowerShell.dll-Help.xml'),
     (Join-Path $resolvedRepoRoot 'Module\Lib\Core\en-US\DnsClientX.PowerShell.dll-Help.xml'),

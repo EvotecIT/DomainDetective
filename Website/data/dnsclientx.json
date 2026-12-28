@@ -1,19 +1,19 @@
 {
-  "version": "2.3.4",
+  "version": "2.4.0",
   "downloads": "100k+",
-  "releaseNote": "Badges mark what ships in DnsClientX 2.3.4 on NuGet and the PowerShell Gallery. Items marked Next release are merged in source and arrive once their packages are published.",
+  "releaseNote": "Everything here ships in DnsClientX 2.4.0 on NuGet and the PowerShell Gallery. ODoH and DNSCrypt are optional NuGet packages.",
   "transports": [
-    { "name": "UDP", "detail": "Classic DNS with automatic TCP fallback on truncation and socket reuse.", "syntax": "udp@1.1.1.1:53", "status": "core" },
+    { "name": "UDP", "detail": "Classic DNS with DNS cookies, random name case, a resend for lost packets and TCP fallback for long answers.", "syntax": "udp@1.1.1.1:53", "status": "core" },
     { "name": "TCP", "detail": "Persistent, pipelined sessions for large answers and zone work.", "syntax": "tcp@9.9.9.9:53", "status": "core" },
     { "name": "DNS over TLS", "detail": "RFC 7858 with pooled sessions, dot ALPN and strict certificate checks.", "syntax": "dot@dns.quad9.net:853", "status": "core" },
     { "name": "DNS over HTTPS", "detail": "RFC 8484 wire format over GET or POST, plus the JSON APIs, on HTTP/1.1 and HTTP/2.", "syntax": "doh@https://dns.google/dns-query", "status": "core" },
-    { "name": "DNS over HTTP/3", "detail": "DoH3 in the core package on .NET 8 and .NET 10, no extra dependencies.", "syntax": "doh3@https://dns.quad9.net/dns-query", "status": "modern" },
+    { "name": "DNS over HTTP/3", "detail": "DoH3 in the core package on .NET 10, no extra dependencies.", "syntax": "doh3@https://dns.quad9.net/dns-query", "status": "modern" },
     { "name": "DNS over QUIC", "detail": "RFC 9250 pooled DoQ where the runtime exposes QUIC.", "syntax": "doq@dns.quad9.net:853", "status": "modern" },
     { "name": "DNS over gRPC", "detail": "Wire-format DNS over gRPC for resolvers that publish it, with runtime capability checks.", "syntax": "DnsOverGrpc", "status": "modern" },
     { "name": "Multicast DNS", "detail": "mDNS queries and continuous DNS-SD browsing across IPv4 and IPv6 interfaces.", "syntax": "224.0.0.251:5353", "status": "core" },
     { "name": "DNS stamps", "detail": "sdns:// stamps for plain DNS, DoH, DoT and DoQ from one shared parser.", "syntax": "sdns://AgUAAAAAAAAA…", "status": "core" },
-    { "name": "Oblivious DoH", "detail": "RFC 9230 through a separate relay so no single party sees who asked what. Configure the target and relay from DNS stamps or HTTPS endpoints.", "syntax": "New-DnsPrivacyTransport -Relay …", "status": "next" },
-    { "name": "DNSCrypt v2", "detail": "Authenticated, encrypted UDP/TCP and Anonymized DNSCrypt relays, configured from the resolver's own DNS stamp.", "syntax": "--privacy-resolver sdns://…", "status": "next" }
+    { "name": "Oblivious DoH", "detail": "RFC 9230 through a separate relay so no single party sees who asked what. Configure the target and relay from DNS stamps or HTTPS endpoints.", "syntax": "New-DnsPrivacyTransport -Relay …", "status": "package" },
+    { "name": "DNSCrypt v2", "detail": "Authenticated, encrypted UDP/TCP and Anonymized DNSCrypt relays, configured from the resolver's own DNS stamp.", "syntax": "--privacy-resolver sdns://…", "status": "package" }
   ],
   "providers": [
     { "group": "Cloudflare", "items": ["Cloudflare", "CloudflareWireFormat", "CloudflareWireFormatPost", "CloudflareSecurity", "CloudflareFamily"] },
@@ -38,14 +38,14 @@
     {
       "title": "DNSSEC you can trust",
       "icon": "shield",
-      "body": "Local chain validation to the IANA root with Secure, Insecure, Bogus and Indeterminate results, authenticated denial, iterative root resolution, QNAME minimisation and RFC 5011 anchor rollover. An optional verifier package adds Ed25519, Ed448 and portable ECDSA.",
+      "body": "Local chain validation to the IANA root with Secure, Insecure, Bogus and Indeterminate results, authenticated denial, iterative root resolution, QNAME minimisation and RFC 5011 anchor rollover. An optional verifier package adds Ed25519 and Ed448.",
       "lang": "csharp",
       "code": "var response = await client.Resolve(\"evotec.pl\", DnsRecordType.A,\n    requestDnsSec: true, validateDnsSec: true);\nConsole.WriteLine(response.DnsSecValidationStatus);"
     },
     {
       "title": "Many resolvers, one answer",
       "icon": "layers",
-      "body": "FirstSuccess, FastestWins, SequentialFallback and RoundRobin strategies with global and per-endpoint concurrency caps, single-flight caching and order-preserving batches.",
+      "body": "FirstSuccess, FastestWins, SequentialFallback, RoundRobin and Hedged strategies with global and per-endpoint concurrency caps, single-flight caching and order-preserving batches.",
       "lang": "powershell",
       "code": "Resolve-Dns -Name evotec.pl -Type A `\n  -DnsProvider Cloudflare,Quad9 -ResolverStrategy FirstSuccess"
     },
@@ -99,7 +99,8 @@
     { "name": "ConvertFrom-DnsStamp", "desc": "Decode an sdns:// stamp into an endpoint.", "status": "released" },
     { "name": "Clear-DnsMultiResolverCache", "desc": "Reset the FastestWins resolver choice.", "status": "released" },
     { "name": "Test-DnsHealth", "desc": "Health profiles for a set of resolvers.", "status": "released" },
-    { "name": "New-DnsPrivacyTransport", "desc": "Set up ODoH or DNSCrypt from DNS stamps and a trusted provider.", "status": "next" },
+    { "name": "New-DnsPrivacyTransport", "desc": "Set up ODoH or DNSCrypt from DNS stamps and a trusted provider.", "status": "released" },
+    { "name": "Trace-Dns", "desc": "Follow a name from the root servers to its answer.", "status": "released" },
     { "name": "Get-DnsDesignatedResolver", "desc": "Discover a resolver's verified encrypted endpoints (DDR).", "status": "released" },
     { "name": "Receive-DnsService", "desc": "Stream continuous mDNS service changes.", "status": "released" },
     { "name": "Get-DnsQueryExplanation", "desc": "Explain how a query was routed and answered.", "status": "released" },
