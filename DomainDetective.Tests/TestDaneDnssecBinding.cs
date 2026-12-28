@@ -64,11 +64,7 @@ public class TestDaneDnssecBinding {
         var request = new CertificateRequest("CN=example.com", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
         byte[] pfx = created.Export(X509ContentType.Pfx);
-#if NET9_0_OR_GREATER
-        using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.PersistKeySet | X509KeyStorageFlags.Exportable);
-#else
-        using X509Certificate2 certificate = new(pfx, (string?)null, X509KeyStorageFlags.PersistKeySet | X509KeyStorageFlags.Exportable);
-#endif
+        using X509Certificate2 certificate = CertificateLoaderCompat.LoadPkcs12(pfx);
         using var sha = SHA256.Create();
         string digest = BitConverter.ToString(sha.ComputeHash(certificate.RawData)).Replace("-", string.Empty);
         var listener = new TcpListener(IPAddress.Loopback, 0);
