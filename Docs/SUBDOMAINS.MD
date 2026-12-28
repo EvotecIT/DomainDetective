@@ -38,7 +38,7 @@ DNS verification uses `DomainDetective.DnsConfiguration` and supports overriding
 
 - HTML report: renders a “Subdomains (Discovery)” section with summary, findings, evidence tables, and references.
 - Word/PDF report: renders a “Subdomains” section (summary + findings + evidence).
-- Excel report (net8.0): renders a “Subdomains (Discovery)” block (summary + issuer/subdomain tables).
+- Excel report (net10.0): renders a “Subdomains (Discovery)” block (summary + issuer/subdomain tables).
 
 ## Notes and limitations
 

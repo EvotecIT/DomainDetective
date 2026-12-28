@@ -35,10 +35,9 @@ dotnet test DomainDetective.Website.Tests/DomainDetective.Website.Tests.csproj -
 pwsh ./Website/build.ps1 -Fast                         # static site; -Serve for a local server
 ```
 
-- Targets: libraries, cmdlets and core tests `net472;net8.0;net10.0` (`net472`
-  only on Windows); CLI and its tests `net8.0;net10.0`; website, toolbox and
+- Targets: libraries, cmdlets and core tests `net472;net10.0` (`net472`
+  only on Windows); CLI and its tests `net10.0`; website, toolbox and
   online host `net10.0`; generator `netstandard2.0`. Warnings are errors.
-- `DomainDetective.Net8.slnf` builds the subset used by the `net8.0` lane.
 - Release only: `-RunMode Publish` and `Build/Build-Project.ps1 -PublishNuget
   -PublishGitHub`.
 

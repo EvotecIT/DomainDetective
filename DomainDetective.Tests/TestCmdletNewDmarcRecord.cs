@@ -13,14 +13,7 @@ namespace DomainDetective.Tests;
 
 [Collection("HttpListener")]
 public class TestCmdletNewDmarcRecord {
-#if NET8_0
-    // The PowerShell SDK has no net8.0 assembly, so this target only has the PowerShellStandard reference stubs.
-    private const string? HostSkipReason = "The PowerShell SDK is not available on net8.0";
-#else
-    private const string? HostSkipReason = null;
-#endif
-
-    [Fact(Skip = HostSkipReason)]
+    [Fact]
     public async Task PublishesRecordSuccessfully() {
         Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
         using var listener = new HttpListener();
@@ -60,7 +53,7 @@ public class TestCmdletNewDmarcRecord {
         }
     }
 
-    [Fact(Skip = HostSkipReason)]
+    [Fact]
     public async Task WarnsWhenPublishFails() {
         Skip.If(!HttpListener.IsSupported, "HttpListener not supported");
         using var listener = new HttpListener();
@@ -93,7 +86,7 @@ public class TestCmdletNewDmarcRecord {
         }
     }
 
-    [Fact(Skip = HostSkipReason)]
+    [Fact]
     public void RejectsNegativeReportingInterval() {
         using var ps = Pwsh.Create();
         ps.AddCommand("Import-Module").AddArgument(typeof(CmdletNewDmarcRecord).Assembly.Location).Invoke();
@@ -155,9 +148,7 @@ public class TestCmdletNewDmarcRecord {
         Assert.Equal("s", cmdlet.DkimAlignment);
         Assert.Equal("r", cmdlet.SpfAlignment);
         Assert.Equal(new Uri("https://dns.example.com/"), cmdlet.DnsApiUrl);
-#if !NET8_0
         Assert.True(cmdlet.Publish.IsPresent);
-#endif
         Assert.Equal(0, console.Remaining);
     }
 

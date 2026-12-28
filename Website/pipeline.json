@@ -49,7 +49,7 @@
       "id": "build-powershell",
       "dependsOn": "verify-site",
       "project": "../DomainDetective.PowerShell/DomainDetective.PowerShell.csproj",
-      "framework": "net8.0",
+      "framework": "net10.0",
       "configuration": "Release",
       "skipIfProjectMissing": true
     },
@@ -67,7 +67,7 @@
       "id": "build-dnsclientx-powershell",
       "dependsOn": "verify-site",
       "project": "./projects/dnsclientx/DnsClientX.PowerShell/DnsClientX.PowerShell.csproj",
-      "framework": "net8.0",
+      "framework": "net10.0",
       "configuration": "Release",
       "skipIfProjectMissing": true
     },
@@ -111,8 +111,8 @@
       "id": "build-apidocs-powershell",
       "dependsOn": "build-powershell",
       "config": "./site.json",
-      "xml": "../DomainDetective.PowerShell/bin/Release/net8.0/DomainDetective.PowerShell.xml",
-      "assembly": "../DomainDetective.PowerShell/bin/Release/net8.0/DomainDetective.PowerShell.dll",
+      "xml": "../DomainDetective.PowerShell/bin/Release/net10.0/DomainDetective.PowerShell.xml",
+      "assembly": "../DomainDetective.PowerShell/bin/Release/net10.0/DomainDetective.PowerShell.dll",
       "out": "./_site/api/powershell",
       "title": "DomainDetective PowerShell API Reference",
       "baseUrl": "/api/powershell",
@@ -285,7 +285,7 @@
       "name": "DomainDetective",
       "overview": "DomainDetective is a comprehensive domain analysis toolkit supporting 115+ protocols for DNS, email security, TLS, web security, and threat intelligence analysis.",
       "license": "MIT",
-      "targets": ".NET 8+, .NET 10+, PowerShell 5.1+",
+      "targets": ".NET 10+, PowerShell 5.1+",
       "quickstart": "./llms-quickstart.cs"
     },
     {

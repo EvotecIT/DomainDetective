@@ -18,7 +18,7 @@ permissions:
     contents: read
 
 env:
-    DOTNET_VERSION: '8.x'
+    DOTNET_VERSION: '10.x'
     BUILD_CONFIGURATION: 'Debug'
     DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER: '1'
 

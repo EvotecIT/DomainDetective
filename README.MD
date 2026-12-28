@@ -21,9 +21,9 @@
 
 | Interface | Best for | Runtime |
 | --- | --- | --- |
-| C# library | Custom workflows, apps, pipelines, SDK-style integration | `.NET 8` cross-platform, plus `.NET Framework 4.7.2` on Windows |
-| PowerShell module | Ad-hoc investigations, scripts, scheduled jobs, exports | PowerShell `5.1` and `7+` |
-| CLI | Quick scans, interactive wizard, artifacts, portable reports | `.NET 8` |
+| C# library | Custom workflows, apps, pipelines, SDK-style integration | `.NET 10` cross-platform, plus `.NET Framework 4.7.2` on Windows |
+| PowerShell module | Ad-hoc investigations, scripts, scheduled jobs, exports | PowerShell `5.1` and `7.6+` |
+| CLI | Quick scans, interactive wizard, artifacts, portable reports | `.NET 10` |
 
 Most PowerShell checks expose both a fully-prefixed cmdlet and a friendly alias. For example, `Test-DDEmailSpfRecord` is also available as `Test-EmailSpf`.
 
@@ -848,7 +848,7 @@ pwsh ./Build/Build-Project.ps1 -Plan
 pwsh ./Build/Build-Project.ps1 -Build
 ```
 
-`Build/cli.build.json` keeps the separate CLI runtime matrix and selects the .NET 8 target for runtime artifacts. After resolving the release version, publish CLI runtime artifacts with the same exact version:
+`Build/cli.build.json` keeps the separate CLI runtime matrix and selects the .NET 10 target for runtime artifacts. After resolving the release version, publish CLI runtime artifacts with the same exact version:
 
 ```powershell
 pwsh ./Build/Publish-CLI.ps1 -Version 1.0.0
@@ -866,9 +866,9 @@ Outputs are staged under `Artifacts`:
 
 GitHub Actions currently validate:
 
-- `.NET 8` on Windows, Linux, and macOS
+- `.NET 10` on Windows, Linux, and macOS
 - `.NET Framework 4.7.2` tests on Windows
-- PowerShell `5.1` and `7+`
+- PowerShell `5.1` and `7.6+`
 
 ## Understanding Results
 

@@ -38,7 +38,7 @@ function Update-HostingRanges {
         [string] $AzureServiceTagsUrl
     )
 
-    $framework = if ($PSVersionTable.PSEdition -eq 'Desktop') { 'net472' } else { 'net8.0' }
+    $framework = if ($PSVersionTable.PSEdition -eq 'Desktop') { 'net472' } else { 'net10.0' }
     $project = Join-Path (Join-Path $RepositoryRoot 'DomainDetective') 'DomainDetective.csproj'
     dotnet build $project -c Release -f $framework -nologo -v quiet | Out-Host
     if ($LASTEXITCODE -ne 0) {

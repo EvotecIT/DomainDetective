@@ -22,7 +22,7 @@ permissions:
   security-events: write
 
 env:
-  DOTNET_VERSION: '8.x'
+  DOTNET_VERSION: '10.x'
   BUILD_CONFIGURATION: 'Release'
   DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER: '1'
 
