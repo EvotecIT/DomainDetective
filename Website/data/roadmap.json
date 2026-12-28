@@ -1,5 +1,5 @@
 {
-  "updated": "October 2026",
+  "updated": "December 2026",
   "intro": "Where DomainDetective, its browser tools and DnsClientX are heading. This is a direction, not a delivery promise: items move as we learn, and the engineering detail lives in each repository.",
   "tracks": [
     {
@@ -50,7 +50,7 @@
       "summary": "The DNS client for .NET and PowerShell underneath everything here.",
       "source": { "label": "Engineering plan (PLAN.md)", "url": "https://github.com/EvotecIT/DnsClientX/blob/main/PLAN.md" },
       "now": [
-        { "title": "Next public release", "detail": "Ship the merged work: ODoH and DNSCrypt packages, the EdDSA DNSSEC provider, DDR, the CLI and seven new cmdlets." },
+        { "title": "Next public release", "detail": "Version 2.4.0 brings the ODoH, DNSCrypt and EdDSA packages, stronger protection against forged replies, faster parallel lookups and a trace from the root servers.", "status": "shipped" },
         { "title": "A home of its own", "detail": "A dedicated DnsClientX page, transport and DNSSEC guides and a live resolver on this site.", "status": "shipped" },
         { "title": "Native CLI archives", "detail": "Exercise CLI builds on their native x64 and ARM64 platforms." }
       ],

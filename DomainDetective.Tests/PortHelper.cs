@@ -46,7 +46,14 @@ internal static class PortHelper {
                 }
 
                 var mutex = new Mutex(false, $"DomainDetective_{port}");
-                if (!mutex.WaitOne(0)) {
+                bool acquired;
+                try {
+                    acquired = mutex.WaitOne(0);
+                } catch (AbandonedMutexException) {
+                    // Another test process ended without releasing the port. The mutex belongs to this one now.
+                    acquired = true;
+                }
+                if (!acquired) {
                     mutex.Dispose();
                     UsedPorts.Remove(port);
                     continue;

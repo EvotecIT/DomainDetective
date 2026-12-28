@@ -210,7 +210,7 @@
 }
 
 .dx-status--core { background: var(--dd-pass-soft); color: var(--dd-pass); }
-.dx-status--modern { background: var(--dd-accent-soft); color: var(--dd-accent); }
+.dx-status--modern, .dx-status--package { background: var(--dd-accent-soft); color: var(--dd-accent); }
 .dx-status--next { background: var(--dd-warn-soft); color: var(--dd-warn); }
 
 /* ------------------------------------------------------------------ transports */
