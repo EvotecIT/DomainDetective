@@ -23,6 +23,11 @@ param(
 # 3.0.211 makes the packaged module tell PowerShell 7 releases older than 7.6 which version it needs.
 Import-Module PSPublishModule -MinimumVersion '3.0.211' -Force -ErrorAction Stop
 
+if (-not $UpdateVersions -and -not $PSBoundParameters.ContainsKey('ModuleVersion')) {
+    # Keep the version that is already in the manifest
+    $ModuleVersion = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot '..\DomainDetective.psd1')).ModuleVersion
+}
+
 Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode -SkipInstall:$SkipInstall {
     # Usual defaults as per standard module
     $Manifest = [ordered] @{
