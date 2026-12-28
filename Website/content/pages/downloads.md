@@ -9,7 +9,7 @@ layout: downloads
 ## Requirements
 
 - **.NET Library**: .NET 10.0+ or .NET Framework 4.7.2+
-- **PowerShell Module**: PowerShell 5.1+ or PowerShell 7.6+
+- **PowerShell Module**: Windows PowerShell 5.1 or PowerShell 7.6+
 - **CLI Tool**: .NET 10.0+ runtime
 - **Browser Tools**: Any modern browser with JavaScript enabled
 

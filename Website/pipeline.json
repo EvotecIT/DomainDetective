@@ -285,7 +285,7 @@
       "name": "DomainDetective",
       "overview": "DomainDetective is a comprehensive domain analysis toolkit supporting 115+ protocols for DNS, email security, TLS, web security, and threat intelligence analysis.",
       "license": "MIT",
-      "targets": ".NET 10+, PowerShell 5.1+",
+      "targets": ".NET 10+, Windows PowerShell 5.1, PowerShell 7.6+",
       "quickstart": "./llms-quickstart.cs"
     },
     {
