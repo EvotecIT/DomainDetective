@@ -3,7 +3,13 @@ param(
     [ValidateSet('Manifest', 'Documentation', 'Build', 'Publish')]
     [string] $RunMode = 'Build',
 
-    [bool] $SignModule = $false,
+    [bool] $SignModule = $true,
+
+    [bool] $UpdateVersions = $true,
+
+    [string] $ModuleVersion = '1.0.X',
+
+    [switch] $SkipInstall,
 
     [string] $ProjectBuildConfigPath = '..\Build\project.build.json',
 
@@ -14,12 +20,13 @@ param(
     [string] $GitHubApiKeyPath = 'C:\Support\Important\GitHubAPI.txt'
 )
 
-Import-Module PSPublishModule -MinimumVersion '3.0.158' -Force -ErrorAction Stop
+# 3.0.211 makes the packaged module tell PowerShell 7 releases older than 7.6 which version it needs.
+Import-Module PSPublishModule -MinimumVersion '3.0.211' -Force -ErrorAction Stop
 
-Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode {
+Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode -SkipInstall:$SkipInstall {
     # Usual defaults as per standard module
     $Manifest = [ordered] @{
-        ModuleVersion        = '1.0.X'
+        ModuleVersion        = $ModuleVersion
         CompatiblePSEditions = @('Desktop', 'Core')
         GUID                 = 'a2986f0d-da11-43f5-a252-f9e1d1699776'
         Author               = 'Przemyslaw Klys'
@@ -27,11 +34,13 @@ Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode {
         Copyright            = "(c) 2011 - $((Get-Date).Year) Przemyslaw Klys @ Evotec. All rights reserved."
         Description          = 'DomainDetective is a PowerShell module that provides features to work with domains, DNS, and other related information.'
         Tags                 = @('Windows', 'MacOS', 'Linux')
-        #IconUri              = ''
+        IconUri              = 'https://raw.githubusercontent.com/EvotecIT/DomainDetective/master/Assets/Icons/DomainDetective.png'
+        LicenseUri           = 'https://github.com/EvotecIT/DomainDetective/blob/master/LICENSE'
         ProjectUri           = 'https://github.com/EvotecIT/DomainDetective'
         PowerShellVersion    = '5.1'
     }
     New-ConfigurationManifest @Manifest
+    New-ConfigurationInformation -IncludeRoot '*.psm1', '*.psd1', '*.Libraries.ps1', 'License*'
 
 
     $ConfigurationFormat = [ordered] @{
@@ -98,7 +107,7 @@ Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode {
         DotSourceClasses                     = $true
         DeleteTargetModuleBeforeBuild        = $true
         NETBinaryModuleDocumentation         = $true
-        SyncNETProjectVersion                = $true
+        SyncNETProjectVersion                = $UpdateVersions
     }
 
     New-ConfigurationBuild @newConfigurationBuildSplat
@@ -108,8 +117,9 @@ Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode {
         PublishApiKeyFilePath = $NuGetApiKeyPath
         GitHubAccessTokenFilePath = $GitHubTokenPath
     }
-    New-ConfigurationProjectBuild -Name 'DomainDetective' -ConfigPath $ProjectBuildConfigPath -Enabled -BuildBeforeModule -UseAsReleaseVersionSource -ProvideLocalNuGetFeed -PublishNuget -PublishGitHub -Options $projectBuildOptions
-    New-ConfigurationRelease -StageRoot '..\Artifacts\UploadReady' -VersionSource ProjectBuild -PrimaryProject 'DomainDetective' -SynchronizeModuleVersion -BuildOrder 'Packages', 'Module' -PublishOrder 'NuGet', 'PowerShellGallery', 'GitHub'
+    New-ConfigurationProjectBuild -Name 'DomainDetective' -ConfigPath $ProjectBuildConfigPath -Enabled -BuildBeforeModule -UseAsReleaseVersionSource:$UpdateVersions -ProvideLocalNuGetFeed -UpdateVersions:$UpdateVersions -SignAssemblies:$SignModule -SignPackages:$SignModule -PublishNuget:($RunMode -eq 'Publish') -PublishGitHub:($RunMode -eq 'Publish') -Options $projectBuildOptions
+    $ReleaseVersionSource = if ($UpdateVersions) { 'ProjectBuild' } else { 'Module' }
+    New-ConfigurationRelease -StageRoot '..\Artifacts\UploadReady' -VersionSource $ReleaseVersionSource -PrimaryProject 'DomainDetective' -SynchronizeModuleVersion:$UpdateVersions -BuildOrder 'Packages', 'Module' -PublishOrder 'NuGet', 'PowerShellGallery', 'GitHub'
 
     New-ConfigurationArtefact -Type Unpacked -Enable -Path '..\Artifacts\Unpacked' -ModulesPath 'Modules'
     New-ConfigurationArtefact -Type Packed -Enable -Path '..\Artifacts\Packed' -IncludeTagName -ArtefactName 'DomainDetective-PowerShellModule.<TagModuleVersionWithPreRelease>.zip' -ID 'ToGitHub'
@@ -117,4 +127,4 @@ Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode {
     # global options for publishing to github/psgallery
     New-ConfigurationPublish -Type PowerShellGallery -FilePath $PowerShellGalleryApiKeyPath -Enabled:$false
     New-ConfigurationPublish -Type GitHub -FilePath $GitHubTokenPath -UserName 'EvotecIT' -RepositoryName 'DomainDetective' -Enabled:$false -ID 'ToGitHub' -GenerateReleaseNotes -OverwriteTagName 'DomainDetective-v{ModuleVersionWithPreRelease}'
-} -ExitCode
+} -ExitCode -ErrorAction Stop

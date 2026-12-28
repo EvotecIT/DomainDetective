@@ -3,15 +3,17 @@ using System.Management.Automation;
 using System.Threading.Tasks;
 
 namespace DomainDetective.PowerShell {
-    /// <summary>Lists every TLS version and cipher suite that a server accepts and rates them.</summary>
+    /// <summary>Lists the TLS versions and cipher suites that a server accepts and rates them.</summary>
     /// <para>Part of the DomainDetective project.</para>
     /// <remarks>
     /// Works for services that use TLS from the first byte, such as HTTPS, SMTPS on port 465 or IMAPS on port 993. It opens one short
     /// connection for each accepted suite and also finds suites that this computer refuses to use, such as RC4.
+    /// Suites that need a shared key (PSK) are not tried. When the server stops answering or its answer is unclear, <c>Complete</c> is false and
+    /// accepted suites can be missing from the list.
     /// </remarks>
     /// <example>
-    ///   <summary>List the suites of a website.</summary>
-    ///   <code>(Test-DDTlsCipherSuite -ComputerName example.com).CipherSuites</code>
+    ///   <summary>List the suites of a website and check that the list is complete.</summary>
+    ///   <code>$Result = Test-DDTlsCipherSuite -ComputerName example.com; $Result.Complete; $Result.CipherSuites</code>
     /// </example>
     /// <example>
     ///   <summary>Show only what should be turned off.</summary>

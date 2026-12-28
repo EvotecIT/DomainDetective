@@ -9,6 +9,7 @@ namespace DomainDetective.PowerShell {
     ///   <code>Get-DDMicrosoft365Info -DomainName example.com</code>
     /// </example>
     [Cmdlet(VerbsCommon.Get, "DDMicrosoft365Info")]
+    [OutputType(typeof(DomainDetective.Views.Microsoft365TenantInfo))]
     public sealed class CmdletGetMicrosoft365Info : DomainCheckPSCmdlet {
         private protected override HealthCheckType Check => HealthCheckType.MICROSOFT365;
         private protected override string ReportName => "Microsoft 365 Report";

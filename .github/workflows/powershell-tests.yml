@@ -47,13 +47,13 @@ jobs:
 
             - name: Setup PowerShell modules
               run: |
-                Install-Module PSPublishModule -MinimumVersion 3.0.158 -Force -Scope CurrentUser -AllowClobber
+                Install-Module PSPublishModule -MinimumVersion 3.0.211 -Force -Scope CurrentUser -AllowClobber
               shell: pwsh
 
 
             - name: Refresh module manifest
               run: |
-                .\Module\Build\Build-Module.ps1 -RunMode Manifest
+                .\Module\Build\Build-Module.ps1 -RunMode Manifest -SignModule:$false
               shell: pwsh
 
             - name: Commit refreshed PSD1
@@ -86,7 +86,7 @@ jobs:
                       git config user.name "github-actions[bot]"
                       git config user.email "github-actions[bot]@users.noreply.github.com"
 
-                      .\Module\Build\Build-Module.ps1 -RunMode Manifest
+                      .\Module\Build\Build-Module.ps1 -RunMode Manifest -SignModule:$false
 
                       git add Module/DomainDetective.psd1
                       git diff --cached --quiet -- Module/DomainDetective.psd1
@@ -223,7 +223,7 @@ jobs:
                     Register-PSRepository -Default -ErrorAction Stop
                 }
                 Install-Module -Name Pester -Repository PSGallery -Force -SkipPublisherCheck -AllowClobber
-                Install-Module -Name PSPublishModule -MinimumVersion 3.0.158 -Repository PSGallery -Force -SkipPublisherCheck -AllowClobber
+                Install-Module -Name PSPublishModule -MinimumVersion 3.0.211 -Repository PSGallery -Force -SkipPublisherCheck -AllowClobber
               shell: pwsh
 
 
@@ -266,7 +266,7 @@ jobs:
                 }
 
             - name: Build packaged module for ALC tests
-              run: .\Module\Build\Build-Module.ps1 -RunMode Build -SignModule:$false
+              run: .\Module\Build\Build-Module.ps1 -RunMode Build -SignModule:$false -SkipInstall
               shell: pwsh
 
             - name: Run PowerShell tests

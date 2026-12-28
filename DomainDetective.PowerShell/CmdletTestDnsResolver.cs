@@ -14,6 +14,7 @@ namespace DomainDetective.PowerShell {
     ///   <code>Test-DDDnsResolver -DomainName example.com -DnsEndpoints Cloudflare,Quad9,OpenDNS</code>
     /// </example>
     [Cmdlet(VerbsDiagnostic.Test, "DDDnsResolver")]
+    [OutputType(typeof(DomainDetective.Views.DnsResolverAssessmentInfo))]
     public sealed class CmdletTestDnsResolver : DomainCheckPSCmdlet {
         private protected override HealthCheckType Check => HealthCheckType.DNSRESOLVERS;
         private protected override string ReportName => "DNS Resolvers Report";

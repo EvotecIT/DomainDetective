@@ -11,6 +11,7 @@ namespace DomainDetective.PowerShell {
     ///   <code>Test-DDNetworkNtp -ComputerName pool.ntp.org</code>
     /// </example>
     [Cmdlet(VerbsDiagnostic.Test, "DDNetworkNtp")]
+    [OutputType(typeof(DomainDetective.Views.NtpInfo))]
     public sealed class CmdletTestNetworkNtp : ExportableAsyncPSCmdlet {
         /// <summary>Host name(s) or address(es) to check.</summary>
         [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]

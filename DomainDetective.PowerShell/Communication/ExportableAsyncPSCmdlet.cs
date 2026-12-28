@@ -26,12 +26,12 @@ namespace DomainDetective.PowerShell {
         [Alias("OpenReport")]
         public SwitchParameter OpenInBrowser { get; set; }
 
-        /// <summary>Emit artifacts (scan.json, metrics.json, progress.jsonl).</summary>
+        /// <summary>Emit artifacts (scan.json, metrics.json, progress.jsonl). Only Test-DDDomainOverallHealth writes them.</summary>
         [Parameter(Mandatory = false)]
         [Alias("Artifacts")]
         public SwitchParameter ExportArtifacts { get; set; }
 
-        /// <summary>Destination directory for artifacts when emitted.</summary>
+        /// <summary>Destination directory for artifacts. Used only by Test-DDDomainOverallHealth.</summary>
         [Parameter(Mandatory = false)]
         [Alias("ArtifactsPath")]
         public string? ArtifactsDirectory { get; set; }

@@ -4,6 +4,7 @@
     <RepositoryUrl>https://github.com/EvotecIT/DomainDetective</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/EvotecIT/DomainDetective</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <Authors>Przemyslaw Klys</Authors>
     <Company>Evotec</Company>
@@ -69,4 +70,10 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DomainDetective.PowerShell'">
     <PackageReadmeFile>NuGet.README.md</PackageReadmeFile>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PackageReadmeFile)' != ''">
+    <PackageIcon>DomainDetective.png</PackageIcon>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PackageIcon)' != ''">
+    <None Include="$(MSBuildThisFileDirectory)Assets\Icons\DomainDetective.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 </Project>

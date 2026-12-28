@@ -11,7 +11,7 @@ Checks how DNS records propagate across public resolvers.
 ## SYNTAX
 ### Builtin (Default)
 ```powershell
-Test-DDDnsPropagation [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-AllServers] [-ExportFormat <ReportFormat[]>] [-ExportPath <string>] [-OpenInBrowser] [-ExportArtifacts] [-ArtifactsDirectory <string>] [-DisableParallel] [-ThrottleLimit <Int32>] [-MaxParallelism <Int32>] [-DnsParallelism <Int32>] [-DnsEndpoints <DnsEndpoint[]>] [-MultiResolverStrategy <MultiResolverStrategy>] [-MultiResolverMaxParallelism <Int32>] [-Country <CountryId>] [-Location <LocationId>] [-Take <Int32>] [-CountryCount <hashtable>] [-CompareResults] [-AsView] [-MaxResultsToKeep <int>] [-SnapshotPath <string>] [-Diff] [<CommonParameters>]
+Test-DDDnsPropagation [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-ExportFormat <ReportFormat[]>] [-ExportPath <string>] [-OpenInBrowser] [-ExportArtifacts] [-ArtifactsDirectory <string>] [-DisableParallel] [-ThrottleLimit <Int32>] [-MaxParallelism <Int32>] [-DnsParallelism <Int32>] [-DnsEndpoints <DnsEndpoint[]>] [-MultiResolverStrategy <MultiResolverStrategy>] [-MultiResolverMaxParallelism <Int32>] [-AllServers] [-Country <CountryId>] [-Location <LocationId>] [-Take <Int32>] [-CountryCount <hashtable>] [-CompareResults] [-AsView] [-MaxResultsToKeep <int>] [-SnapshotPath <string>] [-Diff] [<CommonParameters>]
 ```
 
 ### ServersFile
@@ -21,6 +21,8 @@ Test-DDDnsPropagation [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-S
 
 ## DESCRIPTION
 Part of the DomainDetective project.
+
+Asks a small set of well-known public resolvers. Filters by country or location, and -AllServers, use the full built-in list, where most servers no longer answer.
 
 ## EXAMPLES
 
@@ -55,7 +57,7 @@ Accept wildcard characters: False
 ```
 
 ### -ArtifactsDirectory
-Destination directory for artifacts when emitted.
+Destination directory for artifacts. Used only by Test-DDDomainOverallHealth.
 
 ```yaml
 Type: String
@@ -215,7 +217,7 @@ Accept wildcard characters: False
 ```
 
 ### -ExportArtifacts
-Emit artifacts (scan.json, metrics.json, progress.jsonl).
+Emit artifacts (scan.json, metrics.json, progress.jsonl). Only Test-DDDomainOverallHealth writes them.
 
 ```yaml
 Type: SwitchParameter
@@ -333,7 +335,7 @@ Strategy used when multiple DNS endpoints are provided.
 Type: MultiResolverStrategy
 Parameter Sets: Builtin, ServersFile
 Aliases: None
-Possible values: FirstSuccess, FastestWins, SequentialFallback, RoundRobin, Random
+Possible values: FirstSuccess, FastestWins, SequentialFallback, RoundRobin, Random, Hedged
 
 Required: False
 Position: named
