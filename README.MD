@@ -15,7 +15,7 @@
 - **Open source and private.** MIT licensed. The website has no cookies or analytics and never stores lookups.
 
 > [!NOTE]
-> DomainDetective is preparing its first public NuGet and PowerShell Gallery release. Until then, use the [browser tools](https://domaindetective.dev/tools/) or [build from source](#build-and-test). DNS resolution is handled by [DnsClientX](https://github.com/EvotecIT/DnsClientX), which is already published.
+> Install the PowerShell module with `Install-Module DomainDetective` or the .NET library with `dotnet add package DomainDetective`. To try it without installing anything, use the [browser tools](https://domaindetective.dev/tools/). DNS resolution is handled by [DnsClientX](https://github.com/EvotecIT/DnsClientX), which is already published.
 
 ## Choose Your Interface
 
@@ -811,16 +811,16 @@ pwsh ./Module/DomainDetective.Tests.ps1
 
 ## Packaging and Publish
 
-`Module/Build/Build-Module.ps1` builds and publishes the NuGet packages and PowerShell module together. It requires PSPublishModule 3.0.158 or later:
+`Module/Build/Build-Module.ps1` builds and publishes the NuGet packages and PowerShell module together. It requires PSPublishModule 3.0.211 or later:
 
 ```powershell
-Install-Module PSPublishModule -MinimumVersion 3.0.158 -Scope CurrentUser -Force
+Install-Module PSPublishModule -MinimumVersion 3.0.211 -Scope CurrentUser -Force
 ```
 
 Build the packages, module, and release staging files without publishing:
 
 ```powershell
-pwsh ./Module/Build/Build-Module.ps1 -RunMode Build -SignModule:$false
+pwsh ./Module/Build/Build-Module.ps1 -RunMode Build -SignModule:$false -SkipInstall
 ```
 
 Refresh only the source module manifest:
@@ -832,14 +832,20 @@ pwsh ./Module/Build/Build-Module.ps1 -RunMode Manifest
 Publish a coordinated release:
 
 ```powershell
-pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -SignModule:$true
+pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish
 ```
 
-`Build/project.build.json` selects the nine NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The library packages move from the `0.2.x` series to the module's `1.0.x` series.
+Publish exactly the version already in the project files instead of the next one:
+
+```powershell
+pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -UpdateVersions:$false -ModuleVersion 1.0.0
+```
+
+`Build/project.build.json` selects the nine NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The first release is 1.0.0.
 
 Publish mode sends the packages to NuGet, the module to PowerShell Gallery, and their artifacts to one GitHub release tagged `DomainDetective-v<version>`. GitHub generates release notes from repository history. Publication runs in that order; if a service fails, earlier uploads may already have completed.
 
-The coordinated wrapper accepts `-NuGetApiKeyPath`, `-PowerShellGalleryApiKeyPath`, and `-GitHubApiKeyPath`. Credentials are read when publishing is enabled. `-SignModule` controls module signing; NuGet signing uses the project configuration. Signed publication requires the configured certificates.
+The coordinated wrapper accepts `-NuGetApiKeyPath`, `-PowerShellGalleryApiKeyPath`, and `-GitHubApiKeyPath`. Credentials are read when publishing is enabled. `-SignModule` controls signing of the module, the assemblies and the packages, and is on by default. Signing requires the configured certificate; pass `-SignModule:$false` for a build without it.
 
 For package-only planning and builds, use the shared project-build wrapper. Its standalone publishing options resolve credentials from `NUGET_API_KEY` and `GITHUB_TOKEN`:
 

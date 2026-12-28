@@ -270,7 +270,7 @@ Strategy used when multiple DNS endpoints are provided.
 Type: MultiResolverStrategy
 Parameter Sets: ServerName, DomainName
 Aliases: None
-Possible values: FirstSuccess, FastestWins, SequentialFallback, RoundRobin, Random
+Possible values: FirstSuccess, FastestWins, SequentialFallback, RoundRobin, Random, Hedged
 
 Required: False
 Position: named

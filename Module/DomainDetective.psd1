@@ -16,7 +16,9 @@
             RequireLicenseAcceptance   = $false
             Tags                       = @('Windows', 'MacOS', 'Linux')
             ExternalModuleDependencies = @()
-        }
+            IconUri                    = 'https://raw.githubusercontent.com/EvotecIT/DomainDetective/master/Assets/Icons/DomainDetective.png'
+            LicenseUri                 = 'https://github.com/EvotecIT/DomainDetective/blob/master/LICENSE'
+}
     }
     RootModule           = 'DomainDetective.psm1'
     RequiredModules      = @()

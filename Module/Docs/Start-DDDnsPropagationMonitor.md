@@ -11,12 +11,12 @@ Starts background monitoring of DNS propagation.
 ## SYNTAX
 ### File (Default)
 ```powershell
-Start-DDDnsPropagationMonitor [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-ServersFile <string>] [-Country <CountryId>] [-Location <LocationId>] [-IntervalSeconds <int>] [-WebhookUrl <string>] [-MaxParallelism <int>] [<CommonParameters>]
+Start-DDDnsPropagationMonitor [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-ServersFile <string>] [-Country <CountryId>] [-Location <LocationId>] [-IntervalSeconds <int>] [-WebhookUrl <string>] [-WebhookFormat <WebhookFormat>] [-MaxParallelism <int>] [<CommonParameters>]
 ```
 
 ### Custom
 ```powershell
-Start-DDDnsPropagationMonitor [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-DnsServer <string[]>] [-Country <CountryId>] [-Location <LocationId>] [-IntervalSeconds <int>] [-WebhookUrl <string>] [-MaxParallelism <int>] [<CommonParameters>]
+Start-DDDnsPropagationMonitor [-DomainName] <string[]> [-RecordType] <DnsRecordType> [-DnsServer <string[]>] [-Country <CountryId>] [-Location <LocationId>] [-IntervalSeconds <int>] [-WebhookUrl <string>] [-WebhookFormat <WebhookFormat>] [-MaxParallelism <int>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -161,8 +161,24 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -WebhookFormat
+What the webhook expects. Slack addresses are recognized; choose Teams for a Microsoft Teams workflow.
+
+```yaml
+Type: WebhookFormat
+Parameter Sets: File, Custom
+Aliases: None
+Possible values: Auto, PlainText, Slack, Teams
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -WebhookUrl
-Webhook URL for notifications.
+Webhook URL for notifications. Without it, notifications are written to the console.
 
 ```yaml
 Type: String

@@ -1,4 +1,6 @@
-## Unreleased
+## 1.0.0
+
+The first public release. The entries below describe changes made during development.
 
 ### Supported runtimes
 - **Breaking:** .NET 8 and PowerShell 7.4 are no longer supported. Use .NET 10 and PowerShell 7.6 or later. .NET Framework 4.7.2 and Windows PowerShell 5.1 on Windows stay.
@@ -231,39 +233,16 @@
 - Corrected browser DoH response-code mapping for DnsClientX extended RCODEs and moved website tests to the supported, non-vulnerable bUnit package
 - `MultiResolverStrategy` now comes directly from the DnsClientX namespace; `SequentialAll` is renamed to `SequentialFallback`
 
-## 1.0.0
-
-### What's Changed
-- Initial release of Domain Detective
+### Early development
 - Includes CLI and PowerShell module
 - Supports checks for SPF, DMARC, DKIM, CAA, NS, SOA, DNSSEC and DANE/TLSA records
-
-## 1.0.1
-
-### What's Changed
 - Enabled trimming on CLI and example projects with partial mode to align with .NET 8 NativeAOT guidance
-
-## 1.0.2
-
-### What's Changed
 - Added TTL analysis for common DNS record types
 - New `Test-DnsTtl` PowerShell cmdlet
-
-## 1.0.3
-
-### What's Changed
 - DNSSEC validation now walks the delegation chain and checks DS records
 - DNSSEC analysis summarizes any mismatches for each chain element
-
-## 1.0.4
-
-### What's Changed
 - SOA analysis now validates serial number format and suggests using `YYYYMMDDnn`
   when an invalid pattern is detected
-
-## 1.0.5
-
-### What's Changed
 - Evaluate Strict-Transport-Security header for preload readiness
 - Added property to report if the `preload` token is present
 - Added tests for headers from hstspreload.org

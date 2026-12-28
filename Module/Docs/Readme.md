@@ -64,6 +64,9 @@ Builds a certificate inventory summary from persisted monitor snapshots.
 ### [Get-DDDmarcAggregateTimeSeries](Get-DDDmarcAggregateTimeSeries.md)
 Builds a DMARC Aggregate (RUA) time-series view from stored snapshots.
 
+### [Get-DDDnsInventory](Get-DDDnsInventory.md)
+Lists the common DNS records of a domain and the services they point to.
+
 ### [Get-DDDomainFlattenedSpfIp](Get-DDDomainFlattenedSpfIp.md)
 Retrieves flattened SPF IP analysis for a domain.
 
@@ -75,6 +78,12 @@ Parses raw email message headers.
 
 ### [Get-DDIdpInfo](Get-DDIdpInfo.md)
 Retrieves identity provider (IdP) information for the specified domain.
+
+### [Get-DDMicrosoft365Info](Get-DDMicrosoft365Info.md)
+Shows what can be seen from outside about the Microsoft 365 tenant of a domain.
+
+### [Get-DDNetworkIpInfo](Get-DDNetworkIpInfo.md)
+Shows the network, provider and location of the addresses of a domain.
 
 ### [Get-DDNetworkSubnet](Get-DDNetworkSubnet.md)
 Shows the masks, usable addresses, size and scope of IPv4 and IPv6 subnets.
@@ -334,6 +343,9 @@ Validates forward-confirmed reverse DNS for MX hosts.
 ### [Test-DDDnsHealth](Test-DDDnsHealth.md)
 Runs authoritative DNS health checks (SOA serial skew, apex A/AAAA consistency).
 
+### [Test-DDDnsHttpsRecord](Test-DDDnsHttpsRecord.md)
+Checks the HTTPS records of a domain (RFC 9460).
+
 ### [Test-DDDnsMxRecord](Test-DDDnsMxRecord.md)
 Retrieves MX records for a domain.
 
@@ -349,6 +361,9 @@ Detects DNS over TLS (DoT, RFC 7858) support on a domain's authoritative name se
 ### [Test-DDDnsPropagation](Test-DDDnsPropagation.md)
 Checks how DNS records propagate across public resolvers.
 
+### [Test-DDDnsResolver](Test-DDDnsResolver.md)
+Compares what several DNS resolvers answer for a domain.
+
 ### [Test-DDDnsReverseDns](Test-DDDnsReverseDns.md)
 Validates PTR records for MX hosts.
 
@@ -360,6 +375,12 @@ Validates SMIMEA records for the given email address.
 
 ### [Test-DDDnsSoaRecord](Test-DDDnsSoaRecord.md)
 Retrieves the SOA record for a domain.
+
+### [Test-DDDnsTakeoverCname](Test-DDDnsTakeoverCname.md)
+Checks whether others can take over a subdomain through its CNAME record.
+
+### [Test-DDDnsTrace](Test-DDDnsTrace.md)
+Follows a domain from the root servers down to its own name servers.
 
 ### [Test-DDDnsTtl](Test-DDDnsTtl.md)
 Analyzes DNS TTL values for a domain.
@@ -451,11 +472,17 @@ Classifies a domain's mail role based on DNS signals.
 ### [Test-DDNetworkIpNeighbor](Test-DDNetworkIpNeighbor.md)
 Lists domains hosted on the same IP.
 
+### [Test-DDNetworkNtp](Test-DDNetworkNtp.md)
+Asks a time server for its time and shows the difference to the clock of this computer.
+
 ### [Test-DDNetworkPortAvailability](Test-DDNetworkPortAvailability.md)
 Checks connectivity to common service ports on a host.
 
 ### [Test-DDNetworkPortScan](Test-DDNetworkPortScan.md)
 Scans a host for open TCP/UDP ports.
+
+### [Test-DDNetworkSnmp](Test-DDNetworkSnmp.md)
+Checks whether a host answers SNMP requests from outside.
 
 ### [Test-DDNetworkSubnet](Test-DDNetworkSubnet.md)
 Tests whether addresses or whole subnets lie inside any of the given subnets.
@@ -468,6 +495,9 @@ Validates sitemap XML and sitemap-listed URLs.
 
 ### [Test-DDSpfHost](Test-DDSpfHost.md)
 Tests an IP/sender/HELO against a domain's SPF policy.
+
+### [Test-DDTlsCipherSuite](Test-DDTlsCipherSuite.md)
+Lists every TLS version and cipher suite that a server accepts and rates them.
 
 ### [Test-DDTlsDaneRecord](Test-DDTlsDaneRecord.md)
 Validates DANE TLSA records for the given domain.

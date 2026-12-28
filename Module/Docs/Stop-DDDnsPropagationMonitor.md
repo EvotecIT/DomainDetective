@@ -15,7 +15,7 @@ Stop-DDDnsPropagationMonitor [-Monitor] <DnsPropagationMonitor> [<CommonParamete
 ```
 
 ## DESCRIPTION
-Part of the DomainDetective project.
+Cancels the running check and waits for it to end.
 
 ## EXAMPLES
 

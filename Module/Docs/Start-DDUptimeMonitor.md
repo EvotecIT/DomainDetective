@@ -11,7 +11,7 @@ Starts background HTTP(S) uptime monitoring for one or more URLs.
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Start-DDUptimeMonitor [-Url] <string[]> [-IntervalSeconds <int>] [-SnapshotDirectory <string>] [-WebhookUrl <string>] [-SlowTtfbMs <int>] [-OnDown <scriptblock>] [-OnSlow <scriptblock>] [-OnUp <scriptblock>] [-OnAny <scriptblock>] [<CommonParameters>]
+Start-DDUptimeMonitor [-Url] <string[]> [-IntervalSeconds <int>] [-SnapshotDirectory <string>] [-WebhookUrl <string>] [-WebhookFormat <WebhookFormat>] [-SlowTtfbMs <int>] [-OnDown <scriptblock>] [-OnSlow <scriptblock>] [-OnUp <scriptblock>] [-OnAny <scriptblock>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -155,8 +155,24 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -WebhookFormat
+What the webhook expects. Slack addresses are recognized; choose Teams for a Microsoft Teams workflow.
+
+```yaml
+Type: WebhookFormat
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values: Auto, PlainText, Slack, Teams
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -WebhookUrl
-Optional webhook URL for alerts (DOWN/SLOW).
+Optional webhook URL for alerts. One message is sent when a URL goes DOWN, becomes SLOW or is UP again.
 
 ```yaml
 Type: String
