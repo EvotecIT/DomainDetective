@@ -67,7 +67,7 @@
       "id": "build-dnsclientx-powershell",
       "dependsOn": "verify-site",
       "project": "./projects/dnsclientx/DnsClientX.PowerShell/DnsClientX.PowerShell.csproj",
-      "framework": "net10.0",
+      "framework": "net8.0",
       "configuration": "Release",
       "skipIfProjectMissing": true
     },
