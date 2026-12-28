@@ -91,7 +91,7 @@ Build-Module -ModuleName 'DomainDetective' -RunMode $RunMode {
         NETProjectName                       = 'DomainDetective.PowerShell'
         NETBinaryModule                      = 'DomainDetective.PowerShell.dll'
         NETConfiguration                     = 'Release'
-        NETFramework                         = 'net8.0', 'net472'
+        NETFramework                         = 'net10.0', 'net472'
         NETHandleAssemblyWithSameName        = $true
         NETAssemblyLoadContext               = $true
         DotSourceLibraries                   = $true

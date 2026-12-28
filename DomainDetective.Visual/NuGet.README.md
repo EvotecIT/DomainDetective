@@ -4,7 +4,7 @@
 
 The package uses OfficeIMO.Core for managed raster decoding and perceptual fingerprints. HtmlTinkerX owns browser installation, capture, and session lifetime. The base `DomainDetective` package does not require either visual provider.
 
-On .NET Framework targets, the package supports image fingerprinting only. Browser capture requires .NET 8 or later.
+On .NET Framework targets, the package supports image fingerprinting only. Browser capture requires .NET 10 or later.
 
 The fingerprint is a 64-bit horizontal difference hash: bicubic resizing to nine by eight pixels followed by BT.709 luminance comparisons. All supported targets use the same managed implementation. Decoding applies encoded-size, pixel, and working-memory limits; unsupported or malformed assets produce no visual signal.
 

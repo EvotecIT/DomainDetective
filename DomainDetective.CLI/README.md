@@ -93,7 +93,7 @@ That script publishes runtime-specific CLI outputs under `Artifacts/ProjectBuild
 
 ## Requirements
 
-- .NET 8.0 Runtime
+- .NET 10.0 Runtime
 - Internet connection for DNS queries and web checks
 - Administrator privileges may be required for some port scanning features
 

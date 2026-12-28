@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Supported runtimes
+- **Breaking:** .NET 8 and PowerShell 7.4 are no longer supported. Use .NET 10 and PowerShell 7.6 or later. .NET Framework 4.7.2 and Windows PowerShell 5.1 on Windows stay.
+
 ### Correct verdicts
 - SPF records that let almost any server send are errors (`SPF.Policy.Open`, `SpfAnalysis.OpenPolicyReason`): `+all`, `all` and address ranges that cover half of the IPv4 or public IPv6 addresses, also inside included records. They got the same warning as `~all`, or praise when they ended in `-all`. Ranges of 33 million IPv4 addresses or more get a warning (`SPF.Range.Broad`)
 - **Changed:** a DMARC policy that only monitors (`p=none`, or `p=quarantine` with `t=y`) is a warning instead of information, and says when no reports are collected either

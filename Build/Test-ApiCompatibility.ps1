@@ -23,7 +23,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $ToolVersion = '10.0.405'
-$Framework = 'net8.0'
+$Framework = 'net10.0'
 # Library, and the project whose output holds it.
 $Libraries = [ordered] @{
     'DomainDetective'         = 'DomainDetective.Reports'

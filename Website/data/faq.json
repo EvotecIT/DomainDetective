@@ -54,7 +54,7 @@
           "id": "cross-platform-support",
           "question": "Does it work on Linux and macOS?",
           "answer": [
-            "<p>Yes. The C# library and CLI tool run on any platform supported by .NET 8+ and .NET 10. The PowerShell module works on both Windows PowerShell 5.1 and PowerShell 7.0+.</p>"
+            "<p>Yes. The C# library and CLI tool run on any platform supported by .NET 10. The PowerShell module works on both Windows PowerShell 5.1 and PowerShell 7.6+.</p>"
           ]
         },
         {
