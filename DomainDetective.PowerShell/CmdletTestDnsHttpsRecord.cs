@@ -9,6 +9,7 @@ namespace DomainDetective.PowerShell {
     ///   <code>Test-DDDnsHttpsRecord -DomainName example.com</code>
     /// </example>
     [Cmdlet(VerbsDiagnostic.Test, "DDDnsHttpsRecord")]
+    [OutputType(typeof(DomainDetective.Views.HttpsRecordsInfo))]
     public sealed class CmdletTestDnsHttpsRecord : DomainCheckPSCmdlet {
         private protected override HealthCheckType Check => HealthCheckType.HTTPSRECORDS;
         private protected override string ReportName => "HTTPS Records Report";

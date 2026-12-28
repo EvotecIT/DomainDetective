@@ -6,7 +6,7 @@ schema: 2.0.0
 ---
 # Test-DDNetworkSnmp
 ## SYNOPSIS
-Checks whether a host answers SNMP requests from outside.
+Checks whether a host answers SNMP requests from this computer.
 
 ## SYNTAX
 ### __AllParameterSets
@@ -15,7 +15,7 @@ Test-DDNetworkSnmp [-ComputerName] <string[]> [[-Port] <int>] [-ExportFormat <Re
 ```
 
 ## DESCRIPTION
-Sends one SNMP request with the community name public. A host on the internet should not answer.
+Sends one SNMP request with the community name public. The request comes from the network of this computer. Run it from outside your network to see whether a host answers to the internet, which it should not.
 
 ## EXAMPLES
 
@@ -28,7 +28,7 @@ Test-DDNetworkSnmp -ComputerName router.example.com
 ## PARAMETERS
 
 ### -ArtifactsDirectory
-Destination directory for artifacts when emitted.
+Destination directory for artifacts. Used only by Test-DDDomainOverallHealth.
 
 ```yaml
 Type: String
@@ -108,7 +108,7 @@ Accept wildcard characters: False
 ```
 
 ### -ExportArtifacts
-Emit artifacts (scan.json, metrics.json, progress.jsonl).
+Emit artifacts (scan.json, metrics.json, progress.jsonl). Only Test-DDDomainOverallHealth writes them.
 
 ```yaml
 Type: SwitchParameter
@@ -260,7 +260,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## OUTPUTS
 
-- `None`
+- `DomainDetective.Views.SnmpInfo`
 
 ## RELATED LINKS
 

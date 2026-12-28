@@ -3,14 +3,15 @@ using System.Management.Automation;
 using System.Threading.Tasks;
 
 namespace DomainDetective.PowerShell {
-    /// <summary>Checks whether a host answers SNMP requests from outside.</summary>
+    /// <summary>Checks whether a host answers SNMP requests from this computer.</summary>
     /// <para>Part of the DomainDetective project.</para>
-    /// <remarks>Sends one SNMP request with the community name public. A host on the internet should not answer.</remarks>
+    /// <remarks>Sends one SNMP request with the community name public. The request comes from the network of this computer. Run it from outside your network to see whether a host answers to the internet, which it should not.</remarks>
     /// <example>
     ///   <summary>Check a host.</summary>
     ///   <code>Test-DDNetworkSnmp -ComputerName router.example.com</code>
     /// </example>
     [Cmdlet(VerbsDiagnostic.Test, "DDNetworkSnmp")]
+    [OutputType(typeof(DomainDetective.Views.SnmpInfo))]
     public sealed class CmdletTestNetworkSnmp : ExportableAsyncPSCmdlet {
         /// <summary>Host name(s) or address(es) to check.</summary>
         [Parameter(Mandatory = true, Position = 0, ValueFromPipeline = true)]

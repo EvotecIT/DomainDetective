@@ -34,7 +34,7 @@ Returns desired state conformance results and issues.
 ## PARAMETERS
 
 ### -ArtifactsDirectory
-Destination directory for artifacts when emitted.
+Destination directory for artifacts. Used only by Test-DDDomainOverallHealth.
 
 ```yaml
 Type: String
@@ -178,7 +178,7 @@ Accept wildcard characters: False
 ```
 
 ### -ExportArtifacts
-Emit artifacts (scan.json, metrics.json, progress.jsonl).
+Emit artifacts (scan.json, metrics.json, progress.jsonl). Only Test-DDDomainOverallHealth writes them.
 
 ```yaml
 Type: SwitchParameter

@@ -482,7 +482,7 @@ Checks connectivity to common service ports on a host.
 Scans a host for open TCP/UDP ports.
 
 ### [Test-DDNetworkSnmp](Test-DDNetworkSnmp.md)
-Checks whether a host answers SNMP requests from outside.
+Checks whether a host answers SNMP requests from this computer.
 
 ### [Test-DDNetworkSubnet](Test-DDNetworkSubnet.md)
 Tests whether addresses or whole subnets lie inside any of the given subnets.
@@ -497,7 +497,7 @@ Validates sitemap XML and sitemap-listed URLs.
 Tests an IP/sender/HELO against a domain's SPF policy.
 
 ### [Test-DDTlsCipherSuite](Test-DDTlsCipherSuite.md)
-Lists every TLS version and cipher suite that a server accepts and rates them.
+Lists the TLS versions and cipher suites that a server accepts and rates them.
 
 ### [Test-DDTlsDaneRecord](Test-DDTlsDaneRecord.md)
 Validates DANE TLSA records for the given domain.

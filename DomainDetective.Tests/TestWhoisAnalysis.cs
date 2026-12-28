@@ -586,8 +586,9 @@ namespace DomainDetective.Tests {
             var logger = (InternalLogger?)loggerField?.GetValue(null);
             Assert.NotNull(logger);
 
-            LogEventArgs? eventArgs = null;
-            void Handler(object? sender, LogEventArgs e) => eventArgs = e;
+            // The logger is shared, so tests running at the same time log here too.
+            var messages = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            void Handler(object? sender, LogEventArgs e) => messages.Enqueue(e.FullMessage);
             logger!.OnErrorMessage += Handler;
 
             var whois = new WhoisAnalysis();
@@ -605,9 +606,7 @@ namespace DomainDetective.Tests {
 
             logger.OnErrorMessage -= Handler;
 
-            Assert.NotNull(eventArgs);
-            Assert.Contains($"127.0.0.1:{port}", eventArgs!.FullMessage);
-            Assert.Contains("example.sample", eventArgs.FullMessage);
+            Assert.Contains(messages, message => message.Contains($"127.0.0.1:{port}") && message.Contains("example.sample"));
         }
 
         [Fact]

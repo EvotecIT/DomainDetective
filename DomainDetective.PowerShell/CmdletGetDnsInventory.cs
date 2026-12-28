@@ -9,6 +9,7 @@ namespace DomainDetective.PowerShell {
     ///   <code>Get-DDDnsInventory -DomainName example.com</code>
     /// </example>
     [Cmdlet(VerbsCommon.Get, "DDDnsInventory")]
+    [OutputType(typeof(DomainDetective.Views.DnsInventoryInfo))]
     public sealed class CmdletGetDnsInventory : DomainCheckPSCmdlet {
         private protected override HealthCheckType Check => HealthCheckType.DNSINVENTORY;
         private protected override string ReportName => "DNS Inventory Report";
