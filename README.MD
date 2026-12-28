@@ -838,7 +838,7 @@ pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish
 Publish exactly the version already in the project files instead of the next one:
 
 ```powershell
-pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -UpdateVersions:$false -ModuleVersion 1.0.0
+pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -UpdateVersions:$false
 ```
 
 `Build/project.build.json` selects the nine NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The first release is 1.0.0.
