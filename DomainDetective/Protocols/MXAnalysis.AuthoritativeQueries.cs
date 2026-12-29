@@ -65,6 +65,8 @@ public partial class MXAnalysis {
         Helpers.AuthoritativeDnsProbes.ReportIpv6Reachability(discovery.Addresses, answered, logger);
         RecordRrsetCompleteness(Helpers.AuthoritativeDnsProbes.ExpectedServers(discovery.Addresses, answered).Length, mxByServer.Count, domain, logger, collector, discovery.Incomplete);
         RecordRrsetConsistency(domain, mxByServer.Values, logger, collector);
+        var resolved = new HashSet<string>(MxRecords.Select(FormatMx), StringComparer.OrdinalIgnoreCase);
+        MxRrsetMatchesNameServers = mxByServer.Count == 0 ? null : mxByServer.Values.All(resolved.SetEquals);
 
         var byOwner = responses.Where(item => item.Type != DnsRecordType.MX).ToLookup(item => item.Owner, StringComparer.OrdinalIgnoreCase);
         TargetAddressComparisonIncomplete = false;
