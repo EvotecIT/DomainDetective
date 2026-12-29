@@ -204,11 +204,12 @@ public class TestMxTtlScheduling {
     }
 
     [Theory]
-    // An IPv6 server that answered for MX but not for the mail host is missing evidence; one that never answered is not.
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public async Task ASilentIpv6ServerCountsForAMailHostOnceIpv6IsKnownToWork(bool answersMx, bool incomplete) {
-        var analysis = new MXAnalysis((server, _, type, _) => Task.FromResult(server.Contains(":") && !(answersMx && type == DnsRecordType.MX) ? null
+    // An IPv6 server that answered only some of the questions leaves evidence missing; one that never answered does not.
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, true, false)]
+    [InlineData(false, false, false, false)]
+    public async Task ASilentIpv6ServerCountsOnceIpv6IsKnownToWork(bool answersMx, bool answersAddresses, bool mxIncomplete, bool addressIncomplete) {
+        var analysis = new MXAnalysis((server, _, type, _) => Task.FromResult(server.Contains(":") && !(type == DnsRecordType.MX ? answersMx : answersAddresses) ? null
             : Reply(type, type == DnsRecordType.MX ? "10 mx.example.test" : type == DnsRecordType.A ? "192.0.2.100" : "2001:db8::100"))) { Subject = "example.test" };
         ConfigureMxDiscovery(analysis);
         var discover = analysis.DnsConfiguration.QueryDnsResponseOverride!;
@@ -217,8 +218,8 @@ public class TestMxTtlScheduling {
 
         await analysis.AnalyzeMxRecords(new[] { new DnsAnswer { Type = DnsRecordType.MX, DataRaw = "10 mx.example.test" } }, new InternalLogger());
 
-        Assert.Equal(incomplete, analysis.TargetAddressComparisonIncomplete);
-        Assert.False(analysis.MxRrsetComparisonIncomplete);
+        Assert.Equal(addressIncomplete, analysis.TargetAddressComparisonIncomplete);
+        Assert.Equal(mxIncomplete, analysis.MxRrsetComparisonIncomplete);
     }
 
     [Theory]

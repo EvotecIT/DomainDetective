@@ -206,7 +206,6 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
     private static void DescribeRevoked(CheckAssessment check, List<DkimRecordInfo> selectors, List<DkimRecordInfo> revoked, int maxRows) {
         check.Metrics.Add(Metric("Keys", "Revoked", MetricState.Neutral, "every record found has an empty key"));
         check.Summary = AssessmentReportWording.DkimRevoked;
-        check.Scored = false;
         check.Findings.RemoveAll(static f => f.Severity == AssessmentSeverity.Info);
         check.Positives.Clear();
         check.Highlights.Clear();
