@@ -25,14 +25,18 @@ without questions. Redirected or scripted runs without arguments show the help i
 
 ## Usage
 
-This project is currently a standard .NET console application. It is not packaged in this repository as an installed `dotnet tool`, so examples below use either:
+Install it as a .NET tool, or unpack a [zip download](https://domaindetective.dev/downloads/) that needs no .NET:
 
-- `dotnet run --project DomainDetective.CLI -- ...` from source
-- the app produced by `dotnet publish`
+```bash
+dotnet tool install -g DomainDetective.CLI
+domaindetective check example.com
+```
+
+From source, replace `domaindetective` with `dotnet run --project DomainDetective.CLI --`.
 
 ### Guided scan
 ```bash
-dotnet run --project DomainDetective.CLI --
+domaindetective
 ```
 
 ### Command Line Mode
@@ -40,31 +44,31 @@ For direct command execution:
 
 ```bash
 # Quick domain check
-dotnet run --project DomainDetective.CLI -- check example.com
+domaindetective check example.com
 
 # Output as JSON
-dotnet run --project DomainDetective.CLI -- check example.com --json
+domaindetective check example.com --json
 
 # Check specific tests
-dotnet run --project DomainDetective.CLI -- check example.com --checks SPF,DKIM,DMARC
+domaindetective check example.com --checks SPF,DKIM,DMARC
 
 # Desired State (custom baseline)
-dotnet run --project DomainDetective.CLI -- DesiredState example.com --desired-state .\desired-state.json
+domaindetective DesiredState example.com --desired-state .\desired-state.json
 
 # Desired State with best-practice gaps + export
-dotnet run --project DomainDetective.CLI -- DesiredState example.com --desired-state .\desired-state.json --mode BestPracticesForUnspecified --format html --open
+domaindetective DesiredState example.com --desired-state .\desired-state.json --mode BestPracticesForUnspecified --format html --open
 
 # Include additional checks
-dotnet run --project DomainDetective.CLI -- check example.com --check-http --check-takeover
+domaindetective check example.com --check-http --check-takeover
 
 # Analyze email headers
-dotnet run --project DomainDetective.CLI -- AnalyzeMessageHeader --file headers.txt
+domaindetective AnalyzeMessageHeader --file headers.txt
 
 # Check DNS propagation
-dotnet run --project DomainDetective.CLI -- DnsPropagation --domain example.com --record-type A
+domaindetective DnsPropagation --domain example.com --record-type A
 
 # WHOIS lookup
-dotnet run --project DomainDetective.CLI -- Whois example.com
+domaindetective Whois example.com
 ```
 
 ## Building from Source
@@ -83,17 +87,15 @@ dotnet run --project DomainDetective.CLI --
 dotnet publish DomainDetective.CLI/DomainDetective.CLI.csproj -c Release -o ./artifacts/cli
 ```
 
-Or use the repository build helper:
+Build the zip downloads for every platform into `Artifacts/CLI`. They are signed unless `-Sign:$false` is given:
 
 ```powershell
-pwsh ./Build/Publish-CLI.ps1
+./Build/Publish-CLI.ps1 -Sign:$false
 ```
-
-That script publishes runtime-specific CLI outputs under `Artifacts/ProjectBuild/CLI` and creates friendly aliases such as `DD.exe` on Windows and `DD` on Unix-like targets.
 
 ## Requirements
 
-- .NET 10.0 Runtime
+- .NET 10 SDK for the .NET tool; the zip downloads include .NET
 - Internet connection for DNS queries and web checks
 - Administrator privileges may be required for some port scanning features
 
@@ -102,10 +104,10 @@ That script publishes runtime-specific CLI outputs under `Artifacts/ProjectBuild
 ### Batch Processing
 ```bash
 # Check multiple domains
-dotnet run --project DomainDetective.CLI -- check example.com example.net example.org
+domaindetective check example.com example.net example.org
 
 # Export results to JSON
-dotnet run --project DomainDetective.CLI -- check example.com --json > results.json
+domaindetective check example.com --json > results.json
 ```
 
 ### Word and PDF reports
@@ -115,9 +117,9 @@ dotnet run --project DomainDetective.CLI -- check example.com --json > results.j
 preserving the requested order. Unknown formats fail before analysis.
 
 ```bash
-dotnet run --project DomainDetective.CLI -- GenerateReport example.com --format word,pdf --output ./Reports/assessment.docx
-dotnet run --project DomainDetective.CLI -- report example.com --format html --format pdf --theme dark --output ./Reports/assessment.html
-dotnet run --project DomainDetective.CLI -- DesiredState example.com --desired-state ./desired-state.json --format word --format pdf --output ./Reports/baseline.docx
+domaindetective GenerateReport example.com --format word,pdf --output ./Reports/assessment.docx
+domaindetective report example.com --format html --format pdf --theme dark --output ./Reports/assessment.html
+domaindetective DesiredState example.com --desired-state ./desired-state.json --format word --format pdf --output ./Reports/baseline.docx
 ```
 
 All formats use one assessment model; Word and PDF share one document build. A file supplied to `--output`

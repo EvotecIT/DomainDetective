@@ -711,17 +711,13 @@ namespace DomainDetective.Tests {
                 Assert.False(HttpAnalysis.IsHstsPreloadedHost("child.exact.example"));
             } finally {
                 File.Delete(preloadPath);
-                var bundled = Path.Combine(AppContext.BaseDirectory, "hsts_preload.json.gz");
-                if (File.Exists(bundled)) HttpAnalysis.LoadHstsPreloadList(bundled);
+                HttpAnalysis.LoadBundledHstsPreloadList();
             }
         }
 
         [Fact]
         public void BundledHstsSnapshotContainsChromiumPublicSuffixEntries() {
-            var bundled = Path.Combine(AppContext.BaseDirectory, "hsts_preload.json.gz");
-
-            Assert.True(new FileInfo(bundled).Length > 500_000);
-            HttpAnalysis.LoadHstsPreloadList(bundled);
+            HttpAnalysis.LoadBundledHstsPreloadList();
             Assert.True(HttpAnalysis.IsHstsPreloadedHost("domain-detective-test.dev"));
         }
 

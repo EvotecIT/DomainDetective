@@ -1,3 +1,11 @@
+## Unreleased
+
+### Command line
+- The command line installs with `dotnet tool install -g DomainDetective.CLI`, and as a zip with .NET included for Windows, Linux and macOS (x64 and Arm64). The command is `domaindetective`
+
+### Correct verdicts
+- The HSTS preload list is built into the library. The PowerShell module and other hosts that start from another folder did not find it, so they reported every website as not preloaded. A `hsts_preload.json.gz` next to the application is still used instead
+
 ## 1.0.0
 
 The first public release. The entries below describe changes made during development.

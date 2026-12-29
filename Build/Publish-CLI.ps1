@@ -1,197 +1,59 @@
+<#
+.SYNOPSIS
+Builds the command-line downloads for Windows, Linux and macOS.
+.DESCRIPTION
+Writes one zip for each platform, their checksums and the winget manifests to Artifacts/CLI. With -Publish the zips and
+checksums are added to the GitHub release of that version, which Module/Build/Build-Module.ps1 creates.
+.EXAMPLE
+./Build/Publish-CLI.ps1 -Plan
+.EXAMPLE
+./Build/Publish-CLI.ps1 -Sign:$false
+.EXAMPLE
+./Build/Publish-CLI.ps1 -Publish
+#>
 [CmdletBinding()]
 param(
-    [string] $ConfigPath,
-    [string] $Configuration,
-    [string] $ArtifactsPath,
     [string] $Version,
-    [switch] $SkipRestore,
-    [switch] $SkipBuild,
-    [switch] $SkipZip,
-    [switch] $Plan
+    [bool] $Sign = $true,
+    [string] $GitHubApiKeyPath = 'C:\Support\Important\GitHubAPI.txt',
+    [switch] $Plan,
+    [switch] $Publish
 )
 
 $ErrorActionPreference = 'Stop'
-Set-StrictMode -Version Latest
+Import-Module PSPublishModule -MinimumVersion '3.0.211' -Force -ErrorAction Stop
 
-$scriptRoot = if ($PSScriptRoot) {
-    $PSScriptRoot
-} elseif ($PSCommandPath) {
-    Split-Path -Path $PSCommandPath -Parent
-} else {
-    (Get-Location).Path
+if ($Publish -and -not $Sign) {
+    throw 'Only signed downloads can be published.'
+}
+if (-not $Version) {
+    $Version = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot '../Module/DomainDetective.psd1')).ModuleVersion
 }
 
-if (-not $ConfigPath) {
-    $ConfigPath = Join-Path $scriptRoot 'cli.build.json'
+$parameters = @{
+    ConfigPath     = Join-Path $PSScriptRoot 'cli.release.json'
+    ToolsOnly      = $true
+    ReleaseVersion = $Version
+    Sign           = $Sign
+    Plan           = $Plan
+    ExitCode       = $true
+}
+$release = Invoke-PowerForgeRelease @parameters
+if (-not $Publish) {
+    return $release
 }
 
-. (Join-Path $scriptRoot 'Private/Get-BuildConfigValue.ps1')
-. (Join-Path $scriptRoot 'Private/ConvertTo-BuildArray.ps1')
-. (Join-Path $scriptRoot 'Private/Resolve-BuildSolutionPath.ps1')
+# The complete checksum list also covers build records that stay local
+$output = Join-Path $PSScriptRoot '../Artifacts/CLI'
+$checksums = Join-Path $output 'GitHub/DomainDetective.CLI-SHA256SUMS.txt'
+Get-Content -LiteralPath (Join-Path $output 'SHA256SUMS.txt') | Where-Object { $_ -like '*.zip' } | Set-Content -LiteralPath $checksums
 
-if (-not (Test-Path -LiteralPath $ConfigPath)) {
-    throw "Build configuration file not found: $ConfigPath"
+$gitHubRelease = @{
+    GitHubUsername                 = 'EvotecIT'
+    GitHubRepositoryName           = 'DomainDetective'
+    GitHubAccessToken              = (Get-Content -LiteralPath $GitHubApiKeyPath -Raw).Trim()
+    TagName                        = "DomainDetective-v$Version"
+    ReuseExistingReleaseOnConflict = $true
+    AssetFilePaths                 = (Get-ChildItem -Path (Join-Path $output 'GitHub') -File).FullName
 }
-
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-$rootPath = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot (Get-BuildConfigValue -Config $config -Name 'RootPath')))
-$solutionPath = Resolve-BuildSolutionPath -Config $config -RootPath $rootPath
-$cliProject = Get-BuildConfigValue -Config $config -Name 'CliProject'
-if (-not $cliProject) {
-    throw "CliProject is required in $ConfigPath"
-}
-
-$cliProjectPath = Join-Path $rootPath ([string] $cliProject)
-$cliFramework = [string] (Get-BuildConfigValue -Config $config -Name 'CliFramework')
-if ([string]::IsNullOrWhiteSpace($cliFramework)) {
-    throw 'CliFramework is required in the CLI build configuration.'
-}
-$effectiveConfiguration = if ($PSBoundParameters.ContainsKey('Configuration') -and $Configuration) { $Configuration } else { [string] (Get-BuildConfigValue -Config $config -Name 'Configuration') }
-$effectiveArtifactsPath = if ($PSBoundParameters.ContainsKey('ArtifactsPath') -and $ArtifactsPath) { $ArtifactsPath } else { [string] (Get-BuildConfigValue -Config $config -Name 'StagingPath') }
-$defaultVersion = Get-BuildConfigValue -Config $config -Name 'DefaultVersion'
-$expectedVersion = Get-BuildConfigValue -Config $config -Name 'ExpectedVersion'
-# X-pattern versions are resolved by PSPublishModule; local wrappers only pass exact versions.
-$effectiveVersion = if ($PSBoundParameters.ContainsKey('Version') -and $Version) { $Version } elseif ($defaultVersion) { [string] $defaultVersion } elseif ($expectedVersion -and ([string] $expectedVersion) -notmatch '[Xx]') { [string] $expectedVersion } else { $null }
-$cliRootPath = Join-Path $rootPath (Join-Path $effectiveArtifactsPath 'CLI')
-$createCliZip = Get-BuildConfigValue -Config $config -Name 'CreateCliZip'
-$cliExecutableBaseName = Get-BuildConfigValue -Config $config -Name 'CliExecutableBaseName'
-$cliRuntimes = @(ConvertTo-BuildArray -Value (Get-BuildConfigValue -Config $config -Name 'CliRuntimes'))
-$cliAliasMap = Get-BuildConfigValue -Config $config -Name 'CliAliasMap'
-$createZip = if ($SkipZip) { $false } elseif ($null -ne $createCliZip) { [bool] $createCliZip } else { $true }
-$executableBaseName = if ($cliExecutableBaseName) { [string] $cliExecutableBaseName } else { [System.IO.Path]::GetFileNameWithoutExtension($cliProjectPath) }
-
-if ($cliRuntimes.Count -eq 0) {
-    throw "No CLI runtimes were configured in $ConfigPath"
-}
-
-if ($Plan) {
-    $runtimePlans = [System.Collections.Generic.List[object]]::new()
-    foreach ($runtime in $cliRuntimes) {
-        $aliases = @()
-        $aliasesProperty = if ($cliAliasMap) { $cliAliasMap.PSObject.Properties[$runtime] } else { $null }
-        if ($aliasesProperty) {
-            $aliases = @($aliasesProperty.Value)
-        }
-
-        $runtimePlans.Add([pscustomobject] @{
-                Runtime = [string] $runtime
-                Aliases = $aliases
-            })
-    }
-
-    [pscustomobject] @{
-        Type = 'CLI'
-        RootPath = $rootPath
-        SolutionPath = $solutionPath
-        CliProject = $cliProjectPath
-        Framework = $cliFramework
-        Configuration = $effectiveConfiguration
-        OutputPath = $cliRootPath
-        Version = $effectiveVersion
-        SkipRestore = $SkipRestore.IsPresent
-        SkipBuild = $SkipBuild.IsPresent
-        CreateZip = $createZip
-        Runtimes = $runtimePlans
-    }
-    return
-}
-
-if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw "dotnet was not found in PATH."
-}
-
-if (-not (Test-Path -LiteralPath $cliRootPath)) {
-    $null = New-Item -ItemType Directory -Path $cliRootPath -Force
-}
-
-Push-Location $rootPath
-try {
-    if (-not $SkipRestore) {
-        & dotnet restore $solutionPath
-        if ($LASTEXITCODE -ne 0) {
-            throw "dotnet restore failed."
-        }
-    }
-
-    if (-not $SkipBuild) {
-        $buildArguments = [System.Collections.Generic.List[string]]::new()
-        $buildArguments.Add('build')
-        $buildArguments.Add($solutionPath)
-        $buildArguments.Add('--configuration')
-        $buildArguments.Add($effectiveConfiguration)
-        if (-not $SkipRestore) {
-            $buildArguments.Add('--no-restore')
-        }
-        if ($effectiveVersion) {
-            $buildArguments.Add("/p:Version=$effectiveVersion")
-        }
-
-        & dotnet @buildArguments
-        if ($LASTEXITCODE -ne 0) {
-            throw "dotnet build failed."
-        }
-    }
-
-    foreach ($runtime in $cliRuntimes) {
-        $runtimeOutputPath = Join-Path $cliRootPath $runtime
-        if (Test-Path -LiteralPath $runtimeOutputPath) {
-            Remove-Item -LiteralPath $runtimeOutputPath -Recurse -Force
-        }
-        $null = New-Item -ItemType Directory -Path $runtimeOutputPath -Force
-
-        $publishArguments = [System.Collections.Generic.List[string]]::new()
-        $publishArguments.Add('publish')
-        $publishArguments.Add($cliProjectPath)
-        $publishArguments.Add('--framework')
-        $publishArguments.Add($cliFramework)
-        $publishArguments.Add('--configuration')
-        $publishArguments.Add($effectiveConfiguration)
-        $publishArguments.Add('--runtime')
-        $publishArguments.Add([string] $runtime)
-        $publishArguments.Add('--self-contained')
-        $publishArguments.Add('false')
-        $publishArguments.Add('--output')
-        $publishArguments.Add($runtimeOutputPath)
-        $publishArguments.Add('/p:PublishSingleFile=false')
-        $publishArguments.Add('/p:UseAppHost=true')
-        if ($SkipBuild) {
-            $publishArguments.Add('--no-build')
-        }
-        if ($SkipRestore) {
-            $publishArguments.Add('--no-restore')
-        }
-        if ($effectiveVersion) {
-            $publishArguments.Add("/p:Version=$effectiveVersion")
-        }
-
-        & dotnet @publishArguments
-        if ($LASTEXITCODE -ne 0) {
-            throw "dotnet publish failed for runtime $runtime."
-        }
-
-        $sourceExecutableName = if ($runtime -like 'win-*') { "$executableBaseName.exe" } else { $executableBaseName }
-        $sourceExecutablePath = Join-Path $runtimeOutputPath $sourceExecutableName
-        if (-not (Test-Path -LiteralPath $sourceExecutablePath)) {
-            throw "Expected published executable was not found: $sourceExecutablePath"
-        }
-
-        $aliasesProperty = if ($cliAliasMap) { $cliAliasMap.PSObject.Properties[$runtime] } else { $null }
-        if ($aliasesProperty) {
-            foreach ($aliasName in $aliasesProperty.Value) {
-                Copy-Item -LiteralPath $sourceExecutablePath -Destination (Join-Path $runtimeOutputPath $aliasName) -Force
-            }
-        }
-
-        if ($createZip) {
-            $zipPath = Join-Path $cliRootPath ("DomainDetective-CLI-{0}.zip" -f $runtime)
-            if (Test-Path -LiteralPath $zipPath) {
-                Remove-Item -LiteralPath $zipPath -Force
-            }
-            Compress-Archive -Path (Join-Path $runtimeOutputPath '*') -DestinationPath $zipPath -CompressionLevel Optimal
-        }
-    }
-
-    Get-ChildItem -LiteralPath $cliRootPath -Recurse | Sort-Object -Property FullName | Select-Object FullName, Length
-} finally {
-    Pop-Location
-}
+Send-GitHubRelease @gitHubRelease

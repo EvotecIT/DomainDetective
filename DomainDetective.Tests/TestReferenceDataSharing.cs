@@ -5,7 +5,6 @@ public class TestReferenceDataSharing {
     [Fact]
     public void HstsAutomaticLoadTracksSourceVersionAndExplicitLoadRefreshesSameVersion() {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
-        var bundled = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "hsts_preload.json.gz");
         try {
             File.WriteAllText(path, "[\"first.example\"]");
             HttpAnalysis.EnsureHstsPreloadListLoaded(path);
@@ -27,7 +26,7 @@ public class TestReferenceDataSharing {
             Assert.True(HttpAnalysis.IsHstsPreloadedHost("changed.example"));
         } finally {
             File.Delete(path);
-            if (File.Exists(bundled)) { HttpAnalysis.LoadHstsPreloadList(bundled); }
+            HttpAnalysis.LoadBundledHstsPreloadList();
         }
     }
 }

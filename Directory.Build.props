@@ -67,6 +67,12 @@
     <Description>Optional crt.sh PostgreSQL provider for DomainDetective certificate transparency workflows.</Description>
     <PackageTags>domain;dns;email;security;ct;sql</PackageTags>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DomainDetective.CLI'">
+    <PackageId>DomainDetective.CLI</PackageId>
+    <PackageReadmeFile>NuGet.README.md</PackageReadmeFile>
+    <Description>Check the DNS, email, web and certificate security of a domain from the command line.</Description>
+    <PackageTags>domain;dns;email;security;cli;terminal;dmarc;spf;dkim</PackageTags>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DomainDetective.PowerShell'">
     <PackageReadmeFile>NuGet.README.md</PackageReadmeFile>
   </PropertyGroup>

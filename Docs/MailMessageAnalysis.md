@@ -74,9 +74,9 @@ Use `Path` for byte-preserving verification. `HeaderText -VerifySignatures` enco
 ## CLI
 
 ```text
-DomainDetective.CLI AnalyzeMessageHeader --file headers.txt --trusted-authserv-id mx.example.com --json
-DomainDetective.CLI AnalyzeMessageHeader --file message.eml --verify-signatures --public-keys public-keys.json --report message-report.txt
-DomainDetective.CLI AnalyzeMessageHeader --file message.eml --verify-signatures --allow-dns --json
+domaindetective AnalyzeMessageHeader --file headers.txt --trusted-authserv-id mx.example.com --json
+domaindetective AnalyzeMessageHeader --file message.eml --verify-signatures --public-keys public-keys.json --report message-report.txt
+domaindetective AnalyzeMessageHeader --file message.eml --verify-signatures --allow-dns --json
 ```
 
 Without `--json` or `--report`, the terminal shows the verdict, what it rests on, advice and the evidence. `--report` saves the same evidence as plain text.
