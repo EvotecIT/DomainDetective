@@ -437,6 +437,60 @@ public class TestAssessmentAccuracy {
     }
 
     [Theory]
+    [InlineData("", "No domains were assessed")]
+    [InlineData("good good", "2 domains, nothing urgent to fix")]
+    [InlineData("good later", "2 domains, nothing urgent to fix")]
+    [InlineData("good urgent", "1 of 2 domains needs attention")]
+    [InlineData("urgent urgent good", "2 of 3 domains need attention")]
+    [InlineData("good missing", "1 of 2 domains does not exist in DNS, nothing urgent to fix for the other")]
+    [InlineData("good good missing missing", "2 of 4 domains do not exist in DNS, nothing urgent to fix for the others")]
+    [InlineData("urgent good missing", "1 of 3 domains needs attention, 1 does not exist in DNS")]
+    [InlineData("missing missing", "Neither domain exists in DNS")]
+    [InlineData("missing missing missing", "None of the 3 domains exist in DNS")]
+    [InlineData("good incomplete", "2 domains, nothing urgent found in the checks that finished")]
+    [InlineData("good later-incomplete", "2 domains, nothing urgent found in the checks that finished")]
+    [InlineData("good unchecked", "2 domains, nothing urgent found in the checks that finished")]
+    [InlineData("incomplete missing", "1 of 2 domains does not exist in DNS, nothing urgent found in the checks that finished for the other")]
+    [InlineData("good spoofable", "1 of 2 domains needs attention")]
+    [InlineData("good partly-spoofable", "1 of 2 domains needs attention")]
+    [InlineData("missing", "This domain does not exist in DNS")]
+    [InlineData("unchecked", "No problems found in the checks that finished")]
+    [InlineData("later-incomplete", "Only small improvements found in the checks that finished")]
+    public async Task HeadlineOverlooksNoStateOfADomain(string states, string expected) {
+        var report = new DomainAssessmentReport();
+        foreach (string state in states.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) {
+            report.Domains.Add(await DomainIn(state));
+        }
+
+        Assert.Equal(expected, AssessmentReportWording.ReportHeadline(report));
+    }
+
+    private static async Task<DomainAssessment> DomainIn(string state) {
+        CheckAssessment serial = Problem("soa", HealthCheckType.SOA, "SOA.Serial.NonStandard", "Serial format.");
+        serial.EvidenceComplete = state != "later-incomplete";
+        switch (state) {
+            case "missing":
+                return Assess(new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = Domain, Assessments = new[] { Finding("SPF.Record.Missing") } }, new DomainNotFoundInfo(Domain));
+            case "urgent":
+                return DomainWith(Domain, Problem("dkim", HealthCheckType.DKIM, "DKIM.Key.Weak", "Weak key."));
+            case "later" or "later-incomplete":
+                return DomainWith(Domain, serial);
+            case "incomplete":
+                return DomainWith(Domain, new CheckAssessment { Key = "mx", Title = "MX", Check = HealthCheckType.MX, Outcome = CheckOutcome.Incomplete, EvidenceComplete = false });
+            case "unchecked":
+                return DomainWith(Domain);
+            default:
+                DomainAssessment domain = (await SpoofingReport("v=DMARC1; rua=mailto:reports@example.test; p=" + state switch {
+                    "spoofable" => "none", "partly-spoofable" => "reject; sp=none", _ => "reject" }, inherited: false)).Domains[0];
+                if (state != "good") {
+                    // The verdict counts on its own, also when the check itself has nothing to report.
+                    domain.Checks[0].Outcome = CheckOutcome.Pass;
+                }
+                return domain;
+        }
+    }
+
+    [Theory]
     [InlineData(false, "Only small improvements left")]
     [InlineData(true, "1 thing to fix")]
     public void ACertificateCheckCanWaitOnlyWhenAllItsProblemsCan(bool legacyTls, string headline) {

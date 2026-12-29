@@ -54,9 +54,7 @@ public static partial class AssessmentReportWording {
             return "No domains were assessed";
         }
         if (report.Domains.Count > 1) {
-            int open = report.Domains.Count(static d => d.Checks.Any(static c => NeedsAttention(c) && !CanWait(c)));
-            return open == 0 ? $"{Plural(report.Domains.Count, "domain")}, nothing urgent to fix"
-                : $"{open.ToString(CultureInfo.InvariantCulture)} of {Plural(report.Domains.Count, "domain")} {(open == 1 ? "needs" : "need")} attention";
+            return HeadlineForSeveral(report.Domains);
         }
         DomainAssessment domain = report.Domains[0];
         if (domain.NotFound) {
@@ -65,8 +63,8 @@ public static partial class AssessmentReportWording {
         List<CheckAssessment> attention = domain.Checks.Where(NeedsAttention).ToList();
         int fix = attention.Count(static c => !CanWait(c));
         string work = fix > 0 ? Plural(fix, "thing") + " to fix"
-            : attention.Count > 0 ? "only small improvements left"
-            : domain.Checks.Any(static c => c.Outcome == CheckOutcome.Incomplete) ? "no problems found in the checks that finished"
+            : attention.Count > 0 ? HasUnfinishedChecks(domain) ? "only small improvements found in the checks that finished" : "only small improvements left"
+            : HasUnfinishedChecks(domain) ? "no problems found in the checks that finished"
             : "nothing to fix";
         string? spoofing = SpoofingProtectionOf(domain) switch {
             SpoofingProtection.Rejected => "Protected against spoofed mail",
@@ -77,6 +75,31 @@ public static partial class AssessmentReportWording {
         };
         return spoofing == null ? Capitalize(work) : spoofing + ", " + work;
     }
+
+    // Each domain counts once: it is missing, it needs attention, or nothing urgent was found.
+    private static string HeadlineForSeveral(IReadOnlyList<DomainAssessment> domains) {
+        List<DomainAssessment> existing = domains.Where(static d => !d.NotFound).ToList();
+        int missing = domains.Count - existing.Count;
+        if (existing.Count == 0) {
+            return domains.Count == 2 ? "Neither domain exists in DNS" : $"None of the {Plural(domains.Count, "domain")} exist in DNS";
+        }
+        string of = " of " + Plural(domains.Count, "domain") + " ";
+        string absent = missing == 1 ? "does not exist in DNS" : "do not exist in DNS";
+        // A domain that can be spoofed needs attention even when no single check says so.
+        int open = existing.Count(static d => d.Checks.Any(static c => NeedsAttention(c) && !CanWait(c))
+            || SpoofingProtectionOf(d) is SpoofingProtection.None or SpoofingProtection.Partial);
+        if (open > 0) {
+            return open.ToString(CultureInfo.InvariantCulture) + of + (open == 1 ? "needs" : "need") + " attention"
+                + (missing == 0 ? string.Empty : $", {missing.ToString(CultureInfo.InvariantCulture)} {absent}");
+        }
+        string rest = existing.Any(HasUnfinishedChecks) ? "nothing urgent found in the checks that finished" : "nothing urgent to fix";
+        return missing == 0 ? Plural(domains.Count, "domain") + ", " + rest
+            : missing.ToString(CultureInfo.InvariantCulture) + of + absent + ", " + rest + (existing.Count == 1 ? " for the other" : " for the others");
+    }
+
+    // A domain without any check was not examined at all.
+    private static bool HasUnfinishedChecks(DomainAssessment domain) =>
+        domain.Checks.Count == 0 || domain.Checks.Any(static c => c.Outcome == CheckOutcome.Incomplete || !c.EvidenceComplete);
 
     /// <summary>The names of checks in one line, shortened to the first three.</summary>
     public static string CheckNames(IEnumerable<CheckAssessment> checks) =>
