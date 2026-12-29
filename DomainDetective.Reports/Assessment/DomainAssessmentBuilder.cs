@@ -383,6 +383,10 @@ public static class DomainAssessmentBuilder {
                 check.WarningCount += Math.Max(0, reader.WarningCount(view) - reader.Assessments(view).Count(a => a.Severity == AssessmentSeverity.Warning && BecameGap(view, a)));
             }
         }
+        // Revoked keys are neither good nor bad, but another defect in the records, such as invalid syntax, still counts.
+        if (check.Check == HealthCheckType.DKIM && check.ErrorCount == 0 && check.WarningCount == 0 && check.Summary == AssessmentReportWording.DkimRevoked) {
+            check.Scored = false;
+        }
         // No CAA record at all means any certificate authority may issue: report that plainly, neither as a pass that
         // implies an issuer restriction nor as a failure.
         if (check.Check == HealthCheckType.CAA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
@@ -490,8 +494,11 @@ public static class DomainAssessmentBuilder {
             && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && !v.PermError && AuthorizesNobody(v.SpfRecord));
         CheckAssessment? mx = domain.Checks.FirstOrDefault(static c => c.Check == HealthCheckType.MX);
         List<DomainDetective.Views.MxInfo> views = mx?.Sources.OfType<DomainDetective.Views.MxInfo>().ToList() ?? new();
-        // Results that disagree about whether the domain has mail servers prove nothing.
-        if (mx == null || views.Count == 0 || views.Any(static v => !v.HasNullMx && (v.MxRecordExists || v.MxRecords.Count > 0))) return;
+        // Results or name servers that disagree about whether the domain has mail servers prove nothing.
+        if (mx == null || views.Count == 0 || views.Any(static v => !v.HasNullMx && (v.MxRecordExists || v.MxRecords.Count > 0))
+            || mx.Findings.Any(static f => f.Code == MxDiffersCode)) return;
+        // A null MX is a statement that was read, so a name server that did not answer takes nothing away from it. Without any
+        // MX the conclusion rests on what was not found, and that needs complete evidence.
         List<CheckFinding> nullMxFindings = mx.Findings.Where(static f => f.Code == NullMxCode).ToList();
         bool nullMx = nullMxFindings.Count > 0 && nullMxFindings.All(static f => f.Severity == AssessmentSeverity.Info);
         bool noMx = mx.EvidenceComplete && mx.Findings.Any(static f => f.Code == NoMxCode && !f.IsEvidenceGap);
@@ -634,6 +641,7 @@ public static class DomainAssessmentBuilder {
     private const string ActiveLookalikeCode = "TYPOSQUAT.Variant.Active";
     private const string NoMxCode = "MX.Missing";
     private const string NullMxCode = "MX.NullMX.Present";
+    private const string MxDiffersCode = "MX.RRSet.InconsistentAcrossNS";
     private const string NoMtaStsCode = "MTASTS.Record.Missing";
     private const string NoDaneCode = "DANE.NoRecords";
     // DANE needs signed MX records; without mail there is nothing to sign them for.

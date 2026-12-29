@@ -128,6 +128,36 @@ public class TestAssessmentAccuracy {
         Assert.Equal("Revoked", AssessmentReportWording.ControlValue(dkim));
     }
 
+    [Theory]
+    [InlineData("v=DKIM1; p=", CheckOutcome.Info, false)]
+    [InlineData("v=DKIM1; p=; t=y; t=s", CheckOutcome.Error, true)]
+    public async Task ARevokedKeyDoesNotHideAnotherDefectFromTheScore(string record, CheckOutcome outcome, bool scored) {
+        using var health = new DomainHealthCheck();
+        await health.CheckDKIM(record);
+        var views = Converters.Convert(health.DKIMAnalysis).ToArray();
+        foreach (DkimRecordInfo view in views) view.Subject = Domain;
+
+        CheckAssessment dkim = Check(Assess(views), HealthCheckType.DKIM);
+
+        Assert.Equal("Revoked", AssessmentReportWording.Metric(dkim, "Keys"));
+        Assert.Equal(outcome, dkim.Outcome);
+        Assert.Equal(scored, dkim.Scored);
+    }
+
+    [Theory]
+    // A name server that did not answer takes nothing away from a null MX; one that publishes other records does.
+    [InlineData("MX.Rrset.ComparisonIncomplete", AssessmentSeverity.Info, "Incomplete", CheckOutcome.Info)]
+    [InlineData("MX.RRSet.InconsistentAcrossNS", AssessmentSeverity.Warning, "Warning", CheckOutcome.Warning)]
+    public void OnlyContradictingNameServersCastDoubtOnANullMx(string code, AssessmentSeverity severity, string status, CheckOutcome expected) {
+        DomainAssessment domain = Assess(
+            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true, Status = status, MxRrsetComparisonIncomplete = status == "Incomplete",
+                Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info), Finding(code, severity: severity) } },
+            new MtastsInfo { Check = HealthCheckType.MTASTS, Subject = Domain, Assessments = new[] { Finding("MTASTS.Record.Missing") } });
+
+        Assert.Equal(status != "Incomplete", Check(domain, HealthCheckType.MX).EvidenceComplete);
+        Assert.Equal(expected, Check(domain, HealthCheckType.MTASTS).Outcome);
+    }
+
     [Fact]
     public void ARevokedSelectorStaysApartFromTheKeysInUse() {
         CheckAssessment dkim = Check(Assess(
