@@ -107,8 +107,11 @@ public static partial class AssessmentHtmlReport {
             ShowProvenance = false
         };
         package.Brand.Name = options.Brand;
-        if (options.LogoPath != null) package.Brand.Logo = Logo.File(options.LogoPath);
-        else if (options.Brand == AssessmentHtmlOptions.DefaultBrand) package.Brand.Logo = Logo.Embedded(typeof(AssessmentHtmlReport).Assembly, "DomainDetective.Reports.Html.Logo.png");
+        if (options.LogoPath != null) {
+            package.Brand.Logo = Logo.File(options.LogoPath);
+        } else if (options.Brand == AssessmentHtmlOptions.DefaultBrand) {
+            package.Brand.Logo = Logo.Embedded(typeof(AssessmentHtmlReport).Assembly, "DomainDetective.Reports.Html.Logo.png");
+        }
 
         int attention = report.Domains.Sum(static d => d.Checks.Count(NeedsAttention));
         bool anyError = report.Domains.Any(static d => d.ErrorChecks > 0);
@@ -190,12 +193,16 @@ public static partial class AssessmentHtmlReport {
                 kpis.Kpi("Checks with errors", N(errors), kpi => Open(kpi, errors, Tone.Danger, "error"));
                 kpis.Kpi("Checks with warnings", N(warnings), kpi => {
                     Open(kpi, warnings, Tone.Warning, "warning");
-                    if (later > 0) kpi.Detail = later == warnings ? "none of them urgent" : N(later) + " of them can wait";
+                    if (later > 0) {
+                        kpi.Detail = later == warnings ? "none of them urgent" : N(later) + " of them can wait";
+                    }
                 });
                 // Neutral, not amber: an evidence gap is not a warning about the domain.
                 kpis.Kpi("Couldn't check", N(incomplete), kpi => {
                     Open(kpi, incomplete, Tone.Muted, "gaps");
-                    if (incomplete > 0) kpi.Detail = CheckNames(checks.Where(static c => c.Outcome == CheckOutcome.Incomplete));
+                    if (incomplete > 0) {
+                        kpi.Detail = CheckNames(checks.Where(static c => c.Outcome == CheckOutcome.Incomplete));
+                    }
                 });
                 kpis.Kpi("Passed", N(passed) + " of " + N(checks.Count), kpi => Open(kpi, passed, Tone.Success, "passed"));
             });
@@ -212,7 +219,9 @@ public static partial class AssessmentHtmlReport {
                 queue.EmptyText = others.Count == 0 ? "Nothing needs attention" : "Nothing urgent";
                 queue.KeepOrder = true;
                 queue.Visible = Math.Max(1, options.FixFirstCount);
-                foreach (var (action, index) in first) RenderAction(queue, report, ids, action, index);
+                foreach (var (action, index) in first) {
+                    RenderAction(queue, report, ids, action, index);
+                }
             });
         });
         if (others.Count > 0) {
@@ -221,7 +230,9 @@ public static partial class AssessmentHtmlReport {
                 section.Queue(queue => {
                     queue.KeepOrder = true;
                     queue.Visible = Math.Max(1, options.FixFirstCount);
-                    foreach (var (action, index) in others) RenderAction(queue, report, ids, action, index);
+                    foreach (var (action, index) in others) {
+                        RenderAction(queue, report, ids, action, index);
+                    }
                 });
             });
         }
@@ -229,7 +240,9 @@ public static partial class AssessmentHtmlReport {
         if (report.Domains.Count > 1 && report.ChromeP256 is { Domains: > 0 } p256) RenderChromeP256(page, report, p256, ids);
         if (report.Domains.Count > 1 && report.RenewalCadence is { Total: > 0 } renewal) RenderRenewalCadence(page, report, renewal, ids);
         if (report.Domains.Count > 1 && report.PostQuantum is { } postQuantum) RenderPostQuantum(page, report, postQuantum, ids);
-        if (report.Domains.Count == 1) RenderAreaCards(page, report, ids);
+        if (report.Domains.Count == 1) {
+            RenderAreaCards(page, report, ids);
+        }
         else {
             RenderAreas(page, report);
             RenderControls(page, report);
@@ -248,7 +261,9 @@ public static partial class AssessmentHtmlReport {
             item.Status = OutcomeLabel(check.Outcome);
             item.Badge = DoFirstSource(check);
             item.BadgeTone = Tone.Muted;
-            if (report.Domains.Count > 1) item.Fact("Affects", action.AffectedDomains);
+            if (report.Domains.Count > 1) {
+                item.Fact("Affects", action.AffectedDomains);
+            }
             item.Action = new NextStep {
                 Label = count == 1 ? "Open check" : "Show " + (count == report.Domains.Count ? "all " : string.Empty) + Plural(count, "domain"),
                 Target = count == 1
@@ -262,7 +277,9 @@ public static partial class AssessmentHtmlReport {
     private static void RenderAreaCards(AppPage page, DomainAssessmentReport report, CheckIds ids) {
         DomainAssessment domain = report.Domains[0];
         var areas = domain.Checks.GroupBy(static c => c.Area).OrderBy(static g => AreaIndex(g.Key)).ToList();
-        if (areas.Count == 0) return;
+        if (areas.Count == 0) {
+            return;
+        }
         var controls = new HashSet<CheckAssessment>(ControlChecks(report));
         page.Section("Area by area", section => {
             section.Id = "dd-summary-controls";
@@ -278,7 +295,9 @@ public static partial class AssessmentHtmlReport {
                                 list.Status(check.Title, ControlValue(check), status => {
                                     status.Tone = OutcomeTone(check.Outcome);
                                     // Problems are explained in the lists above; a neutral value still needs its meaning.
-                                    if (check.Outcome == CheckOutcome.Info && controls.Contains(check)) status.Detail = ControlReason(check);
+                                    if (check.Outcome == CheckOutcome.Info && controls.Contains(check)) {
+                                        status.Detail = ControlReason(check);
+                                    }
                                     status.Target = "#" + ids.Check(domain, check);
                                 });
                             }
@@ -302,7 +321,9 @@ public static partial class AssessmentHtmlReport {
             .Select(area => (Area: area, Checks: report.Domains.SelectMany(d => d.Checks.Where(c => c.Area == area)).ToList()))
             .Where(static a => a.Checks.Count > 0)
             .ToList();
-        if (areas.Count == 0) return;
+        if (areas.Count == 0) {
+            return;
+        }
         page.Section("Area by area", section => {
             section.Text("Scores are the average across domains.", Quiet);
             section.Distribution(distribution => {

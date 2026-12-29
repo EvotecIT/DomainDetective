@@ -162,7 +162,9 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
         List<DkimRecordInfo> selectors = check.Sources.OfType<DkimRecordInfo>().ToList();
         if (selectors.Count == 0) return false;
         // One selector with a key shows that the domain signs. Without any, a selector that did not answer may hold the key.
-        if (selectors.All(static s => !s.PublicKeyExists) && selectors.Any(static s => s.SelectorsNotAnswered.Count > 0)) check.EvidenceComplete = false;
+        if (selectors.All(static s => !s.PublicKeyExists) && selectors.Any(static s => s.SelectorsNotAnswered.Count > 0)) {
+            check.EvidenceComplete = false;
+        }
         List<DkimRecordInfo> published = selectors.Where(static s => s.DkimRecordExists).ToList();
         List<DkimRecordInfo> revoked = published.Where(IsRevoked).ToList();
         if (revoked.Count > 0 && revoked.Count == published.Count) {
@@ -181,9 +183,15 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
         check.Metrics.Add(Metric("Selectors found", N(found.Count), found.Count == 0 ? MetricState.Warning : MetricState.Good, tried));
         check.Metrics.Add(Metric("Weak keys", N(weak), weak > 0 ? MetricState.Warning : found.Count > 0 ? MetricState.Good : MetricState.Neutral));
         check.Metrics.Add(Metric("Invalid records", N(invalid), invalid > 0 ? MetricState.Error : found.Count > 0 ? MetricState.Good : MetricState.Neutral));
-        if (revoked.Count > 0) check.Metrics.Add(Metric("Revoked keys", N(revoked.Count)));
-        if (old > 0) check.Metrics.Add(Metric("Keys not rotated", N(old), MetricState.Warning));
-        if (testing > 0) check.Metrics.Add(Metric("In testing mode", N(testing), MetricState.Warning, "t=y"));
+        if (revoked.Count > 0) {
+            check.Metrics.Add(Metric("Revoked keys", N(revoked.Count)));
+        }
+        if (old > 0) {
+            check.Metrics.Add(Metric("Keys not rotated", N(old), MetricState.Warning));
+        }
+        if (testing > 0) {
+            check.Metrics.Add(Metric("In testing mode", N(testing), MetricState.Warning, "t=y"));
+        }
 
         Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes", "Fingerprint", "Other settings" },
             published.Select(static s => (IReadOnlyList<string?>)new[] {

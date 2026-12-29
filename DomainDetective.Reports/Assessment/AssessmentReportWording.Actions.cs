@@ -50,14 +50,18 @@ public static partial class AssessmentReportWording {
 
     /// <summary>The report in one short line: whether spoofed mail is stopped and how much there is to fix.</summary>
     public static string ReportHeadline(DomainAssessmentReport report) {
-        if (report.Domains.Count == 0) return "No domains were assessed";
+        if (report.Domains.Count == 0) {
+            return "No domains were assessed";
+        }
         if (report.Domains.Count > 1) {
             int open = report.Domains.Count(static d => d.Checks.Any(static c => NeedsAttention(c) && !CanWait(c)));
             return open == 0 ? $"{Plural(report.Domains.Count, "domain")}, nothing urgent to fix"
                 : $"{open.ToString(CultureInfo.InvariantCulture)} of {Plural(report.Domains.Count, "domain")} {(open == 1 ? "needs" : "need")} attention";
         }
         DomainAssessment domain = report.Domains[0];
-        if (domain.NotFound) return "This domain does not exist in DNS";
+        if (domain.NotFound) {
+            return "This domain does not exist in DNS";
+        }
         List<CheckAssessment> attention = domain.Checks.Where(NeedsAttention).ToList();
         int fix = attention.Count(static c => !CanWait(c));
         string work = fix > 0 ? Plural(fix, "thing") + " to fix"

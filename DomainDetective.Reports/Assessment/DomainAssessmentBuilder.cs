@@ -358,7 +358,9 @@ public static class DomainAssessmentBuilder {
             .OrderByDescending(static f => f.Severity)
             .ThenBy(static f => DomainAssessmentCatalog.CanWait(f.Code))
             .ToList();
-        if (check.Check == HealthCheckType.TYPOSQUATTING) JoinLookalikes(check);
+        if (check.Check == HealthCheckType.TYPOSQUATTING) {
+            JoinLookalikes(check);
+        }
         // Checks that only gather data (inventory, enrichment, discovery) never fail the domain: a lookup error in them is
         // missing evidence, not a finding about the domain.
         // A probe or lookup that did not finish says nothing about the domain: it is a check that couldn't run, shown in
@@ -410,14 +412,23 @@ public static class DomainAssessmentBuilder {
         List<CheckFinding> active = check.Findings.Where(static f => f.Code == ActiveLookalikeCode).ToList();
         string[] domains = check.Sources.OfType<DomainDetective.Views.TyposquattingInfo>().SelectMany(static v => v.Candidates)
             .Where(static c => c.Resolves).Select(static c => c.Domain).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (active.Count < 2 || domains.Length != active.Count) return;
+        if (active.Count == 0 || domains.Length != active.Count) {
+            return;
+        }
+        // The message names only some of them; the target holds all, so that two runs can be compared.
+        string all = string.Join(", ", domains);
+        if (active.Count == 1) {
+            active[0].Target = all;
+            return;
+        }
         string more = domains.Length > named ? $" and {(domains.Length - named).ToString(CultureInfo.InvariantCulture)} more" : string.Empty;
         int position = check.Findings.IndexOf(active[0]);
         check.Findings.RemoveAll(active.Contains);
         check.Findings.Insert(position, new CheckFinding {
             Severity = active[0].Severity,
             Code = ActiveLookalikeCode,
-            Message = $"{domains.Length.ToString(CultureInfo.InvariantCulture)} look-alike domains are in use: {string.Join(", ", domains.Take(named))}{more}"
+            Message = $"{domains.Length.ToString(CultureInfo.InvariantCulture)} look-alike domains are in use: {string.Join(", ", domains.Take(named))}{more}",
+            Target = all
         });
     }
 
@@ -488,7 +499,7 @@ public static class DomainAssessmentBuilder {
     internal const string RdapHoldCode = "RDAP.Status.Hold";
     internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
     // TyposquattingCodes: findings the report words itself.
-    private const string ActiveLookalikeCode = "TYPOSQUAT.Variant.Active";
+    internal const string ActiveLookalikeCode = "TYPOSQUAT.Variant.Active";
 
     private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked", "Coverage.Incomplete",
         // The check itself did not run to its end.

@@ -306,6 +306,25 @@ public class TestAssessmentAccuracy {
         Assert.StartsWith($"{analysis.ActiveDomains.Count} look-alike domains are in use: ", finding.Message);
     }
 
+    private static CheckAssessment Lookalikes(params string[] names) => Check(Assess(new TyposquattingInfo {
+        Check = HealthCheckType.TYPOSQUATTING, Subject = Domain,
+        Candidates = names.Select(static name => new TyposquattingCandidateInfo { Domain = name, Resolves = true }).ToList(),
+        Assessments = names.Select(static name => Finding("TYPOSQUAT.Variant.Active", name + " is in use.")).ToArray()
+    }), HealthCheckType.TYPOSQUATTING);
+
+    [Theory]
+    [InlineData("a,b,c,d,e,f", "a,b,c,d,e,g", "g", "f")]
+    [InlineData("a,b,c,d,e,f", "f,b,c,d,e,a", null, null)]
+    [InlineData("a,b,c,d,e,f", "a,b,c,d,e,f,g", "g", null)]
+    [InlineData("a,b", "a", null, "b")]
+    public void EveryLookalikeThatAppearsOrDisappearsIsAChange(string before, string after, string? added, string? resolved) {
+        CheckChange? change = AssessmentComparer.CompareCheck(Lookalikes(before.Split(',')), Lookalikes(after.Split(',')));
+
+        string? Targets(ChangeKind kind) => change?.Details.SingleOrDefault(detail => detail.Kind == kind)?.Target;
+        Assert.Equal(added, Targets(ChangeKind.FindingAdded));
+        Assert.Equal(resolved, Targets(ChangeKind.FindingResolved));
+    }
+
     private static CheckAssessment Problem(string key, HealthCheckType kind, string code, string message) => new() {
         Key = key, Title = key.ToUpperInvariant(), Check = kind, Area = AnalysisArea.Mail, Outcome = CheckOutcome.Warning, WarningCount = 1,
         Findings = { new CheckFinding { Severity = AssessmentSeverity.Warning, Code = code, Message = message } }
@@ -338,7 +357,9 @@ public class TestAssessmentAccuracy {
     [InlineData(true, "1 thing to fix")]
     public void ACertificateCheckCanWaitOnlyWhenAllItsProblemsCan(bool legacyTls, string headline) {
         CheckAssessment certificate = Problem("cert", HealthCheckType.CERT, "TLS.Chain.CaKeyP256", "Intermediate key.");
-        if (legacyTls) certificate.Findings.Insert(0, new CheckFinding { Severity = AssessmentSeverity.Warning, Code = "TLS.LegacyOffered", Message = "Legacy TLS." });
+        if (legacyTls) {
+            certificate.Findings.Insert(0, new CheckFinding { Severity = AssessmentSeverity.Warning, Code = "TLS.LegacyOffered", Message = "Legacy TLS." });
+        }
         var report = new DomainAssessmentReport { Domains = { DomainWith(Domain, certificate) } };
 
         Assert.Equal(!legacyTls, AssessmentReportWording.CanWait(certificate));

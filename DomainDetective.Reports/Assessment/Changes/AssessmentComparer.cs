@@ -215,9 +215,10 @@ public static class AssessmentComparer {
         bool sampled = IsSampled(current);
         // The same message first, so that a finding whose text holds a moving number only pairs with what is left.
         Pair(resolved, added, static (old, now) => string.Equals(old.Finding.Message, now.Finding.Message, StringComparison.Ordinal), sampled, details);
-        // A name server behind anycast names the instance that answered, which is another one each time.
+        // A name server behind anycast names the instance that answered, which is another one each time. The look-alike finding
+        // names the first domains, which also differ when only the others changed.
         Pair(resolved, added, static (old, now) => !string.IsNullOrWhiteSpace(now.Finding.Code)
-            && (now.Finding.Code == "NS.CHAOS.Hostname.Exposed" || MovingNumber.Replace(old.Finding.Message, "#") == MovingNumber.Replace(now.Finding.Message, "#")), sampled, details);
+            && (now.Finding.Code is "NS.CHAOS.Hostname.Exposed" or DomainAssessmentBuilder.ActiveLookalikeCode || MovingNumber.Replace(old.Finding.Message, "#") == MovingNumber.Replace(now.Finding.Message, "#")), sampled, details);
 
         HashSet<FindingTarget> movedTargets = Moved(resolved, added);
         foreach (IGrouping<CheckFinding, FindingTarget> group in added.GroupBy(static item => item.Finding)) {
