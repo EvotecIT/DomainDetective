@@ -840,7 +840,7 @@ Publish exactly the version already in the project files instead of the next one
 pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -UpdateVersions:$false
 ```
 
-`Build/project.build.json` selects the ten NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The first release is 1.0.0.
+`Build/project.build.json` selects the ten NuGet packages and resolves one three-part version in the `1.1.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The first release is 1.0.0.
 
 Publish mode sends the packages to NuGet, the module to PowerShell Gallery, and their artifacts to one GitHub release tagged `DomainDetective-v<version>`. GitHub generates release notes from repository history. Publication runs in that order; if a service fails, earlier uploads may already have completed.
 
