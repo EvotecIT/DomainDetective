@@ -148,7 +148,7 @@ public static class DomainAssessmentBuilder {
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
             foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
-            SetAsideUnusedMail(domain);
+            DomainAssessmentExemptions.SetAsideUnusedMail(domain);
             if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer)) {
                 foreach (CheckAssessment check in domain.Checks) {
                     if (domain.NotFound || !newer.Contains(check)) SetAside(check);
@@ -383,50 +383,7 @@ public static class DomainAssessmentBuilder {
                 check.WarningCount += Math.Max(0, reader.WarningCount(view) - reader.Assessments(view).Count(a => a.Severity == AssessmentSeverity.Warning && BecameGap(view, a)));
             }
         }
-        // Revoked keys are neither good nor bad, but another defect in the records, such as invalid syntax, still counts.
-        if (check.Check == HealthCheckType.DKIM && check.ErrorCount == 0 && check.WarningCount == 0 && check.Summary == AssessmentReportWording.DkimRevoked) {
-            check.Scored = false;
-        }
-        // No CAA record at all means any certificate authority may issue: report that plainly, neither as a pass that
-        // implies an issuer restriction nor as a failure.
-        if (check.Check == HealthCheckType.CAA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().All(static v => v.ValidRecords == 0 && v.InvalidRecords == 0)) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.NoCaaPolicy;
-        }
-        // Records that only set reporting (iodef, contact) restrict no issuer: say so instead of claiming a restriction.
-        else if (check.Check == HealthCheckType.CAA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().All(static v => v.Records.Count > 0 && v.Records.All(CaaRecordOnlyReports))) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.CaaReportingOnly;
-        }
-        // The same for TLS-RPT: an optional record that is not published is not a passing one.
-        if (check.Check == HealthCheckType.TLSRPT && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.TlsRptInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.TlsRptInfo>().All(static v => !v.TlsRptRecordExists)) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.NoTlsRptRecord;
-        }
-        // Nor is a route check without an address to look up, or one that found routes without any authorization.
-        if (check.Check == HealthCheckType.RPKI && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().All(static v => !v.AllValid)) {
-            check.Scored = false;
-        }
-        if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().All(static v => v.NumberOfRecords == 0)) {
-            check.Scored = false;
-        }
-        // A check of servers or addresses that found none looked at nothing, so it neither passed nor failed.
-        bool examinedNothing = check.Scored && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.Count > 0 && check.Sources.All(ExaminedNothing);
-        if (examinedNothing) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.NothingToCheck;
-        }
+        bool examinedNothing = DomainAssessmentExemptions.LeaveUnscored(check);
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.
         // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage. So are certificates
@@ -447,26 +404,6 @@ public static class DomainAssessmentBuilder {
             ? DomainAssessmentCatalog.ScoreFor(check.ErrorCount, check.WarningCount) : null;
     }
 
-    // Views of checks that visit servers or addresses, when there were none to visit.
-    private static bool ExaminedNothing(object view) => view switch {
-        DomainDetective.Views.ZoneTransferInfo v => v.TotalChecked == 0 && v.UnverifiedServers.Count == 0,
-        DomainDetective.Views.OpenResolverInfo v => v.TotalChecked == 0,
-        DomainDetective.Views.OpenRelayInfo v => v.TotalChecked == 0,
-        DomainDetective.Views.FcrDnsInfo v => v.TotalChecked == 0,
-        DomainDetective.Views.ReverseDnsInfo v => v.ResultsCount == 0,
-        DomainDetective.Views.EdnsSupportSummary v => v.TotalChecked == 0,
-        DomainDetective.Views.DnsOverTlsSummary v => v.PlannedEndpointCount == 0,
-        DomainDetective.Views.DnsAmplificationSummary v => v.TotalChecked == 0,
-        DomainDetective.Views.StartTlsInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.MailTlsInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.SmtpAuthInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.SmtpBannerInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.MailLatencyInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.DnsblInfo v => v.HostsChecked == 0,
-        DomainDetective.Views.ThreatIntelInfo v => v.Listings.All(static l => l.State == nameof(ThreatIntelQueryState.NotQueried)),
-        _ => false
-    };
-
     // One warning per look-alike buries everything else; the check's evidence lists each of them with its details.
     private static void JoinLookalikes(CheckAssessment check) {
         const int named = 5;
@@ -482,84 +419,6 @@ public static class DomainAssessmentBuilder {
             Code = ActiveLookalikeCode,
             Message = $"{domains.Length.ToString(CultureInfo.InvariantCulture)} look-alike domains are in use: {string.Join(", ", domains.Take(named))}{more}"
         });
-    }
-
-    /// <summary>
-    /// A domain that takes no part in mail needs no mail servers, transport policies or keys. A null MX says that it receives
-    /// nothing; without any MX, an SPF record that only holds <c>-all</c> says so. The absence of such records is then
-    /// context, not a defect. Records that are published, and SPF and DMARC, are still judged.
-    /// </summary>
-    private static void SetAsideUnusedMail(DomainAssessment domain) {
-        bool sendsNone = domain.Checks.SelectMany(static c => c.Sources).OfType<DomainDetective.Views.SpfRecordInfo>().ToList() is { Count: > 0 } spf
-            && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && !v.PermError && AuthorizesNobody(v.SpfRecord));
-        CheckAssessment? mx = domain.Checks.FirstOrDefault(static c => c.Check == HealthCheckType.MX);
-        List<DomainDetective.Views.MxInfo> views = mx?.Sources.OfType<DomainDetective.Views.MxInfo>().ToList() ?? new();
-        // Results or name servers that disagree about whether the domain has mail servers prove nothing.
-        if (mx == null || views.Count == 0 || views.Any(static v => !v.HasNullMx && (v.MxRecordExists || v.MxRecords.Count > 0))
-            || mx.Findings.Any(static f => f.Code == MxDiffersCode)) return;
-        // A null MX is a statement that was read, so a name server that did not answer takes nothing away from it. Without any
-        // MX the conclusion rests on what was not found, and that needs complete evidence, also from every name server.
-        List<CheckFinding> nullMxFindings = mx.Findings.Where(static f => f.Code == NullMxCode).ToList();
-        bool nullMx = nullMxFindings.Count > 0 && nullMxFindings.All(static f => f.Severity == AssessmentSeverity.Info);
-        bool noMx = mx.EvidenceComplete && views.All(static v => !v.MxRrsetComparisonIncomplete) && mx.Findings.Any(static f => f.Code == NoMxCode && !f.IsEvidenceGap);
-        if (!nullMx && !(noMx && sendsNone)) return;
-
-        if (noMx) {
-            SetAsideAbsence(mx, AssessmentReportWording.NoMailUsed, NoMxCode);
-            if (mx.Outcome == CheckOutcome.Info) {
-                mx.Metrics.Clear();
-                mx.Metrics.Add(AreaText.Metric("Mail", "Not used", MetricState.Neutral, "no MX, and SPF authorizes no server"));
-            }
-        }
-        foreach (CheckAssessment check in domain.Checks) {
-            switch (check.Check) {
-                case HealthCheckType.MTASTS: SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoMtaStsCode); break;
-                case HealthCheckType.TLSRPT when AssessmentReportWording.IsNoTlsRptRecord(check):
-                    foreach (CheckMetric metric in check.Metrics) metric.State = MetricState.Neutral;
-                    DropAdvice(check);
-                    check.Summary = AssessmentReportWording.NoMailToProtect;
-                    break;
-                case HealthCheckType.DANE when ChecksMailOnly(check): SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoDaneCode, UnsignedMxCode); break;
-                case HealthCheckType.DKIM when sendsNone: SetAsideAbsence(check, AssessmentReportWording.NoMailToSign, NoDkimCode); break;
-            }
-        }
-    }
-
-    // The DANE check can also look at HTTPS and other services, which have nothing to do with mail.
-    private static bool ChecksMailOnly(CheckAssessment dane) =>
-        dane.Sources.OfType<DomainDetective.Views.DaneRecordInfo>().ToList() is { Count: > 0 } views
-            && views.All(static v => v.QueriedPorts.Count > 0 ? v.QueriedPorts.All(static port => port is 25 or 465 or 587)
-                : v.QueriedServiceTypes.Count > 0 && v.QueriedServiceTypes.All(static type => type == nameof(ServiceType.SMTP)));
-
-    // Turns a check into context when a missing record is all it found.
-    private static void SetAsideAbsence(CheckAssessment check, string summary, params string[] missingCodes) {
-        List<CheckFinding> problems = check.Findings.Where(static f => f.Severity != AssessmentSeverity.Info).ToList();
-        if (!check.EvidenceComplete || problems.Count == 0 || problems.Any(f => f.IsEvidenceGap || !missingCodes.Contains(f.Code))) return;
-        foreach (CheckFinding finding in problems) finding.Severity = AssessmentSeverity.Info;
-        foreach (CheckMetric metric in check.Metrics) {
-            metric.State = MetricState.Neutral;
-            metric.Note = null;
-        }
-        DropAdvice(check);
-        check.Scored = false;
-        check.Score = null;
-        check.ErrorCount = 0;
-        check.WarningCount = 0;
-        check.Outcome = CheckOutcome.Info;
-        check.Summary = summary;
-    }
-
-    // The narrative was written for the missing record and also asks to publish it.
-    private static void DropAdvice(CheckAssessment check) {
-        check.Recommendations.Clear();
-        check.Narrative = null;
-    }
-
-    // Only the bare "-all" is certain without following includes; an explanation (exp=) authorizes nobody either.
-    private static bool AuthorizesNobody(string record) {
-        string[] terms = record.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Skip(1)
-            .Where(static term => !term.StartsWith("exp=", StringComparison.OrdinalIgnoreCase)).ToArray();
-        return terms.Length == 1 && string.Equals(terms[0], "-all", StringComparison.OrdinalIgnoreCase);
     }
 
     // Missing records of a domain that does not exist are not defects. Its registration still counts: a domain that is
@@ -619,15 +478,6 @@ public static class DomainAssessmentBuilder {
             ? kind : null;
     }
 
-    // "0 iodef \"mailto:…\"": the tag is the second field. Only reporting tags are known not to restrict issuance; any
-    // other tag (issue, issuewild, an unknown critical tag) may.
-    private static bool CaaRecordOnlyReports(string record) {
-        string[] fields = record.Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries);
-        string tag = fields.Length > 1 ? fields[1] : string.Empty;
-        return tag.Equals("iodef", StringComparison.OrdinalIgnoreCase) || tag.Equals("contactemail", StringComparison.OrdinalIgnoreCase)
-            || tag.Equals("contactphone", StringComparison.OrdinalIgnoreCase);
-    }
-
     // Markers of a lookup or probe that did not finish. They name the acquisition, not the record, so an observed defect
     // ("missing glue", "key could not be validated") never matches.
     // CtTimelineCodes: the CT timeline findings that ask for a fix.
@@ -637,16 +487,8 @@ public static class DomainAssessmentBuilder {
     internal const string RdapExpirySoonCode = "RDAP.Expiry.Soon";
     internal const string RdapHoldCode = "RDAP.Status.Hold";
     internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
-    // TyposquattingCodes, MxCodes, MtaStsCodes, DaneCodes and DkimCodes: findings the report words or weighs itself.
+    // TyposquattingCodes: findings the report words itself.
     private const string ActiveLookalikeCode = "TYPOSQUAT.Variant.Active";
-    private const string NoMxCode = "MX.Missing";
-    private const string NullMxCode = "MX.NullMX.Present";
-    private const string MxDiffersCode = "MX.RRSet.InconsistentAcrossNS";
-    private const string NoMtaStsCode = "MTASTS.Record.Missing";
-    private const string NoDaneCode = "DANE.NoRecords";
-    // DANE needs signed MX records; without mail there is nothing to sign them for.
-    private const string UnsignedMxCode = "DANE.MX.NotAuthenticated";
-    private const string NoDkimCode = "DKIM.Record.Missing";
 
     private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked", "Coverage.Incomplete",
         // The check itself did not run to its end.

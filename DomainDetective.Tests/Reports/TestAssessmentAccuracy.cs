@@ -129,52 +129,116 @@ public class TestAssessmentAccuracy {
     }
 
     [Theory]
-    [InlineData("v=DKIM1; p=", CheckOutcome.Info, false)]
-    [InlineData("v=DKIM1; p=; t=y; t=s", CheckOutcome.Error, true)]
-    public async Task ARevokedKeyDoesNotHideAnotherDefectFromTheScore(string record, CheckOutcome outcome, bool scored) {
+    [InlineData("v=DKIM1; p=", false, CheckOutcome.Info, false)]
+    // The selector without an answer may hold a key that is in use.
+    [InlineData("v=DKIM1; p=", true, CheckOutcome.Incomplete, true)]
+    [InlineData("v=DKIM1; p=; t=y; t=s", false, CheckOutcome.Error, true)]
+    [InlineData("v=DKIM1; p=; t=y; t=s", true, CheckOutcome.Error, true)]
+    public async Task RevokedKeysLeaveTheScoreOnlyWhenNothingElseIsOpen(string record, bool unanswered, CheckOutcome outcome, bool scored) {
         using var health = new DomainHealthCheck();
         await health.CheckDKIM(record);
         var views = Converters.Convert(health.DKIMAnalysis).ToArray();
-        foreach (DkimRecordInfo view in views) view.Subject = Domain;
+        foreach (DkimRecordInfo view in views) {
+            view.Subject = Domain;
+            if (unanswered) view.SelectorsNotAnswered = new[] { "other" };
+        }
 
-        CheckAssessment dkim = Check(Assess(views), HealthCheckType.DKIM);
+        DomainAssessment domain = Assess(views);
+        CheckAssessment dkim = Check(domain, HealthCheckType.DKIM);
 
         Assert.Equal("Revoked", AssessmentReportWording.Metric(dkim, "Keys"));
         Assert.Equal(outcome, dkim.Outcome);
         Assert.Equal(scored, dkim.Scored);
+        Assert.Equal(!unanswered, dkim.EvidenceComplete);
+        if (unanswered) Assert.Equal(0, domain.Coverage);
     }
 
-    [Theory]
-    // A name server that did not answer takes nothing away from a null MX; one that publishes other records does.
-    [InlineData("MX.Rrset.ComparisonIncomplete", AssessmentSeverity.Info, "Incomplete", CheckOutcome.Info)]
-    [InlineData("MX.RRSet.InconsistentAcrossNS", AssessmentSeverity.Warning, "Warning", CheckOutcome.Warning)]
-    public void OnlyContradictingNameServersCastDoubtOnANullMx(string code, AssessmentSeverity severity, string status, CheckOutcome expected) {
-        DomainAssessment domain = Assess(
-            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true, Status = status, MxRrsetComparisonIncomplete = status == "Incomplete",
-                Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info), Finding(code, severity: severity) } },
-            new MtastsInfo { Check = HealthCheckType.MTASTS, Subject = Domain, Assessments = new[] { Finding("MTASTS.Record.Missing") } });
+    private const string Silent = "silent", Real = "10 mail.example.test", NullMx = "0 .", None = "";
 
-        Assert.Equal(status != "Incomplete", Check(domain, HealthCheckType.MX).EvidenceComplete);
-        Assert.Equal(expected, Check(domain, HealthCheckType.MTASTS).Outcome);
-    }
-
+    // What the resolver and the domain's two name servers say about its MX records, and whether that proves it receives no mail.
     [Theory]
-    [InlineData(false, CheckOutcome.Info)]
-    [InlineData(true, CheckOutcome.Warning)]
-    public async Task AMissingMxExcusesNothingUntilEveryNameServerAnswered(bool silentServer, CheckOutcome expected) {
-        var analysis = new MXAnalysis((server, _, type, _) => Task.FromResult(silentServer && server == "192.0.2.2" ? null
-            : new DnsResponse { Status = DnsResponseCode.NoError, IsAuthoritativeAnswer = true })) { Subject = Domain };
+    [InlineData(None, None, None, true)]
+    [InlineData(None, None, Silent, false)]
+    [InlineData(None, Silent, Silent, false)]
+    [InlineData(None, Real, Real, false)]
+    [InlineData(None, None, Real, false)]
+    [InlineData(None, NullMx, NullMx, false)]
+    [InlineData(NullMx, NullMx, NullMx, true)]
+    [InlineData(NullMx, NullMx, Silent, true)]
+    [InlineData(NullMx, Silent, Silent, true)]
+    [InlineData(NullMx, Real, Real, false)]
+    [InlineData(NullMx, NullMx, Real, false)]
+    [InlineData(NullMx, Real, Silent, false)]
+    [InlineData(NullMx, None, None, false)]
+    [InlineData(Real, Real, Real, false)]
+    public async Task MissingMailRecordsAreContextOnlyWhenTheDomainProvablyReceivesNoMail(string resolver, string first, string second, bool excused) {
+        static DnsAnswer[] Answers(string mx) => mx.Length == 0 ? Array.Empty<DnsAnswer>() : new[] { new DnsAnswer { Name = Domain, Type = DnsRecordType.MX, DataRaw = mx } };
+        var analysis = new MXAnalysis((server, _, type, _) => {
+            string mx = server == "192.0.2.1" ? first : second;
+            return Task.FromResult(mx == Silent ? null : new DnsResponse { Status = DnsResponseCode.NoError, IsAuthoritativeAnswer = true,
+                Answers = type == DnsRecordType.MX ? Answers(mx) : Array.Empty<DnsAnswer>() });
+        }) { Subject = Domain };
         TestMxTtlScheduling.ConfigureMxDiscovery(analysis);
-        await analysis.AnalyzeMxRecords(Array.Empty<DnsAnswer>(), new InternalLogger());
-        MxInfo mx = Converters.Convert(analysis);
+        await analysis.AnalyzeMxRecords(Answers(resolver), new InternalLogger());
 
-        DomainAssessment domain = Assess(mx,
-            new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = Domain, SpfRecordExists = true, SpfRecord = "v=spf1 -all" },
-            new MtastsInfo { Check = HealthCheckType.MTASTS, Subject = Domain, Assessments = new[] { Finding("MTASTS.Record.Missing") } });
+        DomainAssessment domain = Assess(MissingMailRecords().Append(Converters.Convert(analysis)).ToArray());
 
-        Assert.Equal(silentServer, mx.MxRrsetComparisonIncomplete);
-        Assert.Equal(expected, Check(domain, HealthCheckType.MX).Outcome);
-        Assert.Equal(expected, Check(domain, HealthCheckType.MTASTS).Outcome);
+        CheckOutcome expected = excused ? CheckOutcome.Info : CheckOutcome.Warning;
+        if (resolver == None) Assert.Equal(expected, Check(domain, HealthCheckType.MX).Outcome);
+        foreach (HealthCheckType kind in new[] { HealthCheckType.MTASTS, HealthCheckType.DANE, HealthCheckType.DKIM }) {
+            Assert.Equal(expected, Check(domain, kind).Outcome);
+            Assert.Equal(!excused, Check(domain, kind).Scored);
+        }
+        // This record is optional, so only the explanation changes.
+        Assert.Equal(excused ? AssessmentReportWording.NoMailToProtect : AssessmentReportWording.NoTlsRptRecord, Check(domain, HealthCheckType.TLSRPT).Summary);
+    }
+
+    // One check has more than a missing record: another defect, or a lookup that failed. The others are still excused.
+    [Theory]
+    [InlineData(HealthCheckType.MTASTS, "MTASTS.Policy.Invalid")]
+    [InlineData(HealthCheckType.MTASTS, "MTASTS.Query.Failed")]
+    [InlineData(HealthCheckType.TLSRPT, "TLSRPT.Record.Multiple")]
+    [InlineData(HealthCheckType.TLSRPT, "TLSRPT.Query.Failed")]
+    [InlineData(HealthCheckType.DANE, "DANE.Usage.Invalid")]
+    [InlineData(HealthCheckType.DANE, "DANE.Query.Failed")]
+    [InlineData(HealthCheckType.DKIM, "DKIM.Key.Weak")]
+    [InlineData(HealthCheckType.DKIM, "DKIM.Query.Failed")]
+    public void AnUnusedMailCheckWithAnotherProblemKeepsItsPlaceInTheScore(HealthCheckType kind, string code) {
+        object[] views = MissingMailRecords(kind, code)
+            .Append(new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true, Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info) } }).ToArray();
+
+        DomainAssessment domain = Assess(views);
+
+        foreach (HealthCheckType other in new[] { HealthCheckType.MTASTS, HealthCheckType.TLSRPT, HealthCheckType.DANE, HealthCheckType.DKIM }) {
+            CheckAssessment check = Check(domain, other);
+            Assert.Equal(other == kind, check.Scored);
+            if (other == kind) Assert.NotEqual(CheckOutcome.Info, check.Outcome);
+            else Assert.Equal(CheckOutcome.Info, check.Outcome);
+            Assert.Equal(!(other == kind && code.EndsWith("Query.Failed", StringComparison.Ordinal)), check.EvidenceComplete);
+        }
+    }
+
+    [Fact]
+    public void AMissingDkimRecordIsNotExcusedWhileASelectorDidNotAnswer() {
+        object[] views = MissingMailRecords().Append(new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true,
+            Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info) } }).ToArray();
+        views.OfType<DkimRecordInfo>().Single().SelectorsNotAnswered = new[] { "other" };
+
+        CheckAssessment dkim = Check(Assess(views), HealthCheckType.DKIM);
+
+        Assert.True(dkim.Scored);
+        Assert.False(dkim.EvidenceComplete);
+    }
+
+    // A domain whose SPF record authorizes nobody and that publishes no other mail record.
+    private static IEnumerable<object> MissingMailRecords(HealthCheckType? extraOn = null, string extra = "") {
+        Assessment[] Findings(HealthCheckType kind, string? missing) => new[] { missing, kind == extraOn ? extra : null }
+            .Where(static code => code != null).Select(static code => Finding(code!)).ToArray();
+        yield return new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = Domain, SpfRecordExists = true, SpfRecord = "v=spf1 -all" };
+        yield return new MtastsInfo { Check = HealthCheckType.MTASTS, Subject = Domain, Assessments = Findings(HealthCheckType.MTASTS, "MTASTS.Record.Missing") };
+        yield return new TlsRptInfo { Check = HealthCheckType.TLSRPT, Subject = Domain, Assessments = Findings(HealthCheckType.TLSRPT, null) };
+        yield return new DaneRecordInfo { Check = HealthCheckType.DANE, Subject = Domain, QueriedPorts = new[] { 25 }, Assessments = Findings(HealthCheckType.DANE, "DANE.NoRecords") };
+        yield return new DkimRecordInfo { Check = HealthCheckType.DKIM, Subject = Domain, Selector = "s1", Assessments = Findings(HealthCheckType.DKIM, "DKIM.Record.Missing") };
     }
 
     [Fact]

@@ -118,6 +118,7 @@ public static partial class Converters
             TtlsFromAuthoritativeServers = analysis.TtlsFromAuthoritativeServers,
             MxRrsetConsistentAcrossNs = analysis.MxRrsetConsistentAcrossNs,
             MxRrsetComparisonIncomplete = analysis.MxRrsetComparisonIncomplete,
+            MxRrsetMatchesNameServers = analysis.MxRrsetMatchesNameServers,
             TargetAddressConsistentAcrossNs = analysis.TargetAddressConsistentAcrossNs,
             TargetAddressComparisonIncomplete = analysis.TargetAddressComparisonIncomplete,
             Assessments = analysis is IHasAssessments h ? h.Assessments.ToArray() : Array.Empty<Assessment>(),
@@ -258,6 +259,8 @@ public class MxInfo
     public bool MxRrsetConsistentAcrossNs { get; set; }
     /// <summary>Whether authoritative MX RRset consistency lacks complete reply evidence.</summary>
     public bool MxRrsetComparisonIncomplete { get; set; }
+    /// <summary>Whether every authoritative name server that answered holds the MX records the resolver returned. Null when none answered.</summary>
+    public bool? MxRrsetMatchesNameServers { get; set; }
     /// <summary>True when target A/AAAA answers are consistent across authoritative NS.</summary>
     public bool TargetAddressConsistentAcrossNs { get; set; }
     /// <summary>Whether failed authoritative probes left the MX address comparison incomplete.</summary>

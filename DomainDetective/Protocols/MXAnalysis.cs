@@ -96,6 +96,8 @@ namespace DomainDetective {
         public bool TargetAddressComparisonIncomplete { get; private set; }
         /// <summary>Whether authoritative MX RRset replies were missing from the comparison.</summary>
         public bool MxRrsetComparisonIncomplete { get; private set; } = true;
+        /// <summary>Whether every authoritative name server that answered holds the MX records the resolver returned. Null when none answered.</summary>
+        public bool? MxRrsetMatchesNameServers { get; private set; }
 
         /// <summary>Relevant standards for MX analysis.</summary>
         public IReadOnlyList<StandardReference> RfcReferences => new[] {
@@ -159,6 +161,7 @@ namespace DomainDetective {
             MxTtlUniform = true;
             MxRrsetConsistentAcrossNs = true;
             MxRrsetComparisonIncomplete = true;
+            MxRrsetMatchesNameServers = null;
             TargetAddressConsistentAcrossNs = true;
             TargetAddressComparisonIncomplete = true;
 

@@ -161,6 +161,8 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
     public bool Describe(CheckAssessment check, int maxRows) {
         List<DkimRecordInfo> selectors = check.Sources.OfType<DkimRecordInfo>().ToList();
         if (selectors.Count == 0) return false;
+        // One selector with a key shows that the domain signs. Without any, a selector that did not answer may hold the key.
+        if (selectors.All(static s => !s.PublicKeyExists) && selectors.Any(static s => s.SelectorsNotAnswered.Count > 0)) check.EvidenceComplete = false;
         List<DkimRecordInfo> published = selectors.Where(static s => s.DkimRecordExists).ToList();
         List<DkimRecordInfo> revoked = published.Where(IsRevoked).ToList();
         if (revoked.Count > 0 && revoked.Count == published.Count) {
