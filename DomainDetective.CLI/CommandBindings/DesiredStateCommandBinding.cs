@@ -6,9 +6,9 @@ internal static partial class CommandBindings {
     /// <param name="run">What to do with the settings; the command itself when omitted.</param>
     internal static Command CreateDesiredState(Func<DesiredStateCommand.Settings, CancellationToken, Task<int>>? run = null) {
         var command = new Command("DesiredState", "Evaluate Desired State (custom baseline) against a domain.") { Group = "Scan and report" };
-        command.Examples.Add(new CommandExample("DomainDetective DesiredState example.com --desired-state ./desired-state.json"));
-        command.Examples.Add(new CommandExample("DomainDetective DesiredState example.com --desired-state ./desired-state.json --mode BestPracticesForUnspecified --format html"));
-        command.Examples.Add(new CommandExample("DomainDetective DesiredState example.com --desired-state ./desired-state.json --format word --format pdf"));
+        command.Examples.Add(new CommandExample("domaindetective DesiredState example.com --desired-state ./desired-state.json"));
+        command.Examples.Add(new CommandExample("domaindetective DesiredState example.com --desired-state ./desired-state.json --mode BestPracticesForUnspecified --format html"));
+        command.Examples.Add(new CommandExample("domaindetective DesiredState example.com --desired-state ./desired-state.json --format word --format pdf"));
         var binding = new CommandBinding<DesiredStateCommand.Settings>(command);
         binding.ListArgument<string>("domains", "Domain(s) to evaluate.", required: true, (s, v) => s.Domains = v.ToArray());
         binding.Option(new[] { "--desired-state", "--config" }, "Desired state configuration JSON path.", "path", s => s.DesiredStatePath, (s, v) => s.DesiredStatePath = v);

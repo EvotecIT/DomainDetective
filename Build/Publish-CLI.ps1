@@ -39,7 +39,7 @@ $parameters = @{
     ExitCode       = $true
 }
 $release = Invoke-PowerForgeRelease @parameters
-if (-not $Publish) {
+if ($Plan -or -not $Publish) {
     return $release
 }
 

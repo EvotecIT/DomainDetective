@@ -53,10 +53,10 @@ domaindetective check example.com --json
 domaindetective check example.com --checks SPF,DKIM,DMARC
 
 # Desired State (custom baseline)
-domaindetective DesiredState example.com --desired-state .\desired-state.json
+domaindetective DesiredState example.com --desired-state ./desired-state.json
 
 # Desired State with best-practice gaps + export
-domaindetective DesiredState example.com --desired-state .\desired-state.json --mode BestPracticesForUnspecified --format html --open
+domaindetective DesiredState example.com --desired-state ./desired-state.json --mode BestPracticesForUnspecified --format html --open
 
 # Include additional checks
 domaindetective check example.com --check-http --check-takeover

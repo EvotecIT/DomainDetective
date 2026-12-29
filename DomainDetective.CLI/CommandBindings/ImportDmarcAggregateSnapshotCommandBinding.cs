@@ -5,8 +5,8 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateImportDmarcAggregateSnapshot() {
         var command = new Command("ImportDmarcAggregateSnapshot", "Import DMARC aggregate (RUA) reports into a time-series store.") { Group = "Import and history" };
-        command.Examples.Add(new CommandExample("DomainDetective ImportDmarcAggregateSnapshot ./Reports/DMARC --store-path ./Store"));
-        command.Examples.Add(new CommandExample("DomainDetective ImportDmarcAggregateSnapshot --store-path ./Store --imap-host imap.example.com --imap-user user@example.com --imap-password-env DMARC_IMAP_PASSWORD --mailbox INBOX --since-utc 2025-01-01"));
+        command.Examples.Add(new CommandExample("domaindetective ImportDmarcAggregateSnapshot ./Reports/DMARC --store-path ./Store"));
+        command.Examples.Add(new CommandExample("domaindetective ImportDmarcAggregateSnapshot --store-path ./Store --imap-host imap.example.com --imap-user user@example.com --imap-password-env DMARC_IMAP_PASSWORD --mailbox INBOX --since-utc 2025-01-01"));
         var binding = new CommandBinding<ImportDmarcAggregateSnapshotSettings>(command);
         binding.Argument<string>("path", "Path to a report file/folder/wildcard (XML/GZ/ZIP). If omitted, IMAP mode is used.", required: false, (s, v) => s.Path = v);
         binding.Option(new[] { "--store", "--store-path" }, "Root directory for snapshot storage.", "path", s => s.StorePath, (s, v) => s.StorePath = v);

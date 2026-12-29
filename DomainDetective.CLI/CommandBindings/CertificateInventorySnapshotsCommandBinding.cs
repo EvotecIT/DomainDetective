@@ -6,11 +6,11 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventorySnapshots() {
         var command = new Command("CertificateInventorySnapshots", "List persisted certificate inventory snapshots and key metrics.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-snapshots");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventorySnapshots"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventorySnapshots --since-utc 2026-01-01 --until-utc 2026-02-01"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventorySnapshots --max-snapshots 100 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventorySnapshots --csv-path ./artifacts/cert-snapshots.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventorySnapshots --ndjson-path ./artifacts/cert-snapshots.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventorySnapshots"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventorySnapshots --since-utc 2026-01-01 --until-utc 2026-02-01"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventorySnapshots --max-snapshots 100 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventorySnapshots --csv-path ./artifacts/cert-snapshots.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventorySnapshots --ndjson-path ./artifacts/cert-snapshots.ndjson"));
         var binding = new CommandBinding<CertificateInventorySnapshotsSettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);

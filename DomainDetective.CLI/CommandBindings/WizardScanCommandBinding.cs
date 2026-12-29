@@ -5,9 +5,9 @@ internal static partial class CommandBindings {
         var command = new Command("wizard", "Scan a domain, with questions first when asked for.") { Group = "Scan and report" };
         command.Alias("WizardScan");
         command.Alias("scan");
-        command.Examples.Add(new CommandExample("DomainDetective wizard --domain example.com --full"));
-        command.Examples.Add(new CommandExample("DomainDetective wizard --domain example.com --quick --output json"));
-        command.Examples.Add(new CommandExample("DomainDetective wizard --domain example.com"));
+        command.Examples.Add(new CommandExample("domaindetective wizard --domain example.com --full"));
+        command.Examples.Add(new CommandExample("domaindetective wizard --domain example.com --quick --output json"));
+        command.Examples.Add(new CommandExample("domaindetective wizard --domain example.com"));
         var binding = new CommandBinding<WizardScanSettings>(command);
         binding.Option(new[] { "--domain" }, "Domain to scan.", "domain", s => s.Domain, (s, v) => s.Domain = v);
         binding.Option(new[] { "--quick" }, "Check DNS and email policy only.", null, s => s.Quick, (s, v) => s.Quick = v);

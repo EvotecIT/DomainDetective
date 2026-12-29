@@ -3,11 +3,11 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateCheckDomain() {
         var command = new Command("check", "Check one or more domains and show what to fix.") { Group = "Scan and report" };
-        command.Examples.Add(new CommandExample("DomainDetective check example.com"));
-        command.Examples.Add(new CommandExample("DomainDetective check example.com --checks SPF,DKIM,DMARC --json"));
-        command.Examples.Add(new CommandExample("DomainDetective check --cert ./server.cer"));
-        command.Examples.Add(new CommandExample("DomainDetective check example.com --checks autodiscover"));
-        command.Examples.Add(new CommandExample("DomainDetective check example.com --port-profiles radius"));
+        command.Examples.Add(new CommandExample("domaindetective check example.com"));
+        command.Examples.Add(new CommandExample("domaindetective check example.com --checks SPF,DKIM,DMARC --json"));
+        command.Examples.Add(new CommandExample("domaindetective check --cert ./server.cer"));
+        command.Examples.Add(new CommandExample("domaindetective check example.com --checks autodiscover"));
+        command.Examples.Add(new CommandExample("domaindetective check example.com --port-profiles radius"));
         var binding = new CommandBinding<CheckDomainSettings>(command);
         binding.ListArgument<string>("domains", "Domains to check.", required: false, (s, v) => s.Domains = v.ToArray());
         binding.Option(new[] { "--checks" }, "Comma separated list of checks.", "checks", s => s.Checks, (s, v) => s.Checks = v);

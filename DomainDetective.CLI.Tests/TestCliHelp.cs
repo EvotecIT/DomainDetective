@@ -66,7 +66,7 @@ public class TestCliHelp
     public async Task RootHelp_IncludesExamples()
     {
         var output = await CaptureOutputAsync("--help");
-        Assert.Contains("DomainDetective check example.com", output);
+        Assert.Contains("domaindetective check example.com", output);
     }
 
 }

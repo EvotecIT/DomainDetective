@@ -3,9 +3,9 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateDnsBenchmark() {
         var command = new Command("DnsBenchmark", "Find the fastest reliable DNS server, compared with the one you use now.") { Group = "DNS and network" };
-        command.Examples.Add(new CommandExample("DomainDetective DnsBenchmark"));
-        command.Examples.Add(new CommandExample("DomainDetective DnsBenchmark --servers Cloudflare,Quad9,Office=10.0.0.53 --domains example.com,example.org"));
-        command.Examples.Add(new CommandExample("DomainDetective DnsBenchmark --https --attempts 10"));
+        command.Examples.Add(new CommandExample("domaindetective DnsBenchmark"));
+        command.Examples.Add(new CommandExample("domaindetective DnsBenchmark --servers Cloudflare,Quad9,Office=10.0.0.53 --domains example.com,example.org"));
+        command.Examples.Add(new CommandExample("domaindetective DnsBenchmark --https --attempts 10"));
         var binding = new CommandBinding<DnsBenchmarkSettings>(command);
         binding.Option(new[] { "--servers" }, "Servers to compare: Cloudflare, Google, Quad9, OpenDNS, AdGuard, addresses, or name=address (default: the five named ones).", "list", s => s.Servers, (s, v) => s.Servers = v);
         binding.Option(new[] { "--domains" }, "Names to look up, separated by commas. Every compared server gets to see them.", "list", s => s.Domains, (s, v) => s.Domains = v);

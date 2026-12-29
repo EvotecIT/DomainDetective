@@ -3,7 +3,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateSearchEngineInfo() {
         var command = new Command("SearchEngineInfo", "Query search engine APIs.") { Group = "Domain names" };
-        command.Examples.Add(new CommandExample("DomainDetective SearchEngineInfo example --engine google"));
+        command.Examples.Add(new CommandExample("domaindetective SearchEngineInfo example --engine google"));
         var binding = new CommandBinding<SearchEngineInfoSettings>(command);
         binding.Argument<string>("query", "Search query.", required: true, (s, v) => s.Query = v);
         binding.Option(new[] { "--engine" }, "Search engine to use: google or bing.", "engine", s => s.Engine, (s, v) => s.Engine = v).AcceptOnly("google", "bing");

@@ -7,9 +7,9 @@ internal static partial class CommandBindings {
     internal static Command CreateGenerateReport(Func<GenerateReportCommand.Settings, CancellationToken, Task<int>>? run = null) {
         var command = new Command("report", "Generate assessment reports (HTML, Word, PDF, Excel, Markdown, JSON).") { Group = "Scan and report" };
         command.Alias("GenerateReport");
-        command.Examples.Add(new CommandExample("DomainDetective report example.com --format html"));
-        command.Examples.Add(new CommandExample("DomainDetective report example.com --format word,pdf --store-path ./Store"));
-        command.Examples.Add(new CommandExample("DomainDetective report example.com --format html --format pdf --theme dark"));
+        command.Examples.Add(new CommandExample("domaindetective report example.com --format html"));
+        command.Examples.Add(new CommandExample("domaindetective report example.com --format word,pdf --store-path ./Store"));
+        command.Examples.Add(new CommandExample("domaindetective report example.com --format html --format pdf --theme dark"));
         var binding = new CommandBinding<GenerateReportCommand.Settings>(command);
         binding.Argument<string>("domain", "Domain to analyze.", required: true, (s, v) => s.Domain = v);
         binding.Option(new[] { "--format", "--report", "-f" }, "Report formats: html, json, word, pdf, excel, markdown, markdownhtml. Repeat the flag or separate formats with commas.", "format", s => s.Formats, (s, v) => s.Formats = v);

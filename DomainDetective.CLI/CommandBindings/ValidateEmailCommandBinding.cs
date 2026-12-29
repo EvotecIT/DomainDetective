@@ -4,8 +4,8 @@ internal static partial class CommandBindings {
     internal static Command CreateValidateEmail() {
         var command = new Command("ValidateEmail", "Validate an email address.") { Group = "Email" };
         command.Alias("email-validate");
-        command.Examples.Add(new CommandExample("DomainDetective ValidateEmail user@example.com"));
-        command.Examples.Add(new CommandExample("DomainDetective ValidateEmail user@example.com --smtp --catch-all"));
+        command.Examples.Add(new CommandExample("domaindetective ValidateEmail user@example.com"));
+        command.Examples.Add(new CommandExample("domaindetective ValidateEmail user@example.com --smtp --catch-all"));
         var binding = new CommandBinding<ValidateEmailSettings>(command);
         binding.Argument<string>("email", "Email address to validate.", required: true, (s, v) => s.Email = v);
         binding.Option(new[] { "--dns-endpoint" }, "DNS endpoint to use.", "endpoint", s => s.DnsEndpoint, (s, v) => s.DnsEndpoint = v);

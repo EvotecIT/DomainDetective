@@ -6,10 +6,10 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryDrift() {
         var command = new Command("CertificateInventoryDrift", "Analyze certificate drift and rotation across persisted snapshots.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-drift");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDrift --since-utc 2026-01-01 --changed-only"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDrift --max-endpoints 500 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDrift --since-utc 2026-01-01 --csv-path ./artifacts/cert-drift.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDrift --since-utc 2026-01-01 --ndjson-path ./artifacts/cert-drift.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDrift --since-utc 2026-01-01 --changed-only"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDrift --max-endpoints 500 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDrift --since-utc 2026-01-01 --csv-path ./artifacts/cert-drift.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDrift --since-utc 2026-01-01 --ndjson-path ./artifacts/cert-drift.ndjson"));
         var binding = new CommandBinding<CertificateInventoryDriftSettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);

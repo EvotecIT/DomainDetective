@@ -6,13 +6,13 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryPolicyDrift() {
         var command = new Command("CertificateInventoryPolicyDrift", "Compare policy drift between two certificate inventory snapshots.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-policy-drift");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --changed-only"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --baseline-profile Strict --since-utc 2026-01-01 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --previous-utc 2026-02-01 --current-utc 2026-02-15 --changed-only"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --previous-index 2 --current-index 1 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --baseline-profile Balanced --csv-path ./artifacts/policy-drift.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --baseline-profile Balanced --policy-overrides-path ./policy-overrides.json --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicyDrift --baseline-profile Balanced --ndjson-path ./artifacts/policy-drift.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --changed-only"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --baseline-profile Strict --since-utc 2026-01-01 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --previous-utc 2026-02-01 --current-utc 2026-02-15 --changed-only"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --previous-index 2 --current-index 1 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --baseline-profile Balanced --csv-path ./artifacts/policy-drift.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --baseline-profile Balanced --policy-overrides-path ./policy-overrides.json --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicyDrift --baseline-profile Balanced --ndjson-path ./artifacts/policy-drift.ndjson"));
         var binding = new CommandBinding<CertificateInventoryPolicyDriftSettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);

@@ -3,7 +3,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateDnsPropagation() {
         var command = new Command("DnsPropagation", "Check DNS propagation across well-known public resolvers.") { Group = "DNS and network" };
-        command.Examples.Add(new CommandExample("DomainDetective DnsPropagation --domain example.com --record-type A"));
+        command.Examples.Add(new CommandExample("domaindetective DnsPropagation --domain example.com --record-type A"));
         var binding = new CommandBinding<DnsPropagationSettings>(command);
         binding.Option(new[] { "--domain" }, "Domain to query.", "domain", s => s.Domain, (s, v) => s.Domain = v);
         binding.Option(new[] { "--record-type" }, "Record type to check.", "type", s => s.RecordType, (s, v) => s.RecordType = v);
