@@ -34,9 +34,12 @@ $parameters = @{
     ConfigPath     = Join-Path $PSScriptRoot 'cli.release.json'
     ToolsOnly      = $true
     ReleaseVersion = $Version
-    Sign           = $Sign
     Plan           = $Plan
     ExitCode       = $true
+}
+if (-not $Sign) {
+    # Passing true would also request a Windows signature for the Linux and macOS programs
+    $parameters.Sign = $false
 }
 $release = Invoke-PowerForgeRelease @parameters
 if ($Plan -or -not $Publish) {
