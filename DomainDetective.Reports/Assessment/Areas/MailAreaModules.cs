@@ -161,7 +161,15 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
     public bool Describe(CheckAssessment check, int maxRows) {
         List<DkimRecordInfo> selectors = check.Sources.OfType<DkimRecordInfo>().ToList();
         if (selectors.Count == 0) return false;
-        List<DkimRecordInfo> found = selectors.Where(static s => s.DkimRecordExists).ToList();
+        // One selector with a key shows that the domain signs. Without any, a selector that did not answer may hold the key.
+        if (selectors.All(static s => !s.PublicKeyExists) && selectors.Any(static s => s.SelectorsNotAnswered.Count > 0)) check.EvidenceComplete = false;
+        List<DkimRecordInfo> published = selectors.Where(static s => s.DkimRecordExists).ToList();
+        List<DkimRecordInfo> revoked = published.Where(IsRevoked).ToList();
+        if (revoked.Count > 0 && revoked.Count == published.Count) {
+            DescribeRevoked(check, selectors, revoked, maxRows);
+            return true;
+        }
+        List<DkimRecordInfo> found = published.Except(revoked).ToList();
         int weak = found.Count(static s => s.WeakKey || !s.ValidKeyLength);
         int old = found.Count(static s => s.OldKey);
         int invalid = found.Count(static s => !s.ValidPublicKey || !s.StartsCorrectly);
@@ -169,15 +177,16 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
 
         // DomainDetective reports only the selectors it found unless asked to include missing ones; the note is shown
         // only when the tried selectors are known.
-        string? tried = selectors.Count > found.Count ? $"of {N(selectors.Count)} checked" : null;
+        string? tried = selectors.Count > published.Count ? $"of {N(selectors.Count)} checked" : null;
         check.Metrics.Add(Metric("Selectors found", N(found.Count), found.Count == 0 ? MetricState.Warning : MetricState.Good, tried));
         check.Metrics.Add(Metric("Weak keys", N(weak), weak > 0 ? MetricState.Warning : found.Count > 0 ? MetricState.Good : MetricState.Neutral));
         check.Metrics.Add(Metric("Invalid records", N(invalid), invalid > 0 ? MetricState.Error : found.Count > 0 ? MetricState.Good : MetricState.Neutral));
+        if (revoked.Count > 0) check.Metrics.Add(Metric("Revoked keys", N(revoked.Count)));
         if (old > 0) check.Metrics.Add(Metric("Keys not rotated", N(old), MetricState.Warning));
         if (testing > 0) check.Metrics.Add(Metric("In testing mode", N(testing), MetricState.Warning, "t=y"));
 
         Table(check, "Selectors", new[] { "Selector", "Key", "Created", "Flags", "Notes", "Fingerprint", "Other settings" },
-            found.Select(static s => (IReadOnlyList<string?>)new[] {
+            published.Select(static s => (IReadOnlyList<string?>)new[] {
                 // DNS ignores case, so a selector typed in another way is still the same one.
                 s.Selector.ToLowerInvariant(),
                 KeyLabel(s),
@@ -194,6 +203,26 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
         return true;
     }
 
+    // An empty p= withdraws the key (RFC 6376 section 3.6.1). Domains that send no mail often publish it for every selector
+    // with a wildcard record, so the selectors that answered say nothing about keys in use.
+    private static void DescribeRevoked(CheckAssessment check, List<DkimRecordInfo> selectors, List<DkimRecordInfo> revoked, int maxRows) {
+        check.Metrics.Add(Metric("Keys", "Revoked", MetricState.Neutral, "every record found has an empty key"));
+        check.Summary = AssessmentReportWording.DkimRevoked;
+        check.Findings.RemoveAll(static f => f.Severity == AssessmentSeverity.Info);
+        check.Positives.Clear();
+        check.Highlights.Clear();
+        check.Narrative = null;
+        List(check, "Records", revoked.Select(static s => s.DkimRecord).Distinct(StringComparer.Ordinal), maxRows);
+        List(check, "Selectors with a revoked key", revoked.Select(static s => s.Selector.ToLowerInvariant()), maxRows);
+        Fact(check, "Selectors checked", selectors[0].SelectorScope);
+        Fact(check, "Selectors without an answer", string.Join(", ", selectors[0].SelectorsNotAnswered));
+        List(check, "Selectors checked without a record", selectors.Where(static s => !s.DkimRecordExists).Select(static s => s.Selector), maxRows);
+    }
+
+    private static bool IsRevoked(DkimRecordInfo s) => !s.MultipleRecords && !s.PublicKeyExists
+        && s.DkimRecord.Split(';').Any(static tag => tag.Split('=') is { Length: 2 } pair
+            && string.Equals(pair[0].Trim(), "p", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(pair[1]));
+
     /// <summary>Tags of the record that no other column shows, such as the service type and the allowed hashes.</summary>
     private static string? OtherSettings(string? record) => NullIfEmpty(string.Join("; ", (record ?? string.Empty).Split(';')
         .Select(static tag => tag.Trim())
@@ -205,6 +234,10 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
     }
 
     private static IEnumerable<string> Notes(DkimRecordInfo s) {
+        if (IsRevoked(s)) {
+            yield return "revoked";
+            yield break;
+        }
         if (!s.ValidPublicKey || !s.StartsCorrectly) yield return "invalid record";
         if (s.WeakKey || !s.ValidKeyLength) yield return "weak key";
         if (s.OldKey) yield return "old key";

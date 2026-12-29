@@ -96,6 +96,8 @@ namespace DomainDetective {
         public bool TargetAddressComparisonIncomplete { get; private set; }
         /// <summary>Whether authoritative MX RRset replies were missing from the comparison.</summary>
         public bool MxRrsetComparisonIncomplete { get; private set; } = true;
+        /// <summary>Whether every authoritative name server that answered holds the MX records the resolver returned. Null when none answered.</summary>
+        public bool? MxRrsetMatchesNameServers { get; private set; }
 
         /// <summary>Relevant standards for MX analysis.</summary>
         public IReadOnlyList<StandardReference> RfcReferences => new[] {
@@ -159,6 +161,7 @@ namespace DomainDetective {
             MxTtlUniform = true;
             MxRrsetConsistentAcrossNs = true;
             MxRrsetComparisonIncomplete = true;
+            MxRrsetMatchesNameServers = null;
             TargetAddressConsistentAcrossNs = true;
             TargetAddressComparisonIncomplete = true;
 
@@ -279,7 +282,12 @@ namespace DomainDetective {
                 var ns = aTask.Result.Answers?.Length == 0 && aaaaTask.Result.Answers?.Length == 0 &&
                     !aTask.Result.NxDomain && !aaaaTask.Result.NxDomain
                     ? await QueryRecursiveEvidenceAsync(item.Host, DnsRecordType.NS, cancellationToken) : (Answers: (DnsAnswer[]?)Array.Empty<DnsAnswer>(), NxDomain: false);
-                return (item.Host, item.Cnames, item.CnameSucceeded, A: aTask.Result.Answers, Aaaa: aaaaTask.Result.Answers,
+                var (cnames, cnameSucceeded) = (item.Cnames, item.CnameSucceeded);
+                if (!cnameSucceeded) {
+                    // Some name servers, such as those of Microsoft 365 mail hosts, only answer address queries.
+                    (cnames, cnameSucceeded) = await ReadAliasFromAddressAsync(item.Host, cancellationToken);
+                }
+                return (item.Host, Cnames: cnames, CnameSucceeded: cnameSucceeded, A: aTask.Result.Answers, Aaaa: aaaaTask.Result.Answers,
                     Ns: ns.Answers, NxDomain: item.CnameNxDomain || aTask.Result.NxDomain || aaaaTask.Result.NxDomain || ns.NxDomain);
             }, cancellationToken: cancellationToken);
             foreach (var item in hostResults) {

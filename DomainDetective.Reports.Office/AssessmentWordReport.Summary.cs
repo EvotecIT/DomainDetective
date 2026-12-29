@@ -17,7 +17,7 @@ public static partial class AssessmentWordReport {
         rule.Borders.BottomSize = OfficeLength.Points(3);
         int attention = checks.Count(Wording.NeedsAttention);
         int errors = checks.Count(c => c.Outcome == CheckOutcome.Error);
-        int incomplete = checks.Count(c => !c.EvidenceComplete);
+        int incomplete = Wording.CouldNotCheck(checks);
         string tone = errors > 0 ? High : checks.Any(c => c.Outcome == CheckOutcome.Warning) ? Elevated : attention > 0 ? Neutral : Good;
         // The verdict sits in a toned panel: the shared sentence, its detail and, for one domain, the risk verdict.
         var lines = new List<string> { Wording.ReportVerdictDetail(report) };

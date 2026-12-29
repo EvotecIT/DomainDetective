@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace DomainDetective.Reports;
@@ -147,6 +148,7 @@ public static class DomainAssessmentBuilder {
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
             foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
+            DomainAssessmentExemptions.SetAsideUnusedMail(domain);
             if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer)) {
                 foreach (CheckAssessment check in domain.Checks) {
                     if (domain.NotFound || !newer.Contains(check)) SetAside(check);
@@ -354,7 +356,9 @@ public static class DomainAssessmentBuilder {
                 Target = JoinTargets(g.Select(static f => f.Target))
             })
             .OrderByDescending(static f => f.Severity)
+            .ThenBy(static f => DomainAssessmentCatalog.CanWait(f.Code))
             .ToList();
+        if (check.Check == HealthCheckType.TYPOSQUATTING) JoinLookalikes(check);
         // Checks that only gather data (inventory, enrichment, discovery) never fail the domain: a lookup error in them is
         // missing evidence, not a finding about the domain.
         // A probe or lookup that did not finish says nothing about the domain: it is a check that couldn't run, shown in
@@ -379,46 +383,7 @@ public static class DomainAssessmentBuilder {
                 check.WarningCount += Math.Max(0, reader.WarningCount(view) - reader.Assessments(view).Count(a => a.Severity == AssessmentSeverity.Warning && BecameGap(view, a)));
             }
         }
-        // No CAA record at all means any certificate authority may issue: report that plainly, neither as a pass that
-        // implies an issuer restriction nor as a failure.
-        if (check.Check == HealthCheckType.CAA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().All(static v => v.ValidRecords == 0 && v.InvalidRecords == 0)) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.NoCaaPolicy;
-        }
-        // Records that only set reporting (iodef, contact) restrict no issuer: say so instead of claiming a restriction.
-        else if (check.Check == HealthCheckType.CAA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.CaaInfo>().All(static v => v.Records.Count > 0 && v.Records.All(CaaRecordOnlyReports))) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.CaaReportingOnly;
-        }
-        // The same for TLS-RPT: an optional record that is not published is not a passing one.
-        if (check.Check == HealthCheckType.TLSRPT && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.TlsRptInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.TlsRptInfo>().All(static v => !v.TlsRptRecordExists)) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.NoTlsRptRecord;
-        }
-        // Nor is a route check without an address to look up, or one that found routes without any authorization.
-        if (check.Check == HealthCheckType.RPKI && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.RpkiInfo>().All(static v => !v.AllValid)) {
-            check.Scored = false;
-        }
-        if (check.Check == HealthCheckType.SMIMEA && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().Any()
-            && check.Sources.OfType<DomainDetective.Views.SmimeaRecordInfo>().All(static v => v.NumberOfRecords == 0)) {
-            check.Scored = false;
-        }
-        // A check of servers or addresses that found none looked at nothing, so it neither passed nor failed.
-        bool examinedNothing = check.Scored && check.ErrorCount == 0 && check.WarningCount == 0 && check.EvidenceComplete
-            && check.Sources.Count > 0 && check.Sources.All(ExaminedNothing);
-        if (examinedNothing) {
-            check.Scored = false;
-            check.Summary = AssessmentReportWording.NothingToCheck;
-        }
+        bool examinedNothing = DomainAssessmentExemptions.LeaveUnscored(check);
         // What a data-gathering check notices (a missing PTR, a short CT history) is context for the profile, not a fix
         // for the domain. Lookalike domains and exposed subdomains are the exceptions: they are something to act on.
         // Certificates renewed by hand are one too: shrinking lifetimes turn each one into a future outage. So are certificates
@@ -439,25 +404,22 @@ public static class DomainAssessmentBuilder {
             ? DomainAssessmentCatalog.ScoreFor(check.ErrorCount, check.WarningCount) : null;
     }
 
-    // Views of checks that visit servers or addresses, when there were none to visit.
-    private static bool ExaminedNothing(object view) => view switch {
-        DomainDetective.Views.ZoneTransferInfo v => v.TotalChecked == 0 && v.UnverifiedServers.Count == 0,
-        DomainDetective.Views.OpenResolverInfo v => v.TotalChecked == 0,
-        DomainDetective.Views.OpenRelayInfo v => v.TotalChecked == 0,
-        DomainDetective.Views.FcrDnsInfo v => v.TotalChecked == 0,
-        DomainDetective.Views.ReverseDnsInfo v => v.ResultsCount == 0,
-        DomainDetective.Views.EdnsSupportSummary v => v.TotalChecked == 0,
-        DomainDetective.Views.DnsOverTlsSummary v => v.PlannedEndpointCount == 0,
-        DomainDetective.Views.DnsAmplificationSummary v => v.TotalChecked == 0,
-        DomainDetective.Views.StartTlsInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.MailTlsInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.SmtpAuthInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.SmtpBannerInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.MailLatencyInfo v => v.Servers.Count == 0,
-        DomainDetective.Views.DnsblInfo v => v.HostsChecked == 0,
-        DomainDetective.Views.ThreatIntelInfo v => v.Listings.All(static l => l.State == nameof(ThreatIntelQueryState.NotQueried)),
-        _ => false
-    };
+    // One warning per look-alike buries everything else; the check's evidence lists each of them with its details.
+    private static void JoinLookalikes(CheckAssessment check) {
+        const int named = 5;
+        List<CheckFinding> active = check.Findings.Where(static f => f.Code == ActiveLookalikeCode).ToList();
+        string[] domains = check.Sources.OfType<DomainDetective.Views.TyposquattingInfo>().SelectMany(static v => v.Candidates)
+            .Where(static c => c.Resolves).Select(static c => c.Domain).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (active.Count < 2 || domains.Length != active.Count) return;
+        string more = domains.Length > named ? $" and {(domains.Length - named).ToString(CultureInfo.InvariantCulture)} more" : string.Empty;
+        int position = check.Findings.IndexOf(active[0]);
+        check.Findings.RemoveAll(active.Contains);
+        check.Findings.Insert(position, new CheckFinding {
+            Severity = active[0].Severity,
+            Code = ActiveLookalikeCode,
+            Message = $"{domains.Length.ToString(CultureInfo.InvariantCulture)} look-alike domains are in use: {string.Join(", ", domains.Take(named))}{more}"
+        });
+    }
 
     // Missing records of a domain that does not exist are not defects. Its registration still counts: a domain that is
     // expired or on hold disappears from DNS.
@@ -516,15 +478,6 @@ public static class DomainAssessmentBuilder {
             ? kind : null;
     }
 
-    // "0 iodef \"mailto:…\"": the tag is the second field. Only reporting tags are known not to restrict issuance; any
-    // other tag (issue, issuewild, an unknown critical tag) may.
-    private static bool CaaRecordOnlyReports(string record) {
-        string[] fields = record.Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries);
-        string tag = fields.Length > 1 ? fields[1] : string.Empty;
-        return tag.Equals("iodef", StringComparison.OrdinalIgnoreCase) || tag.Equals("contactemail", StringComparison.OrdinalIgnoreCase)
-            || tag.Equals("contactphone", StringComparison.OrdinalIgnoreCase);
-    }
-
     // Markers of a lookup or probe that did not finish. They name the acquisition, not the record, so an observed defect
     // ("missing glue", "key could not be validated") never matches.
     // CtTimelineCodes: the CT timeline findings that ask for a fix.
@@ -534,8 +487,10 @@ public static class DomainAssessmentBuilder {
     internal const string RdapExpirySoonCode = "RDAP.Expiry.Soon";
     internal const string RdapHoldCode = "RDAP.Status.Hold";
     internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
+    // TyposquattingCodes: findings the report words itself.
+    private const string ActiveLookalikeCode = "TYPOSQUAT.Variant.Active";
 
-    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked",
+    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked", "Coverage.Incomplete",
         // The check itself did not run to its end.
         "Check.Failed", "Check.Canceled", "Check.NotRun" };
 

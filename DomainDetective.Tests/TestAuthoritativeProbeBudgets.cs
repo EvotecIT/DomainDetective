@@ -278,4 +278,35 @@ public class TestAuthoritativeProbeBudgets {
         AuthoritativeDnsProbes.ReportIpv6Reachability(addresses, addresses, logger);
         Assert.Single(analysis.Assessments);
     }
+
+    [Theory]
+    [InlineData("mail.example.test", DnsRecordType.A, false, false)]
+    [InlineData("mail.example.test", DnsRecordType.CNAME, false, true)]
+    [InlineData("target.example.test", DnsRecordType.A, true, false)]
+    public async Task AddressAnswerDecidesTheAliasStatusOfAnMxHostThatRejectsCnameQueries(string owner, DnsRecordType answerType, bool unknown, bool alias) {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, type, _) => Task.FromResult(new DnsResponse {
+            Status = type == DnsRecordType.CNAME ? DnsResponseCode.ServerFailure : DnsResponseCode.NoError,
+            Answers = type != DnsRecordType.A ? Array.Empty<DnsAnswer>() : new[] {
+                new DnsAnswer { Name = owner, Type = answerType, DataRaw = answerType == DnsRecordType.A ? "192.0.2.1" : "target.example.test" },
+                new DnsAnswer { Name = "target.example.test", Type = DnsRecordType.A, DataRaw = "192.0.2.1" }
+            }
+        });
+        var analysis = health.MXAnalysis;
+        analysis.Subject = "example.test";
+        await analysis.AnalyzeMxRecords(new[] { new DnsAnswer { Type = DnsRecordType.MX, DataRaw = "0 mail.example.test" } }, new InternalLogger());
+        Assert.Equal(unknown, analysis.CnameQueryFailed);
+        Assert.Equal(alias, analysis.PointsToCname);
+        Assert.Equal(unknown, analysis.Assessments.Any(item => item.Code == "MX.Cname.QueryFailed"));
+    }
+
+    [Theory]
+    [InlineData("192.0.2.1", "192.0.2.1,192.0.2.2")]
+    [InlineData("192.0.2.1,2001:db8::1", "192.0.2.1,192.0.2.2,2001:db8::1,2001:db8::2")]
+    [InlineData("", "192.0.2.1,192.0.2.2,2001:db8::1,2001:db8::2")]
+    public void SilentIpv6ServersAreExpectedOnlyWhenIpv6Works(string replied, string expected) {
+        var servers = new[] { "192.0.2.1", "192.0.2.2", "2001:db8::1", "2001:db8::2" };
+        var replies = replied.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(expected.Split(','), AuthoritativeDnsProbes.ExpectedServers(servers, replies));
+    }
 }

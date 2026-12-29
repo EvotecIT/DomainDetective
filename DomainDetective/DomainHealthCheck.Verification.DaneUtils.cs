@@ -117,10 +117,11 @@ namespace DomainDetective {
                 try {
                     response = await DnsSecAnalysis.QueryValidatedSubjectResponseAsync(
                         current, DnsRecordType.CNAME, DnsConfiguration, cancellationToken);
-                    // Some name servers, such as those of Microsoft 365 mail hosts, only answer address queries.
+                    // Some name servers, such as those of Microsoft 365 mail hosts, only answer address queries; the
+                    // resolver then reports a failure at once or retries until the time for the query runs out.
                     // RFC 7672 section 2.2.2 takes aliases and their security from the address lookup anyway.
                     if (response?.Status == DnsResponseCode.ServerFailure &&
-                        response.DnsSecValidationStatus == DnsSecValidationStatus.Indeterminate) {
+                        response.DnsSecValidationStatus != DnsSecValidationStatus.Bogus) {
                         DnsResponse address = await DnsSecAnalysis.QueryValidatedSubjectResponseAsync(
                             current, DnsRecordType.A, DnsConfiguration, cancellationToken);
                         if (ShowsHostAlias(address, current)) { response = address; }

@@ -189,7 +189,9 @@ public partial class TyposquattingAnalysis : IHasAssessments
                 DnsConfiguration = DnsConfiguration,
                 GetRegistrableDomain = list.GetRegistrableDomain
             };
-            await pipeline.EnrichAsync(builtCandidates, EnrichmentOptions, logger, ct).ConfigureAwait(false);
+            // A look-alike's website, addresses and mail servers are evidence about that look-alike, kept on the candidate.
+            // What is wrong with them is no finding about the domain being checked, so they get a logger of their own.
+            await pipeline.EnrichAsync(builtCandidates, EnrichmentOptions, new InternalLogger(false), ct).ConfigureAwait(false);
         }
 
         if (OwnershipProfileOptions.Enabled)

@@ -157,7 +157,7 @@ public class TestDaneHostAlias {
         using var check = new DomainHealthCheck();
         check.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => {
             Assert.Equal("alias.example", name);
-            Assert.Equal(DnsRecordType.CNAME, type);
+            Assert.NotEqual(DnsRecordType.TLSA, type);
             return Task.FromResult(Response(validation, status: status));
         };
 
@@ -176,13 +176,15 @@ public class TestDaneHostAlias {
     [InlineData(DnsSecValidationStatus.Secure, "target.example", DnsRecordType.A, null)]
     [InlineData(DnsSecValidationStatus.Bogus, "alias.example", DnsRecordType.A, null)]
     [InlineData(DnsSecValidationStatus.Indeterminate, "alias.example", DnsRecordType.A, null)]
-    public async Task AddressLookupDecidesWhenServerRejectsCnameQueries(
-        DnsSecValidationStatus validation, string owner, DnsRecordType answerType, string? expectedQuery) {
+    // The resolver gave up on the CNAME query instead of passing on the server's failure.
+    [InlineData(DnsSecValidationStatus.Insecure, "alias.example", DnsRecordType.A, "_443._tcp.alias.example", DnsSecValidationStatus.NotRequested)]
+    public async Task AddressLookupDecidesWhenServerRejectsCnameQueries(DnsSecValidationStatus validation, string owner,
+        DnsRecordType answerType, string? expectedQuery, DnsSecValidationStatus failure = DnsSecValidationStatus.Indeterminate) {
         using var check = new DomainHealthCheck();
         check.DaneCertificateEvidenceOverride = (_, _, _) => Task.FromResult<DaneCertificateEvidence?>(null);
         check.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => {
             if (type == DnsRecordType.CNAME && name == "alias.example") {
-                return Task.FromResult(Response(DnsSecValidationStatus.Indeterminate, status: DnsResponseCode.ServerFailure));
+                return Task.FromResult(Response(failure, status: DnsResponseCode.ServerFailure));
             }
             if (type == DnsRecordType.A) {
                 Assert.Equal("alias.example", name);

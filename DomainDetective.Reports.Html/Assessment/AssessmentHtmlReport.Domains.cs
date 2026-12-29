@@ -58,7 +58,7 @@ public static partial class AssessmentHtmlReport {
     private static void RenderDomainScore(AppPage page, DomainAssessment domain) {
         int errors = domain.ErrorChecks;
         int warnings = domain.Checks.Count(static c => c.Outcome == CheckOutcome.Warning);
-        int incomplete = domain.Checks.Count(static c => !c.EvidenceComplete);
+        int incomplete = CouldNotCheck(domain.Checks);
         int passed = domain.Checks.Count(static c => c.Outcome == CheckOutcome.Pass);
         page.KpiStrip(kpis => {
             kpis.Kpi("Grade", domain.Score.HasValue ? domain.Grade + " · " + N(domain.Score.Value) : "Not graded", kpi => {

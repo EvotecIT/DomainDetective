@@ -62,7 +62,7 @@ public static partial class AssessmentHtmlReport {
                 page.Section("How mail reaches " + domain.Domain, section => section.KpiStrip(steps => {
                     if (mx != null) {
                         string? provider = Metric(mx, "Provider");
-                        string value = provider ?? (mx.EvidenceComplete ? Suffix(Metric(mx, "Mail servers"), "servers") ?? OutcomeLabel(mx.Outcome) : OutcomeLabel(CheckOutcome.Incomplete));
+                        string value = provider ?? (mx.EvidenceComplete ? Suffix(Metric(mx, "Mail servers"), "servers") : null) ?? OutcomeLabel(mx.Outcome);
                         var details = new List<string?>();
                         if (mx.EvidenceComplete) {
                             details.Add(Suffix(Metric(mx, "Mail servers"), "servers"));

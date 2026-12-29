@@ -123,7 +123,7 @@ public static partial class AssessmentHtmlReport {
                     });
                     view.SuggestedView("error", "Errors", v => v.Filter("outcome", FilterOperator.Equal, error));
                     view.SuggestedView("warning", "Warnings", v => v.Filter("outcome", FilterOperator.Equal, warning));
-                    view.SuggestedView("gaps", "Couldn't check", v => v.Filter("evidence", FilterOperator.Equal, "Incomplete"));
+                    view.SuggestedView("gaps", "Couldn't check", v => v.Filter("outcome", FilterOperator.Equal, gap));
                     view.SuggestedView("passed", "Passed", v => v.Filter("outcome", FilterOperator.Equal, pass));
                 });
             });
