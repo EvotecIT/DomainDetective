@@ -9,7 +9,7 @@
     FunctionsToExport    = @()
     GUID                 = '77fa806c-70b7-48d9-8b88-942ed73f24ed'
     HelpInfoURI          = 'https://github.com/EvotecIT/DnsClientX/blob/master/README.md'
-    ModuleVersion        = '2.4.0'
+    ModuleVersion        = '2.4.1'
     PowerShellVersion    = '5.1'
     PrivateData          = @{
         PSData = @{

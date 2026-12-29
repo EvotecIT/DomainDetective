@@ -4,6 +4,7 @@
 - The command line installs with `dotnet tool install -g DomainDetective.CLI`, and as a zip with .NET included for Windows, Linux and macOS (x64 and Arm64). The command is `domaindetective`
 
 ### Correct verdicts
+- DNS lookups use DnsClientX 2.4.1. On Windows computers with WSL, Hyper-V or another adapter without its own DNS server, lookups through the system resolver timed out, which made scans take minutes and could leave checks without an answer
 - The HSTS preload list is built into the library. The PowerShell module and other hosts that start from another folder did not find it, so they reported every website as not preloaded. A `hsts_preload.json.gz` next to the application is still used instead
 
 ## 1.0.0
