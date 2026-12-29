@@ -39,6 +39,18 @@ public static partial class AssessmentReportWording {
     /// <summary>Summary for a domain without a TLS-RPT record.</summary>
     public const string NoTlsRptRecord = "No TLS-RPT record is published, so mail TLS failures are not reported to this domain.";
 
+    /// <summary>Summary for a domain without MX whose SPF record authorizes no server.</summary>
+    public const string NoMailUsed = "This domain does not use mail: it has no MX record and its SPF record authorizes no server. A null MX record (0 .) would say so to every sender.";
+
+    /// <summary>Summary for a missing mail transport record of a domain that receives no mail.</summary>
+    public const string NoMailToProtect = "Not needed: this domain receives no mail.";
+
+    /// <summary>Summary for missing DKIM keys of a domain that sends no mail.</summary>
+    public const string NoMailToSign = "Not needed: this domain sends no mail.";
+
+    /// <summary>Summary for DKIM records that all hold an empty key.</summary>
+    public const string DkimRevoked = "Every DKIM record found has an empty key, which tells receivers that no DKIM signature of this domain is valid.";
+
     /// <summary>True for a CAA check that found no policy: unscored, and worded as "any CA may issue".</summary>
     public static bool IsNoCaaPolicy(CheckAssessment check) =>
         check.Key == "caa" && !check.Scored && string.Equals(check.Summary, NoCaaPolicy, StringComparison.Ordinal);
@@ -55,7 +67,8 @@ public static partial class AssessmentReportWording {
         check.Key == "caa" && !check.Scored && string.Equals(check.Summary, CaaReportingOnly, StringComparison.Ordinal);
 
     /// <summary>True for an optional policy the domain does not publish: neither a pass nor a failure.</summary>
-    public static bool IsAbsentPolicy(CheckAssessment check) => IsNoCaaPolicy(check) || IsCaaReportingOnly(check) || IsNoTlsRptRecord(check);
+    public static bool IsAbsentPolicy(CheckAssessment check) => IsNoCaaPolicy(check) || IsCaaReportingOnly(check) || IsNoTlsRptRecord(check)
+        || !check.Scored && check.Summary is NoMailUsed or NoMailToProtect or NoMailToSign or DkimRevoked;
 
     /// <summary>"80%" for a coverage value, or "all" when complete.</summary>
     public static string CoveragePercent(double? coverage) =>
@@ -73,8 +86,8 @@ public static partial class AssessmentReportWording {
     public static string AreaCounts(IReadOnlyCollection<CheckAssessment> checks) {
         int pass = checks.Count(static c => c.Scored && c.Outcome == CheckOutcome.Pass);
         int attention = checks.Count(static c => c.Outcome is CheckOutcome.Error or CheckOutcome.Warning);
-        int incomplete = checks.Count(static c => c.Scored && !c.EvidenceComplete && c.Outcome is not (CheckOutcome.Error or CheckOutcome.Warning));
-        int info = checks.Count(static c => !c.Scored && c.Outcome is not (CheckOutcome.Error or CheckOutcome.Warning));
+        int incomplete = CouldNotCheck(checks);
+        int info = checks.Count - pass - attention - incomplete;
         var parts = new List<string>();
         if (pass > 0) parts.Add(pass.ToString(CultureInfo.InvariantCulture) + " pass");
         if (attention > 0) parts.Add(attention.ToString(CultureInfo.InvariantCulture) + (attention == 1 ? " needs attention" : " need attention"));
@@ -85,7 +98,7 @@ public static partial class AssessmentReportWording {
 
     /// <summary>One short line on what an area's score leaves out or what to look at, or null.</summary>
     public static string? AreaMissing(IReadOnlyCollection<CheckAssessment> checks) {
-        string[] incomplete = checks.Where(static c => c.Scored && !c.EvidenceComplete).Select(static c => c.Title).Distinct(StringComparer.Ordinal).ToArray();
+        string[] incomplete = checks.Where(static c => c.Outcome == CheckOutcome.Incomplete).Select(static c => c.Title).Distinct(StringComparer.Ordinal).ToArray();
         string[] attention = checks.Where(static c => c.Outcome is CheckOutcome.Error or CheckOutcome.Warning)
             .OrderByDescending(static c => c.Outcome).Select(static c => c.Title).Distinct(StringComparer.Ordinal).ToArray();
         var parts = new List<string>();
@@ -106,10 +119,10 @@ public static partial class AssessmentReportWording {
                 "reject" => "Reject", "quarantine" => "Quarantine", "none" => "Monitor only", _ => Capitalize(policy)
             },
             "spf" => Metric(check, "Ends with") is { } end ? SpfEnding(end) : null,
-            "dkim" => Metric(check, "Selectors found") is { } found ? Plural(ParseCount(found), "selector") : null,
+            "dkim" => Metric(check, "Keys") is { } keys ? keys : Metric(check, "Selectors found") is { } found ? Plural(ParseCount(found), "selector") : null,
             "mx" => Metric(check, "Mail servers") is { } servers ? Plural(ParseCount(servers), "mail server") : null,
             "mtasts" => Metric(check, "Mode") is { } mode ? Capitalize(mode) : Metric(check, "Policy") is { } p ? Capitalize(p) : null,
-            "tlsrpt" => IsNoTlsRptRecord(check) ? "Not published" : Metric(check, "Report addresses") is { } count ? Plural(ParseCount(count), "report address", "report addresses") : null,
+            "tlsrpt" => Metric(check, "Record") is { } record ? record : Metric(check, "Report addresses") is { } count ? Plural(ParseCount(count), "report address", "report addresses") : null,
             "bimi" => Metric(check, "Logo") is { } logo ? "Logo " + logo.ToLowerInvariant() : null,
             "dnssec" => check.Outcome == CheckOutcome.Pass ? "Signed and valid" : Fact(check, "Validation status"),
             "caa" => IsNoCaaPolicy(check) ? "No CAA policy"
@@ -146,12 +159,13 @@ public static partial class AssessmentReportWording {
             _ => null
         },
         "spf" => Metric(check, "DNS lookups") is { } lookups ? (lookups.Contains("/") ? lookups : lookups + " / 10") + " DNS lookups used." : null,
-        "dkim" => "Every published key is valid.",
+        "dkim" => check.Scored ? "Every published key is valid." : check.Summary,
+        "mx" => check.Summary == NoMailUsed ? "No MX record, and SPF authorizes no server." : null,
         "dnssec" => "Answers are signed and validate.",
         "caa" => IsNoCaaPolicy(check) ? "Any certificate authority may issue certificates."
             : IsCaaReportingOnly(check) ? "No issuer restriction; incident reporting set."
             : "Only the listed CAs may issue certificates.",
-        "tlsrpt" => IsNoTlsRptRecord(check) ? "Mail TLS failures are not reported." : "Mail TLS failures are reported.",
+        "tlsrpt" => check.Summary == NoMailToProtect ? NoMailToProtect : IsNoTlsRptRecord(check) ? "Mail TLS failures are not reported." : "Mail TLS failures are reported.",
         // Only an enforced policy makes TLS mandatory; testing and DNS-only evidence say so instead of claiming it.
         "mtasts" => (Metric(check, "Mode") ?? string.Empty).ToLowerInvariant() switch {
             "enforce" => "Senders must deliver over TLS.",

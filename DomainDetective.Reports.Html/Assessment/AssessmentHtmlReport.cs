@@ -152,7 +152,7 @@ public static partial class AssessmentHtmlReport {
         int errors = checks.Count(static c => c.Outcome == CheckOutcome.Error);
         int warnings = checks.Count(static c => c.Outcome == CheckOutcome.Warning);
         int passed = checks.Count(static c => c.Outcome == CheckOutcome.Pass);
-        int incomplete = checks.Count(static c => !c.EvidenceComplete);
+        int incomplete = CouldNotCheck(checks);
 
         page.Headline(ReportVerdict(report, errors, warnings), headline => headline.Summary = ReportVerdictDetail(report, checks));
         page.KpiStrip(kpis => {

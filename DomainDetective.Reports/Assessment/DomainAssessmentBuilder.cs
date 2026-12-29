@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace DomainDetective.Reports;
@@ -147,6 +148,7 @@ public static class DomainAssessmentBuilder {
         foreach (string name in order) {
             DomainAssessment domain = domains[name];
             foreach (CheckAssessment check in domain.Checks) Finish(check, maxRows);
+            SetAsideUnusedMail(domain);
             if (missingDomains.TryGetValue(domain, out HashSet<CheckAssessment>? newer)) {
                 foreach (CheckAssessment check in domain.Checks) {
                     if (domain.NotFound || !newer.Contains(check)) SetAside(check);
@@ -354,7 +356,9 @@ public static class DomainAssessmentBuilder {
                 Target = JoinTargets(g.Select(static f => f.Target))
             })
             .OrderByDescending(static f => f.Severity)
+            .ThenBy(static f => DomainAssessmentCatalog.CanWait(f.Code))
             .ToList();
+        if (check.Check == HealthCheckType.TYPOSQUATTING) JoinLookalikes(check);
         // Checks that only gather data (inventory, enrichment, discovery) never fail the domain: a lookup error in them is
         // missing evidence, not a finding about the domain.
         // A probe or lookup that did not finish says nothing about the domain: it is a check that couldn't run, shown in
@@ -459,6 +463,82 @@ public static class DomainAssessmentBuilder {
         _ => false
     };
 
+    // One warning per look-alike buries everything else; the check's evidence lists each of them with its details.
+    private static void JoinLookalikes(CheckAssessment check) {
+        const int named = 5;
+        List<CheckFinding> active = check.Findings.Where(static f => f.Code == ActiveLookalikeCode).ToList();
+        string[] domains = check.Sources.OfType<DomainDetective.Views.TyposquattingInfo>().SelectMany(static v => v.Candidates)
+            .Where(static c => c.Resolves).Select(static c => c.Domain).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (active.Count < 2 || domains.Length != active.Count) return;
+        string more = domains.Length > named ? $" and {(domains.Length - named).ToString(CultureInfo.InvariantCulture)} more" : string.Empty;
+        int position = check.Findings.IndexOf(active[0]);
+        check.Findings.RemoveAll(active.Contains);
+        check.Findings.Insert(position, new CheckFinding {
+            Severity = active[0].Severity,
+            Code = ActiveLookalikeCode,
+            Message = $"{domains.Length.ToString(CultureInfo.InvariantCulture)} look-alike domains are in use: {string.Join(", ", domains.Take(named))}{more}"
+        });
+    }
+
+    /// <summary>
+    /// A domain that takes no part in mail needs no mail servers, transport policies or keys. A null MX says that it receives
+    /// nothing; without any MX, an SPF record that only holds <c>-all</c> says so. The absence of such records is then
+    /// context, not a defect. Records that are published, and SPF and DMARC, are still judged.
+    /// </summary>
+    private static void SetAsideUnusedMail(DomainAssessment domain) {
+        bool sendsNone = domain.Checks.SelectMany(static c => c.Sources).OfType<DomainDetective.Views.SpfRecordInfo>().ToList() is { Count: > 0 } spf
+            && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && AuthorizesNobody(v.SpfRecord));
+        CheckAssessment? mx = domain.Checks.FirstOrDefault(static c => c.Check == HealthCheckType.MX);
+        if (mx == null || !mx.Sources.OfType<DomainDetective.Views.MxInfo>().Any()) return;
+        bool nullMx = mx.Findings.Any(static f => f.Code == NullMxCode && f.Severity == AssessmentSeverity.Info);
+        bool noMx = mx.EvidenceComplete && mx.Findings.Any(static f => f.Code == NoMxCode && !f.IsEvidenceGap);
+        if (!nullMx && !(noMx && sendsNone)) return;
+
+        if (noMx) {
+            SetAsideAbsence(mx, AssessmentReportWording.NoMailUsed, NoMxCode);
+            if (mx.Outcome == CheckOutcome.Info) {
+                mx.Metrics.Clear();
+                mx.Metrics.Add(AreaText.Metric("Mail", "Not used", MetricState.Neutral, "no MX, and SPF authorizes no server"));
+            }
+        }
+        foreach (CheckAssessment check in domain.Checks) {
+            switch (check.Check) {
+                case HealthCheckType.MTASTS: SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoMtaStsCode); break;
+                case HealthCheckType.TLSRPT when AssessmentReportWording.IsNoTlsRptRecord(check):
+                    foreach (CheckMetric metric in check.Metrics) metric.State = MetricState.Neutral;
+                    check.Summary = AssessmentReportWording.NoMailToProtect;
+                    break;
+                case HealthCheckType.DANE: SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoDaneCode); break;
+                case HealthCheckType.DKIM when sendsNone: SetAsideAbsence(check, AssessmentReportWording.NoMailToSign, NoDkimCode); break;
+            }
+        }
+    }
+
+    // Turns a check into context when a missing record is all it found.
+    private static void SetAsideAbsence(CheckAssessment check, string summary, string missingCode) {
+        List<CheckFinding> problems = check.Findings.Where(static f => f.Severity != AssessmentSeverity.Info).ToList();
+        if (!check.EvidenceComplete || problems.Count == 0 || problems.Any(f => f.IsEvidenceGap || f.Code != missingCode)) return;
+        foreach (CheckFinding finding in problems) finding.Severity = AssessmentSeverity.Info;
+        foreach (CheckMetric metric in check.Metrics) {
+            metric.State = MetricState.Neutral;
+            metric.Note = null;
+        }
+        check.Recommendations.Clear();
+        check.Scored = false;
+        check.Score = null;
+        check.ErrorCount = 0;
+        check.WarningCount = 0;
+        check.Outcome = CheckOutcome.Info;
+        check.Summary = summary;
+    }
+
+    // Only the bare "-all" is certain without following includes; an explanation (exp=) authorizes nobody either.
+    private static bool AuthorizesNobody(string record) {
+        string[] terms = record.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Skip(1)
+            .Where(static term => !term.StartsWith("exp=", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return terms.Length == 1 && string.Equals(terms[0], "-all", StringComparison.OrdinalIgnoreCase);
+    }
+
     // Missing records of a domain that does not exist are not defects. Its registration still counts: a domain that is
     // expired or on hold disappears from DNS.
     private static void SetAside(CheckAssessment check) {
@@ -534,8 +614,15 @@ public static class DomainAssessmentBuilder {
     internal const string RdapExpirySoonCode = "RDAP.Expiry.Soon";
     internal const string RdapHoldCode = "RDAP.Status.Hold";
     internal const string WhoisExpirySoonCode = "WHOIS.Expiry.Soon";
+    // TyposquattingCodes, MxCodes, MtaStsCodes, DaneCodes and DkimCodes: findings the report words or weighs itself.
+    private const string ActiveLookalikeCode = "TYPOSQUAT.Variant.Active";
+    private const string NoMxCode = "MX.Missing";
+    private const string NullMxCode = "MX.NullMX.Present";
+    private const string NoMtaStsCode = "MTASTS.Record.Missing";
+    private const string NoDaneCode = "DANE.NoRecords";
+    private const string NoDkimCode = "DKIM.Record.Missing";
 
-    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked",
+    private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked", "Coverage.Incomplete",
         // The check itself did not run to its end.
         "Check.Failed", "Check.Canceled", "Check.NotRun" };
 

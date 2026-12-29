@@ -57,7 +57,7 @@ public static partial class AssessmentExcelReport {
         // Value tiles: a label row and a large value row, one cell each, so nothing is merged.
         int errors = all.Count(static c => c.Outcome == CheckOutcome.Error);
         int attention = all.Count(Wording.NeedsAttention);
-        int incomplete = all.Count(static c => !c.EvidenceComplete);
+        int incomplete = Wording.CouldNotCheck(all);
         var tiles = new List<(string Label, string Value, string Tone, string? Note)> {
             ("Grade · score", OfficeScoreText.Graded(report.Grade, report.Score, null), ScoreTone(report.Score),
                 OfficeScoreText.Partial(report.Coverage) ? OfficeScoreText.Percent(report.Coverage!.Value) + " of check weight judged" : null),

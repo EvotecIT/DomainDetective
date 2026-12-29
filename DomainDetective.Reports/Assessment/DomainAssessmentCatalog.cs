@@ -307,6 +307,22 @@ public static class DomainAssessmentCatalog {
     }
 
     /// <summary>
+    /// Security priority of a check with the findings it has: one step later than <see cref="SecurityPriority(HealthCheckType?)"/>
+    /// when everything it found can wait, such as the software version a DNS provider shows.
+    /// </summary>
+    public static int SecurityPriority(CheckAssessment check) {
+        int priority = SecurityPriority(check.Check);
+        List<CheckFinding> open = check.Findings.Where(static f => !f.IsEvidenceGap && f.Severity != AssessmentSeverity.Info).ToList();
+        return open.Count > 0 && open.All(static f => CanWait(f.Code)) ? Math.Min(2, priority + 1) : priority;
+    }
+
+    /// <summary>
+    /// True for findings that describe something harmless today or changed only by a provider. They come after the other
+    /// findings of the same severity.
+    /// </summary>
+    internal static bool CanWait(string? code) => code is "TLS.Chain.CaKeyP256" or "NS.CHAOS.Version.Exposed" or "NS.CHAOS.Hostname.Exposed";
+
+    /// <summary>
     /// Fixed security priority of a check when deciding what to fix first: 0 for exposure that can be abused today
     /// (served certificates, mail spoofing, open services, listings, broken DNSSEC, takeover-prone records), 1 for
     /// missing protection (transport encryption, DKIM, MTA-STS, web security headers, CAA), 2 for hygiene. A check's

@@ -65,12 +65,18 @@ public static partial class AssessmentReportWording {
         int areas = checks.Select(static c => c.Area).Distinct().Count();
         int passed = checks.Count(static c => c.Outcome == CheckOutcome.Pass);
         int info = checks.Count(static c => c.Outcome == CheckOutcome.Info);
-        int incomplete = checks.Count(static c => !c.EvidenceComplete);
+        int incomplete = CouldNotCheck(checks);
         string what = $"{Plural(checks.Count, "check")} in {Plural(areas, "area")}: {passed.ToString(CultureInfo.InvariantCulture)} passed";
         if (info > 0) what += $", {info.ToString(CultureInfo.InvariantCulture)} informational";
         if (incomplete > 0) what += $", {incomplete.ToString(CultureInfo.InvariantCulture)} couldn't be checked";
         return what + (report.Domains.Count > 1 && report.Score.HasValue ? ". The overall grade averages the domain scores." : ".");
     }
+
+    /// <summary>
+    /// How many checks gave no result. A check that found a problem before part of its evidence went missing counts as a
+    /// warning or error, so passed, informational, warnings, errors and this number add up to all checks.
+    /// </summary>
+    public static int CouldNotCheck(IEnumerable<CheckAssessment> checks) => checks.Count(static c => c.Outcome == CheckOutcome.Incomplete);
 
     /// <summary>Joins a readable list with commas and a final conjunction.</summary>
     public static string JoinList(List<string> parts) => parts.Count switch {
@@ -148,7 +154,7 @@ public static partial class AssessmentReportWording {
     /// <summary>Shared assessment wording and selection for FixOrder.</summary>
     public static IEnumerable<CheckAssessment> FixOrder(IEnumerable<CheckAssessment> checks) => checks
         .Where(NeedsAttention)
-        .OrderBy(static c => DomainAssessmentCatalog.SecurityPriority(c.Check))
+        .OrderBy(static c => DomainAssessmentCatalog.SecurityPriority(c))
         .ThenByDescending(static c => c.Outcome)
         .ThenByDescending(static c => (100 - c.Score) * Math.Max(1, c.Weight));
 
@@ -234,11 +240,15 @@ public static partial class AssessmentReportWording {
     public static string ScoreNote(DomainAssessmentReport report) {
         var checks = report.Domains.SelectMany(d => d.Checks).ToList();
         if (checks.Any(c => c.Scored && !c.EvidenceComplete)) {
-            int incomplete = checks.Count(static c => c.Scored && !c.EvidenceComplete);
-            string left = incomplete == 1 ? "1 scored check could not be judged" : $"{incomplete.ToString(CultureInfo.InvariantCulture)} scored checks could not be judged";
-            return report.Score.HasValue
-                ? $"Grade {report.Grade} from {CoveragePercent(report.Coverage)} of the scored check weight; {left} and {(incomplete == 1 ? "is" : "are")} left out."
-                : $"No grade yet: {left}.";
+            // A check with a problem found on partial evidence still counts towards the grade, so it is not "left out".
+            int incomplete = checks.Count(static c => c.Scored && c.Outcome == CheckOutcome.Incomplete);
+            int partial = checks.Count(static c => c.Scored && !c.EvidenceComplete && NeedsAttention(c));
+            string left = $"{Plural(incomplete, "scored check")} could not be judged";
+            if (!report.Score.HasValue) return $"No grade yet: {left}.";
+            var parts = new List<string> { $"Grade {report.Grade} from {CoveragePercent(report.Coverage)} of the scored check weight" };
+            if (incomplete > 0) parts.Add($"{left} and {(incomplete == 1 ? "is" : "are")} left out");
+            if (partial > 0) parts.Add($"{Plural(partial, "check")} with a problem {(partial == 1 ? "was" : "were")} only partly checked");
+            return string.Join("; ", parts) + ".";
         }
         return ScoreNote(report.Score, checks.Count(c => c.Outcome == CheckOutcome.Error), checks.Count(c => c.Outcome == CheckOutcome.Warning));
     }
@@ -247,7 +257,7 @@ public static partial class AssessmentReportWording {
     public static IEnumerable<(DomainAssessment Domain, CheckAssessment Check)> DoFirst(DomainAssessmentReport report) => report.Domains
         .SelectMany(d => d.Checks.Select(c => (Domain: d, Check: c)))
         .Where(x => NeedsAttention(x.Check))
-        .OrderBy(x => DomainAssessmentCatalog.SecurityPriority(x.Check.Check))
+        .OrderBy(x => DomainAssessmentCatalog.SecurityPriority(x.Check))
         .ThenByDescending(x => x.Check.Outcome)
         .ThenByDescending(x => (100 - x.Check.Score) * Math.Max(1, x.Check.Weight));
 
@@ -262,7 +272,7 @@ public static partial class AssessmentReportWording {
             })
             .OrderByDescending(group => ActionSeverity(group.Action.Check))
             .ThenByDescending(group => group.Domains.Count)
-            .ThenBy(group => DomainAssessmentCatalog.SecurityPriority(group.Action.Check.Check))
+            .ThenBy(group => DomainAssessmentCatalog.SecurityPriority(group.Action.Check))
             .Select(group => (group.Action.Domain, group.Action.Check, group.Domains.Count == 1 ? group.Domains[0]
                 : group.Domains.Count == report.Domains.Count ? "All " + Plural(group.Domains.Count, "domain")
                 : Plural(group.Domains.Count, "domain") + ": " + string.Join(", ", group.Domains), group.Members));
@@ -311,7 +321,7 @@ public static partial class AssessmentReportWording {
 
     /// <summary>The complete area note, including the evidence qualification used by HTML.</summary>
     public static string AreaNote(DomainAssessmentReport report, List<CheckAssessment> checks) =>
-        (checks.Any(c => c.Scored && !c.EvidenceComplete) ? "Some checks couldn't run. " : string.Empty) + AreaLine(report, checks);
+        (checks.Any(c => c.Scored && c.Outcome == CheckOutcome.Incomplete) ? "Some checks couldn't run. " : string.Empty) + AreaLine(report, checks);
 
     /// <summary>The scoring facts printed in the HTML About section and paper appendix.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> ScoringFacts { get; } = Array.AsReadOnly(new[] {
