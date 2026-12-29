@@ -317,10 +317,10 @@ public static class DomainAssessmentCatalog {
     }
 
     /// <summary>
-    /// True for findings that describe something harmless today or changed only by a provider. They come after the other
+    /// True for findings that describe something harmless today, optional hardening, or a setting only a provider can change. They come after the other
     /// findings of the same severity.
     /// </summary>
-    internal static bool CanWait(string? code) => code is "TLS.Chain.CaKeyP256" or "NS.CHAOS.Version.Exposed" or "NS.CHAOS.Hostname.Exposed";
+    internal static bool CanWait(string? code) => code is "TLS.Chain.CaKeyP256" or "DANE.NoRecords" or "NS.CHAOS.Version.Exposed" or "NS.CHAOS.Hostname.Exposed";
 
     /// <summary>
     /// Fixed security priority of a check when deciding what to fix first: 0 for exposure that can be abused today

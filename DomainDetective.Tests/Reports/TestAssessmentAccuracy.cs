@@ -52,6 +52,8 @@ public class TestAssessmentAccuracy {
                 Assessments = new[] { Finding("DANE.NoRecords") } });
 
         Assert.Equal(expected, Check(domain, HealthCheckType.DANE).Outcome);
+        // DANE is optional hardening, so its absence is never among the first things to fix.
+        Assert.Equal(expected == CheckOutcome.Warning, AssessmentReportWording.CanWait(Check(domain, HealthCheckType.DANE)));
     }
 
     [Fact]
