@@ -1,4 +1,4 @@
-## Unreleased
+## 1.1.0
 
 ### Reports
 - The HTML report opens with a plain verdict, such as "Protected against spoofed mail, 6 things to fix", and says so when checks did not finish or a domain does not exist

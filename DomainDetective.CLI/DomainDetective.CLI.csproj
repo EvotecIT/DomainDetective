@@ -5,7 +5,7 @@
     <!-- No dot: Linux and macOS packaging would take ".CLI" for a file extension. "domaindetective" is the library. -->
     <AssemblyName>DomainDetectiveCli</AssemblyName>
     <RootNamespace>DomainDetective.CLI</RootNamespace>
-    <VersionPrefix>1.0.1</VersionPrefix>
+    <VersionPrefix>1.1.0</VersionPrefix>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
