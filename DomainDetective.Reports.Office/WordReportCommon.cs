@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using OfficeIMO.Word;
-using DocumentFormat.OpenXml.Wordprocessing;
 
 namespace DomainDetective.Reports.Office;
 
@@ -15,7 +14,7 @@ internal static class WordReportCommon
         if (!string.IsNullOrWhiteSpace(subject)) doc.Properties.Subject = subject;
         if (!string.IsNullOrWhiteSpace(keywords)) doc.Properties.Keywords = keywords;
         if (!string.IsNullOrWhiteSpace(category)) doc.Properties.Category = category;
-        if (!string.IsNullOrWhiteSpace(creator)) doc.Properties.Creator = creator;
+        if (!string.IsNullOrWhiteSpace(creator)) doc.Properties.Author = creator;
     }
 
     public static void ApplyNarrativeProperties(WordDocument doc, object narrative, string defaultTitle, string defaultSubject, string? defaultCategory = null, string? defaultKeywords = null, string? defaultCreator = null)
@@ -83,63 +82,9 @@ internal static class WordReportCommon
             if (kv.Value == null) continue;
             try
             {
-                if (doc.CustomProperties.ContainsKey(kv.Key))
-                {
-                    SetCustomPropertyValue(doc.CustomProperties[kv.Key], kv.Value);
-                }
-                else
-                {
-                    var prop = CreateCustomProperty(kv.Value);
-                    doc.CustomProperties.Add(kv.Key, prop);
-                }
+                doc.CustomProperties.Set(kv.Key, OfficeCustomProperty.FromValue(kv.Value));
             }
             catch { /* ignore invalid names or unsupported types */ }
-        }
-    }
-
-    private static WordCustomProperty CreateCustomProperty(object value)
-    {
-        switch (value)
-        {
-            case bool b:
-                return new WordCustomProperty(b);
-            case DateTime dt:
-                return new WordCustomProperty { Value = dt };
-            case DateTimeOffset dto:
-                return new WordCustomProperty { Value = dto.UtcDateTime };
-            case int i:
-                return new WordCustomProperty { Value = i };
-            case long l:
-                return new WordCustomProperty { Value = l };
-            case double d:
-                return new WordCustomProperty { Value = d };
-            case float f:
-                return new WordCustomProperty { Value = (double)f };
-            default:
-                return new WordCustomProperty(value?.ToString() ?? string.Empty);
-        }
-    }
-
-    private static void SetCustomPropertyValue(WordCustomProperty prop, object value)
-    {
-        switch (value)
-        {
-            case bool b:
-                prop.Value = b; break;
-            case DateTime dt:
-                prop.Value = dt; break;
-            case DateTimeOffset dto:
-                prop.Value = dto.UtcDateTime; break;
-            case int i:
-                prop.Value = i; break;
-            case long l:
-                prop.Value = l; break;
-            case double d:
-                prop.Value = d; break;
-            case float f:
-                prop.Value = (double)f; break;
-            default:
-                prop.Value = value?.ToString() ?? string.Empty; break;
         }
     }
 
@@ -165,7 +110,7 @@ internal static class WordReportCommon
             headerTable.Rows[0].Cells[0].AddParagraph().AddImage(logoPath!, OfficeLength.Pixels(h), OfficeLength.Pixels(h));
         }
         var rightP = headerTable.Rows[0].Cells[1].AddParagraph(rightText ?? string.Empty);
-        rightP.ParagraphAlignment = WordParagraphAlignment.Right;
+        rightP.Alignment = OfficeAlignment.Right;
 
         if (!string.IsNullOrWhiteSpace(watermarkText))
         {
@@ -176,7 +121,7 @@ internal static class WordReportCommon
                 throw new InvalidOperationException("Word header section is not available for watermark rendering.");
             }
 
-            watermarkHeader.AddWatermark(WordWatermarkStyle.Text, watermarkText!);
+            watermarkHeader.AddWatermark(new WordWatermarkOptions { Text = watermarkText! });
         }
     }
 
@@ -217,6 +162,6 @@ internal static class WordReportCommon
             catch { /* ignore image errors */ }
         }
         var rp = footerTable.Rows[0].Cells[1].AddParagraph(rightText ?? string.Empty);
-        rp.ParagraphAlignment = WordParagraphAlignment.Right;
+        rp.Alignment = OfficeAlignment.Right;
     }
 }

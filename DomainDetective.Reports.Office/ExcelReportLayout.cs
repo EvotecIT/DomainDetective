@@ -25,7 +25,7 @@ internal static class ExcelReportLayout {
     private static void StyleBand(ExcelReportBuilder composer, int row, string text, int columns, bool section) {
         if (columns < 1 || columns > 26) { throw new ArgumentOutOfRangeException(nameof(columns)); }
         composer.Sheet.Range("A" + row + ":" + (char)('A' + columns - 1) + row).Merge();
-        composer.Sheet.Cell(row, 1).SetWrapText();
-        composer.Sheet.SetRowHeight(row, ExcelColumnWidth.Length(OfficeLength.Points(Math.Min(409, Math.Max(section ? 30 : 28, Math.Ceiling(text.Length / 112.0) * 16 + 12)))));
+        composer.Sheet.Cell(row, 1).WrapText();
+        composer.Sheet.RowHeight(row, OfficeLength.Points(Math.Min(409, Math.Max(section ? 30 : 28, Math.Ceiling(text.Length / 112.0) * 16 + 12))));
     }
 }

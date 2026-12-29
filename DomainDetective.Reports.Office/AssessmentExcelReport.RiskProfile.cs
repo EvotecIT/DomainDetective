@@ -23,25 +23,25 @@ public static partial class AssessmentExcelReport {
                 Wording.ConfidenceValue(profile), OfficeScoreText.Graded(domain.Grade, domain.Score, domain.Coverage),
                 Wording.RiskVerdict(profile) + (Wording.ConfidenceNote(profile) is { } note ? " " + note : string.Empty),
                 string.Join("; ", Wording.ShownSignals(profile).Take(3).Select(static s => s.Reason)));
-            sheet.Cell(row, 1).SetFontFamily(Mono);
+            sheet.Cell(row, 1).FontFamily(Mono);
             Tone(sheet, row, 2, RiskColor(profile));
-            if (profile.Confidence == EvidenceConfidence.Low) { sheet.Cell(row, 4).SetColor(OfficeColor.Parse(Muted)); }
-            sheet.Cell(row, 5).SetColor(OfficeColor.Parse(ScoreTone(domain.Score)));
+            if (profile.Confidence == EvidenceConfidence.Low) { sheet.Cell(row, 4).Color(OfficeColor.Parse(Muted)); }
+            sheet.Cell(row, 5).Color(OfficeColor.Parse(ScoreTone(domain.Score)));
         }
         Table(sheet, "RiskProfile", header, row, 7, 26, 20, 10, 16, 24, 70, 60);
         Wrap(sheet, header + 1, row, 6, 7);
         WriteCell(sheet, ++row, 1, "Rules " + string.Join(", ", domains.Select(static d => d.RiskProfile!.RuleVersion).Distinct()) + ".")
-            .SetColor(OfficeColor.Parse(Muted)).SetFontSize(OfficeLength.Points(8));
+            .Color(OfficeColor.Parse(Muted)).FontSize(OfficeLength.Points(8));
 
         row += 2;
-        WriteCell(sheet, row, 1, "Signals").SetBold().SetFontSize(OfficeLength.Points(11));
+        WriteCell(sheet, row, 1, "Signals").Bold().FontSize(OfficeLength.Points(11));
         header = ++row;
         WriteHeader(sheet, header, "Domain", "Area", "Points", "Source", "Check", "Why", "Holds the level");
         foreach (DomainAssessment domain in domains) {
             foreach (RiskSignal signal in domain.RiskProfile!.Signals) {
                 WriteRow(sheet, ++row, domain.Domain, Wording.FacetLabel(signal.Facet), signal.Points, signal.Source,
                     CheckTitle(domain, signal.CheckKey), signal.Reason, signal.Decisive ? "Yes" : null);
-                sheet.Cell(row, 1).SetFontFamily(Mono);
+                sheet.Cell(row, 1).FontFamily(Mono);
                 Tone(sheet, row, 3, signal.Points < 0 ? Good : signal.Points >= 20 || signal.Decisive ? High : signal.Points == 0 ? Muted : Elevated);
             }
         }
@@ -50,7 +50,7 @@ public static partial class AssessmentExcelReport {
         Wrap(sheet, header + 1, row, 6);
 
         row += 2;
-        WriteCell(sheet, row, 1, "Evidence behind the confidence").SetBold().SetFontSize(OfficeLength.Points(11));
+        WriteCell(sheet, row, 1, "Evidence behind the confidence").Bold().FontSize(OfficeLength.Points(11));
         header = ++row;
         WriteHeader(sheet, header, "Domain", "Area", "Confidence gain", "State", "Source", "Evidence", "Note");
         foreach (DomainAssessment domain in domains) {
@@ -61,9 +61,9 @@ public static partial class AssessmentExcelReport {
                     WriteRow(sheet, ++row, domain.Domain, Wording.FacetLabel(facet.Kind) + (facet.Counted ? " · " + Wording.FacetCoverage(facet) : " · not counted"),
                         gains.TryGetValue(item.Id, out double gain) ? (object?)gain : null, Wording.EvidenceStateLabel(item.State), item.Source,
                         item.Label, item.Note);
-                    sheet.Cell(row, 1).SetFontFamily(Mono);
-                    if (item.State is not (EvidenceState.Observed or EvidenceState.Clean)) { sheet.Cell(row, 4).SetColor(OfficeColor.Parse(Muted)); }
-                    if (gains.ContainsKey(item.Id)) { sheet.Cell(row, 3).SetNumberFormat("+0.00"); }
+                    sheet.Cell(row, 1).FontFamily(Mono);
+                    if (item.State is not (EvidenceState.Observed or EvidenceState.Clean)) { sheet.Cell(row, 4).Color(OfficeColor.Parse(Muted)); }
+                    if (gains.ContainsKey(item.Id)) { sheet.Cell(row, 3).NumberFormat("+0.00"); }
                 }
             }
         }

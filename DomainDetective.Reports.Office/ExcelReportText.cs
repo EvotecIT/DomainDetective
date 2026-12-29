@@ -30,16 +30,16 @@ internal static class ExcelReportText {
         var range = composer.AddTable(data, title: title, freezeHeaderRow: true).Range!;
         var headerRow = int.Parse(new string(range.Split(':')[0].Where(char.IsDigit).ToArray()), System.Globalization.CultureInfo.InvariantCulture);
         for (var column = 0; column < columns.Length; column++) {
-            composer.Sheet.SetColumnWidth(column + 1, ExcelColumnWidth.Characters(widths[column]));
+            composer.Sheet.ColumnWidth(column + 1, ExcelColumnWidth.Characters(widths[column]));
             for (var row = headerRow; row <= headerRow + rows.Length; row++) {
-                composer.Sheet.Cell(row, column + 1).SetWrapText();
-                composer.Sheet.Cell(row, column + 1).SetVerticalAlignment(OfficeIMO.Excel.ExcelVerticalAlignment.Top);
+                composer.Sheet.Cell(row, column + 1).WrapText();
+                composer.Sheet.Cell(row, column + 1).VerticalAlignment(OfficeIMO.Excel.ExcelVerticalAlignment.Top);
             }
         }
-        composer.Sheet.SetRowHeight(headerRow, ExcelColumnWidth.Length(OfficeLength.Points(32)));
+        composer.Sheet.RowHeight(headerRow, OfficeLength.Points(32));
         for (var row = 0; row < rows.Length; row++) {
             var lines = rows[row].Select((value, column) => Math.Max(1, (int)Math.Ceiling(value.Length / Math.Max(1, widths[column] - 4)))).Max();
-            composer.Sheet.SetRowHeight(headerRow + row + 1, ExcelColumnWidth.Length(OfficeLength.Points(Math.Min(409, Math.Max(28, lines * 16 + 12)))));
+            composer.Sheet.RowHeight(headerRow + row + 1, OfficeLength.Points(Math.Min(409, Math.Max(28, lines * 16 + 12))));
         }
         return range;
     }

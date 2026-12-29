@@ -32,13 +32,13 @@ public static partial class AssessmentWordReport {
         options ??= new AssessmentWordOptions();
         if (options.FixFirstCount < 0) { throw new ArgumentOutOfRangeException(nameof(options.FixFirstCount)); }
         var style = new WordPaperStyle {
-            Accent = "0F766E", TableFontSize = OfficeLength.Points(9),
+            Accent = OfficeColor.Parse(Accent), TableFontSize = OfficeLength.Points(9),
             TableCellVerticalPadding = OfficeLength.Points(0.75), TableCellHorizontalPadding = OfficeLength.Points(3.5), TableParagraphSpacing = OfficeLength.Points(0),
             TableLineSpacing = OfficeLength.Points(11)
         };
         WordDocument document = WordDocument.Create();
         try {
-            document.PageSetup.Size.PageSize = options.PageSize;
+            document.PageSetup.Size.PaperSize = options.PageSize;
             document.PageSetup.Orientation = OfficePageOrientation.Portrait;
             document.PageSetup.Margins.Top = OfficeLength.Centimeters(1.8);
             document.PageSetup.Margins.Bottom = OfficeLength.Centimeters(1.8);
@@ -50,7 +50,7 @@ public static partial class AssessmentWordReport {
             // Keep the opening summary, contents and actions in normal page flow.
             if (options.IncludeTableOfContents && report.Domains.Count > 1) {
                 // OfficeIMO resolves TOC destinations against final PDF pagination.
-                WordTableOfContent contents = document.AddTableOfContent(minLevel: 1, maxLevel: 1);
+                WordTableOfContents contents = document.AddTableOfContents(minLevel: 1, maxLevel: 1);
                 contents.Text = "Contents";
                 StyleHeading(contents.TitleParagraph!, style, 2);
             }
@@ -61,7 +61,7 @@ public static partial class AssessmentWordReport {
             if (report.Domains.Count > 1) { WriteControls(document, style, report); }
             foreach (DomainAssessment domain in report.Domains) { WriteDomain(document, style, report, domain, options); }
             WriteAppendix(document, style, report, options);
-            document.TableOfContent?.RefreshEntries();
+            document.TableOfContents?.Refresh();
             return document;
         } catch {
             document.Dispose();
@@ -126,10 +126,10 @@ public static partial class AssessmentWordReport {
         WordParagraph paragraph = document.AddParagraph(text);
         paragraph.FontFamily = style.FontFamily;
         paragraph.FontSize = OfficeLength.Points(10.5);
-        paragraph.Color = OfficeColor.Parse(style.Ink);
+        paragraph.Color = style.Ink;
         paragraph.Bold = bold;
-        paragraph.LineSpacingBefore = OfficeLength.Points(0);
-        paragraph.LineSpacingAfter = OfficeLength.Points(4);
+        paragraph.SpacingBefore = OfficeLength.Points(0);
+        paragraph.SpacingAfter = OfficeLength.Points(4);
         return paragraph;
     }
 
@@ -141,19 +141,19 @@ public static partial class AssessmentWordReport {
 
     private static void StyleHeading(WordParagraph paragraph, WordPaperStyle style, int level, bool newPage = false) {
         paragraph.Bold = true;
-        paragraph.Color = OfficeColor.Parse(style.Ink);
-        paragraph.Style = level == 1 ? WordParagraphStyles.Heading1 : level == 2 ? WordParagraphStyles.Heading2 : WordParagraphStyles.Heading3;
+        paragraph.Color = style.Ink;
+        paragraph.Style = level == 1 ? WordParagraphStyle.Heading1 : level == 2 ? WordParagraphStyle.Heading2 : WordParagraphStyle.Heading3;
         paragraph.FontFamily = style.DisplayFontFamily;
         paragraph.FontSize = OfficeLength.Points(level == 1 ? 20 : level == 2 ? 13 : 11);
         paragraph.KeepWithNext = true;
         paragraph.KeepLinesTogether = true;
         paragraph.PageBreakBefore = newPage;
-        paragraph.LineSpacingBefore = OfficeLength.Points(level == 1 ? 10 : level == 2 ? 12 : 6);
-        paragraph.LineSpacingAfter = OfficeLength.Points(level == 1 ? 8 : 4);
+        paragraph.SpacingBefore = OfficeLength.Points(level == 1 ? 10 : level == 2 ? 12 : 6);
+        paragraph.SpacingAfter = OfficeLength.Points(level == 1 ? 8 : 4);
         if (level <= 2) {
             // Chapter and section headings sit on a rule: a teal one under chapters, a hairline under sections.
             paragraph.Borders.BottomStyle = WordBorderStyle.Single;
-            paragraph.Borders.BottomColor = OfficeColor.Parse(level == 1 ? style.Accent : style.Border);
+            paragraph.Borders.BottomColor = level == 1 ? style.Accent : style.Border;
             paragraph.Borders.BottomSize = OfficeLength.Points(level == 1 ? 2 : 0.75);
         }
     }
@@ -210,8 +210,8 @@ public static partial class AssessmentWordReport {
 
     private static WordParagraph Note(WordDocument document, WordPaperStyle style, string text) {
         WordParagraph paragraph = style.AddNote(document, text);
-        paragraph.LineSpacingBefore = OfficeLength.Points(2);
-        paragraph.LineSpacingAfter = OfficeLength.Points(2);
+        paragraph.SpacingBefore = OfficeLength.Points(2);
+        paragraph.SpacingAfter = OfficeLength.Points(2);
         return paragraph;
     }
 
@@ -222,14 +222,14 @@ public static partial class AssessmentWordReport {
         WordParagraph header = document.PageSetup.Header.AddParagraph(Identifier(Scope(report)) + " · " + Wording.FormatTime(report.GeneratedAtUtc));
         header.FontFamily = style.FontFamily;
         header.FontSize = OfficeLength.Points(8);
-        header.Color = OfficeColor.Parse(style.Muted);
+        header.Color = style.Muted;
         foreach (WordFooter footer in new[] { document.PageSetup.Footer, document.PageSetup.FirstPageFooter }) {
             WordParagraph paragraph = footer.AddParagraph("DomainDetective · " + report.Title + " · Page ");
-            paragraph.AddPageNumber(includeTotalPages: true, separator: " of ");
+            paragraph.AddPageNumber(new WordPageNumberOptions { IncludeTotalPages = true });
             paragraph.FontFamily = style.FontFamily;
             paragraph.FontSize = OfficeLength.Points(8);
-            paragraph.Color = OfficeColor.Parse(style.Muted);
-            paragraph.ParagraphAlignment = WordParagraphAlignment.Center;
+            paragraph.Color = style.Muted;
+            paragraph.Alignment = OfficeAlignment.Center;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.IO;
+using OfficeIMO;
 using OfficeIMO.Markdown;
 using System.Threading.Tasks;
 using DomainDetective.Reports;
@@ -21,9 +22,11 @@ public sealed class MarkdownHtmlReportGenerator : IReportGenerator {
         AssessmentMarkdownReport.Generate(markdownPath, report, options);
         using var document = MarkdownDocument.Parse(File.ReadAllText(markdownPath));
         document.SaveAsHtml(path, new MarkdownHtmlExportOptions {
-            Kind = MarkdownHtmlKind.Document,
-            Style = MarkdownHtmlStyle.GithubAuto,
-            CssDelivery = MarkdownCssDelivery.Inline,
+            DocumentOutput = {
+                Shell = OfficeHtmlShell.Document,
+                DefaultStyles = OfficeHtmlStyleDelivery.Inline
+            },
+            Style = OfficeHtmlStyle.GitHubLike,
             IncludeAnchorLinks = false,
             ShowAnchorIcons = true,
             CopyHeadingLinkOnClick = true,
