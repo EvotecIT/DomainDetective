@@ -79,6 +79,9 @@ internal sealed class SpfAreaModule : IAssessmentAreaModule {
 
 /// <summary>DMARC: policy strength, coverage, where reports go.</summary>
 internal sealed class DmarcAreaModule : IAssessmentAreaModule {
+    /// <summary>Shown for a subdomain with its own record, whose sp and np tags have no effect.</summary>
+    internal const string SubdomainPolicyOfParent = "Set by parent";
+
     public IReadOnlyList<HealthCheckType> Checks { get; } = new[] { HealthCheckType.DMARC };
 
     public bool Describe(CheckAssessment check, int maxRows) {
@@ -100,7 +103,9 @@ internal sealed class DmarcAreaModule : IAssessmentAreaModule {
         bool inherited = subPolicy.Length == 0 || subText.IndexOf("inherit", StringComparison.Ordinal) >= 0;
         string effectiveSub = PolicyWord(dmarc.EffectiveSubdomainPolicy);
         Fact(check, "Published subdomain policy", dmarc.SubPolicy);
-        check.Metrics.Add(Metric("Subdomains", effectiveSub.Length == 0 ? "Invalid" : effectiveSub + (inherited ? " (inherited)" : string.Empty), PolicyState(effectiveSub)));
+        check.Metrics.Add(dmarc.SubdomainPolicyApplies
+            ? Metric("Subdomains", effectiveSub.Length == 0 ? "Invalid" : effectiveSub + (inherited ? " (inherited)" : string.Empty), PolicyState(effectiveSub))
+            : Metric("Subdomains", SubdomainPolicyOfParent, MetricState.Neutral, "receivers read sp and np only from " + dmarc.OrganizationalDomain));
         int pct = dmarc.Pct ?? 100;
         check.Metrics.Add(Metric("Applied to", pct.ToString(CultureInfo.InvariantCulture) + "%", pct >= 100 ? MetricState.Good : MetricState.Warning, "of failing mail"));
         int aggregate = dmarc.MailtoRua.Count + dmarc.HttpRua.Count;

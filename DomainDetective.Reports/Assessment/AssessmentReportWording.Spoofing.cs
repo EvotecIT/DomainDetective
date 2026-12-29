@@ -52,6 +52,11 @@ public static partial class AssessmentReportWording {
         }
         string? subdomains = Metric(dmarc, "Subdomains")?.Replace(" (inherited)", string.Empty);
         string? nonexistent = Fact(dmarc, "Non-existent subdomains (np)");
+        if (subdomains == DmarcAreaModule.SubdomainPolicyOfParent) {
+            // The record decides only about this domain, so only its own policy counts.
+            subdomains = policy;
+            nonexistent = null;
+        }
         bool nonexistentOpen = IsPolicy(nonexistent, "No policy") || IsPolicy(nonexistent, "Quarantine") && Fact(dmarc, "Test mode") != null;
         if (percent != 100 || !Enforces(subdomains) || nonexistentOpen
             || HasFinding(dmarc, "DMARC.SubdomainPolicy.None") || spf != null && HasFinding(spf, "SPF.Range.Broad")) {

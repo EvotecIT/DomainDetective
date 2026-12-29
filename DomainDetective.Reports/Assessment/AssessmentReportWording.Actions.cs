@@ -86,13 +86,16 @@ public static partial class AssessmentReportWording {
         string of = " of " + Plural(domains.Count, "domain") + " ";
         string absent = missing == 1 ? "does not exist in DNS" : "do not exist in DNS";
         // A domain that can be spoofed needs attention even when no single check says so.
-        int open = existing.Count(static d => d.Checks.Any(static c => NeedsAttention(c) && !CanWait(c))
-            || SpoofingProtectionOf(d) is SpoofingProtection.None or SpoofingProtection.Partial);
+        List<DomainAssessment> others = existing.Where(static d => !d.Checks.Any(static c => NeedsAttention(c) && !CanWait(c))
+            && SpoofingProtectionOf(d) is not (SpoofingProtection.None or SpoofingProtection.Partial)).ToList();
+        int open = existing.Count - others.Count;
+        int unfinished = others.Count(HasUnfinishedChecks);
         if (open > 0) {
             return open.ToString(CultureInfo.InvariantCulture) + of + (open == 1 ? "needs" : "need") + " attention"
-                + (missing == 0 ? string.Empty : $", {missing.ToString(CultureInfo.InvariantCulture)} {absent}");
+                + (missing == 0 ? string.Empty : $", {missing.ToString(CultureInfo.InvariantCulture)} {absent}")
+                + (unfinished == 0 ? string.Empty : $", {unfinished.ToString(CultureInfo.InvariantCulture)} not fully checked");
         }
-        string rest = existing.Any(HasUnfinishedChecks) ? "nothing urgent found in the checks that finished" : "nothing urgent to fix";
+        string rest = unfinished > 0 ? "nothing urgent found in the checks that finished" : "nothing urgent to fix";
         return missing == 0 ? Plural(domains.Count, "domain") + ", " + rest
             : missing.ToString(CultureInfo.InvariantCulture) + of + absent + ", " + rest + (existing.Count == 1 ? " for the other" : " for the others");
     }

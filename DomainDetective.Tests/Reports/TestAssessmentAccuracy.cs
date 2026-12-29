@@ -444,6 +444,8 @@ public class TestAssessmentAccuracy {
     [InlineData("urgent urgent good", "2 of 3 domains need attention")]
     [InlineData("good missing", "1 of 2 domains does not exist in DNS, nothing urgent to fix for the other")]
     [InlineData("good good missing missing", "2 of 4 domains do not exist in DNS, nothing urgent to fix for the others")]
+    [InlineData("urgent incomplete", "1 of 2 domains needs attention, 1 not fully checked")]
+    [InlineData("urgent missing incomplete unchecked", "1 of 4 domains needs attention, 1 does not exist in DNS, 2 not fully checked")]
     [InlineData("urgent good missing", "1 of 3 domains needs attention, 1 does not exist in DNS")]
     [InlineData("missing missing", "Neither domain exists in DNS")]
     [InlineData("missing missing missing", "None of the 3 domains exist in DNS")]

@@ -10,6 +10,12 @@ public partial class DmarcAnalysis {
     private void RemovePolicyFindings() => Assessments.RemoveAll(static assessment => assessment.Code is DmarcCodes.PolicyReject
         or DmarcCodes.PolicyQuarantine or DmarcCodes.PolicyNone or DmarcCodes.SubdomainPolicyNone);
 
+    /// <summary>
+    /// Whether the <c>sp</c> and <c>np</c> tags of this record have an effect. Receivers read them only from the record of the
+    /// organizational domain, so a subdomain with its own record cannot set them. True while that domain is not known.
+    /// </summary>
+    public bool SubdomainPolicyApplies => OrganizationalDomain == null || PolicyDomain == null || SameDomain(OrganizationalDomain, PolicyDomain);
+
     /// <summary>Warns when mail that fails the checks is still delivered, for the domain itself or for its subdomains.</summary>
     private void AddUnprotectedPolicyFinding(bool subjectIsSubdomain) {
         if (WeakPolicy && subjectIsSubdomain && IsPolicyValid && !IsNone(PolicyShort)) {
@@ -26,9 +32,7 @@ public partial class DmarcAnalysis {
                 + (reports ? string.Empty : " Without a report address (rua) this policy does not even report it."));
             return;
         }
-        // Receivers read sp= and np= only from the record of the organizational domain.
-        if (!IsPolicyValid || subjectIsSubdomain || OrganizationalDomain != null && PolicyDomain != null
-            && !SameDomain(OrganizationalDomain, PolicyDomain)) {
+        if (!IsPolicyValid || subjectIsSubdomain || !SubdomainPolicyApplies) {
             return;
         }
         string existing = string.IsNullOrWhiteSpace(SubPolicyShort) ? PolicyShort : SubPolicyShort;
@@ -43,10 +47,15 @@ public partial class DmarcAnalysis {
         bool IsNone(string policy) => PolicyWithTestMode(policy).Equals("none", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Finds the organizational domain when the warning about subdomains depends on it and it is not known yet.</summary>
+    /// <summary>Finds the organizational domain when what subdomains get depends on it and it is not known yet.</summary>
     private async Task<bool> FindOrganizationalDomainAsync(string? domain, Func<string, string>? getOrgDomain,
         Func<string, CancellationToken, Task<string>>? getOrgDomainAsync, InternalLogger? logger, CancellationToken cancellationToken) {
-        if (domain == null || OrganizationalDomain != null || !Assessments.Any(static item => item.Code == DmarcCodes.SubdomainPolicyNone)) return false;
+        // An sp or np that only softens reject to quarantine gives no warning, but still lowers the protection.
+        bool softened = IsPolicyValid && PolicyShort == "reject" && (SubPolicyShort == "quarantine" || NonexistentPolicyShort == "quarantine")
+            && domain != null && PolicyDomain != null && SameDomain(domain, PolicyDomain);
+        if (domain == null || OrganizationalDomain != null || !softened && !Assessments.Any(static item => item.Code == DmarcCodes.SubdomainPolicyNone)) {
+            return false;
+        }
         try {
             OrganizationalDomain = getOrgDomainAsync != null ? await getOrgDomainAsync(domain, cancellationToken).ConfigureAwait(false) : getOrgDomain?.Invoke(domain);
         } catch (Exception ex) when (!cancellationToken.IsCancellationRequested
