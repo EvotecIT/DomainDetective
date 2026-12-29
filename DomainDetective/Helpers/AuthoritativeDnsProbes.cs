@@ -79,12 +79,25 @@ internal static class AuthoritativeDnsProbes {
             .OrderByDescending(zone => zone.Length).Select(zone => zone.Length == 0 ? "." : zone).FirstOrDefault();
     }
 
+    /// <summary>
+    /// The servers a comparison can expect an answer from. When IPv4 servers replied and no IPv6 server did, the network the
+    /// check runs on most likely has no IPv6, so the silent IPv6 addresses are not missing evidence about the zone.
+    /// </summary>
+    internal static string[] ExpectedServers(IEnumerable<string> attempted, IEnumerable<string> reachable) {
+        string[] servers = attempted.ToArray();
+        return OnlyIpv4Replies(servers, reachable) ? servers.Where(static server => !IsIpv6(server)).ToArray() : servers;
+    }
+
+    private static bool OnlyIpv4Replies(IEnumerable<string> attempted, IEnumerable<string> reachable) {
+        string[] replies = reachable.ToArray();
+        return attempted.Any(IsIpv6) && !replies.Any(IsIpv6)
+            && replies.Any(static value => IPAddress.TryParse(value, out var address) && address.AddressFamily == AddressFamily.InterNetwork);
+    }
+
+    private static bool IsIpv6(string value) => IPAddress.TryParse(value, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6;
+
     internal static void ReportIpv6Reachability(IEnumerable<string> attempted, IEnumerable<string> reachable, InternalLogger logger) {
-        var addresses = attempted.Select(value => IPAddress.TryParse(value, out var address) ? address : null).Where(address => address != null).ToArray();
-        var replies = reachable.Select(value => IPAddress.TryParse(value, out var address) ? address : null).Where(address => address != null).ToArray();
-        if (addresses.Any(address => address!.AddressFamily == AddressFamily.InterNetworkV6) &&
-            !replies.Any(address => address!.AddressFamily == AddressFamily.InterNetworkV6) &&
-            replies.Any(address => address!.AddressFamily == AddressFamily.InterNetwork)) {
+        if (OnlyIpv4Replies(attempted, reachable)) {
             logger.WriteInformationCode("DNS.Authoritative.IPv6.NoUsableResponse", "No usable authoritative DNS response was observed via IPv6 from this probe; IPv4 responded.");
         }
     }

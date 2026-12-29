@@ -61,14 +61,16 @@ public partial class MXAnalysis {
                 .Select(answer => FormatMx(answer.Data)), StringComparer.OrdinalIgnoreCase);
         }
         Helpers.AuthoritativeDnsProbes.ReportIpv6Reachability(discovery.Addresses, mxByServer.Keys, logger);
-        RecordRrsetCompleteness(discovery.Addresses.Count, mxByServer.Count, domain, logger, collector, discovery.Incomplete);
+        RecordRrsetCompleteness(Helpers.AuthoritativeDnsProbes.ExpectedServers(discovery.Addresses, mxByServer.Keys).Length, mxByServer.Count, domain, logger, collector, discovery.Incomplete);
         RecordRrsetConsistency(domain, mxByServer.Values, logger, collector);
 
         var byOwner = responses.Where(item => item.Type != DnsRecordType.MX).ToLookup(item => item.Owner, StringComparer.OrdinalIgnoreCase);
         TargetAddressComparisonIncomplete = false;
         string ownDomain = CertificateTransparencyNameUtility.GetRegistrableDomainOrSelf(NormalizeHost(domain));
         foreach (string host in targets) {
-            var families = byOwner[host].GroupBy(item => item.Server, StringComparer.OrdinalIgnoreCase).Select(server => (
+            var answered = byOwner[host].Where(item => Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(item.Response)).Select(item => item.Server);
+            var expected = new HashSet<string>(Helpers.AuthoritativeDnsProbes.ExpectedServers(authorities[host].Addresses, answered), StringComparer.OrdinalIgnoreCase);
+            var families = byOwner[host].Where(item => expected.Contains(item.Server)).GroupBy(item => item.Server, StringComparer.OrdinalIgnoreCase).Select(server => (
                 A: server.First(item => item.Type == DnsRecordType.A).Response,
                 Aaaa: server.First(item => item.Type == DnsRecordType.AAAA).Response)).ToArray();
             bool managedElsewhere = !host.Equals(ownDomain, StringComparison.OrdinalIgnoreCase) && !host.EndsWith("." + ownDomain, StringComparison.OrdinalIgnoreCase);

@@ -30,6 +30,22 @@ public partial class MXAnalysis {
             ex is System.Net.Sockets.SocketException || ex is InvalidOperationException || ex is FormatException || ex is ArgumentException || ex is DnsClientException) { return (null, false); }
     }
 
+    /// <summary>
+    /// Reads whether a host is an alias from its address answer: a name that holds a CNAME cannot hold an address itself.
+    /// An answer without a record at the host proves neither, so the alias status stays unknown.
+    /// </summary>
+    private async Task<(DnsAnswer[] Cnames, bool Succeeded)> ReadAliasFromAddressAsync(string host, CancellationToken cancellationToken) {
+        foreach (var type in new[] { DnsRecordType.A, DnsRecordType.AAAA }) {
+            var response = await QueryRecursiveResponseAsync(host, type, cancellationToken);
+            var own = (response?.Answers ?? Array.Empty<DnsAnswer>())
+                .Where(answer => string.Equals(NormalizeHost(answer.Name), NormalizeHost(host), StringComparison.Ordinal)).ToArray();
+            var cnames = own.Where(static answer => answer.Type == DnsRecordType.CNAME).ToArray();
+            if (cnames.Length > 0) { return (cnames, true); }
+            if (own.Any(answer => answer.Type == type)) { return (Array.Empty<DnsAnswer>(), true); }
+        }
+        return (Array.Empty<DnsAnswer>(), false);
+    }
+
     internal async Task<(List<string> Addresses, bool Incomplete)> DiscoverAuthoritativeServersAsync(string domain, CancellationToken cancellationToken = default) {
         var ns = await QueryRecursiveEvidenceAsync(domain, DnsRecordType.NS, cancellationToken);
         var hosts = (ns.Answers ?? Array.Empty<DnsAnswer>()).Where(answer => answer.Type == DnsRecordType.NS)

@@ -279,7 +279,12 @@ namespace DomainDetective {
                 var ns = aTask.Result.Answers?.Length == 0 && aaaaTask.Result.Answers?.Length == 0 &&
                     !aTask.Result.NxDomain && !aaaaTask.Result.NxDomain
                     ? await QueryRecursiveEvidenceAsync(item.Host, DnsRecordType.NS, cancellationToken) : (Answers: (DnsAnswer[]?)Array.Empty<DnsAnswer>(), NxDomain: false);
-                return (item.Host, item.Cnames, item.CnameSucceeded, A: aTask.Result.Answers, Aaaa: aaaaTask.Result.Answers,
+                var (cnames, cnameSucceeded) = (item.Cnames, item.CnameSucceeded);
+                if (!cnameSucceeded) {
+                    // Some name servers, such as those of Microsoft 365 mail hosts, only answer address queries.
+                    (cnames, cnameSucceeded) = await ReadAliasFromAddressAsync(item.Host, cancellationToken);
+                }
+                return (item.Host, Cnames: cnames, CnameSucceeded: cnameSucceeded, A: aTask.Result.Answers, Aaaa: aaaaTask.Result.Answers,
                     Ns: ns.Answers, NxDomain: item.CnameNxDomain || aTask.Result.NxDomain || aaaaTask.Result.NxDomain || ns.NxDomain);
             }, cancellationToken: cancellationToken);
             foreach (var item in hostResults) {
