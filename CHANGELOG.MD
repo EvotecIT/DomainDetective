@@ -1,4 +1,4 @@
-## Unreleased
+## 1.0.1
 
 ### Command line
 - The command line installs with `dotnet tool install -g DomainDetective.CLI`, and as a zip with .NET included for Windows, Linux and macOS (x64 and Arm64). The command is `domaindetective`

@@ -2,7 +2,7 @@
 Module Name: DomainDetective
 Module Guid: a2986f0d-da11-43f5-a252-f9e1d1699776
 Download Help Link: https://github.com/EvotecIT/DomainDetective
-Help Version: 1.0.0
+Help Version: 1.0.1
 Locale: en-US
 ---
 # DomainDetective Module
