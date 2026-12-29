@@ -366,6 +366,33 @@ public class TestAssessmentAccuracy {
         Assert.Equal(headline, AssessmentReportWording.ReportHeadline(report));
     }
 
+    [Theory]
+    [InlineData(HealthCheckType.RDAP, "RDAP.Status.Hold", false)]
+    [InlineData(HealthCheckType.RDAP, "RDAP.Expiry.Soon", false)]
+    [InlineData(HealthCheckType.WHOIS, "WHOIS.Expiry.Soon", false)]
+    [InlineData(HealthCheckType.CTTIMELINE, "CTTL.UnexpectedIssuer", false)]
+    [InlineData(HealthCheckType.CTTIMELINE, "CTTL.ManualRenewal", true)]
+    [InlineData(HealthCheckType.SUBDOMAINS, "SUBDOMAIN.Exposed", false)]
+    [InlineData(HealthCheckType.SUBDOMAINS, "SUBDOM.CT.NoResults", true)]
+    [InlineData(HealthCheckType.DNSTUNNELING, "DNSTUNNEL.Suspicious", false)]
+    [InlineData(HealthCheckType.SOA, "SOA.Serial.NonStandard", true)]
+    public void OnlyHygieneWaitsAmongTheChecksThatGatherData(HealthCheckType kind, string code, bool waits) {
+        CheckAssessment check = Problem(kind.ToString().ToLowerInvariant(), kind, code, "Finding.");
+        CheckAssessment policy = Problem("mtasts", HealthCheckType.MTASTS, "MTASTS.Record.Missing", "Finding.");
+        // A note next to the finding makes it neither more nor less urgent.
+        if (kind == HealthCheckType.CTTIMELINE) {
+            check.Findings.Add(new CheckFinding { Severity = AssessmentSeverity.Warning, Code = "CTTL.HighIssuerDiversity", Message = "Note." });
+        }
+
+        Assert.Equal(waits, AssessmentReportWording.CanWait(check));
+        Assert.Equal(waits ? "Only small improvements left" : "1 thing to fix",
+            AssessmentReportWording.ReportHeadline(new DomainAssessmentReport { Domains = { DomainWith(Domain, check) } }));
+        // A registration that ends takes everything else down with it.
+        if (kind is HealthCheckType.RDAP or HealthCheckType.WHOIS) {
+            Assert.Same(check, AssessmentReportWording.FixOrder(new[] { policy, check }).First());
+        }
+    }
+
     [Fact]
     public void TheSameLegacyTlsActionIsListedOnceForAllDomains() {
         CheckAssessment Tls(string domain) => Problem("cert", HealthCheckType.CERT, "TLS.LegacyOffered", $"Server offers legacy TLS (1.0/1.1) on {domain}:443");
