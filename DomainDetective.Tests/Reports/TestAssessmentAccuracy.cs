@@ -158,6 +158,25 @@ public class TestAssessmentAccuracy {
         Assert.Equal(expected, Check(domain, HealthCheckType.MTASTS).Outcome);
     }
 
+    [Theory]
+    [InlineData(false, CheckOutcome.Info)]
+    [InlineData(true, CheckOutcome.Warning)]
+    public async Task AMissingMxExcusesNothingUntilEveryNameServerAnswered(bool silentServer, CheckOutcome expected) {
+        var analysis = new MXAnalysis((server, _, type, _) => Task.FromResult(silentServer && server == "192.0.2.2" ? null
+            : new DnsResponse { Status = DnsResponseCode.NoError, IsAuthoritativeAnswer = true })) { Subject = Domain };
+        TestMxTtlScheduling.ConfigureMxDiscovery(analysis);
+        await analysis.AnalyzeMxRecords(Array.Empty<DnsAnswer>(), new InternalLogger());
+        MxInfo mx = Converters.Convert(analysis);
+
+        DomainAssessment domain = Assess(mx,
+            new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = Domain, SpfRecordExists = true, SpfRecord = "v=spf1 -all" },
+            new MtastsInfo { Check = HealthCheckType.MTASTS, Subject = Domain, Assessments = new[] { Finding("MTASTS.Record.Missing") } });
+
+        Assert.Equal(silentServer, mx.MxRrsetComparisonIncomplete);
+        Assert.Equal(expected, Check(domain, HealthCheckType.MX).Outcome);
+        Assert.Equal(expected, Check(domain, HealthCheckType.MTASTS).Outcome);
+    }
+
     [Fact]
     public void ARevokedSelectorStaysApartFromTheKeysInUse() {
         CheckAssessment dkim = Check(Assess(

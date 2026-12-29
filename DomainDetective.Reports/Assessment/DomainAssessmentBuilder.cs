@@ -498,10 +498,10 @@ public static class DomainAssessmentBuilder {
         if (mx == null || views.Count == 0 || views.Any(static v => !v.HasNullMx && (v.MxRecordExists || v.MxRecords.Count > 0))
             || mx.Findings.Any(static f => f.Code == MxDiffersCode)) return;
         // A null MX is a statement that was read, so a name server that did not answer takes nothing away from it. Without any
-        // MX the conclusion rests on what was not found, and that needs complete evidence.
+        // MX the conclusion rests on what was not found, and that needs complete evidence, also from every name server.
         List<CheckFinding> nullMxFindings = mx.Findings.Where(static f => f.Code == NullMxCode).ToList();
         bool nullMx = nullMxFindings.Count > 0 && nullMxFindings.All(static f => f.Severity == AssessmentSeverity.Info);
-        bool noMx = mx.EvidenceComplete && mx.Findings.Any(static f => f.Code == NoMxCode && !f.IsEvidenceGap);
+        bool noMx = mx.EvidenceComplete && views.All(static v => !v.MxRrsetComparisonIncomplete) && mx.Findings.Any(static f => f.Code == NoMxCode && !f.IsEvidenceGap);
         if (!nullMx && !(noMx && sendsNone)) return;
 
         if (noMx) {
