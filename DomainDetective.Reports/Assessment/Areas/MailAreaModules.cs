@@ -108,6 +108,9 @@ internal sealed class DmarcAreaModule : IAssessmentAreaModule {
         check.Metrics.Add(Metric("Alignment", $"DKIM {Alignment(dmarc.DkimAlignment)} · SPF {Alignment(dmarc.SpfAlignment)}"));
 
         Fact(check, "Non-existent subdomains (np)", dmarc.NonexistentPolicy);
+        if (dmarc.IsTestMode) {
+            Fact(check, "Test mode", "Yes — receivers apply the next weaker policy");
+        }
         Fact(check, "Failure reporting (fo)", dmarc.ReportFeedback);
         Fact(check, "Recommended next step", dmarc.PolicyRecommendation);
         if (dmarc.MultipleRecords) Fact(check, "Multiple DMARC records", "Yes — receivers ignore DMARC for this domain");

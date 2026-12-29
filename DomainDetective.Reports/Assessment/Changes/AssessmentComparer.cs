@@ -27,6 +27,7 @@ public static class AssessmentComparer {
     };
 
     // Only a time passes by itself. Another number, such as a TLS version or a key length, tells problems apart.
+    private static readonly Regex SingleLookalike = new(@"^Potential typosquat detected: (\S+) \(", RegexOptions.CultureInvariant);
     private static readonly Regex MovingNumber = new(@"(?<![\w.:-])\d+([.,]\d+)?\s?(ms|milliseconds?|s|sec|seconds?|min|minutes?|h|hours?|d|days?)(?![\w:-]|\.\w)", RegexOptions.CultureInvariant);
 
     private static readonly Regex DayCount = new(@"^-?\d+ days?$", RegexOptions.CultureInvariant);
@@ -281,8 +282,12 @@ public static class AssessmentComparer {
     /// <summary>One entry per host of a finding, because reports join the hosts in the order they answered.</summary>
     private static List<FindingTarget> Targets(CheckAssessment check) => Problems(check)
         // A shared DKIM key is reported on the selector that was read last, and its message names all of them.
-        .SelectMany(static finding => (finding.Code == "DKIM.Key.Reused" ? string.Empty : finding.Target ?? string.Empty).Split(new[] { ", " }, StringSplitOptions.None)
+        .SelectMany(static finding => (finding.Code == "DKIM.Key.Reused" ? string.Empty : SavedLookalike(finding) ?? finding.Target ?? string.Empty).Split(new[] { ", " }, StringSplitOptions.None)
             .Select(target => new FindingTarget(finding, target.Trim()))).ToList();
+
+    // Version 1.0.1 saved one finding per look-alike domain, and named that domain only in the message.
+    private static string? SavedLookalike(CheckFinding finding) =>
+        finding.Code == DomainAssessmentBuilder.ActiveLookalikeCode && SingleLookalike.Match(finding.Message) is { Success: true } match ? match.Groups[1].Value : null;
 
     private static string? Join(IEnumerable<FindingTarget> items) {
         string targets = string.Join(", ", items.Select(static item => item.Target).Where(static target => target.Length > 0));

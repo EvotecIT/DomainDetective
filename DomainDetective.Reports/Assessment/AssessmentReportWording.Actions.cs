@@ -68,10 +68,13 @@ public static partial class AssessmentReportWording {
             : attention.Count > 0 ? "only small improvements left"
             : domain.Checks.Any(static c => c.Outcome == CheckOutcome.Incomplete) ? "no problems found in the checks that finished"
             : "nothing to fix";
-        CheckAssessment? dmarc = domain.Checks.FirstOrDefault(static c => c.Key == "dmarc");
-        string? policy = dmarc == null || dmarc.Outcome is CheckOutcome.Error or CheckOutcome.Incomplete ? null : Metric(dmarc, "Policy")?.ToLowerInvariant();
-        string? spoofing = policy is "reject" or "quarantine" ? "Protected against spoofed mail"
-            : dmarc == null || dmarc.Outcome == CheckOutcome.Incomplete ? null : "Spoofed mail is not stopped";
+        string? spoofing = SpoofingProtectionOf(domain) switch {
+            SpoofingProtection.Rejected => "Protected against spoofed mail",
+            SpoofingProtection.Quarantined => "Spoofed mail is kept out of the inbox",
+            SpoofingProtection.Partial => "Partly protected against spoofed mail",
+            SpoofingProtection.None => "Spoofed mail is not stopped",
+            _ => null
+        };
         return spoofing == null ? Capitalize(work) : spoofing + ", " + work;
     }
 

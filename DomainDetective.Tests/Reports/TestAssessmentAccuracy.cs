@@ -325,6 +325,27 @@ public class TestAssessmentAccuracy {
         Assert.Equal(resolved, Targets(ChangeKind.FindingResolved));
     }
 
+    [Theory]
+    [InlineData("a,b", "a,b", null, null)]
+    [InlineData("a", "a", null, null)]
+    [InlineData("a,b,c,d,e,f", "a,b,c,d,e,g", "g", "f")]
+    [InlineData("a,b", "a", null, "b")]
+    public void LookalikesSavedByVersion101CompareWithNewOnes(string before, string after, string? added, string? resolved) {
+        CheckAssessment current = Lookalikes(after.Split(','));
+        CheckAssessment previous = Lookalikes(before.Split(','));
+        // It saved one finding per look-alike, with the checked domain as the target.
+        previous.Findings.Clear();
+        previous.Findings.AddRange(before.Split(',').Select(name => new CheckFinding {
+            Severity = AssessmentSeverity.Warning, Code = "TYPOSQUAT.Variant.Active", Target = Domain,
+            Message = $"Potential typosquat detected: {name} (Omission)" }));
+
+        CheckChange? change = AssessmentComparer.CompareCheck(previous, current);
+
+        string? Targets(ChangeKind kind) => change?.Details.SingleOrDefault(detail => detail.Kind == kind)?.Target;
+        Assert.Equal(added, Targets(ChangeKind.FindingAdded));
+        Assert.Equal(resolved, Targets(ChangeKind.FindingResolved));
+    }
+
     private static CheckAssessment Problem(string key, HealthCheckType kind, string code, string message) => new() {
         Key = key, Title = key.ToUpperInvariant(), Check = kind, Area = AnalysisArea.Mail, Outcome = CheckOutcome.Warning, WarningCount = 1,
         Findings = { new CheckFinding { Severity = AssessmentSeverity.Warning, Code = code, Message = message } }
@@ -337,19 +358,82 @@ public class TestAssessmentAccuracy {
     }
 
     [Theory]
-    [InlineData("reject", CheckOutcome.Pass, "Protected against spoofed mail, 1 thing to fix")]
-    [InlineData("none", CheckOutcome.Warning, "Spoofed mail is not stopped, 2 things to fix")]
-    [InlineData("reject", CheckOutcome.Error, "Spoofed mail is not stopped, 2 things to fix")]
-    [InlineData("reject", CheckOutcome.Incomplete, "1 thing to fix")]
-    public void HeadlineClaimsProtectionOnlyForAWorkingDmarcPolicy(string policy, CheckOutcome outcome, string expected) {
-        var dmarc = new CheckAssessment { Key = "dmarc", Title = "DMARC", Check = HealthCheckType.DMARC, Area = AnalysisArea.Mail, Outcome = outcome,
-            Metrics = { new CheckMetric { Label = "Policy", Value = policy } } };
-        var report = new DomainAssessmentReport { Domains = { DomainWith(Domain, dmarc,
-            Problem("dkim", HealthCheckType.DKIM, "DKIM.Key.Weak", "Weak key."),
-            Problem("soa", HealthCheckType.SOA, "SOA.Serial.NonStandard", "Serial format.")) } };
+    [InlineData("p=reject", "Protected against spoofed mail")]
+    [InlineData("p=reject; sp=reject; np=reject; pct=100", "Protected against spoofed mail")]
+    [InlineData("p=quarantine", "Spoofed mail is kept out of the inbox")]
+    [InlineData("p=reject; t=y", "Spoofed mail is kept out of the inbox")]
+    [InlineData("p=reject; sp=quarantine", "Spoofed mail is kept out of the inbox")]
+    [InlineData("p=reject; np=quarantine", "Spoofed mail is kept out of the inbox")]
+    [InlineData("p=reject; pct=0", "Partly protected against spoofed mail")]
+    [InlineData("p=reject; pct=50", "Partly protected against spoofed mail")]
+    [InlineData("p=reject; sp=none", "Partly protected against spoofed mail")]
+    [InlineData("p=reject; np=none", "Partly protected against spoofed mail")]
+    [InlineData("p=reject; np=quarantine; t=y", "Partly protected against spoofed mail")]
+    [InlineData("p=quarantine; pct=0", "Spoofed mail is not stopped")]
+    [InlineData("p=quarantine; t=y", "Spoofed mail is not stopped")]
+    [InlineData("p=none; sp=reject", "Spoofed mail is not stopped")]
+    [InlineData("p=block", "Spoofed mail is not stopped")]
+    [InlineData("p=reject; p=none", "Spoofed mail is not stopped")]
+    [InlineData("p=reject; sp=block", "Spoofed mail is not stopped")]
+    // Inherited: the policy for subdomains decides, whatever the parent has for itself.
+    [InlineData("p=none; sp=reject", "Protected against spoofed mail", true)]
+    [InlineData("p=reject; sp=none", "Spoofed mail is not stopped", true)]
+    [InlineData("p=reject; np=none", "Partly protected against spoofed mail", true)]
+    public async Task HeadlineClaimsProtectionOnlyWhenTheWholePolicyHolds(string tags, string expected, bool inherited = false) {
+        DomainAssessmentReport report = await SpoofingReport("v=DMARC1; rua=mailto:reports@example.com; " + tags, inherited);
 
-        // The SOA serial can wait, so it is not one of the things to fix.
-        Assert.Equal(expected, AssessmentReportWording.ReportHeadline(report));
+        Assert.StartsWith(expected + ", ", AssessmentReportWording.ReportHeadline(report));
+        // The summary sentence rests on the same conditions.
+        string strengths = AssessmentReportWording.DomainStrengths(report.Domains[0])!;
+        Assert.Equal(expected.StartsWith("Protected", StringComparison.Ordinal), strengths.StartsWith("Spoofed mail is rejected (", StringComparison.Ordinal));
+        Assert.Equal(expected.StartsWith("Partly", StringComparison.Ordinal), strengths.Contains("only partly stopped"));
+        Assert.Equal(expected.StartsWith("Spoofed mail is not", StringComparison.Ordinal), strengths.Contains("does not stop spoofed mail"));
+    }
+
+    [Fact]
+    public async Task DuplicateDmarcRecordsProtectNothing() {
+        var analysis = new DmarcAnalysis { Subject = Domain };
+        await analysis.AnalyzeDmarcRecords(new[] { "v=DMARC1; p=reject", "v=DMARC1; p=quarantine" }
+            .Select(static text => new DnsClientX.DnsAnswer { Type = DnsClientX.DnsRecordType.TXT, DataRaw = text }).ToArray(), new InternalLogger(), Domain);
+
+        DomainAssessmentReport report = DomainAssessmentBuilder.Build(new object[] { Converters.Convert(analysis) });
+
+        Assert.StartsWith("Spoofed mail is not stopped, ", AssessmentReportWording.ReportHeadline(report));
+    }
+
+    [Theory]
+    [InlineData("dmarc", null, null)]
+    [InlineData("spf", null, null)]
+    [InlineData("spf", "SPF.Policy.Open", "Spoofed mail is not stopped")]
+    [InlineData("spf", "SPF.Range.Broad", "Partly protected against spoofed mail")]
+    public async Task IncompleteEvidenceOrAnOpenSpfRecordIsNeverProtection(string key, string? finding, string? expected) {
+        DomainAssessmentReport report = await SpoofingReport("v=DMARC1; p=reject", inherited: false);
+        DomainAssessment domain = report.Domains[0];
+        domain.Checks.Add(finding == null ? new CheckAssessment { Key = "spf", Title = "SPF", Check = HealthCheckType.SPF, Outcome = CheckOutcome.Pass }
+            : Problem("spf", HealthCheckType.SPF, finding, "SPF problem."));
+        if (finding == null) {
+            Assert.StartsWith("Protected against spoofed mail, ", AssessmentReportWording.ReportHeadline(report));
+            domain.Checks.Single(check => check.Key == key).EvidenceComplete = false;
+        }
+
+        string headline = AssessmentReportWording.ReportHeadline(report);
+
+        if (expected == null) {
+            Assert.DoesNotContain("spoofed", headline, StringComparison.OrdinalIgnoreCase);
+        } else {
+            Assert.StartsWith(expected + ", ", headline);
+        }
+        Assert.DoesNotContain("mail is rejected", AssessmentReportWording.DomainStrengths(domain));
+    }
+
+    private static async Task<DomainAssessmentReport> SpoofingReport(string record, bool inherited) {
+        using var health = new DomainHealthCheck();
+        health.DmarcAnalysis.Subject = Domain;
+        await health.CheckDMARC(record);
+        if (inherited) {
+            health.DmarcAnalysis.EvaluatePolicyStrength(checkSubdomainPolicy: true);
+        }
+        return DomainAssessmentBuilder.Build(new object[] { Converters.Convert(health.DmarcAnalysis) });
     }
 
     [Theory]

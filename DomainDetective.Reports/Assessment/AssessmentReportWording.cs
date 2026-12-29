@@ -133,11 +133,17 @@ public static partial class AssessmentReportWording {
         CheckAssessment? dmarc = domain.Checks.FirstOrDefault(c => c.Key == "dmarc");
         CheckAssessment? spf = domain.Checks.FirstOrDefault(c => c.Key == "spf");
         string? policy = dmarc == null ? null : Metric(dmarc, "Policy");
-        if (string.Equals(policy, "reject", StringComparison.OrdinalIgnoreCase)) strengths.Add("spoofed mail is rejected (DMARC reject)");
-        else if (string.Equals(policy, "quarantine", StringComparison.OrdinalIgnoreCase)) strengths.Add("spoofed mail is quarantined (DMARC quarantine)");
-        else if (dmarc != null && string.Equals(Metric(dmarc, "Record"), "Unknown", StringComparison.OrdinalIgnoreCase)) strengths.Add("the DMARC policy could not be read (DNS lookup failed)");
-        else if (dmarc != null) strengths.Add("DMARC does not stop spoofed mail yet");
-        if (spf != null && (Metric(spf, "Ends with") ?? string.Empty).StartsWith("-all", StringComparison.Ordinal)) strengths.Add("SPF hard-fails unknown senders");
+        bool anyoneMaySend = spf != null && LetsAnyoneSend(spf);
+        if (dmarc != null) {
+            strengths.Add(SpoofingProtectionOf(domain) switch {
+                SpoofingProtection.Rejected => "spoofed mail is rejected (DMARC reject)",
+                SpoofingProtection.Quarantined => IsPolicy(policy, "quarantine") ? "spoofed mail is quarantined (DMARC quarantine)" : "spoofed mail is rejected or quarantined (DMARC)",
+                SpoofingProtection.Partial => "spoofed mail is only partly stopped",
+                SpoofingProtection.None => anyoneMaySend ? "SPF lets anyone send, so spoofed mail is not stopped" : "DMARC does not stop spoofed mail yet",
+                _ => policy == null ? "the DMARC policy could not be read (DNS lookup failed)" : $"the DMARC policy is {policy}, but not everything it depends on could be checked"
+            });
+        }
+        if (spf != null && !anyoneMaySend && (Metric(spf, "Ends with") ?? string.Empty).StartsWith("-all", StringComparison.Ordinal)) strengths.Add("SPF hard-fails unknown senders");
         if (domain.Checks.FirstOrDefault(c => c.Key == "dnssec") is { Outcome: CheckOutcome.Pass, EvidenceComplete: true } dnssec
             && string.Equals(Fact(dnssec, "Validation status"), "Secure", StringComparison.OrdinalIgnoreCase)) strengths.Add("DNSSEC is valid");
         return strengths.Count == 0 ? null : Capitalize(string.Join(", ", strengths)) + ".";
