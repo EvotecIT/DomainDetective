@@ -1,7 +1,7 @@
 {
-  "version": "2.4.1",
+  "version": "2.4.2",
   "downloads": "100k+",
-  "releaseNote": "Everything here ships in DnsClientX 2.4.1 on NuGet and the PowerShell Gallery. ODoH and DNSCrypt are optional NuGet packages.",
+  "releaseNote": "Everything here ships in DnsClientX 2.4.2 on NuGet and the PowerShell Gallery. ODoH and DNSCrypt are optional NuGet packages.",
   "transports": [
     { "name": "UDP", "detail": "Classic DNS with DNS cookies, random name case, a resend for lost packets and TCP fallback for long answers.", "syntax": "udp@1.1.1.1:53", "status": "core" },
     { "name": "TCP", "detail": "Persistent, pipelined sessions for large answers and zone work.", "syntax": "tcp@9.9.9.9:53", "status": "core" },

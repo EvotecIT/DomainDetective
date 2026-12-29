@@ -1,3 +1,23 @@
+## Unreleased
+
+### Reports
+- The HTML report opens with a plain verdict, such as "Protected against spoofed mail, 6 things to fix", and says so when checks did not finish or a domain does not exist
+- Common findings are titled with what to do, such as "Turn off old TLS versions", in the HTML, Word, Excel, Markdown and console reports. The HTML report lists small or optional items under "When you have time"
+- A report on one domain has a card each for mail, DNS, web, security and reputation, with every check and its result
+- HTML reports carry the DomainDetective logo and colors. Set your own with `Brand`, `LogoPath` and `Accent` in `AssessmentHtmlOptions`
+- **Changed:** `AssessmentHtmlOptions.FixFirstCount` is 6 by default instead of 3
+- **Breaking:** `AssessmentWordOptions.PageSize` is a `WordPaperSize`, because OfficeIMO 4 renamed `WordPageSize`
+
+### Correct verdicts
+- MX checks finish for Microsoft 365 domains, whose name servers reject the query that looks for an alias, and on networks without IPv6
+- DNS lookups use DnsClientX 2.4.2. The DANE check ran out of time for many Microsoft 365 domains, because their mail servers do not answer a query that DNSSEC validation sent first. Resolvers that return an error for the TLSA query still leave it unfinished
+- Domains that do not use mail no longer get warnings about missing MX, MTA-STS, TLS-RPT and mail DANE records, and DKIM records with an empty key are shown as revoked. This needs complete evidence that nothing contradicts
+- Each check is counted once, so the totals add up
+- "What to fix first" puts old TLS versions before the notice about P-256 certificate authority keys, and a visible name server version last
+- Look-alike domains in use are one finding, and problems with their own websites no longer count against the checked domain
+- `sp` and `np` in the DMARC record of a subdomain are ignored, as receivers do (`SubdomainPolicyApplies`)
+- Scores change for some domains, because checks that did not finish or do not apply are judged differently
+
 ## 1.0.1
 
 ### Command line
