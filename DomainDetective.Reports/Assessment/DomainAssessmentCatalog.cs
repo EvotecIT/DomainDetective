@@ -312,8 +312,13 @@ public static class DomainAssessmentCatalog {
     /// </summary>
     public static int SecurityPriority(CheckAssessment check) {
         int priority = SecurityPriority(check.Check);
+        return OnlyFindingsThatCanWait(check) ? Math.Min(2, priority + 1) : priority;
+    }
+
+    /// <summary>True when a check has problems and every one of them can wait.</summary>
+    internal static bool OnlyFindingsThatCanWait(CheckAssessment check) {
         List<CheckFinding> open = check.Findings.Where(static f => !f.IsEvidenceGap && f.Severity != AssessmentSeverity.Info).ToList();
-        return open.Count > 0 && open.All(static f => CanWait(f.Code)) ? Math.Min(2, priority + 1) : priority;
+        return open.Count > 0 && open.All(static f => CanWait(f.Code));
     }
 
     /// <summary>

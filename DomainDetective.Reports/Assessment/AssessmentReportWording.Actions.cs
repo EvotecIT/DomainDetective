@@ -45,7 +45,8 @@ public static partial class AssessmentReportWording {
 
     /// <summary>True for a warning that only concerns hygiene or that a provider decides: worth doing, but not first.</summary>
     public static bool CanWait(CheckAssessment check) =>
-        check.Outcome == CheckOutcome.Warning && DomainAssessmentCatalog.SecurityPriority(check) >= 2;
+        check.Outcome == CheckOutcome.Warning
+            && (DomainAssessmentCatalog.SecurityPriority(check) >= 2 || DomainAssessmentCatalog.OnlyFindingsThatCanWait(check));
 
     /// <summary>The report in one short line: whether spoofed mail is stopped and how much there is to fix.</summary>
     public static string ReportHeadline(DomainAssessmentReport report) {

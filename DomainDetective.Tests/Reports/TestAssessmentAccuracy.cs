@@ -269,6 +269,18 @@ public class TestAssessmentAccuracy {
         Assert.Equal(expected, AssessmentReportWording.ReportHeadline(report));
     }
 
+    [Theory]
+    [InlineData(false, "Only small improvements left")]
+    [InlineData(true, "1 thing to fix")]
+    public void ACertificateCheckCanWaitOnlyWhenAllItsProblemsCan(bool legacyTls, string headline) {
+        CheckAssessment certificate = Problem("cert", HealthCheckType.CERT, "TLS.Chain.CaKeyP256", "Intermediate key.");
+        if (legacyTls) certificate.Findings.Insert(0, new CheckFinding { Severity = AssessmentSeverity.Warning, Code = "TLS.LegacyOffered", Message = "Legacy TLS." });
+        var report = new DomainAssessmentReport { Domains = { DomainWith(Domain, certificate) } };
+
+        Assert.Equal(!legacyTls, AssessmentReportWording.CanWait(certificate));
+        Assert.Equal(headline, AssessmentReportWording.ReportHeadline(report));
+    }
+
     [Fact]
     public void TheSameLegacyTlsActionIsListedOnceForAllDomains() {
         CheckAssessment Tls(string domain) => Problem("cert", HealthCheckType.CERT, "TLS.LegacyOffered", $"Server offers legacy TLS (1.0/1.1) on {domain}:443");
