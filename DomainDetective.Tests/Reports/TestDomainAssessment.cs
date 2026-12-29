@@ -134,7 +134,7 @@ namespace DomainDetective.Tests.Reports {
 
             string html = AssessmentHtmlReport.Render(report);
 
-            Assert.Contains("Controls", html);
+            Assert.Equal("danger", new AssessmentHtmlReader(html).Control("DMARC").Tone);
             Assert.NotEmpty(new AssessmentHtmlReader(html).Tiles("DNS lookups · limit set by RFC 7208"));
             Assert.Contains("-all (fail)", html);
         }
@@ -164,9 +164,7 @@ namespace DomainDetective.Tests.Reports {
             Assert.True(html.IndexOf("of them with errors.", StringComparison.Ordinal) < html.IndexOf("Overall grade", StringComparison.Ordinal));
             Assert.Equal($"{report.Grade} · {report.Score}", Assert.Single(new AssessmentHtmlReader(html).Tiles("Overall grade")).Value);
             Assert.Contains("Do these first", html);
-            // One row per area, each saying in one line what to look at.
             Assert.Contains("Area by area", html);
-            Assert.Contains("Look at DMARC", html);
             Assert.True(html.IndexOf("Do these first", StringComparison.Ordinal) < html.IndexOf("Area by area", StringComparison.Ordinal));
         }
 

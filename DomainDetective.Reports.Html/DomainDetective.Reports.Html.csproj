@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\Assets\Icons\DomainDetective.png" LogicalName="DomainDetective.Reports.Html.Logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="$(HtmlForgeXProjectPath)" Condition="'$(UseLocalHtmlForgeX)' == 'true' And Exists('$(HtmlForgeXProjectPath)')" />
     <PackageReference Include="HtmlForgeX" Version="3.12.0" Condition="'$(UseLocalHtmlForgeX)' != 'true' Or !Exists('$(HtmlForgeXProjectPath)')" />
   </ItemGroup>

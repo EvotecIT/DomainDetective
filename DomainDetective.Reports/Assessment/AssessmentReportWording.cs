@@ -285,17 +285,17 @@ public static partial class AssessmentReportWording {
     };
 
     /// <summary>The top action message, including the shared fallback for incomplete checks.</summary>
-    public static string DoFirstMessage(CheckAssessment check) => CertificateFinding(check)?.Message ?? TopFinding(check) ?? check.Summary ?? (!check.EvidenceComplete
+    public static string DoFirstMessage(CheckAssessment check) => CertificateFinding(check)?.Message ?? LegacyTlsMessage(check) ?? TopFinding(check) ?? check.Summary ?? (!check.EvidenceComplete
         ? "The check has incomplete evidence. Retry it to complete the assessment." : check.Description ?? string.Empty);
 
     /// <summary>
-    /// The title of an action: what to fix rather than which check found it. A CT timeline asks for action only for
+    /// The title of an action: what to do rather than which check found it, or the check's name when there is no short way to say it. A CT timeline asks for action only for
     /// unexpected certificates and those renewed by hand, so its action is named after them.
     /// </summary>
     public static string DoFirstTitle(CheckAssessment check) => CertificateFinding(check)?.Code switch {
         DomainAssessmentBuilder.UnexpectedIssuerCode => "Unexpected certificates",
         DomainAssessmentBuilder.ManualRenewalCode => "Certificates renewed by hand",
-        _ => check.Title
+        _ => ActionTitle(check) ?? check.Title
     };
 
     // The CT timeline's other warnings describe the history. An unexpected certificate is more urgent than a renewal.
@@ -305,10 +305,11 @@ public static partial class AssessmentReportWording {
             .OrderBy(static f => f.Code == DomainAssessmentBuilder.UnexpectedIssuerCode ? 0 : 1).FirstOrDefault()
         : null;
 
-    /// <summary>The action's area and count of additional warning/error findings.</summary>
+    /// <summary>Where an action comes from: its check when the title says what to do, otherwise its area, with the number of findings when there are several.</summary>
     public static string DoFirstSource(CheckAssessment check) {
         int total = check.ErrorCount + check.WarningCount;
-        return total > 1 ? $"{AreaLabel(check.Area)} · {Plural(total, "finding")}" : AreaLabel(check.Area);
+        string source = ActionTitle(check) != null ? check.Title : AreaLabel(check.Area);
+        return total > 1 ? $"{source} · {Plural(total, "finding")}" : source;
     }
 
     private static string NothingToFix(IEnumerable<CheckAssessment> checks) =>

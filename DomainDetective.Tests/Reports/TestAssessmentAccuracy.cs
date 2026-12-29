@@ -139,4 +139,52 @@ public class TestAssessmentAccuracy {
         CheckFinding finding = Assert.Single(Assess(Converters.Convert(analysis)).Checks.Single().Findings, static item => item.Severity == AssessmentSeverity.Warning);
         Assert.StartsWith($"{analysis.ActiveDomains.Count} look-alike domains are in use: ", finding.Message);
     }
+
+    private static CheckAssessment Problem(string key, HealthCheckType kind, string code, string message) => new() {
+        Key = key, Title = key.ToUpperInvariant(), Check = kind, Area = AnalysisArea.Mail, Outcome = CheckOutcome.Warning, WarningCount = 1,
+        Findings = { new CheckFinding { Severity = AssessmentSeverity.Warning, Code = code, Message = message } }
+    };
+
+    private static DomainAssessment DomainWith(string name, params CheckAssessment[] checks) {
+        var domain = new DomainAssessment { Domain = name };
+        domain.Checks.AddRange(checks);
+        return domain;
+    }
+
+    [Theory]
+    [InlineData("reject", CheckOutcome.Pass, "Protected against spoofed mail, 1 thing to fix")]
+    [InlineData("none", CheckOutcome.Warning, "Spoofed mail is not stopped, 2 things to fix")]
+    [InlineData("reject", CheckOutcome.Error, "Spoofed mail is not stopped, 2 things to fix")]
+    [InlineData("reject", CheckOutcome.Incomplete, "1 thing to fix")]
+    public void HeadlineClaimsProtectionOnlyForAWorkingDmarcPolicy(string policy, CheckOutcome outcome, string expected) {
+        var dmarc = new CheckAssessment { Key = "dmarc", Title = "DMARC", Check = HealthCheckType.DMARC, Area = AnalysisArea.Mail, Outcome = outcome,
+            Metrics = { new CheckMetric { Label = "Policy", Value = policy } } };
+        var report = new DomainAssessmentReport { Domains = { DomainWith(Domain, dmarc,
+            Problem("dkim", HealthCheckType.DKIM, "DKIM.Key.Weak", "Weak key."),
+            Problem("soa", HealthCheckType.SOA, "SOA.Serial.NonStandard", "Serial format.")) } };
+
+        // The SOA serial can wait, so it is not one of the things to fix.
+        Assert.Equal(expected, AssessmentReportWording.ReportHeadline(report));
+    }
+
+    [Fact]
+    public void TheSameLegacyTlsActionIsListedOnceForAllDomains() {
+        CheckAssessment Tls(string domain) => Problem("cert", HealthCheckType.CERT, "TLS.LegacyOffered", $"Server offers legacy TLS (1.0/1.1) on {domain}:443");
+        var report = new DomainAssessmentReport { Domains = { DomainWith("one.test", Tls("one.test")), DomainWith("two.test", Tls("two.test")) } };
+
+        var action = Assert.Single(AssessmentReportWording.DoFirstGroups(report));
+
+        Assert.Equal("All 2 domains", action.AffectedDomains);
+        Assert.Equal("Turn off old TLS versions", AssessmentReportWording.DoFirstTitle(action.Check));
+        Assert.Equal("Server offers legacy TLS (1.0/1.1) on port 443", AssessmentReportWording.DoFirstMessage(action.Check));
+        Assert.Equal("CERT", AssessmentReportWording.DoFirstSource(action.Check));
+    }
+
+    [Fact]
+    public void AnotherBrandDoesNotCarryTheDomainDetectiveLogo() {
+        var report = new DomainAssessmentReport { Domains = { DomainWith(Domain) } };
+
+        Assert.NotNull(DomainDetective.Reports.Html.AssessmentHtmlReport.Build(report).Brand.Logo);
+        Assert.Null(DomainDetective.Reports.Html.AssessmentHtmlReport.Build(report, new() { Brand = "Contoso" }).Brand.Logo);
+    }
 }

@@ -22,8 +22,11 @@ internal sealed class AssessmentHtmlReader {
             .Select(static tile => (Text(tile.QuerySelector("strong")), tile.GetAttribute("data-tone"), Text(tile.QuerySelector(".hfx-kpi-notes"))))
             .ToList();
 
-    /// <summary>The single control with this name on the summary page.</summary>
-    internal (string Value, string? Tone, string Note) Control(string name) => Tiles(name, "dd-summary-controls").Single();
+    /// <summary>The single control with this name on the summary page: a tile across domains, a row in its area's card for one domain.</summary>
+    internal (string Value, string? Tone, string Note) Control(string name) =>
+        Tiles(name, "dd-summary-controls").Concat(Document.GetElementById("dd-summary-controls")!.QuerySelectorAll("li")
+            .Where(row => Text(row.QuerySelector("a")) == name)
+            .Select(static row => (Text(row.QuerySelector(".hfx-badge")), row.GetAttribute("data-tone"), Text(row.QuerySelector("small"))))).Single();
 
     /// <summary>An area row on the summary page: its sentence, and the tones its bar is drawn in.</summary>
     internal (string Detail, string?[] Tones) Area(string name) {
