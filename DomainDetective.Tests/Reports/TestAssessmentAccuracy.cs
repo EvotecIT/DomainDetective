@@ -54,6 +54,57 @@ public class TestAssessmentAccuracy {
         Assert.Equal(expected, Check(domain, HealthCheckType.DANE).Outcome);
     }
 
+    [Theory]
+    [InlineData(ServiceType.SMTP, true, CheckOutcome.Info)]
+    // An unsigned zone adds a warning about its MX records, which don't matter without mail either.
+    [InlineData(ServiceType.SMTP, false, CheckOutcome.Info)]
+    [InlineData(ServiceType.HTTPS, true, CheckOutcome.Warning)]
+    public async Task ANullMxExcusesTheDaneCheckOfMailServersThatDoNotExist(ServiceType service, bool signed, CheckOutcome expected) {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (name, type, _) => {
+            var response = new DnsResponse { Status = DnsResponseCode.NoError,
+                Answers = type == DnsRecordType.MX ? new[] { new DnsAnswer { Name = name, Type = type, DataRaw = "0 ." } } : Array.Empty<DnsAnswer>() };
+            typeof(DnsResponse).GetProperty(nameof(DnsResponse.DnsSecValidationStatus))!
+                .SetValue(response, signed ? DnsSecValidationStatus.Secure : DnsSecValidationStatus.Insecure);
+            return Task.FromResult(response);
+        };
+        await health.VerifyDANE(Domain, new[] { service });
+
+        DomainAssessment domain = Assess(
+            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true, Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info) } },
+            Converters.Convert(health.DaneAnalysis));
+
+        Assert.Equal(expected, Check(domain, HealthCheckType.DANE).Outcome);
+    }
+
+    [Theory]
+    [InlineData("v=spf1 -all", CheckOutcome.Info)]
+    [InlineData("v=spf1 -all exp=one.example.test exp=two.example.test", CheckOutcome.Warning)]
+    public async Task OnlyAValidSpfRecordSaysThatTheDomainSendsNothing(string record, CheckOutcome expected) {
+        using var health = new DomainHealthCheck();
+        health.DnsConfiguration.QueryDnsResponseOverride = (_, _, _) => Task.FromResult(new DnsResponse { Status = DnsResponseCode.NoError });
+        await health.CheckSPF(record);
+        SpfRecordInfo spf = Converters.Convert(health.SpfAnalysis);
+        spf.Subject = Domain;
+
+        DomainAssessment domain = Assess(spf, new MxInfo { Check = HealthCheckType.MX, Subject = Domain, Assessments = new[] { Finding("MX.Missing") } });
+
+        Assert.Equal(expected, Check(domain, HealthCheckType.MX).Outcome);
+    }
+
+    [Fact]
+    public void AnExcusedCheckNoLongerAsksToPublishTheRecord() {
+        const string advice = "Publish MX records";
+        DomainAssessmentReport Report(string spf) => DomainAssessmentBuilder.Build(new object[] {
+            new SpfRecordInfo { Check = HealthCheckType.SPF, Subject = Domain, SpfRecordExists = true, SpfRecord = spf },
+            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, Assessments = new[] { Finding("MX.Missing") },
+                Narrative = new DomainDetective.Narratives.MxNarrative.Sections { WhyItMatters = "Mail needs MX.", Remediations = { advice } } }
+        });
+
+        Assert.Contains(advice, DomainDetective.Reports.Markdown.AssessmentMarkdownReport.Render(Report("v=spf1 ~all")));
+        Assert.DoesNotContain(advice, DomainDetective.Reports.Markdown.AssessmentMarkdownReport.Render(Report("v=spf1 -all")));
+    }
+
     [Fact]
     public void MxResultsThatDisagreeDoNotExcuseMissingPolicies() {
         DomainAssessment domain = Assess(

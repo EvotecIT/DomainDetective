@@ -60,15 +60,15 @@ public partial class MXAnalysis {
             mxByServer[item.Server] = new HashSet<string>((item.Response!.Answers ?? Array.Empty<DnsAnswer>())
                 .Select(answer => FormatMx(answer.Data)), StringComparer.OrdinalIgnoreCase);
         }
-        Helpers.AuthoritativeDnsProbes.ReportIpv6Reachability(discovery.Addresses, mxByServer.Keys, logger);
-        RecordRrsetCompleteness(Helpers.AuthoritativeDnsProbes.ExpectedServers(discovery.Addresses, mxByServer.Keys).Length, mxByServer.Count, domain, logger, collector, discovery.Incomplete);
+        // Any reply over IPv6 shows that this network has it, also when another server or question got no answer.
+        var answered = responses.Where(item => Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(item.Response)).Select(item => item.Server).ToArray();
+        Helpers.AuthoritativeDnsProbes.ReportIpv6Reachability(discovery.Addresses, answered, logger);
+        RecordRrsetCompleteness(Helpers.AuthoritativeDnsProbes.ExpectedServers(discovery.Addresses, answered).Length, mxByServer.Count, domain, logger, collector, discovery.Incomplete);
         RecordRrsetConsistency(domain, mxByServer.Values, logger, collector);
 
         var byOwner = responses.Where(item => item.Type != DnsRecordType.MX).ToLookup(item => item.Owner, StringComparer.OrdinalIgnoreCase);
         TargetAddressComparisonIncomplete = false;
         string ownDomain = CertificateTransparencyNameUtility.GetRegistrableDomainOrSelf(NormalizeHost(domain));
-        // Any reply over IPv6 shows that this network has it, also when the server of another host stayed silent.
-        var answered = responses.Where(item => Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(item.Response)).Select(item => item.Server).ToArray();
         foreach (string host in targets) {
             var expected = new HashSet<string>(Helpers.AuthoritativeDnsProbes.ExpectedServers(authorities[host].Addresses, answered), StringComparer.OrdinalIgnoreCase);
             var families = byOwner[host].Where(item => expected.Contains(item.Server)).GroupBy(item => item.Server, StringComparer.OrdinalIgnoreCase).Select(server => (

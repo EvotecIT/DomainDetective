@@ -487,7 +487,7 @@ public static class DomainAssessmentBuilder {
     /// </summary>
     private static void SetAsideUnusedMail(DomainAssessment domain) {
         bool sendsNone = domain.Checks.SelectMany(static c => c.Sources).OfType<DomainDetective.Views.SpfRecordInfo>().ToList() is { Count: > 0 } spf
-            && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && AuthorizesNobody(v.SpfRecord));
+            && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && !v.PermError && AuthorizesNobody(v.SpfRecord));
         CheckAssessment? mx = domain.Checks.FirstOrDefault(static c => c.Check == HealthCheckType.MX);
         List<DomainDetective.Views.MxInfo> views = mx?.Sources.OfType<DomainDetective.Views.MxInfo>().ToList() ?? new();
         // Results that disagree about whether the domain has mail servers prove nothing.
@@ -509,9 +509,10 @@ public static class DomainAssessmentBuilder {
                 case HealthCheckType.MTASTS: SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoMtaStsCode); break;
                 case HealthCheckType.TLSRPT when AssessmentReportWording.IsNoTlsRptRecord(check):
                     foreach (CheckMetric metric in check.Metrics) metric.State = MetricState.Neutral;
+                    DropAdvice(check);
                     check.Summary = AssessmentReportWording.NoMailToProtect;
                     break;
-                case HealthCheckType.DANE when ChecksMailOnly(check): SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoDaneCode); break;
+                case HealthCheckType.DANE when ChecksMailOnly(check): SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoDaneCode, UnsignedMxCode); break;
                 case HealthCheckType.DKIM when sendsNone: SetAsideAbsence(check, AssessmentReportWording.NoMailToSign, NoDkimCode); break;
             }
         }
@@ -524,21 +525,27 @@ public static class DomainAssessmentBuilder {
                 : v.QueriedServiceTypes.Count > 0 && v.QueriedServiceTypes.All(static type => type == nameof(ServiceType.SMTP)));
 
     // Turns a check into context when a missing record is all it found.
-    private static void SetAsideAbsence(CheckAssessment check, string summary, string missingCode) {
+    private static void SetAsideAbsence(CheckAssessment check, string summary, params string[] missingCodes) {
         List<CheckFinding> problems = check.Findings.Where(static f => f.Severity != AssessmentSeverity.Info).ToList();
-        if (!check.EvidenceComplete || problems.Count == 0 || problems.Any(f => f.IsEvidenceGap || f.Code != missingCode)) return;
+        if (!check.EvidenceComplete || problems.Count == 0 || problems.Any(f => f.IsEvidenceGap || !missingCodes.Contains(f.Code))) return;
         foreach (CheckFinding finding in problems) finding.Severity = AssessmentSeverity.Info;
         foreach (CheckMetric metric in check.Metrics) {
             metric.State = MetricState.Neutral;
             metric.Note = null;
         }
-        check.Recommendations.Clear();
+        DropAdvice(check);
         check.Scored = false;
         check.Score = null;
         check.ErrorCount = 0;
         check.WarningCount = 0;
         check.Outcome = CheckOutcome.Info;
         check.Summary = summary;
+    }
+
+    // The narrative was written for the missing record and also asks to publish it.
+    private static void DropAdvice(CheckAssessment check) {
+        check.Recommendations.Clear();
+        check.Narrative = null;
     }
 
     // Only the bare "-all" is certain without following includes; an explanation (exp=) authorizes nobody either.
@@ -629,6 +636,8 @@ public static class DomainAssessmentBuilder {
     private const string NullMxCode = "MX.NullMX.Present";
     private const string NoMtaStsCode = "MTASTS.Record.Missing";
     private const string NoDaneCode = "DANE.NoRecords";
+    // DANE needs signed MX records; without mail there is nothing to sign them for.
+    private const string UnsignedMxCode = "DANE.MX.NotAuthenticated";
     private const string NoDkimCode = "DKIM.Record.Missing";
 
     private static readonly string[] FailedLookupCodes = { "QueryFailed", "Query.Failed", "ProbeFailed", "Probe.Failed", "LookupFailed", "Lookup.Failed", "Timeout", "Unreachable", "NotChecked", "Coverage.Incomplete",

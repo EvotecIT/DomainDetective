@@ -209,6 +209,8 @@ namespace DomainDetective {
                         case ServiceType.SMTP:
                             port = (int)ServiceType.SMTP;
                             fromMx = true;
+                            // Recorded even when there is no mail server to query, so the result still says what was checked.
+                            DaneAnalysis.QueriedServiceTypes.Add(serviceType);
                             records = await QueryDaneMxDns(domainName, cancellationToken);
                             break;
                         case ServiceType.HTTPS:
