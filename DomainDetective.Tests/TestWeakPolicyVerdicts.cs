@@ -132,6 +132,36 @@ public class TestWeakPolicyVerdicts {
     }
 
     [Theory]
+    // The organizational domain decides about its subdomains.
+    [InlineData("example.com", null, "p=reject; sp=none", "Partly protected against spoofed mail", "none")]
+    [InlineData("example.com", null, "p=reject; sp=quarantine", "Spoofed mail is kept out of the inbox", "quarantine")]
+    // A subdomain with its own record does not.
+    [InlineData("mail.example.com", "p=reject; sp=none; np=none", "p=reject", "Protected against spoofed mail", "Set by parent")]
+    [InlineData("mail.example.com", "p=reject; sp=quarantine", "p=reject", "Protected against spoofed mail", "Set by parent")]
+    [InlineData("mail.example.com", "p=reject; np=quarantine", "p=reject", "Protected against spoofed mail", "Set by parent")]
+    [InlineData("mail.example.com", "p=quarantine; sp=none", "p=reject", "Spoofed mail is kept out of the inbox", "Set by parent")]
+    [InlineData("mail.example.com", "p=reject; pct=50; sp=none", "p=reject", "Partly protected against spoofed mail", "Set by parent")]
+    [InlineData("mail.example.com", "p=none; sp=reject", "p=reject", "Spoofed mail is not stopped", null)]
+    // Without its own record, it gets what the organizational domain sets for subdomains.
+    [InlineData("mail.example.com", null, "p=reject; sp=none", "Spoofed mail is not stopped", "none")]
+    [InlineData("mail.example.com", null, "p=none; sp=reject", "Protected against spoofed mail", "reject")]
+    public async Task SubdomainTagsCountOnlyInTheRecordReceiversReadThemFrom(string domain, string? own, string organizational, string headline, string? subdomains) {
+        var records = new Dictionary<string, string> { ["_dmarc.example.com"] = "v=DMARC1; " + organizational };
+        if (own != null) {
+            records["_dmarc." + domain] = "v=DMARC1; " + own;
+        }
+        var check = Check(records);
+        await check.VerifyDMARC(domain);
+
+        var report = DomainDetective.Reports.DomainAssessmentBuilder.Build(new object[] { Converters.Convert(check.DmarcAnalysis) });
+
+        Assert.StartsWith(headline + ", ", DomainDetective.Reports.AssessmentReportWording.ReportHeadline(report));
+        if (subdomains != null) {
+            Assert.Equal(subdomains, Assert.Single(report.Domains[0].Checks[0].Metrics, static metric => metric.Label == "Subdomains").Value);
+        }
+    }
+
+    [Theory]
     [InlineData("ip4:1.255.0.0/17 ip4:1.255.128.0/17", true)]
     [InlineData("ip4:1.255.0.0/17 ip4:1.255.0.0/18", false)]
     [InlineData("a:mail.test/7", true)]

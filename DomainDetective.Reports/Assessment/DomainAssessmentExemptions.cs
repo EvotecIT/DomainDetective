@@ -25,7 +25,9 @@ internal static class DomainAssessmentExemptions {
     /// nothing to look at.
     /// </summary>
     public static bool LeaveUnscored(CheckAssessment check) {
-        if (check.ErrorCount > 0 || check.WarningCount > 0 || !check.EvidenceComplete) return false;
+        if (check.ErrorCount > 0 || check.WarningCount > 0 || !check.EvidenceComplete) {
+            return false;
+        }
         // Revoked keys are neither good nor bad.
         if (check.Check == HealthCheckType.DKIM && check.Summary == AssessmentReportWording.DkimRevoked) {
             check.Scored = false;
@@ -96,9 +98,13 @@ internal static class DomainAssessmentExemptions {
         bool sendsNone = domain.Checks.SelectMany(static c => c.Sources).OfType<DomainDetective.Views.SpfRecordInfo>().ToList() is { Count: > 0 } spf
             && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && !v.PermError && AuthorizesNobody(v.SpfRecord));
         CheckAssessment? mx = domain.Checks.FirstOrDefault(static c => c.Check == HealthCheckType.MX);
-        if (mx == null) return;
+        if (mx == null) {
+            return;
+        }
         bool noMx = SaysNoMx(mx) && sendsNone;
-        if (!noMx && !SaysNullMx(mx)) return;
+        if (!noMx && !SaysNullMx(mx)) {
+            return;
+        }
 
         if (noMx) {
             SetAsideAbsence(mx, AssessmentReportWording.NoMailUsed, NoMxCode);
@@ -111,7 +117,9 @@ internal static class DomainAssessmentExemptions {
             switch (check.Check) {
                 case HealthCheckType.MTASTS: SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoMtaStsCode); break;
                 case HealthCheckType.TLSRPT when AssessmentReportWording.IsNoTlsRptRecord(check):
-                    foreach (CheckMetric metric in check.Metrics) metric.State = MetricState.Neutral;
+                    foreach (CheckMetric metric in check.Metrics) {
+                        metric.State = MetricState.Neutral;
+                    }
                     DropAdvice(check);
                     check.Summary = AssessmentReportWording.NoMailToProtect;
                     break;
@@ -135,7 +143,9 @@ internal static class DomainAssessmentExemptions {
     // None when a name server contradicts the resolver or another name server: then nothing is certain about the domain's mail.
     private static List<DomainDetective.Views.MxInfo> MxResults(CheckAssessment mx) {
         List<DomainDetective.Views.MxInfo> results = mx.Sources.OfType<DomainDetective.Views.MxInfo>().ToList();
-        if (results.Any(static v => v.MxRrsetMatchesNameServers == false) || mx.Findings.Any(static f => f.Code == MxDiffersCode)) results.Clear();
+        if (results.Any(static v => v.MxRrsetMatchesNameServers == false) || mx.Findings.Any(static f => f.Code == MxDiffersCode)) {
+            results.Clear();
+        }
         return results;
     }
 
@@ -148,8 +158,12 @@ internal static class DomainAssessmentExemptions {
     // Turns a check into context when a missing record is all it found.
     private static void SetAsideAbsence(CheckAssessment check, string summary, params string[] missingCodes) {
         List<CheckFinding> problems = check.Findings.Where(static f => f.Severity != AssessmentSeverity.Info).ToList();
-        if (!check.EvidenceComplete || problems.Count == 0 || problems.Any(f => f.IsEvidenceGap || !missingCodes.Contains(f.Code))) return;
-        foreach (CheckFinding finding in problems) finding.Severity = AssessmentSeverity.Info;
+        if (!check.EvidenceComplete || problems.Count == 0 || problems.Any(f => f.IsEvidenceGap || !missingCodes.Contains(f.Code))) {
+            return;
+        }
+        foreach (CheckFinding finding in problems) {
+            finding.Severity = AssessmentSeverity.Info;
+        }
         foreach (CheckMetric metric in check.Metrics) {
             metric.State = MetricState.Neutral;
             metric.Note = null;

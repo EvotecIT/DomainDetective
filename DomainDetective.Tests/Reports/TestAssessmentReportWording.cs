@@ -24,7 +24,7 @@ public class TestAssessmentReportWording {
 
     [Fact]
     public void InformationalAreaShowsNoResultAndScoredAreasUseTheirStatusTone() {
-        var reader = new AssessmentHtmlReader(AssessmentExportFixture.Create());
+        var reader = new AssessmentHtmlReader(AssessmentExportFixture.Create(2));
         var other = reader.Area("Other");
         Assert.Equal(new[] { "info" }, other.Tones);
         Assert.DoesNotContain("Score", other.Detail);
@@ -52,8 +52,8 @@ public class TestAssessmentReportWording {
     }
 
     [Theory]
-    [InlineData(CheckOutcome.Pass, "1 check: 1 pass")]
-    [InlineData(CheckOutcome.Info, "1 check: 1 informational")]
+    [InlineData(CheckOutcome.Pass, "1 check in 1 area: 1 passed.")]
+    [InlineData(CheckOutcome.Info, "1 check in 1 area: 0 passed, 1 informational.")]
     public void HtmlArtifactUsesSingletonAreaWording(CheckOutcome outcome, string expected) {
         var report = CreateArea(1, outcome);
         string html = WebUtility.HtmlDecode(AssessmentHtmlReport.Render(report));

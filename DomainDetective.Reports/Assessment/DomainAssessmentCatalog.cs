@@ -312,20 +312,29 @@ public static class DomainAssessmentCatalog {
     /// </summary>
     public static int SecurityPriority(CheckAssessment check) {
         int priority = SecurityPriority(check.Check);
+        return OnlyFindingsThatCanWait(check) ? Math.Min(2, priority + 1) : priority;
+    }
+
+    /// <summary>True when a check has problems and every one of them can wait.</summary>
+    internal static bool OnlyFindingsThatCanWait(CheckAssessment check) {
         List<CheckFinding> open = check.Findings.Where(static f => !f.IsEvidenceGap && f.Severity != AssessmentSeverity.Info).ToList();
-        return open.Count > 0 && open.All(static f => CanWait(f.Code)) ? Math.Min(2, priority + 1) : priority;
+        return open.Count > 0 && open.All(static f => CanWait(f.Code));
     }
 
     /// <summary>
-    /// True for findings that describe something harmless today or changed only by a provider. They come after the other
+    /// True for findings that describe something harmless today, optional hardening, or a setting only a provider can change. They come after the other
     /// findings of the same severity.
     /// </summary>
-    internal static bool CanWait(string? code) => code is "TLS.Chain.CaKeyP256" or "NS.CHAOS.Version.Exposed" or "NS.CHAOS.Hostname.Exposed";
+    internal static bool CanWait(string? code) => code is "TLS.Chain.CaKeyP256" or "DANE.NoRecords" or "NS.CHAOS.Version.Exposed" or "NS.CHAOS.Hostname.Exposed"
+        or DomainAssessmentBuilder.ManualRenewalCode
+        // Notes about the certificate logs, not problems.
+        or "CTTL.NoResults" or "CTTL.HighIssuerDiversity" or "CTTL.HighIssuanceVelocity" or "SUBDOM.CT.NoResults";
 
     /// <summary>
     /// Fixed security priority of a check when deciding what to fix first: 0 for exposure that can be abused today
-    /// (served certificates, mail spoofing, open services, listings, broken DNSSEC, takeover-prone records), 1 for
-    /// missing protection (transport encryption, DKIM, MTA-STS, web security headers, CAA), 2 for hygiene. A check's
+    /// (served certificates, mail spoofing, open services, listings, broken DNSSEC, takeover-prone records) and a registration
+    /// that ends or is on hold, 1 for missing protection (transport encryption, DKIM, MTA-STS, web security headers, CAA) and
+    /// signs of misuse (unexpected certificates, look-alikes, exposed subdomains, DNS tunnels), 2 for hygiene. A check's
     /// score only breaks ties within a priority, so a missing DMARC policy outranks a perfect-score cosmetic error.
     /// </summary>
     public static int SecurityPriority(HealthCheckType? check) => check switch {
@@ -333,11 +342,12 @@ public static class DomainAssessmentCatalog {
             HealthCheckType.OPENRESOLVER or HealthCheckType.ZONETRANSFER or HealthCheckType.DANGLINGCNAME or
             HealthCheckType.DNSBL or HealthCheckType.DNSSEC or HealthCheckType.THREATINTEL or HealthCheckType.THREATFEED or
             HealthCheckType.DIRECTORYEXPOSURE or HealthCheckType.SNMP or HealthCheckType.PORTSCAN or
-            HealthCheckType.DNSAMPLIFICATION or HealthCheckType.SMTPAUTH => 0,
+            HealthCheckType.DNSAMPLIFICATION or HealthCheckType.SMTPAUTH or HealthCheckType.RDAP or HealthCheckType.WHOIS => 0,
         HealthCheckType.DKIM or HealthCheckType.MTASTS or HealthCheckType.TLSRPT or HealthCheckType.STARTTLS or
             HealthCheckType.SMTPTLS or HealthCheckType.IMAPTLS or HealthCheckType.POP3TLS or HealthCheckType.HTTP or
             HealthCheckType.DANE or HealthCheckType.CAA or HealthCheckType.MX or HealthCheckType.NS or
-            HealthCheckType.DELEGATION or HealthCheckType.RPKI or HealthCheckType.TYPOSQUATTING or HealthCheckType.WEBSITE => 1,
+            HealthCheckType.DELEGATION or HealthCheckType.RPKI or HealthCheckType.TYPOSQUATTING or HealthCheckType.WEBSITE or
+            HealthCheckType.CTTIMELINE or HealthCheckType.SUBDOMAINS or HealthCheckType.DNSTUNNELING => 1,
         _ => 2
     };
 

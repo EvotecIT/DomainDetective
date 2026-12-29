@@ -32,6 +32,7 @@ public static partial class Converters
             ReportingQueryFailed = analysis.ReportingQueryFailed,
             SubPolicy = analysis.SubPolicy,
             EffectiveSubdomainPolicy = analysis.EffectiveSubdomainPolicyShort,
+            SubdomainPolicyApplies = analysis.SubdomainPolicyApplies,
             NonexistentPolicy = analysis.NonexistentPolicy,
             PublicSuffixPolicy = analysis.PublicSuffixPolicy,
             ReportFeedback = analysis.ReportFeedback,
@@ -129,6 +130,8 @@ public class DmarcRecordInfo
     public string SubPolicy { get; set; } = string.Empty;
     /// <summary>Subdomain policy after inheritance, fallback and test mode.</summary>
     public string EffectiveSubdomainPolicy { get; set; } = string.Empty;
+    /// <summary>Whether receivers read <c>sp</c> and <c>np</c> from this record; false when a parent domain sets them.</summary>
+    public bool SubdomainPolicyApplies { get; set; } = true;
     /// <summary>Nonexistent domain policy (np=, DMARCbis).</summary>
     public string NonexistentPolicy { get; set; } = string.Empty;
     /// <summary>Public suffix policy (psd=, DMARCbis).</summary>

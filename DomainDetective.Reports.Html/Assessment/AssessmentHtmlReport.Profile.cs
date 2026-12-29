@@ -97,13 +97,13 @@ public static partial class AssessmentHtmlReport {
         bool web = cert != null || http != null || site != null;
         if (dns || web) {
             page.Columns(columns => {
-                if (dns) columns.Section("DNS foundation", section => {
-                    section.Icon = Icons.Sitemap;
-                    section.Facts(facts => RenderDns(facts, domain, dnssec, ns, caa, ttl, Link));
+                if (dns) columns.Card("DNS foundation", card => {
+                    card.Span = web ? 6 : 12;
+                    card.Facts(facts => RenderDns(facts, domain, dnssec, ns, caa, ttl, Link));
                 });
-                if (web) columns.Section("Web front door", section => {
-                    section.Icon = Icons.World;
-                    RenderWeb(section, cert, site, http, generatedAt, Link);
+                if (web) columns.Card("Web front door", card => {
+                    card.Span = dns ? 6 : 12;
+                    RenderWeb(card, cert, site, http, generatedAt, Link);
                 });
             });
         }
@@ -163,7 +163,7 @@ public static partial class AssessmentHtmlReport {
         }
     }
 
-    private static void RenderWeb(Section section, CheckAssessment? cert, CheckAssessment? site, CheckAssessment? http, DateTimeOffset generatedAt, Func<CheckAssessment?, string?> link) {
+    private static void RenderWeb(Card section, CheckAssessment? cert, CheckAssessment? site, CheckAssessment? http, DateTimeOffset generatedAt, Func<CheckAssessment?, string?> link) {
         if (cert != null && ParseUtc(Fact(cert, "Valid from")) is { } from && ParseUtc(Fact(cert, "Valid to")) is { } to && to > from) {
             double used = Math.Max(0, Math.Min(100, (generatedAt - from).TotalSeconds / (to - from).TotalSeconds * 100));
             int left = (int)Math.Floor((to - generatedAt).TotalDays);
