@@ -49,7 +49,7 @@ public static partial class AssessmentReportWording {
     public const string NoMailToSign = "Not needed: this domain sends no mail.";
 
     /// <summary>Summary for DKIM records that all hold an empty key.</summary>
-    public const string DkimRevoked = "Every DKIM record found has an empty key, which tells receivers that no DKIM signature of this domain is valid.";
+    public const string DkimRevoked = "Every DKIM record found has an empty key, which revokes it.";
 
     /// <summary>True for a CAA check that found no policy: unscored, and worded as "any CA may issue".</summary>
     public static bool IsNoCaaPolicy(CheckAssessment check) =>

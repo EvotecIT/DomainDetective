@@ -489,8 +489,11 @@ public static class DomainAssessmentBuilder {
         bool sendsNone = domain.Checks.SelectMany(static c => c.Sources).OfType<DomainDetective.Views.SpfRecordInfo>().ToList() is { Count: > 0 } spf
             && spf.All(static v => v.SpfRecordExists && !v.MultipleSpfRecords && AuthorizesNobody(v.SpfRecord));
         CheckAssessment? mx = domain.Checks.FirstOrDefault(static c => c.Check == HealthCheckType.MX);
-        if (mx == null || !mx.Sources.OfType<DomainDetective.Views.MxInfo>().Any()) return;
-        bool nullMx = mx.Findings.Any(static f => f.Code == NullMxCode && f.Severity == AssessmentSeverity.Info);
+        List<DomainDetective.Views.MxInfo> views = mx?.Sources.OfType<DomainDetective.Views.MxInfo>().ToList() ?? new();
+        // Results that disagree about whether the domain has mail servers prove nothing.
+        if (mx == null || views.Count == 0 || views.Any(static v => !v.HasNullMx && (v.MxRecordExists || v.MxRecords.Count > 0))) return;
+        List<CheckFinding> nullMxFindings = mx.Findings.Where(static f => f.Code == NullMxCode).ToList();
+        bool nullMx = nullMxFindings.Count > 0 && nullMxFindings.All(static f => f.Severity == AssessmentSeverity.Info);
         bool noMx = mx.EvidenceComplete && mx.Findings.Any(static f => f.Code == NoMxCode && !f.IsEvidenceGap);
         if (!nullMx && !(noMx && sendsNone)) return;
 
@@ -508,11 +511,17 @@ public static class DomainAssessmentBuilder {
                     foreach (CheckMetric metric in check.Metrics) metric.State = MetricState.Neutral;
                     check.Summary = AssessmentReportWording.NoMailToProtect;
                     break;
-                case HealthCheckType.DANE: SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoDaneCode); break;
+                case HealthCheckType.DANE when ChecksMailOnly(check): SetAsideAbsence(check, AssessmentReportWording.NoMailToProtect, NoDaneCode); break;
                 case HealthCheckType.DKIM when sendsNone: SetAsideAbsence(check, AssessmentReportWording.NoMailToSign, NoDkimCode); break;
             }
         }
     }
+
+    // The DANE check can also look at HTTPS and other services, which have nothing to do with mail.
+    private static bool ChecksMailOnly(CheckAssessment dane) =>
+        dane.Sources.OfType<DomainDetective.Views.DaneRecordInfo>().ToList() is { Count: > 0 } views
+            && views.All(static v => v.QueriedPorts.Count > 0 ? v.QueriedPorts.All(static port => port is 25 or 465 or 587)
+                : v.QueriedServiceTypes.Count > 0 && v.QueriedServiceTypes.All(static type => type == nameof(ServiceType.SMTP)));
 
     // Turns a check into context when a missing record is all it found.
     private static void SetAsideAbsence(CheckAssessment check, string summary, string missingCode) {

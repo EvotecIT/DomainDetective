@@ -204,7 +204,7 @@ internal sealed class DkimAreaModule : IAssessmentAreaModule {
     // An empty p= withdraws the key (RFC 6376 section 3.6.1). Domains that send no mail often publish it for every selector
     // with a wildcard record, so the selectors that answered say nothing about keys in use.
     private static void DescribeRevoked(CheckAssessment check, List<DkimRecordInfo> selectors, List<DkimRecordInfo> revoked, int maxRows) {
-        check.Metrics.Add(Metric("Keys", "Revoked", MetricState.Neutral, "no DKIM signature of this domain is valid"));
+        check.Metrics.Add(Metric("Keys", "Revoked", MetricState.Neutral, "every record found has an empty key"));
         check.Summary = AssessmentReportWording.DkimRevoked;
         check.Scored = false;
         check.Findings.RemoveAll(static f => f.Severity == AssessmentSeverity.Info);

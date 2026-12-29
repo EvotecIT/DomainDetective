@@ -67,8 +67,9 @@ public partial class MXAnalysis {
         var byOwner = responses.Where(item => item.Type != DnsRecordType.MX).ToLookup(item => item.Owner, StringComparer.OrdinalIgnoreCase);
         TargetAddressComparisonIncomplete = false;
         string ownDomain = CertificateTransparencyNameUtility.GetRegistrableDomainOrSelf(NormalizeHost(domain));
+        // Any reply over IPv6 shows that this network has it, also when the server of another host stayed silent.
+        var answered = responses.Where(item => Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(item.Response)).Select(item => item.Server).ToArray();
         foreach (string host in targets) {
-            var answered = byOwner[host].Where(item => Helpers.AuthoritativeDnsProbes.IsAuthoritativeResponse(item.Response)).Select(item => item.Server);
             var expected = new HashSet<string>(Helpers.AuthoritativeDnsProbes.ExpectedServers(authorities[host].Addresses, answered), StringComparer.OrdinalIgnoreCase);
             var families = byOwner[host].Where(item => expected.Contains(item.Server)).GroupBy(item => item.Server, StringComparer.OrdinalIgnoreCase).Select(server => (
                 A: server.First(item => item.Type == DnsRecordType.A).Response,

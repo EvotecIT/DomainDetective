@@ -42,6 +42,28 @@ public class TestAssessmentAccuracy {
         Assert.Equal(expected, Check(domain, HealthCheckType.MTASTS).Outcome);
     }
 
+    [Theory]
+    [InlineData("SMTP", 25, CheckOutcome.Info)]
+    [InlineData("HTTPS", 443, CheckOutcome.Warning)]
+    public void MissingDaneRecordsAreUnnecessaryOnlyForMailServices(string service, int port, CheckOutcome expected) {
+        DomainAssessment domain = Assess(
+            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true, Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info) } },
+            new DaneRecordInfo { Check = HealthCheckType.DANE, Subject = Domain, QueriedPorts = new[] { port }, QueriedServiceTypes = new[] { service },
+                Assessments = new[] { Finding("DANE.NoRecords") } });
+
+        Assert.Equal(expected, Check(domain, HealthCheckType.DANE).Outcome);
+    }
+
+    [Fact]
+    public void MxResultsThatDisagreeDoNotExcuseMissingPolicies() {
+        DomainAssessment domain = Assess(
+            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, HasNullMx = true, Assessments = new[] { Finding("MX.NullMX.Present", severity: AssessmentSeverity.Info) } },
+            new MxInfo { Check = HealthCheckType.MX, Subject = Domain, MxRecordExists = true, MxRecords = new[] { "10 mail.example.test" } },
+            new MtastsInfo { Check = HealthCheckType.MTASTS, Subject = Domain, Assessments = new[] { Finding("MTASTS.Record.Missing") } });
+
+        Assert.Equal(CheckOutcome.Warning, Check(domain, HealthCheckType.MTASTS).Outcome);
+    }
+
     [Fact]
     public void RevokedDkimRecordsAreNotWeakKeys() {
         DkimRecordInfo Selector(string name) => new() {
