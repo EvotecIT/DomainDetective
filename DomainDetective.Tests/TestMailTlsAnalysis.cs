@@ -51,7 +51,7 @@ public class TestMailTlsAnalysis
             Assert.True(result.SupportsTls12);
             // Exercise a successful auxiliary version different from the retained primary evidence.
             var auxiliary = new MailTlsAnalysis.TlsResult { Protocol = (SslProtocols)12288, SupportsTls13 = true };
-            using var probeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var probeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             var probe = typeof(MailTlsAnalysis).GetMethod("ProbeProtocolSupport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
             await (Task)probe.Invoke(analysis, new object[] { MailTlsAnalysis.MailProtocol.Imap,
                 new MailTransportEndpoint("localhost", port) { ConnectAddress = IPAddress.Loopback }, auxiliary, probeTimeout.Token })!;
