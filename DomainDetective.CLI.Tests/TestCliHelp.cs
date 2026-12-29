@@ -37,12 +37,12 @@ public class TestCliHelp
 
     private static string GetCliAssemblyPath()
     {
-        var cliAssemblyPath = Path.Combine(AppContext.BaseDirectory, "DomainDetective.CLI.dll");
+        var cliAssemblyPath = Path.Combine(AppContext.BaseDirectory, "DomainDetectiveCli.dll");
         if (File.Exists(cliAssemblyPath)) {
             return cliAssemblyPath;
         }
 
-        throw new FileNotFoundException($"Unable to locate DomainDetective.CLI.dll in the test output directory '{AppContext.BaseDirectory}'.");
+        throw new FileNotFoundException($"Unable to locate DomainDetectiveCli.dll in the test output directory '{AppContext.BaseDirectory}'.");
     }
 
     private static string BuildArguments(string cliAssemblyPath, string[] args)
@@ -66,7 +66,7 @@ public class TestCliHelp
     public async Task RootHelp_IncludesExamples()
     {
         var output = await CaptureOutputAsync("--help");
-        Assert.Contains("DomainDetective check example.com", output);
+        Assert.Contains("domaindetective check example.com", output);
     }
 
 }

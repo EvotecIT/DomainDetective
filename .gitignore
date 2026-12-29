@@ -371,10 +371,9 @@ Build/*
 !Build/BuildHelpers.ps1
 !Build/Build-NuGet.ps1
 !Build/Publish-CLI.ps1
-!Build/cli.build.json
+!Build/cli.release.json
+!Build/powerforge.dotnetpublish.json
 !Build/project.build.json
-!Build/Private/
-!Build/Private/*.ps1
 
 /.idea/
 

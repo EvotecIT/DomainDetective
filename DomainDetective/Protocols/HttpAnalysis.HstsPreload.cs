@@ -17,7 +17,8 @@ namespace DomainDetective {
             }
         }
 
-        private static HstsPreloadSnapshot _hstsPreload = new(new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
+        private const string BundledHstsPreloadSource = "DomainDetective.hsts_preload.json.gz";
+        private static HstsPreloadSnapshot? _hstsPreload;
         private static readonly object _hstsPreloadGate = new();
         private static string? _hstsPreloadSource;
 
@@ -45,24 +46,7 @@ namespace DomainDetective {
                     using var stream = filePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)
                         ? (Stream)new GZipStream(file, CompressionMode.Decompress)
                         : file;
-                    using var document = JsonDocument.Parse(stream);
-                    var exact = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var subdomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var root = document.RootElement;
-                    if (root.ValueKind == JsonValueKind.Array) {
-                        foreach (var item in root.EnumerateArray()) {
-                            if (item.ValueKind == JsonValueKind.String && NormalizeHstsHost(item.GetString()) is string host) exact.Add(host);
-                        }
-                    } else if (root.TryGetProperty("entries", out var entries)) {
-                        foreach (var item in entries.EnumerateArray()) {
-                            if (!item.TryGetProperty("name", out var nameProperty) || NormalizeHstsHost(nameProperty.GetString()) is not string host) continue;
-                            exact.Add(host);
-                            if (item.TryGetProperty("includeSubDomains", out var includeProperty) && includeProperty.ValueKind == JsonValueKind.True) {
-                                subdomains.Add(host);
-                            }
-                        }
-                    }
-                    Volatile.Write(ref _hstsPreload, new HstsPreloadSnapshot(exact, subdomains));
+                    Volatile.Write(ref _hstsPreload, ParseHstsPreloadList(stream));
                     _hstsPreloadSource = source;
                 }
             } catch {
@@ -70,10 +54,52 @@ namespace DomainDetective {
             }
         }
 
+        /// <summary>Replaces the current snapshot with the one built into the library.</summary>
+        internal static void LoadBundledHstsPreloadList() {
+            lock (_hstsPreloadGate) {
+                using var resource = typeof(HttpAnalysis).Assembly.GetManifestResourceStream(BundledHstsPreloadSource)
+                    ?? throw new InvalidOperationException($"The resource {BundledHstsPreloadSource} is missing.");
+                using var stream = new GZipStream(resource, CompressionMode.Decompress);
+                Volatile.Write(ref _hstsPreload, ParseHstsPreloadList(stream));
+                _hstsPreloadSource = BundledHstsPreloadSource;
+            }
+        }
+
+        private static HstsPreloadSnapshot GetHstsPreload() {
+            var snapshot = Volatile.Read(ref _hstsPreload);
+            if (snapshot != null) { return snapshot; }
+            // Parsed on first use, so callers that never check a website do not pay for it
+            lock (_hstsPreloadGate) {
+                if (_hstsPreload == null) { LoadBundledHstsPreloadList(); }
+                return _hstsPreload!;
+            }
+        }
+
+        private static HstsPreloadSnapshot ParseHstsPreloadList(Stream stream) {
+            using var document = JsonDocument.Parse(stream);
+            var exact = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var subdomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Array) {
+                foreach (var item in root.EnumerateArray()) {
+                    if (item.ValueKind == JsonValueKind.String && NormalizeHstsHost(item.GetString()) is string host) exact.Add(host);
+                }
+            } else if (root.TryGetProperty("entries", out var entries)) {
+                foreach (var item in entries.EnumerateArray()) {
+                    if (!item.TryGetProperty("name", out var nameProperty) || NormalizeHstsHost(nameProperty.GetString()) is not string host) continue;
+                    exact.Add(host);
+                    if (item.TryGetProperty("includeSubDomains", out var includeProperty) && includeProperty.ValueKind == JsonValueKind.True) {
+                        subdomains.Add(host);
+                    }
+                }
+            }
+            return new HstsPreloadSnapshot(exact, subdomains);
+        }
+
         internal static bool IsHstsPreloadedHost(string host) {
             var normalized = NormalizeHstsHost(host);
             if (normalized == null) return false;
-            var snapshot = Volatile.Read(ref _hstsPreload);
+            var snapshot = GetHstsPreload();
             if (snapshot.Exact.Contains(normalized)) return true;
             var offset = normalized.IndexOf('.');
             while (offset >= 0 && offset + 1 < normalized.Length) {

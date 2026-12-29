@@ -24,14 +24,14 @@ internal static class Program {
 
     /// <summary>Builds the application with every command.</summary>
     internal static CommandApp CreateApp() {
-        var app = new CommandApp("DomainDetective", "Check the DNS, email, web and certificate security of a domain.") {
+        var app = new CommandApp("domaindetective", "Check the DNS, email, web and certificate security of a domain.") {
             IgnoreCase = true,
             ExceptionHandler = static (exception, _) => Report(exception)
         };
         app.UseAssemblyVersion();
-        app.Examples.Add(new CommandExample("DomainDetective check example.com"));
-        app.Examples.Add(new CommandExample("DomainDetective wizard --domain example.com"));
-        app.Examples.Add(new CommandExample("DomainDetective report example.com --format html"));
+        app.Examples.Add(new CommandExample("domaindetective check example.com"));
+        app.Examples.Add(new CommandExample("domaindetective wizard --domain example.com"));
+        app.Examples.Add(new CommandExample("domaindetective report example.com --format html"));
         var noColor = new Option<bool>(NoColorNames[0], NoColorNames[1]) { Recursive = true, Description = "Write without colors." };
         app.Add(noColor);
         app.Use(async (context, next) => {
@@ -48,7 +48,7 @@ internal static class Program {
 
     /// <summary>
     /// Starts the guided scan when nothing was asked for and a person is there to answer, and lets the scan options be
-    /// used without naming the command (<c>DomainDetective --domain example.com</c>).
+    /// used without naming the command (<c>domaindetective --domain example.com</c>).
     /// </summary>
     internal static string[] Normalize(string[] args, bool interactive) {
         if (args.Length == 0) {

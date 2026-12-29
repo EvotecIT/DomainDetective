@@ -161,7 +161,7 @@
       "nav": "./site.json",
       "navContextPath": "/",
       "sourceRoot": "./projects/dnsclientx",
-      "sourceUrl": "https://github.com/EvotecIT/DnsClientX/blob/14993c32dab5acfb7e9b8450bd94acc16d8c4ec8/{path}#L{line}",
+      "sourceUrl": "https://github.com/EvotecIT/DnsClientX/blob/a11782fc7a28c747cd6d03ce7e102851042f7e28/{path}#L{line}",
       "includeNamespace": "DnsClientX",
       "socialAutoGenerate": false
     },

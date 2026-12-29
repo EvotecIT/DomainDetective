@@ -8,7 +8,7 @@ Use DomainDetective entry points first:
 
 | Scenario | PowerShell | CLI | C# |
 | --- | --- | --- | --- |
-| Live certificate inventory with optional CT evidence | `Invoke-DDCertificateInventory` | `DomainDetective.CLI CertificateInventoryCapture` | `CertificateInventoryCapture.CaptureAsync(...)` |
+| Live certificate inventory with optional CT evidence | `Invoke-DDCertificateInventory` | `domaindetective CertificateInventoryCapture` | `CertificateInventoryCapture.CaptureAsync(...)` |
 | Add CT-observed subdomains to the monitored target set | `Invoke-DDCertificateInventory -IncludeCtSubdomains` | `CertificateInventoryCapture --include-ct-subdomains` | `CertificateInventoryCaptureOptions.IncludeCtDiscoveredSubdomains = true` |
 | Use native CT logs instead of passive public APIs | `Invoke-DDCertificateInventory -EnableNativeCtLogSubdomains -NativeCtLogOnly` | `CertificateInventoryCapture --enable-native-ct-logs --native-ct-log-only` | `CertificateInventoryCaptureOptions.EnableNativeCtLogSubdomainSource = true; NativeCtLogOnly = true` |
 | Reuse existing provider planning in a service | Use the cmdlet until a dedicated CT cmdlet exists | Use the CLI until a dedicated CT command exists | `CtIngestionPlanner`, `CtCertificateQuery`, `ICtCertificateTransparencyProvider` |

@@ -3,8 +3,8 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateWhois() {
         var command = new Command("Whois", "Query WHOIS information.") { Group = "Registration and routing" };
-        command.Examples.Add(new CommandExample("DomainDetective Whois example.com"));
-        command.Examples.Add(new CommandExample("DomainDetective Whois example.com --snapshot-path ./whois --diff"));
+        command.Examples.Add(new CommandExample("domaindetective Whois example.com"));
+        command.Examples.Add(new CommandExample("domaindetective Whois example.com --snapshot-path ./whois --diff"));
         var binding = new CommandBinding<WhoisSettings>(command);
         binding.Argument<string>("domain", "Domain name to query.", required: true, (s, v) => s.Domain = v);
         binding.Option(new[] { "--snapshot-path" }, "Optional directory for snapshot storage.", "path", s => s.SnapshotPath, (s, v) => s.SnapshotPath = v);

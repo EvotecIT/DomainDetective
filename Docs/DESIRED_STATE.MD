@@ -683,7 +683,7 @@ Test-DDDesiredState -DomainName example.com -DesiredStatePath .\desired-state-ba
 CLI:
 
 ```bash
-DomainDetective.CLI.exe DesiredState example.com --desired-state .\desired-state-baseline.json
+domaindetective DesiredState example.com --desired-state ./desired-state-baseline.json
 ```
 
 ### 2) HybridSplit (drift + best-practice gaps)
@@ -713,7 +713,7 @@ Test-DDDesiredState -DomainName example.com -DesiredStatePath .\desired-state-hy
 CLI:
 
 ```bash
-DomainDetective.CLI.exe DesiredState example.com --desired-state .\desired-state-hybrid.json --mode HybridSplit --format html
+domaindetective DesiredState example.com --desired-state ./desired-state-hybrid.json --mode HybridSplit --format html
 ```
 
 ### 3) BestPracticesForUnspecified (baseline + best-practice for unspecified)
@@ -746,7 +746,7 @@ Test-DDDesiredState -DomainName example.com -DesiredStatePath .\desired-state-be
 CLI:
 
 ```bash
-DomainDetective.CLI.exe DesiredState example.com --desired-state .\desired-state-best.json --mode BestPracticesForUnspecified --format html --open
+domaindetective DesiredState example.com --desired-state ./desired-state-best.json --mode BestPracticesForUnspecified --format html --open
 ```
 
 ### Notes

@@ -5,7 +5,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateImportRegistrationSnapshot() {
         var command = new Command("ImportRegistrationSnapshot", "Capture WHOIS/RDAP registration snapshot into a time-series store.") { Group = "Import and history" };
-        command.Examples.Add(new CommandExample("DomainDetective ImportRegistrationSnapshot example.com --store-path ./Store"));
+        command.Examples.Add(new CommandExample("domaindetective ImportRegistrationSnapshot example.com --store-path ./Store"));
         var binding = new CommandBinding<ImportRegistrationSnapshotSettings>(command);
         binding.Argument<string>("domain", "Domain to query.", required: true, (s, v) => s.Domain = v);
         binding.Option(new[] { "--store", "--store-path" }, "Root directory for snapshot storage.", "path", s => s.StorePath, (s, v) => s.StorePath = v);

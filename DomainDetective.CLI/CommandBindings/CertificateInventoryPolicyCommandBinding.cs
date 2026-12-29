@@ -6,12 +6,12 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryPolicy() {
         var command = new Command("CertificateInventoryPolicy", "Evaluate certificate inventory against baseline policy profiles.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-policy");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicy --since-utc 2026-01-01"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicy --baseline-profile Strict --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicy --baseline-profile Legacy --include-compliant --max-endpoints 500"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicy --baseline-profile Balanced --csv-path ./artifacts/policy.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicy --baseline-profile Balanced --policy-overrides-path ./policy-overrides.json --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryPolicy --baseline-profile Balanced --ndjson-path ./artifacts/policy.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicy --since-utc 2026-01-01"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicy --baseline-profile Strict --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicy --baseline-profile Legacy --include-compliant --max-endpoints 500"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicy --baseline-profile Balanced --csv-path ./artifacts/policy.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicy --baseline-profile Balanced --policy-overrides-path ./policy-overrides.json --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryPolicy --baseline-profile Balanced --ndjson-path ./artifacts/policy.ndjson"));
         var binding = new CommandBinding<CertificateInventoryPolicySettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);

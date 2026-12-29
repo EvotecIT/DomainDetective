@@ -6,10 +6,10 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryReuse() {
         var command = new Command("CertificateInventoryReuse", "Map certificate reuse and endpoint assignment across persisted snapshots.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-reuse");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryReuse --since-utc 2026-01-01"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryReuse --include-singletons --max-certificates 500 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryReuse --since-utc 2026-01-01 --csv-path ./artifacts/cert-reuse.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryReuse --since-utc 2026-01-01 --ndjson-path ./artifacts/cert-reuse.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryReuse --since-utc 2026-01-01"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryReuse --include-singletons --max-certificates 500 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryReuse --since-utc 2026-01-01 --csv-path ./artifacts/cert-reuse.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryReuse --since-utc 2026-01-01 --ndjson-path ./artifacts/cert-reuse.ndjson"));
         var binding = new CommandBinding<CertificateInventoryReuseSettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EvotecIT/PSPublishModule/main/Schemas/powerforge.dotnetpublish.schema.json",
+  "SchemaVersion": 1,
+  "DotNet": {
+    "ProjectRoot": "..",
+    "Configuration": "Release",
+    "Restore": true,
+    "Build": false,
+    "NoRestoreInPublish": false,
+    "NoBuildInPublish": false
+  },
+  "SigningProfiles": {
+    "Evotec": {
+      "Provider": "CertificateStore",
+      "Enabled": true,
+      "IncludeDlls": false,
+      "OnMissingTool": "Fail",
+      "OnSignFailure": "Fail",
+      "Thumbprint": "92E95FB58EFFA6A4A75E77A33CDD6BFE6DD30F1A",
+      "TimestampUrl": "http://timestamp.digicert.com",
+      "Description": "DomainDetective CLI",
+      "Url": "https://domaindetective.dev"
+    }
+  },
+  "Targets": [
+    {
+      "Name": "DomainDetective.CLI",
+      "Kind": "Cli",
+      "ProjectPath": "DomainDetective.CLI/DomainDetective.CLI.csproj",
+      "Publish": {
+        "Framework": "net10.0",
+        "Runtimes": [ "win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64" ],
+        "Style": "PortableCompat",
+        "RenameTo": "domaindetective",
+        "OutputPath": "Artifacts/CLI/Publish/{rid}",
+        "UseStaging": true,
+        "ClearOutput": true,
+        "KeepSymbols": false,
+        "KeepDocs": false,
+        "Zip": true,
+        "ZipNameTemplate": "DomainDetective.CLI-{rid}.zip",
+        "SignProfile": "Evotec"
+      }
+    }
+  ],
+  "Outputs": {
+    "ManifestJsonPath": "Artifacts/CLI/Publish/manifest.json",
+    "ManifestTextPath": "Artifacts/CLI/Publish/manifest.txt",
+    "ChecksumsPath": "Artifacts/CLI/Publish/SHA256SUMS.txt",
+    "RunReportPath": "Artifacts/CLI/Publish/run-report.json",
+    "RunReportMarkdownPath": "Artifacts/CLI/Publish/run-report.md"
+  }
+}

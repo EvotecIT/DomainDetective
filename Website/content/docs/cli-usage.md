@@ -12,6 +12,8 @@ layout: docs
 dotnet tool install -g DomainDetective.CLI
 ```
 
+This needs the .NET 10 SDK. Without it, use a [zip download](/downloads/#command-line-downloads) for Windows, Linux or macOS and run `domaindetective` from the unpacked folder.
+
 ## Basic Usage
 
 ```bash

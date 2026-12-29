@@ -3,7 +3,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateAnalyzeMessageHeader() {
         var command = new Command("AnalyzeMessageHeader", "Analyze message header.") { Group = "Email" };
-        command.Examples.Add(new CommandExample("DomainDetective AnalyzeMessageHeader --file ./headers.txt --json"));
+        command.Examples.Add(new CommandExample("domaindetective AnalyzeMessageHeader --file ./headers.txt --json"));
         var binding = new CommandBinding<AnalyzeMessageHeaderSettings>(command);
         binding.Option(new[] { "--file" }, "File containing the message header.", "path", s => s.File, (s, v) => s.File = v);
         binding.Option(new[] { "--header" }, "Message header text.", "value", s => s.Header, (s, v) => s.Header = v);

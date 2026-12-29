@@ -6,12 +6,12 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryCtDiagnostics() {
         var command = new Command("CertificateInventoryCtDiagnostics", "Query persisted native CT ingestion diagnostics.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-ct-diagnostics");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCtDiagnostics --state Failed"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCtDiagnostics --state CircuitOpen --lag-after-min 10000"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCtDiagnostics --latest-only --max-failed 0 --max-circuit-open 0 --max-lag-after 5000"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCtDiagnostics --since-utc 2026-01-01 --latest-only --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCtDiagnostics --log-url-contains ct.googleapis.com --csv-path ./artifacts/ct-diag.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCtDiagnostics --failure-only --ndjson-path ./artifacts/ct-diag.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCtDiagnostics --state Failed"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCtDiagnostics --state CircuitOpen --lag-after-min 10000"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCtDiagnostics --latest-only --max-failed 0 --max-circuit-open 0 --max-lag-after 5000"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCtDiagnostics --since-utc 2026-01-01 --latest-only --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCtDiagnostics --log-url-contains ct.googleapis.com --csv-path ./artifacts/ct-diag.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCtDiagnostics --failure-only --ndjson-path ./artifacts/ct-diag.ndjson"));
         var binding = new CommandBinding<CertificateInventoryCtDiagnosticsSettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);

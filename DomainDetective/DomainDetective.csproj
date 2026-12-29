@@ -14,7 +14,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="DnsClientX" Version="2.4.0" />
+        <PackageReference Include="DnsClientX" Version="2.4.1" />
     </ItemGroup>
 
     <ItemGroup>
@@ -68,12 +68,7 @@
         <EmbeddedResource Include="..\Data\EndpointRulePacks\builtins.json" LogicalName="DomainDetective.EndpointRulePacks.json" />
         <None Include="..\Data\EndpointRulePacks\*.json" Pack="true" PackagePath="contentFiles\any\any\EndpointRulePacks\" />
         <EmbeddedResource Include="..\Data\directory_paths.json" />
-        <None Include="..\Data\hsts_preload.json.gz">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <Pack>true</Pack>
-            <PackagePath>contentFiles\any\any\</PackagePath>
-            <PackageCopyToOutput>true</PackageCopyToOutput>
-        </None>
+        <EmbeddedResource Include="..\Data\hsts_preload.json.gz" LogicalName="DomainDetective.hsts_preload.json.gz" />
     </ItemGroup>
 
     <ItemGroup>

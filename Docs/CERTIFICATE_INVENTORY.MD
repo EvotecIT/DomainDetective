@@ -309,7 +309,7 @@ Invoke-DDCertificateInventory `
 CLI equivalent:
 
 ```bash
-DomainDetective.CLI CertificateInventoryCapture example.com \
+domaindetective CertificateInventoryCapture example.com \
   --include-ct-subdomains \
   --verify-ct-subdomains \
   --reuse-recent-results \
@@ -594,7 +594,7 @@ Get-DDCertificateInventoryCtDiagnostics `
 CLI threshold alerting (returns exit code `2` when breached):
 
 ```bash
-DomainDetective.CLI CertificateInventoryCtDiagnostics \
+domaindetective CertificateInventoryCtDiagnostics \
   --cache-dir ./cert-monitor \
   --latest-only \
   --max-failed 0 \
@@ -617,7 +617,7 @@ Get-DDCertificateInventoryCtHealth `
 ```
 
 ```bash
-DomainDetective.CLI CertificateInventoryCtHealth \
+domaindetective CertificateInventoryCtHealth \
   --cache-dir ./cert-monitor \
   --since-utc 2026-01-01 \
   --max-snapshots 60 \

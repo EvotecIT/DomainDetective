@@ -4,6 +4,7 @@
   "ExpectedVersion": null,
   "ExpectedVersionMap": {
     "DomainDetective": "1.0.X",
+    "DomainDetective.CLI": "1.0.X",
     "DomainDetective.CtSql": "1.0.X",
     "DomainDetective.Pgp": "1.0.X",
     "DomainDetective.Reports": "1.0.X",
@@ -17,7 +18,6 @@
   "ExpectedVersionMapUseWildcards": false,
   "ExcludeProjects": [
     "DomainDetective.Benchmarks",
-    "DomainDetective.CLI",
     "DomainDetective.CLI.Tests",
     "DomainDetective.CtSql.Tests",
     "DomainDetective.Example",

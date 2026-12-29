@@ -6,13 +6,13 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryCapture() {
         var command = new Command("CertificateInventoryCapture", "Capture certificate inventory snapshot from domains and discovered endpoints.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-capture");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture example.com example.org"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture --domains-file ./domains.txt --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture example.com --endpoint https://api.example.com:8443 --csv-path ./artifacts/cert-capture.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture example.com --ct-profile Extended --enable-shodan-ct --shodan-api-key-env SHODAN_API_KEY"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture example.com --include-ct-subdomains --verify-ct-subdomains --ct-max-subdomains-per-domain 5000"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture example.com --include-ct-subdomains --enable-native-ct-logs --native-ct-log-only --native-ct-initial-backfill-per-log 5000"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryCapture example.com --include-ct-subdomains --reuse-recent-results --recent-result-ttl-hours 24 --max-targets 150 --max-probe-starts-per-second 20"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture example.com example.org"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture --domains-file ./domains.txt --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture example.com --endpoint https://api.example.com:8443 --csv-path ./artifacts/cert-capture.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture example.com --ct-profile Extended --enable-shodan-ct --shodan-api-key-env SHODAN_API_KEY"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture example.com --include-ct-subdomains --verify-ct-subdomains --ct-max-subdomains-per-domain 5000"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture example.com --include-ct-subdomains --enable-native-ct-logs --native-ct-log-only --native-ct-initial-backfill-per-log 5000"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryCapture example.com --include-ct-subdomains --reuse-recent-results --recent-result-ttl-hours 24 --max-targets 150 --max-probe-starts-per-second 20"));
         var binding = new CommandBinding<CertificateInventoryCaptureSettings>(command);
         binding.ListArgument<string>("domains", "Domains to discover/probe.", required: false, (s, v) => s.Domains = v.ToArray());
         binding.Option(new[] { "--domains-file" }, "Optional text file containing domains/endpoints (one per line).", "path", s => s.DomainsFile, (s, v) => s.DomainsFile = v);

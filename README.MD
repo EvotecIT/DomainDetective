@@ -143,36 +143,37 @@ Get-Command -Module DomainDetective
 
 ### CLI
 
-The repository currently exposes the CLI as a normal .NET application, not as an installed global or local `dotnet tool`. The supported ways to run it today are:
-
-- `dotnet run --project DomainDetective.CLI -- ...` while developing from source
-- `dotnet publish` and then running the generated app from the publish directory
-
-Run the interactive wizard:
+Install the command line as a .NET tool, or use a [zip download](https://domaindetective.dev/downloads/) that needs no .NET:
 
 ```bash
-dotnet run --project DomainDetective.CLI --
+dotnet tool install -g DomainDetective.CLI
+```
+
+From source, replace `domaindetective` below with `dotnet run --project DomainDetective.CLI --`. Run the interactive wizard:
+
+```bash
+domaindetective
 ```
 
 Run a direct health check:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- check example.com --json
+domaindetective check example.com --json
 ```
 
 Generate a report with artifacts:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- GenerateReport example.com --format html --output ./artifacts/example.html
+domaindetective GenerateReport example.com --format html --output ./artifacts/example.html
 ```
 
 A few other common entry points:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- AnalyzeMessageHeader --file ./headers.txt --json
-dotnet run --project DomainDetective.CLI -- DnsPropagation --domain example.com --record-type A
-dotnet run --project DomainDetective.CLI -- ValidateEmail user@example.com --smtp --catch-all
-dotnet run --project DomainDetective.CLI -- --help
+domaindetective AnalyzeMessageHeader --file ./headers.txt --json
+domaindetective DnsPropagation --domain example.com --record-type A
+domaindetective ValidateEmail user@example.com --smtp --catch-all
+domaindetective --help
 ```
 
 Publish a local copy of the CLI:
@@ -184,20 +185,18 @@ dotnet publish DomainDetective.CLI/DomainDetective.CLI.csproj -c Release -o ./ar
 Then run the published app:
 
 ```powershell
-.\artifacts\cli\DomainDetective.CLI.exe --help
+.\artifacts\cli\DomainDetectiveCli.exe --help
 ```
 
 ```bash
-./artifacts/cli/DomainDetective.CLI --help
+./artifacts/cli/DomainDetectiveCli --help
 ```
 
-Or use the build script introduced in this repository:
+Or build the zip downloads for every platform into `Artifacts/CLI`:
 
 ```powershell
-pwsh ./Build/Publish-CLI.ps1
+pwsh ./Build/Publish-CLI.ps1 -Sign:$false
 ```
-
-That script publishes runtime-specific CLI artifacts under `Artifacts/ProjectBuild/CLI` and creates friendly aliases such as `DD.exe` on Windows and `DD` on Unix-like targets.
 
 ### C#
 
@@ -437,7 +436,7 @@ Test-DDEmailAddress -EmailAddress "user@example.com" -SmtpProbe -CheckCatchAll
 CLI:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- ValidateEmail user@example.com --smtp --catch-all --smtp-max-hosts 2
+domaindetective ValidateEmail user@example.com --smtp --catch-all --smtp-max-hosts 2
 ```
 
 Custom SMTP rules:
@@ -447,7 +446,7 @@ Test-DDEmailAddress -EmailAddress "user@example.com" -SmtpProbe -SmtpRulesPath "
 ```
 
 ```bash
-dotnet run --project DomainDetective.CLI -- ValidateEmail user@example.com --smtp --smtp-rules ./smtp-rules.json --no-builtin-smtp-rules
+domaindetective ValidateEmail user@example.com --smtp --smtp-rules ./smtp-rules.json --no-builtin-smtp-rules
 ```
 
 Useful controls:
@@ -484,7 +483,7 @@ Test-DomainHealth -DomainName "example.com" -ExportFormat Html -ExportPath ".\Re
 CLI:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- GenerateReport example.com --format word,pdf --output ./Reports/example.docx
+domaindetective GenerateReport example.com --format word,pdf --output ./Reports/example.docx
 ```
 
 Use this path when you want a broad posture report covering DNS, email, web, certificates, and selected discovery sections.
@@ -509,7 +508,7 @@ Test-DesiredState -DomainName "example.com" -Configuration $baseline
 CLI:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- DesiredState example.com --desired-state ./desired-state.json --format html --output ./Reports/desired-state.html
+domaindetective DesiredState example.com --desired-state ./desired-state.json --format html --output ./Reports/desired-state.html
 ```
 
 Deep dive: [`Docs/DESIRED_STATE.MD`](./Docs/DESIRED_STATE.MD)
@@ -542,10 +541,10 @@ Invoke-DDCertificateInventory `
 CLI:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- CertificateInventoryCapture example.com example.org --include-ct-subdomains --verify-ct-subdomains
-dotnet run --project DomainDetective.CLI -- cert-inventory-capture --endpoint ftps-explicit://ftp.example.com:21 --detect-services --probe-vantage branch-office --no-persist
-dotnet run --project DomainDetective.CLI -- CertificateInventorySummary --since-utc 2026-01-01
-dotnet run --project DomainDetective.CLI -- CertificateInventoryRisk --expiring-within-days 30 --json
+domaindetective CertificateInventoryCapture example.com example.org --include-ct-subdomains --verify-ct-subdomains
+domaindetective cert-inventory-capture --endpoint ftps-explicit://ftp.example.com:21 --detect-services --probe-vantage branch-office --no-persist
+domaindetective CertificateInventorySummary --since-utc 2026-01-01
+domaindetective CertificateInventoryRisk --expiring-within-days 30 --json
 ```
 
 Deep dive: [`Docs/CERTIFICATE_INVENTORY.MD`](./Docs/CERTIFICATE_INVENTORY.MD)
@@ -555,10 +554,10 @@ Deep dive: [`Docs/CERTIFICATE_INVENTORY.MD`](./Docs/CERTIFICATE_INVENTORY.MD)
 DomainDetective can persist DMARC aggregate, TLS-RPT, and registration snapshots so reports can include historical sections instead of only point-in-time checks.
 
 ```bash
-dotnet run --project DomainDetective.CLI -- ImportDmarcAggregateSnapshot ./Reports/DMARC --store-path ./Store
-dotnet run --project DomainDetective.CLI -- ImportTlsRptReportSnapshot example.com ./Reports/TLSRPT --store-path ./Store
-dotnet run --project DomainDetective.CLI -- ImportRegistrationSnapshot example.com --store-path ./Store
-dotnet run --project DomainDetective.CLI -- GenerateReport example.com --format html --store-path ./Store
+domaindetective ImportDmarcAggregateSnapshot ./Reports/DMARC --store-path ./Store
+domaindetective ImportTlsRptReportSnapshot example.com ./Reports/TLSRPT --store-path ./Store
+domaindetective ImportRegistrationSnapshot example.com --store-path ./Store
+domaindetective GenerateReport example.com --format html --store-path ./Store
 ```
 
 DMARC and TLS-RPT imports limit each expanded report to 50 MiB by default. IMAP snapshot imports also limit decoded attachments to 50 MiB and downloaded messages to 100 MiB. Set `--max-uncompressed-mb`, `--max-attachment-mb` or `--max-message-mb` for the corresponding boundary; `0` explicitly permits an unlimited size.
@@ -587,8 +586,8 @@ Import-DDEmailTlsRpt -Path ./report.json.gz -MaxUncompressedMb 100
 Combine formats with repeated flags or commas; one scan produces one artifact run and all requested reports:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- GenerateReport example.com --format word --format pdf --output ./Reports/example.docx
-dotnet run --project DomainDetective.CLI -- GenerateReport example.com --format html,pdf --theme dark --output ./Reports/example.html
+domaindetective GenerateReport example.com --format word --format pdf --output ./Reports/example.docx
+domaindetective GenerateReport example.com --format html,pdf --theme dark --output ./Reports/example.html
 ```
 
 Word and PDF share one document build. A supplied file path provides the base name; each format gets its own
@@ -610,8 +609,8 @@ Typical files:
 List or open recent CLI runs:
 
 ```bash
-dotnet run --project DomainDetective.CLI -- RunsList --subject example.com --count 5
-dotnet run --project DomainDetective.CLI -- RunsOpen --subject example.com
+domaindetective RunsList --subject example.com --count 5
+domaindetective RunsOpen --subject example.com
 ```
 
 ### Report Composition
@@ -841,7 +840,7 @@ Publish exactly the version already in the project files instead of the next one
 pwsh ./Module/Build/Build-Module.ps1 -RunMode Publish -UpdateVersions:$false
 ```
 
-`Build/project.build.json` selects the nine NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The first release is 1.0.0.
+`Build/project.build.json` selects the ten NuGet packages and resolves one three-part version in the `1.0.x` series. The build aligns their versions and internal package references, then synchronizes the PowerShell module, its binary project, and the CLI project to that version. The first release is 1.0.0.
 
 Publish mode sends the packages to NuGet, the module to PowerShell Gallery, and their artifacts to one GitHub release tagged `DomainDetective-v<version>`. GitHub generates release notes from repository history. Publication runs in that order; if a service fails, earlier uploads may already have completed.
 
@@ -854,11 +853,13 @@ pwsh ./Build/Build-Project.ps1 -Plan
 pwsh ./Build/Build-Project.ps1 -Build
 ```
 
-`Build/cli.build.json` keeps the separate CLI runtime matrix and selects the .NET 10 target for runtime artifacts. After resolving the release version, publish CLI runtime artifacts with the same exact version:
+The command line is one of the packages. After publishing, add its zip downloads to the same GitHub release. The website links to them, so do it right away:
 
 ```powershell
-pwsh ./Build/Publish-CLI.ps1 -Version 1.0.0
+pwsh ./Build/Publish-CLI.ps1 -Publish
 ```
+
+`Build/powerforge.dotnetpublish.json` holds the platforms and signing, `Build/cli.release.json` the staging and winget settings. The version comes from the module manifest.
 
 Outputs are staged under `Artifacts`:
 
@@ -866,8 +867,7 @@ Outputs are staged under `Artifacts`:
 - `Artifacts/ProjectBuild/releases` for PSPublishModule release archives
 - `Artifacts/Unpacked` and `Artifacts/Packed` for module artifacts
 - `Artifacts/UploadReady` for coordinated packages, the module archive, checksums, and release metadata
-- `Artifacts/ProjectBuild/CLI/<runtime>` for published CLI folders
-- `Artifacts/ProjectBuild/CLI/*.zip` for runtime archives when zipping is enabled
+- `Artifacts/CLI/GitHub` for the command-line zips and `Artifacts/CLI/Winget` for their winget manifests
 - `Artifacts/ProjectBuild/build.plan.json` for the default resolved build plan
 
 GitHub Actions currently validate:

@@ -3,7 +3,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateAnalyzeDnsTunneling() {
         var command = new Command("AnalyzeDnsTunneling", "Analyze DNS logs for tunneling patterns.") { Group = "DNS and network" };
-        command.Examples.Add(new CommandExample("DomainDetective AnalyzeDnsTunneling --domain example.com --file dns.log"));
+        command.Examples.Add(new CommandExample("domaindetective AnalyzeDnsTunneling --domain example.com --file dns.log"));
         var binding = new CommandBinding<AnalyzeDnsTunnelingSettings>(command);
         binding.Option(new[] { "--domain" }, "Domain to analyze.", "domain", s => s.Domain, (s, v) => s.Domain = v);
         binding.Option(new[] { "--file" }, "Log file containing DNS traffic.", "path", s => s.File, (s, v) => s.File = v);

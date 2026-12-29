@@ -31,7 +31,7 @@ dotnet test DomainDetective.CLI.Tests/DomainDetective.CLI.Tests.csproj -c Releas
 dotnet test DomainDetective.Website.Tests/DomainDetective.Website.Tests.csproj -c Release -f net10.0
 ./Module/DomainDetective.Tests.ps1                     # Pester, after building
 ./Module/Build/Build-Module.ps1 -RunMode Build         # module and NuGet packages
-./Build/Publish-CLI.ps1 -Plan                          # CLI publish plan (Build/cli.build.json)
+./Build/Publish-CLI.ps1 -Plan                          # CLI downloads (Build/cli.release.json)
 pwsh ./Website/build.ps1 -Fast                         # static site; -Serve for a local server
 ```
 

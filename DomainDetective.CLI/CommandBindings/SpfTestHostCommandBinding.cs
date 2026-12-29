@@ -3,8 +3,8 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateSpfTestHost() {
         var command = new Command("SpfTestHost", "Evaluate an IP/sender/HELO against SPF policy.") { Group = "Email" };
-        command.Examples.Add(new CommandExample("DomainDetective SpfTestHost example.com --ip 192.0.2.10"));
-        command.Examples.Add(new CommandExample("DomainDetective SpfTestHost example.com --ip 192.0.2.10 --sender postmaster@example.com --json"));
+        command.Examples.Add(new CommandExample("domaindetective SpfTestHost example.com --ip 192.0.2.10"));
+        command.Examples.Add(new CommandExample("domaindetective SpfTestHost example.com --ip 192.0.2.10 --sender postmaster@example.com --json"));
         var binding = new CommandBinding<SpfTestHostSettings>(command);
         binding.Argument<string>("domain", "Domain to evaluate.", required: true, (s, v) => s.Domain = v);
         binding.Option(new[] { "--ip" }, "IPv4/IPv6 address to test.", "ip", s => s.Ip, (s, v) => s.Ip = v);

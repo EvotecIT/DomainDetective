@@ -5,8 +5,8 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateImportTlsRptReportSnapshot() {
         var command = new Command("ImportTlsRptReportSnapshot", "Import TLS-RPT JSON reports into a time-series store.") { Group = "Import and history" };
-        command.Examples.Add(new CommandExample("DomainDetective ImportTlsRptReportSnapshot example.com ./Reports/TLSRPT --store-path ./Store"));
-        command.Examples.Add(new CommandExample("DomainDetective ImportTlsRptReportSnapshot example.com --store-path ./Store --imap-host imap.example.com --imap-user user@example.com --imap-password-env TLSRPT_IMAP_PASSWORD --mailbox INBOX --since-utc 2025-01-01"));
+        command.Examples.Add(new CommandExample("domaindetective ImportTlsRptReportSnapshot example.com ./Reports/TLSRPT --store-path ./Store"));
+        command.Examples.Add(new CommandExample("domaindetective ImportTlsRptReportSnapshot example.com --store-path ./Store --imap-host imap.example.com --imap-user user@example.com --imap-password-env TLSRPT_IMAP_PASSWORD --mailbox INBOX --since-utc 2025-01-01"));
         var binding = new CommandBinding<ImportTlsRptReportSnapshotSettings>(command);
         binding.Argument<string>("domain", "Domain these TLS-RPT reports belong to (policy domain).", required: true, (s, v) => s.Domain = v);
         binding.Argument<string>("path", "Path to a report file/folder/wildcard (JSON/GZ/ZIP). If omitted, IMAP mode is used.", required: false, (s, v) => s.Path = v);

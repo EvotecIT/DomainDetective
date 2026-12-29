@@ -3,7 +3,7 @@ namespace DomainDetective.CLI;
 internal static partial class CommandBindings {
     internal static Command CreateSearchDomain() {
         var command = new Command("SearchDomain", "Search for available domains.") { Group = "Domain names" };
-        command.Examples.Add(new CommandExample("DomainDetective SearchDomain mykeyword"));
+        command.Examples.Add(new CommandExample("domaindetective SearchDomain mykeyword"));
         var binding = new CommandBinding<SearchDomainSettings>(command);
         binding.ListArgument<string>("keywords", "Keywords used to generate domains.", required: true, (s, v) => s.Keywords = v.ToArray());
         binding.Option(new[] { "--prefixes" }, "Optional prefix list.", "prefixes", s => s.Prefixes, (s, v) => s.Prefixes = v);

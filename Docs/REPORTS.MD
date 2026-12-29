@@ -27,8 +27,8 @@ In C#, `AssessmentConsoleReport.Build` in `DomainDetective.Reports.Console` retu
 To see what changed between two runs, keep each result and compare them. Changes for the worse come first, and a check that could not run is never reported as fixed:
 
 ```sh
-DomainDetective.CLI report example.test --save-result ./today.json
-DomainDetective.CLI compare ./last-week.json ./today.json --html ./changes.html --fail-on-worse
+domaindetective report example.test --save-result ./today.json
+domaindetective compare ./last-week.json ./today.json --html ./changes.html --fail-on-worse
 ```
 
 ```powershell
@@ -40,9 +40,9 @@ Compare-DDSecurityReport -PreviousPath ./last-week.json -CurrentPath ./today.jso
 The CLI accepts repeated or comma-separated format values:
 
 ```sh
-DomainDetective.CLI report example.test --format html,word,pdf --output ./Reports/assessment.html
-DomainDetective.CLI GenerateReport example.test --format word --format pdf --output ./Reports/assessment.docx
-DomainDetective.CLI DesiredState example.test --desired-state ./desired-state.json --format word,pdf --output ./Reports/desired-state.docx
+domaindetective report example.test --format html,word,pdf --output ./Reports/assessment.html
+domaindetective GenerateReport example.test --format word --format pdf --output ./Reports/assessment.docx
+domaindetective DesiredState example.test --desired-state ./desired-state.json --format word,pdf --output ./Reports/desired-state.docx
 ```
 
 Combined file outputs share the supplied base name and use their format extensions. In a batch, Markdown HTML uses `.markdown.html` and its sidecar uses `.markdown.md`, keeping both distinct from the assessment HTML and standalone Markdown. A Word/PDF request builds one Word document and converts that same document through OfficeIMO's Word-to-PDF engine. PDF has no separate layout. PDF TOC numbers use the converter's final pagination.

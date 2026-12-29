@@ -1,0 +1,57 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EvotecIT/PSPublishModule/main/Schemas/powerforge.release.schema.json",
+  "SchemaVersion": 1,
+  "Tools": {
+    "DotNetPublishConfigPath": "powerforge.dotnetpublish.json"
+  },
+  "Outputs": {
+    "ManifestJsonPath": "../Artifacts/CLI/release-manifest.json",
+    "ChecksumsPath": "../Artifacts/CLI/SHA256SUMS.txt",
+    "Staging": {
+      "RootPath": "../Artifacts/CLI",
+      "PortablePath": "GitHub",
+      "ToolsPath": "GitHub",
+      "MetadataPath": "Metadata"
+    }
+  },
+  "Winget": {
+    "Enabled": true,
+    "Submit": false,
+    "OutputPath": "Winget",
+    "InstallerUrlTemplate": "https://github.com/EvotecIT/DomainDetective/releases/download/DomainDetective-v{PackageVersion}/{FileName}",
+    "Packages": [
+      {
+        "PackageIdentifier": "EvotecIT.DomainDetective.CLI",
+        "Publisher": "Evotec",
+        "PublisherUrl": "https://evotec.xyz",
+        "PackageName": "DomainDetective CLI",
+        "PackageUrl": "https://domaindetective.dev/",
+        "License": "MIT",
+        "LicenseUrl": "https://github.com/EvotecIT/DomainDetective/blob/master/LICENSE",
+        "ShortDescription": "Check the DNS, email, web and certificate security of a domain from the command line.",
+        "Moniker": "domaindetective",
+        "Tags": [ "dns", "domain", "email", "security", "spf", "dkim", "dmarc", "cli" ],
+        "Installers": [
+          {
+            "Category": "Tool",
+            "Target": "DomainDetective.CLI",
+            "Runtime": "win-x64",
+            "Architecture": "x64",
+            "InstallerType": "zip",
+            "NestedInstallerType": "portable",
+            "RelativeFilePath": "domaindetective.exe"
+          },
+          {
+            "Category": "Tool",
+            "Target": "DomainDetective.CLI",
+            "Runtime": "win-arm64",
+            "Architecture": "arm64",
+            "InstallerType": "zip",
+            "NestedInstallerType": "portable",
+            "RelativeFilePath": "domaindetective.exe"
+          }
+        ]
+      }
+    ]
+  }
+}

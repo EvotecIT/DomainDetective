@@ -6,11 +6,11 @@ internal static partial class CommandBindings {
     internal static Command CreateCertificateInventoryDiff() {
         var command = new Command("CertificateInventoryDiff", "Compare two certificate inventory snapshots.") { Group = "Certificate inventory" };
         command.Alias("cert-inventory-diff");
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDiff --since-utc 2026-01-01"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDiff --previous-utc 2026-02-01 --current-utc 2026-02-15 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDiff --previous-index 2 --current-index 1 --json"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDiff --since-utc 2026-01-01 --csv-path ./artifacts/cert-diff.csv"));
-        command.Examples.Add(new CommandExample("DomainDetective CertificateInventoryDiff --since-utc 2026-01-01 --ndjson-path ./artifacts/cert-diff.ndjson"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDiff --since-utc 2026-01-01"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDiff --previous-utc 2026-02-01 --current-utc 2026-02-15 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDiff --previous-index 2 --current-index 1 --json"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDiff --since-utc 2026-01-01 --csv-path ./artifacts/cert-diff.csv"));
+        command.Examples.Add(new CommandExample("domaindetective CertificateInventoryDiff --since-utc 2026-01-01 --ndjson-path ./artifacts/cert-diff.ndjson"));
         var binding = new CommandBinding<CertificateInventoryDiffSettings>(command);
         binding.Option(new[] { "--cache-dir" }, "Certificate monitor cache directory (defaults to system temp path).", "path", s => s.CacheDirectory, (s, v) => s.CacheDirectory = v);
         binding.Option(new[] { "--since-utc" }, "Only include snapshots captured since this UTC timestamp.", "utc", s => s.SinceUtc, (s, v) => s.SinceUtc = v);
