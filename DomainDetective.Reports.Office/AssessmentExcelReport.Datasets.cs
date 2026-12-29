@@ -7,7 +7,8 @@ using Wording = DomainDetective.Reports.AssessmentReportWording;
 namespace DomainDetective.Reports.Office;
 
 public static partial class AssessmentExcelReport {
-    private static void WriteChecks(ExcelSheet sheet, DomainAssessmentReport report, IReadOnlyDictionary<CheckAssessment, int> evidenceRows) {
+    private static void WriteChecks(ExcelSheet sheet, DomainAssessmentReport report, ExcelSheet evidence,
+        IReadOnlyDictionary<CheckAssessment, int> evidenceRows) {
         bool several = Several(report);
         int count = report.Domains.Sum(static d => d.Checks.Count);
         Title(sheet, "Checks · " + Scope(report), Wording.Plural(count, "check")
@@ -22,9 +23,9 @@ public static partial class AssessmentExcelReport {
             foreach (CheckAssessment check in domain.Checks) {
                 WriteRow(sheet, ++row, Row(several, domain.Domain, check.Title, Wording.AreaLabel(check.Area), Wording.OutcomeLabel(check.Outcome),
                     check.Scored && check.EvidenceComplete ? check.Score : null, Details(check)));
-                if (several) { sheet.Cell(row, 1).SetFontFamily(Mono); }
-                if (evidenceRows.TryGetValue(check, out int target)) { Link(sheet, row, 1 + offset, EvidenceSheet, target, check.Title); }
-                sheet.Cell(row, 1 + offset).SetBold();
+                if (several) { sheet.Cell(row, 1).FontFamily(Mono); }
+                if (evidenceRows.TryGetValue(check, out int target)) { Link(sheet, row, 1 + offset, evidence, target, check.Title); }
+                sheet.Cell(row, 1 + offset).Bold();
                 Tone(sheet, row, 3 + offset, OutcomeColor(check.Outcome));
             }
         }
@@ -76,12 +77,12 @@ public static partial class AssessmentExcelReport {
                     WriteRow(sheet, ++row, values.ToArray());
                     Tone(sheet, row, 1, finding.IsEvidenceGap ? Muted : finding.Severity == AssessmentSeverity.Error ? High
                         : finding.Severity == AssessmentSeverity.Warning ? Elevated : Informational);
-                    if (several) { sheet.Cell(row, 2).SetFontFamily(Mono); }
-                    sheet.Cell(row, 2 + offset).SetBold();
-                    sheet.Cell(row, 4 + offset).SetFontFamily(Mono);
-                    sheet.Cell(row, 6 + offset).SetFontFamily(Mono);
-                    sheet.Cell(row, 6 + offset).SetColor(OfficeColor.Parse(Muted));
-                    sheet.Cell(row, 6 + offset).SetFontSize(OfficeLength.Points(8));
+                    if (several) { sheet.Cell(row, 2).FontFamily(Mono); }
+                    sheet.Cell(row, 2 + offset).Bold();
+                    sheet.Cell(row, 4 + offset).FontFamily(Mono);
+                    sheet.Cell(row, 6 + offset).FontFamily(Mono);
+                    sheet.Cell(row, 6 + offset).Color(OfficeColor.Parse(Muted));
+                    sheet.Cell(row, 6 + offset).FontSize(OfficeLength.Points(8));
                 }
             }
         }

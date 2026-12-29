@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using OfficeIMO;
 using OfficeIMO.Markdown;
 
 namespace DomainDetective.Reports.Markdown;
@@ -18,29 +19,41 @@ public static class MessageHeaderMarkdownReport {
     /// <summary>Writes projected message or standalone ARC evidence as Markdown or HTML.</summary>
     public static void GenerateEvidence(string path, IReadOnlyList<MessageEvidenceReport> messages, bool html = false) {
         if (messages == null || messages.Count == 0) { throw new ArgumentException("No messages to report.", nameof(messages)); }
-        using var document = MarkdownDocument.Create().H1("Email Message Analysis");
+        using var document = MarkdownDocument.Create();
+        document.AddHeading("Email Message Analysis", 1);
         for (var i = 0; i < messages.Count; i++) {
-            document.H2("Message " + (i + 1));
+            document.AddHeading("Message " + (i + 1), 2);
             var brief = messages[i].Brief;
-            document.H3("Executive brief").P(MarkdownReportText.Escape(brief.Summary));
-            document.H3("What the evidence establishes").Ul(brief.Evidence.Select(MarkdownReportText.Escape).ToArray());
-            document.H3("Priority findings").Ul(brief.Findings.Select(a => MarkdownReportText.Escape(MessageHeaderReport.VisibleText($"{a.Severity}: {a.Message} [{a.Code}]"))).ToArray());
-            document.H3("Recommended next steps");
+            document.AddHeading("Executive brief", 3);
+            document.AddParagraph(MarkdownReportText.Escape(brief.Summary));
+            document.AddHeading("What the evidence establishes", 3);
+            document.AddList(brief.Evidence.Select(MarkdownReportText.Escape).ToArray());
+            document.AddHeading("Priority findings", 3);
+            document.AddList(brief.Findings.Select(a => MarkdownReportText.Escape(MessageHeaderReport.VisibleText($"{a.Severity}: {a.Message} [{a.Code}]"))).ToArray());
+            document.AddHeading("Recommended next steps", 3);
             foreach (var action in brief.Actions) {
-                document.P(MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.Title)));
-                if (!string.IsNullOrWhiteSpace(action.Why)) { document.P(MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.Why))); }
-                if (!string.IsNullOrWhiteSpace(action.How)) { document.P("Action: " + MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.How))); }
-                if (!string.IsNullOrWhiteSpace(action.Verify)) { document.P("Verify: " + MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.Verify))); }
+                document.AddParagraph(MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.Title)));
+                if (!string.IsNullOrWhiteSpace(action.Why)) { document.AddParagraph(MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.Why))); }
+                if (!string.IsNullOrWhiteSpace(action.How)) { document.AddParagraph("Action: " + MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.How))); }
+                if (!string.IsNullOrWhiteSpace(action.Verify)) { document.AddParagraph("Verify: " + MarkdownReportText.Escape(MessageHeaderReport.VisibleText(action.Verify))); }
             }
-            if (brief.Actions.Count == 0) { document.P("Retain the original MIME message and corroborate receiver claims before making a trust decision."); }
-            document.H3("Evidence appendix");
+            if (brief.Actions.Count == 0) { document.AddParagraph("Retain the original MIME message and corroborate receiver claims before making a trust decision."); }
+            document.AddHeading("Evidence appendix", 3);
             foreach (var section in messages[i].Sections.Where(section => section.Rows.Count > 0)) {
-                document.H3(section.Title).Table(table => table.Headers(section.Columns.ToArray()).Rows(section.Rows.Select(row => (IReadOnlyList<string>)row.Select(MarkdownReportText.Escape).ToArray())));
+                document.AddHeading(section.Title, 3);
+                document.AddTable(table => table.Headers(section.Columns.ToArray()).Rows(section.Rows.Select(row => (IReadOnlyList<string>)row.Select(MarkdownReportText.Escape).ToArray())));
             }
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".");
         if (html) {
-            document.SaveAsHtml(path, new MarkdownHtmlExportOptions { Kind = MarkdownHtmlKind.Document, Style = MarkdownHtmlStyle.GithubAuto, CssDelivery = MarkdownCssDelivery.Inline, ThemeToggle = true });
+            document.SaveAsHtml(path, new MarkdownHtmlExportOptions {
+                DocumentOutput = {
+                    Shell = OfficeHtmlShell.Document,
+                    DefaultStyles = OfficeHtmlStyleDelivery.Inline
+                },
+                Style = OfficeHtmlStyle.GitHubLike,
+                ThemeToggle = true
+            });
         } else { File.WriteAllText(path, document.ToMarkdown(), Encoding.UTF8); }
     }
 

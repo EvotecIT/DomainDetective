@@ -11,7 +11,7 @@ public static partial class AssessmentMarkdownReport {
     private static void WriteRiskProfile(MarkdownDocument document, DomainAssessment domain) {
         DomainRiskProfile? profile = domain.RiskProfile;
         if (profile == null) { return; }
-        document.H3("Risk profile");
+        document.AddHeading("Risk profile", 3);
         var lead = new InlineSequence().Bold(InlineText(Wording.RiskVerdict(profile)));
         string tail = string.Join(" ", new[] {
             Wording.ConfidenceNote(profile),
@@ -34,7 +34,7 @@ public static partial class AssessmentMarkdownReport {
         }
         List<EvidenceGap> gaps = Wording.TopGaps(profile).ToList();
         if (gaps.Count > 0) {
-            document.P(InlineText("What would raise confidence: " + string.Join("; ", gaps.Select(Wording.GapLine)) + "."));
+            document.AddParagraph(InlineText("What would raise confidence: " + string.Join("; ", gaps.Select(Wording.GapLine)) + "."));
         }
     }
 
@@ -42,7 +42,7 @@ public static partial class AssessmentMarkdownReport {
     private static void WriteRiskSummary(MarkdownDocument document, DomainAssessmentReport report) {
         List<DomainAssessment> profiled = Wording.RiskOrder(report).ToList();
         if (profiled.Count < 2) { return; }
-        document.H2("Risk by domain");
+        document.AddHeading("Risk by domain", 2);
         AddTable(document, new[] { "Domain", "Risk", "Confidence", "Posture", "Top signal" },
             profiled.Select(static d => new[] {
                 d.Domain, Wording.RiskValue(d.RiskProfile!), Wording.ConfidenceValue(d.RiskProfile!), d.Score.HasValue ? d.Grade : "Not scored",

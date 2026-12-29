@@ -41,10 +41,10 @@ public static partial class AssessmentWordReport {
             for (int index = 0; index < checks.Count; index++) {
                 WordTableRow row = table.Rows[index + 1];
                 row.Cells[0].Paragraphs[0].Bold = true;
-                style.ApplyCellTone(row.Cells[1], OutcomeTone(checks[index].Outcome));
+                style.ApplyCellTone(row.Cells[1], OfficeColor.Parse(OutcomeTone(checks[index].Outcome)));
                 row.Cells[1].Paragraphs[0].Bold = true;
                 if (checks[index].Outcome == CheckOutcome.Pass && Wording.TopFinding(checks[index]) == null) {
-                    style.ApplyCellTone(row.Cells[3], Neutral);
+                    style.ApplyCellTone(row.Cells[3], OfficeColor.Parse(Neutral));
                 }
             }
             // Checks that couldn't run get a short block too, in grey, so the reason is on paper.
@@ -67,21 +67,21 @@ public static partial class AssessmentWordReport {
         heading.Borders.LeftStyle = WordBorderStyle.Single;
         heading.Borders.LeftSize = OfficeLength.Points(4);
         heading.Borders.LeftColor = OfficeColor.Parse(tone);
-        heading.IndentationBefore = OfficeLength.Points(6);
-        heading.LineSpacingBefore = OfficeLength.Points(10);
+        heading.IndentStart = OfficeLength.Points(6);
+        heading.SpacingBefore = OfficeLength.Points(10);
         var findings = check.Findings.Where(f => options.ShowInfoFindings || f.Severity is AssessmentSeverity.Warning or AssessmentSeverity.Error).ToList();
         if (findings.Count == 0) { Body(document, style, Wording.DoFirstMessage(check)); }
         foreach (CheckFinding finding in findings.Take(FindingLimit)) {
             WordParagraph message = Body(document, style, finding.Message);
             message.Color = OfficeColor.Parse(finding.IsEvidenceGap ? Neutral : finding.Severity == AssessmentSeverity.Error ? High : finding.Severity == AssessmentSeverity.Warning ? Elevated : Neutral);
-            message.LineSpacingAfter = OfficeLength.Points(1);
+            message.SpacingAfter = OfficeLength.Points(1);
             if (!string.IsNullOrWhiteSpace(finding.Target) || !string.IsNullOrWhiteSpace(finding.Code)) {
                 message.KeepWithNext = true;
                 WordParagraph location = style.AddNote(document, string.Join(" · ", new[] { finding.Target, finding.Code }
                     .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => Identifier(s!))));
                 location.FontFamily = Mono;
-                location.LineSpacingBefore = OfficeLength.Points(0);
-                location.LineSpacingAfter = OfficeLength.Points(4);
+                location.SpacingBefore = OfficeLength.Points(0);
+                location.SpacingAfter = OfficeLength.Points(4);
             }
         }
         if (findings.Count > FindingLimit) {
@@ -92,25 +92,25 @@ public static partial class AssessmentWordReport {
         if (check.Highlights.Count > 0) {
             // One quiet paragraph instead of a line per observation.
             Body(document, style, string.Join(" ", check.Highlights.Select(h => h.Trim()).Select(h => h.EndsWith(".") ? h : h + ".")))
-                .Color = OfficeColor.Parse(style.Muted);
+                .Color = style.Muted;
         }
         if (!check.EvidenceComplete && check.Metrics.Count > 0) {
             // An incomplete check has no headline. Preserve captured states such as Record: Unknown
             // here rather than depending on the appendix's former aggregate metric column.
             WordTable metrics = style.AddKeyValueTable(document, check.Metrics.Select(metric =>
-                new KeyValuePair<string, string>(metric.Label, metric.Value)), allowRowSplit: true, hasHeader: false);
-            metrics.SetColumnWidthsPercentage(32, 68);
+                new KeyValuePair<string, string>(metric.Label, metric.Value)), allowRowSplit: true, includeHeaderRow: false);
+            metrics.ColumnWidthsPercentage(32, 68);
             SizeTable(metrics);
             for (int index = 0; index < check.Metrics.Count; index++) {
                 WordTableCell value = metrics.Rows[index].Cells[1];
                 IdentifierValueCell(value);
-                if (check.Metrics[index].State == MetricState.Neutral) { style.ApplyCellTone(value, Neutral); }
+                if (check.Metrics[index].State == MetricState.Neutral) { style.ApplyCellTone(value, OfficeColor.Parse(Neutral)); }
             }
         }
         if (check.Facts.Count > 0) {
             WordTable facts = style.AddKeyValueTable(document, check.Facts.Take(FactLimit).Select(f =>
                 new KeyValuePair<string, string>(f.Label, f.Value)), "Evidence", "Value", allowRowSplit: true);
-            facts.SetColumnWidthsPercentage(32, 68);
+            facts.ColumnWidthsPercentage(32, 68);
             SizeTable(facts);
             foreach (WordTableRow row in facts.Rows.Skip(1)) { IdentifierValueCell(row.Cells[1]); }
             if (check.Facts.Count > FactLimit) {
@@ -128,7 +128,7 @@ public static partial class AssessmentWordReport {
             } else {
                 WordTable list = style.AddKeyValueTable(document, evidence.Items.Take(ListLimit).Select((value, index) =>
                     new KeyValuePair<string, string>(Number(index + 1), value)), evidence.Title, "Value", allowRowSplit: true);
-                list.SetColumnWidthsPercentage(20, 80);
+                list.ColumnWidthsPercentage(20, 80);
                 SizeTable(list);
                 foreach (WordTableRow row in list.Rows.Skip(1)) { IdentifierValueCell(row.Cells[1]); }
                 if (evidence.Items.Count > ListLimit) {
@@ -161,13 +161,13 @@ public static partial class AssessmentWordReport {
         foreach (string line in lines) { paragraphs.Add(Body(document, style, line)); }
         for (int index = 0; index < paragraphs.Count; index++) {
             WordParagraph paragraph = paragraphs[index];
-            paragraph.ShadingFillColor = OfficeColor.Parse(Tint(Accent));
+            paragraph.ParagraphFillColor = OfficeColor.Parse(Tint(Accent));
             paragraph.Borders.LeftStyle = WordBorderStyle.Single;
             paragraph.Borders.LeftSize = OfficeLength.Points(3);
             paragraph.Borders.LeftColor = OfficeColor.Parse(Accent);
-            paragraph.IndentationBefore = OfficeLength.Points(8);
-            paragraph.LineSpacingBefore = OfficeLength.Points(index == 0 ? 6 : 0);
-            paragraph.LineSpacingAfter = OfficeLength.Points(index == paragraphs.Count - 1 ? 8 : 0);
+            paragraph.IndentStart = OfficeLength.Points(8);
+            paragraph.SpacingBefore = OfficeLength.Points(index == 0 ? 6 : 0);
+            paragraph.SpacingAfter = OfficeLength.Points(index == paragraphs.Count - 1 ? 8 : 0);
             paragraph.KeepWithNext = index < paragraphs.Count - 1;
         }
     }

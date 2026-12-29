@@ -35,42 +35,43 @@ public static partial class AssessmentMarkdownReport {
             1 => report.Domains[0].Domain,
             _ => report.Domains.Count.ToString(CultureInfo.InvariantCulture) + " domains"
         };
-        using MarkdownDocument document = MarkdownDocument.Create().H1(InlineText("Domain assessment: " + domains));
-        document.P(InlineText(Wording.ReportVerdict(report)));
-        document.P(InlineText(Wording.ReportVerdictDetail(report)));
-        document.P(InlineText("Generated " + Wording.FormatTime(report.GeneratedAtUtc) + " · "
+        using MarkdownDocument document = MarkdownDocument.Create();
+        document.AddHeading(InlineText("Domain assessment: " + domains), 1);
+        document.AddParagraph(InlineText(Wording.ReportVerdict(report)));
+        document.AddParagraph(InlineText(Wording.ReportVerdictDetail(report)));
+        document.AddParagraph(InlineText("Generated " + Wording.FormatTime(report.GeneratedAtUtc) + " · "
             + (report.Score.HasValue ? report.Grade + " · " + report.Score.Value.ToString(CultureInfo.InvariantCulture) + " / 100" : "Not scored")));
         // The verdict already counts errors and warnings; the note only adds something when there is no overall grade.
-        if (!report.Score.HasValue) document.P(InlineText(Wording.ScoreNote(report)));
+        if (!report.Score.HasValue) document.AddParagraph(InlineText(Wording.ScoreNote(report)));
         WriteActions(document, report, options);
         WriteAreas(document, report);
         WriteRiskSummary(document, report);
         foreach (DomainAssessment domain in report.Domains) {
-            document.H2(InlineText(domain.Domain));
-            document.P(InlineText(Wording.DomainVerdict(domain)));
-            document.P(InlineText(domain.Score.HasValue
+            document.AddHeading(InlineText(domain.Domain), 2);
+            document.AddParagraph(InlineText(Wording.DomainVerdict(domain)));
+            document.AddParagraph(InlineText(domain.Score.HasValue
                 ? domain.Grade + " · " + domain.Score.Value.ToString(CultureInfo.InvariantCulture) + " / 100" : "Not scored"));
             WriteRiskProfile(document, domain);
-            document.H3("Needs attention");
+            document.AddHeading("Needs attention", 3);
             CheckAssessment[] attention = Wording.FixOrder(domain.Checks).ToArray();
-            if (attention.Length == 0) { document.P("Nothing needs attention."); }
+            if (attention.Length == 0) { document.AddParagraph("Nothing needs attention."); }
             else { WriteChecks(document, attention); }
-            document.Details("All checks", details => {
+            document.AddDetails("All checks", details => {
                 WriteChecks(details, domain.Checks);
                 foreach (CheckAssessment check in domain.Checks) { WriteCheckDetails(details, check, options); }
             });
         }
-        document.H2("How scoring works");
+        document.AddHeading("How scoring works", 2);
         AddTable(document, new[] { "Measure", "How it works" }, Wording.ScoringFacts.Select(static fact => new[] { fact.Key, fact.Value })
             .Concat(report.Domains.Any(static d => d.RiskProfile != null) ? new[] { new[] { "Risk profile", Wording.RiskScaleNote } } : System.Array.Empty<string[]>()));
         return document.ToMarkdown(new MarkdownSaveOptions { TextEscapingMode = MarkdownTextEscapingMode.LiteralBackslash });
     }
 
     private static void WriteActions(MarkdownDocument document, DomainAssessmentReport report, AssessmentMarkdownOptions options) {
-        document.H2("Do these first");
+        document.AddHeading("Do these first", 2);
         var actions = Wording.DoFirstGroups(report).ToList();
         if (actions.Count == 0) {
-            document.P("Nothing needs attention.");
+            document.AddParagraph("Nothing needs attention.");
             return;
         }
         var list = new OrderedListBlock();
@@ -79,11 +80,11 @@ public static partial class AssessmentMarkdownReport {
             var content = new InlineSequence().Bold(InlineText(check.Title))
                 .Text(InlineText("(" + action.AffectedDomains + ", " + Wording.DoFirstSource(check) + ", "
                     + Wording.OutcomeLabel(check.Outcome).ToLowerInvariant() + "): " + Wording.DoFirstMessage(check)));
-            list.Items.Add(new ListItem(content));
+            list.AddItem(new ListItem(content));
         }
         document.Add(list);
         if (actions.Count > options.FixFirstCount) {
-            document.P("First " + options.FixFirstCount.ToString(CultureInfo.InvariantCulture) + " of "
+            document.AddParagraph("First " + options.FixFirstCount.ToString(CultureInfo.InvariantCulture) + " of "
                 + actions.Count.ToString(CultureInfo.InvariantCulture) + " actions shown; all checks and findings follow under each domain.");
         }
     }

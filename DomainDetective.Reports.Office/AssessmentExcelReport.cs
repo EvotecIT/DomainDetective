@@ -11,8 +11,6 @@ namespace DomainDetective.Reports.Office;
 
 /// <summary>Writes a workbook from the same assessment used by the HTML report.</summary>
 public static partial class AssessmentExcelReport {
-    private const string EvidenceSheet = "Evidence";
-
     /// <summary>Writes summary, actions, checks, findings, evidence and (when present) risk profile worksheets.</summary>
     /// <param name="path">Destination workbook path. Its directory is created if needed.</param>
     /// <param name="report">The assessment, including presentation-ready evidence.</param>
@@ -31,13 +29,13 @@ public static partial class AssessmentExcelReport {
         ExcelSheet actions = workbook.AddSheet("Do these first");
         ExcelSheet checks = workbook.AddSheet("Checks");
         ExcelSheet findings = workbook.AddSheet("Findings");
-        ExcelSheet evidence = workbook.AddSheet(EvidenceSheet);
+        ExcelSheet evidence = workbook.AddSheet("Evidence");
         List<DomainAssessment> profiled = Wording.RiskOrder(report).ToList();
         ExcelSheet? risk = profiled.Count > 0 ? workbook.AddSheet("Risk profile") : null;
         Dictionary<CheckAssessment, int> evidenceRows = WriteEvidence(evidence, report);
         WriteSummary(summary, report, options);
         WriteActions(actions, report, options);
-        WriteChecks(checks, report, evidenceRows);
+        WriteChecks(checks, report, evidence, evidenceRows);
         WriteFindings(findings, report, options);
         if (risk != null) { WriteRiskProfiles(risk, profiled); }
         PrintLayout(workbook, Scope(report));
@@ -53,8 +51,8 @@ public static partial class AssessmentExcelReport {
         List<CheckAssessment> all = report.Domains.SelectMany(static d => d.Checks).ToList();
         Title(sheet, "Domain assessment · " + Scope(report), "Generated " + Wording.FormatTime(report.GeneratedAtUtc) + " · "
             + Wording.Plural(all.Count, "check") + " in " + Wording.Plural(all.Select(static c => c.Area).Distinct().Count(), "area"));
-        WriteCell(sheet, 4, 1, Wording.ReportVerdict(report)).SetBold().SetFontSize(OfficeLength.Points(11));
-        WriteCell(sheet, 5, 1, Wording.ReportVerdictDetail(report)).SetColor(OfficeColor.Parse(Muted));
+        WriteCell(sheet, 4, 1, Wording.ReportVerdict(report)).Bold().FontSize(OfficeLength.Points(11));
+        WriteCell(sheet, 5, 1, Wording.ReportVerdictDetail(report)).Color(OfficeColor.Parse(Muted));
 
         // Value tiles: a label row and a large value row, one cell each, so nothing is merged.
         int errors = all.Count(static c => c.Outcome == CheckOutcome.Error);
@@ -73,22 +71,22 @@ public static partial class AssessmentExcelReport {
         }
         for (int index = 0; index < tiles.Count; index++) {
             int column = index + 1;
-            WriteCell(sheet, 7, column, tiles[index].Label.ToUpperInvariant()).SetColor(OfficeColor.Parse(Muted)).SetFontSize(OfficeLength.Points(8)).SetBold();
-            WriteCell(sheet, 8, column, tiles[index].Value).SetColor(OfficeColor.Parse(tiles[index].Tone)).SetFontSize(OfficeLength.Points(13)).SetBold();
-            WriteCell(sheet, 9, column, tiles[index].Note ?? string.Empty).SetColor(OfficeColor.Parse(Muted)).SetFontSize(OfficeLength.Points(8));
-            for (int band = 7; band <= 9; band++) { sheet.Cell(band, column).SetFillColor(OfficeColor.Parse(Surface)); }
-            sheet.Cell(7, column).SetBorder(ExcelCellBorders.Top, ExcelBorderStyle.Medium, OfficeColor.Parse(tiles[index].Tone == Muted ? Rule : tiles[index].Tone));
+            WriteCell(sheet, 7, column, tiles[index].Label.ToUpperInvariant()).Color(OfficeColor.Parse(Muted)).FontSize(OfficeLength.Points(8)).Bold();
+            WriteCell(sheet, 8, column, tiles[index].Value).Color(OfficeColor.Parse(tiles[index].Tone)).FontSize(OfficeLength.Points(13)).Bold();
+            WriteCell(sheet, 9, column, tiles[index].Note ?? string.Empty).Color(OfficeColor.Parse(Muted)).FontSize(OfficeLength.Points(8));
+            for (int band = 7; band <= 9; band++) { sheet.Cell(band, column).FillColor(OfficeColor.Parse(Surface)); }
+            sheet.Cell(7, column).Border(ExcelCellBorders.Top, ExcelBorderStyle.Medium, OfficeColor.Parse(tiles[index].Tone == Muted ? Rule : tiles[index].Tone));
         }
-        sheet.SetRowHeight(8, ExcelColumnWidth.Length(OfficeLength.Points(22)));
+        sheet.RowHeight(8, OfficeLength.Points(22));
         int row = 9;
         if (report.Domains.Count == 1 && report.Domains[0].RiskProfile is { } single) {
             WriteCell(sheet, ++row, 1, Wording.RiskVerdict(single) + (Wording.ConfidenceNote(single) is { } note ? " " + note : string.Empty))
-                .SetColor(OfficeColor.Parse(Muted));
+                .Color(OfficeColor.Parse(Muted));
         }
 
         // Area table.
         row += 2;
-        WriteCell(sheet, row, 1, "Area by area").SetBold().SetFontSize(OfficeLength.Points(11));
+        WriteCell(sheet, row, 1, "Area by area").Bold().FontSize(OfficeLength.Points(11));
         int header = ++row;
         WriteHeader(sheet, header, "Area", "Status", "Score", "Judged", "Checks", "Passing", "Needs attention", "Notes");
         var areas = new List<(string Label, List<CheckAssessment> Checks)>();
@@ -101,12 +99,12 @@ public static partial class AssessmentExcelReport {
             WriteRow(sheet, ++row, Wording.AreaLabel(area), AreaStatus(checks), score, coverage, checks.Count,
                 checks.Count(static c => c.Scored && c.Outcome == CheckOutcome.Pass), checks.Count(Wording.NeedsAttention),
                 Wording.AreaNote(report, checks) + ReputationRisk(report, area));
-            sheet.Cell(row, 1).SetBold();
+            sheet.Cell(row, 1).Bold();
             Tone(sheet, row, 2, tone);
-            if (coverage.HasValue) { sheet.Cell(row, 4).SetNumberFormat("0%"); }
-            if (coverage is < 1) { sheet.Cell(row, 4).SetColor(OfficeColor.Parse(Muted)); }
-            if (!checks.Any(Wording.NeedsAttention)) { sheet.Cell(row, 7).SetColor(OfficeColor.Parse(Muted)); }
-            sheet.Cell(row, 8).SetColor(OfficeColor.Parse(Muted));
+            if (coverage.HasValue) { sheet.Cell(row, 4).NumberFormat("0%"); }
+            if (coverage is < 1) { sheet.Cell(row, 4).Color(OfficeColor.Parse(Muted)); }
+            if (!checks.Any(Wording.NeedsAttention)) { sheet.Cell(row, 7).Color(OfficeColor.Parse(Muted)); }
+            sheet.Cell(row, 8).Color(OfficeColor.Parse(Muted));
         }
         int lastArea = row;
         ScoreBars(sheet, "C", header + 1, lastArea);
@@ -114,25 +112,25 @@ public static partial class AssessmentExcelReport {
         Table(sheet, "Areas", header, lastArea, 8, 24, 20, 16, 20, 20, 20, 16, 64);
         Wrap(sheet, header + 1, lastArea, 8);
         WriteCell(sheet, ++row, 1, "Score is blank where nothing in the area could be judged. Judged is the share of the scored weight with complete evidence.")
-            .SetColor(OfficeColor.Parse(Muted)).SetFontSize(OfficeLength.Points(8));
+            .Color(OfficeColor.Parse(Muted)).FontSize(OfficeLength.Points(8));
 
         // Several domains: one row per domain with its grade and risk.
         if (Several(report) && report.Domains.Count > 0) {
             row += 2;
-            WriteCell(sheet, row, 1, "Domains").SetBold().SetFontSize(OfficeLength.Points(11));
+            WriteCell(sheet, row, 1, "Domains").Bold().FontSize(OfficeLength.Points(11));
             int domainHeader = ++row;
             WriteHeader(sheet, domainHeader, "Domain", "Grade", "Score", "Judged", "Errors", "Warnings", "Risk", "Verdict");
             foreach (DomainAssessment domain in report.Domains) {
                 DomainRiskProfile? profile = domain.RiskProfile;
                 WriteRow(sheet, ++row, domain.Domain, domain.Score.HasValue ? domain.Grade : "Not scored", domain.Score, domain.Coverage,
                     domain.ErrorChecks, domain.WarningChecks, profile == null ? null : Wording.RiskValue(profile), Wording.DomainVerdict(domain));
-                sheet.Cell(row, 1).SetFontFamily(Mono);
-                sheet.Cell(row, 2).SetColor(OfficeColor.Parse(ScoreTone(domain.Score))).SetBold();
-                if (domain.Coverage.HasValue) { sheet.Cell(row, 4).SetNumberFormat("0%"); }
-                if (domain.ErrorChecks > 0) { Tone(sheet, row, 5, High); } else { sheet.Cell(row, 5).SetColor(OfficeColor.Parse(Muted)); }
-                if (domain.WarningChecks > 0) { Tone(sheet, row, 6, Elevated); } else { sheet.Cell(row, 6).SetColor(OfficeColor.Parse(Muted)); }
-                if (profile != null) { sheet.Cell(row, 7).SetColor(OfficeColor.Parse(RiskColor(profile))); }
-                sheet.Cell(row, 8).SetColor(OfficeColor.Parse(Muted));
+                sheet.Cell(row, 1).FontFamily(Mono);
+                sheet.Cell(row, 2).Color(OfficeColor.Parse(ScoreTone(domain.Score))).Bold();
+                if (domain.Coverage.HasValue) { sheet.Cell(row, 4).NumberFormat("0%"); }
+                if (domain.ErrorChecks > 0) { Tone(sheet, row, 5, High); } else { sheet.Cell(row, 5).Color(OfficeColor.Parse(Muted)); }
+                if (domain.WarningChecks > 0) { Tone(sheet, row, 6, Elevated); } else { sheet.Cell(row, 6).Color(OfficeColor.Parse(Muted)); }
+                if (profile != null) { sheet.Cell(row, 7).Color(OfficeColor.Parse(RiskColor(profile))); }
+                sheet.Cell(row, 8).Color(OfficeColor.Parse(Muted));
             }
             ScoreBars(sheet, "C", domainHeader + 1, row);
             Center(sheet, domainHeader, row, 4, 5, 6);
@@ -143,24 +141,24 @@ public static partial class AssessmentExcelReport {
         // Top actions, so the dashboard answers "what now" without switching sheets.
         var top = Wording.DoFirstGroups(report).Take(Math.Min(5, options.FixFirstCount)).ToList();
         row += 2;
-        WriteCell(sheet, row, 1, "Do these first").SetBold().SetFontSize(OfficeLength.Points(11));
+        WriteCell(sheet, row, 1, "Do these first").Bold().FontSize(OfficeLength.Points(11));
         if (top.Count == 0) {
-            WriteCell(sheet, ++row, 1, "Nothing needs attention.").SetColor(OfficeColor.Parse(Muted));
+            WriteCell(sheet, ++row, 1, "Nothing needs attention.").Color(OfficeColor.Parse(Muted));
         } else {
             foreach (var action in top) {
-                WriteCell(sheet, ++row, 1, Wording.DoFirstTitle(action.Check)).SetBold();
+                WriteCell(sheet, ++row, 1, Wording.DoFirstTitle(action.Check)).Bold();
                 WriteCell(sheet, row, 2, Wording.OutcomeLabel(action.Check.Outcome));
                 Tone(sheet, row, 2, OutcomeColor(action.Check.Outcome));
                 // The finding overflows across the empty cells to its right.
                 WriteCell(sheet, row, 3, Wording.DoFirstMessage(action.Check) + (Several(report) ? " (" + action.AffectedDomains + ")" : string.Empty));
             }
             WriteCell(sheet, ++row, 1, "The full list, one row per domain and check, is on the Do these first sheet.")
-                .SetColor(OfficeColor.Parse(Muted)).SetFontSize(OfficeLength.Points(8));
+                .Color(OfficeColor.Parse(Muted)).FontSize(OfficeLength.Points(8));
         }
 
         // Outcome counts, overall and per area, with a doughnut of the overall split beside them.
         row += 2;
-        WriteCell(sheet, row, 1, "Checks by outcome").SetBold().SetFontSize(OfficeLength.Points(11));
+        WriteCell(sheet, row, 1, "Checks by outcome").Bold().FontSize(OfficeLength.Points(11));
         int outcomeHeader = ++row;
         CheckOutcome[] order = { CheckOutcome.Pass, CheckOutcome.Warning, CheckOutcome.Error, CheckOutcome.Incomplete, CheckOutcome.Info };
         WriteHeader(sheet, outcomeHeader, new[] { "Outcome", "Checks" }.Concat(areas.Select(static a => a.Label)).ToArray());
@@ -170,7 +168,7 @@ public static partial class AssessmentExcelReport {
             WriteRow(sheet, ++row, values.ToArray());
             Tone(sheet, row, 1, OutcomeColor(outcome));
             for (int column = 2; column <= areas.Count + 2; column++) {
-                if (values[column - 1] is 0) { sheet.Cell(row, column).SetColor(OfficeColor.Parse(Muted)); }
+                if (values[column - 1] is 0) { sheet.Cell(row, column).Color(OfficeColor.Parse(Muted)); }
             }
         }
         Table(sheet, "Outcomes", outcomeHeader, row, areas.Count + 2);
@@ -180,9 +178,10 @@ public static partial class AssessmentExcelReport {
                 Width = OfficeLength.Centimeters(11), Height = OfficeLength.Centimeters(7)
             });
             for (int point = 0; point < order.Length; point++) {
-                chart.SetDataPointFillColor(0, (uint)point, OfficeColor.Parse(OutcomeColor(order[point]) == Muted ? "A3AAB1" : OutcomeColor(order[point])));
+                string fill = OutcomeColor(order[point]) == Muted ? "A3AAB1" : OutcomeColor(order[point]);
+                chart.SetDataPointStyle(0, point, new OfficeChartPointStyle(OfficeColor.Parse(fill)));
             }
-            chart.SetLegend(OfficeIMO.Drawing.OfficeChartLegendPosition.Right);
+            chart.Legend(OfficeChartLegendPosition.Right);
         }
         Paper(sheet, 0, 0, Tabs[0]);
         sheet.View.ShowGridlines = false;
@@ -204,10 +203,10 @@ public static partial class AssessmentExcelReport {
             CheckAssessment check = action.Check;
             WriteRow(sheet, ++row, Row(several, action.Domain.Domain, check.Title, Wording.OutcomeLabel(check.Outcome),
                 Wording.AreaLabel(check.Area), Wording.DoFirstMessage(check), Wording.DoFirstSource(check)));
-            if (several) { sheet.Cell(row, 1).SetFontFamily(Mono); }
-            sheet.Cell(row, 1 + offset).SetBold();
+            if (several) { sheet.Cell(row, 1).FontFamily(Mono); }
+            sheet.Cell(row, 1 + offset).Bold();
             Tone(sheet, row, 2 + offset, OutcomeColor(check.Outcome));
-            sheet.Cell(row, 5 + offset).SetColor(OfficeColor.Parse(Muted));
+            sheet.Cell(row, 5 + offset).Color(OfficeColor.Parse(Muted));
         }
         if (actions.Count == 0) { WriteCell(sheet, ++row, 1 + offset, "Nothing needs attention."); }
         Table(sheet, "Actions", header, row, 5 + offset, several ? new double[] { 26, 20, 12, 10, 80, 28 } : new double[] { 20, 12, 10, 80, 28 });

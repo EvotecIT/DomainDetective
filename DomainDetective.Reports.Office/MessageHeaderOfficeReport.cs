@@ -41,8 +41,8 @@ public static partial class MessageHeaderOfficeReport {
             WordReportCommon.AddHeader(document, "DomainDetective", "Email Message Analysis");
             WordReportCommon.AddFooter(document, "Authentication claims and verification are separate evidence");
             document.Settings.UpdateFieldsOnOpen = true;
-            document.AddParagraph("Email Message Analysis").SetBold().SetFontSize(OfficeLength.Points(24));
-            document.AddParagraph($"{messages.Count} message(s) · Generated {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC").SetFontSize(OfficeLength.Points(11));
+            document.AddParagraph("Email Message Analysis").Bold().FontSize(OfficeLength.Points(24));
+            document.AddParagraph($"{messages.Count} message(s) · Generated {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC").FontSize(OfficeLength.Points(11));
             var headings = document.AddTableOfContentList(WordListStyle.Headings111);
             headings.AddItem("Executive brief");
             document.AddParagraph("Start with the conclusions and next steps below. The evidence appendix preserves receiver claims, route records and original header fields for investigation.");
@@ -50,15 +50,15 @@ public static partial class MessageHeaderOfficeReport {
                 var message = messages[i];
                 var brief = message.Brief;
                 headings.AddItem("Message " + (i + 1) + " — " + brief.SubjectLabel, 1);
-                document.AddParagraph(message.ContextLabel).SetItalic();
-                document.AddParagraph(brief.Summary).SetBold();
+                document.AddParagraph(message.ContextLabel).Italic();
+                document.AddParagraph(brief.Summary).Bold();
                 headings.AddItem("What the evidence establishes", 2);
                 AddBriefList(document, brief.Evidence);
                 headings.AddItem("Priority findings", 2);
                 AddBriefList(document, brief.Findings.Select(a => MessageHeaderReport.VisibleText($"{a.Severity}: {a.Message} [{a.Code}]")), "No warning or error assessments were raised.");
                 headings.AddItem("Recommended next steps", 2);
                 foreach (var action in brief.Actions) {
-                    var actionHeading = document.AddParagraph(MessageHeaderReport.VisibleText(action.Title)).SetBold();
+                    var actionHeading = document.AddParagraph(MessageHeaderReport.VisibleText(action.Title)).Bold();
                     actionHeading.KeepWithNext = true;
                     if (!string.IsNullOrWhiteSpace(action.Why)) { document.AddParagraph(MessageHeaderReport.VisibleText(action.Why)); }
                     if (!string.IsNullOrWhiteSpace(action.How)) { document.AddParagraph("Action: " + MessageHeaderReport.VisibleText(action.How)); }
@@ -78,22 +78,22 @@ public static partial class MessageHeaderOfficeReport {
                         : section.Rows.Select(row => (IReadOnlyList<IReadOnlyList<string>>)section.Columns.Select((label, index) => (IReadOnlyList<string>)new[] { label, row[index] }).ToArray()).ToArray();
                     var recordIndex = 0;
                     foreach (var rows in records) {
-                        if (records.Length > 1) { document.AddParagraph("Record " + (++recordIndex)).SetBold().SetFontSize(OfficeLength.Points(11)); }
+                        if (records.Length > 1) { document.AddParagraph("Record " + (++recordIndex)).Bold().FontSize(OfficeLength.Points(11)); }
                         var table = document.AddTable(rows.Count + 1, 2, WordTableStyle.TableGrid);
-                        table.SetWidthPercentage(100);
-                        table.SetColumnWidthsPercentage(30, 70);
-                        table.RepeatHeaderRowAtTheTopOfEachPage = true;
-                        table.AllowRowToBreakAcrossPages = true;
+                        table.WidthPercentage(100);
+                        table.ColumnWidthsPercentage(30, 70);
+                        table.RepeatHeaderRow = true;
+                        table.AllowRowBreakAcrossPages = true;
                         for (var column = 0; column < 2; column++) {
                             var cell = table.Rows[0].Cells[column];
-                            cell.ShadingFillColor = OfficeColor.Parse("E6EDF5");
+                            cell.FillColor = OfficeColor.Parse("E6EDF5");
                             cell.Paragraphs[0].Text = column == 0 ? "Field" : "Evidence";
                             cell.Paragraphs[0].Bold = true;
                         }
                         for (var row = 0; row < rows.Count; row++) {
                             for (var column = 0; column < 2; column++) {
                                 var cell = table.Rows[row + 1].Cells[column];
-                                cell.ShadingFillColor = OfficeColor.Parse(row % 2 == 0 ? "F4F7FA" : "FFFFFF");
+                                cell.FillColor = OfficeColor.Parse(row % 2 == 0 ? "F4F7FA" : "FFFFFF");
                                 cell.Paragraphs[0].Text = rows[row][column];
                                 cell.Paragraphs[0].FontSize = OfficeLength.Points(10);
                                 cell.Paragraphs[0].Bold = column == 0;

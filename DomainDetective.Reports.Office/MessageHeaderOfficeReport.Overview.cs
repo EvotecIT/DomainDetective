@@ -8,7 +8,7 @@ namespace DomainDetective.Reports.Office;
 public static partial class MessageHeaderOfficeReport {
     private static void WriteOverviewSheet(ExcelDocument document, IReadOnlyList<MessageEvidenceReport> messages) {
         document.Properties.Title = "Email Message Analysis";
-        document.Properties.Creator = "DomainDetective";
+        document.Properties.Author = "DomainDetective";
         document.ApplicationProperties.Company = "Evotec";
         document.ApplicationProperties.ApplicationName = "OfficeIMO.Excel";
         var composer = document.AddSheet("Overview", ExcelSheetNameValidationMode.Sanitize).Report();
@@ -44,16 +44,16 @@ public static partial class MessageHeaderOfficeReport {
             if (brief.Actions.Count == 0) { ExcelReportLayout.Paragraph(composer, "Retain the original MIME message and corroborate receiver claims before making a trust decision."); }
         }
         var sheet = composer.Sheet;
-        for (var column = 1; column <= 6; column++) { sheet.SetColumnWidth(column, ExcelColumnWidth.Characters(18)); }
+        for (var column = 1; column <= 6; column++) { sheet.ColumnWidth(column, ExcelColumnWidth.Characters(18)); }
         for (var row = 1; row < composer.CurrentRow; row++) {
-            sheet.Cell(row, 1).SetWrapText();
-            sheet.Cell(row, 1).SetVerticalAlignment(ExcelVerticalAlignment.Top);
+            sheet.Cell(row, 1).WrapText();
+            sheet.Cell(row, 1).VerticalAlignment(ExcelVerticalAlignment.Top);
         }
-        sheet.SetRowHeight(1, ExcelColumnWidth.Length(OfficeLength.Points(36)));
-        sheet.SetRowHeight(2, ExcelColumnWidth.Length(OfficeLength.Points(25)));
+        sheet.RowHeight(1, OfficeLength.Points(36));
+        sheet.RowHeight(2, OfficeLength.Points(25));
         sheet.Range("A1:F1").Merge();
         sheet.Range("A2:F2").Merge();
-        sheet.Cell(1, 1).SetFontSize(OfficeLength.Points(20));
+        sheet.Cell(1, 1).FontSize(OfficeLength.Points(20));
         sheet.View.Freeze(topRows: 3);
         sheet.View.ShowGridlines = false;
         sheet.PageSetup.ApplyLayout(new ExcelPrintLayoutOptions { Preset = ExcelPrintLayoutPreset.Report, PrintArea = "A1:F" + (composer.CurrentRow - 1), FitToHeight = 0, Orientation = OfficeIMO.OfficePageOrientation.Portrait });

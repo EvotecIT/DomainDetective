@@ -18,7 +18,7 @@ public sealed class TestVisualFingerprintProvider {
                 image.SetPixel(x, y, OfficeColor.FromRgb(value, value, value));
             }
         }
-        byte[] bytes = OfficeRasterImageEncoder.Encode(image, OfficeImageExportFormat.Png);
+        byte[] bytes = image.ToBytes(OfficeImageExportFormat.Png);
 
         var fingerprint = DomainDetectiveOptionalFeatures.BuildTyposquattingFingerprint(
             new TyposquattingVisualArtifact { ImageBytes = bytes });
@@ -42,7 +42,7 @@ public sealed class TestVisualFingerprintProvider {
             }
         }
         var fingerprint = DomainDetectiveOptionalFeatures.BuildTyposquattingFingerprint(
-            new TyposquattingVisualArtifact { ImageBytes = OfficeRasterImageEncoder.Encode(image, format) });
+            new TyposquattingVisualArtifact { ImageBytes = image.ToBytes(format) });
 
         Assert.NotNull(fingerprint);
         Assert.Equal("ffffffffffffffff", fingerprint!.Value.FingerprintHex);
@@ -72,7 +72,7 @@ public sealed class TestVisualFingerprintProvider {
         // while its bicubic contribution table exceeds the resampler's working set.
         var image = new OfficeRasterImage(1, 12_000_000, OfficeColor.Red);
         Assert.Throws<ArgumentException>(() => OfficeRasterFingerprinting.DifferenceHash(image));
-        byte[] bytes = OfficeRasterImageEncoder.Encode(image, OfficeImageExportFormat.Png);
+        byte[] bytes = image.ToBytes(OfficeImageExportFormat.Png);
         Assert.True(bytes.Length < 1024 * 1024);
 
         Assert.Null(DomainDetectiveOptionalFeatures.BuildTyposquattingFingerprint(
@@ -82,7 +82,7 @@ public sealed class TestVisualFingerprintProvider {
     [Fact]
     public async Task ProfileConstructionUsesDecodedBytesAndPreservesPrecomputedOverrides() {
         DomainDetectiveVisualRegistration.Register();
-        var bytes = OfficeRasterImageEncoder.Encode(new OfficeRasterImage(3, 2, OfficeColor.Red), OfficeImageExportFormat.Png);
+        var bytes = new OfficeRasterImage(3, 2, OfficeColor.Red).ToBytes(OfficeImageExportFormat.Png);
         var options = new TyposquattingVisualSimilarityOptions {
             Enabled = true,
             EnableStaticAssetCapture = false,

@@ -29,7 +29,7 @@ public static partial class AssessmentWordReport {
                 signals.Select(s => new[] { s.Points < 0 ? "In favour" : "Against", s.Reason, Wording.SignalSource(s) }), 14, 58, 28);
             for (int index = 0; index < signals.Count; index++) {
                 string tone = signals[index].Points < 0 ? Good : signals[index].Points >= 20 || signals[index].Decisive ? High : Elevated;
-                style.ApplyCellTone(table.Rows[index + 1].Cells[0], tone);
+                style.ApplyCellTone(table.Rows[index + 1].Cells[0], OfficeColor.Parse(tone));
                 table.Rows[index + 1].Cells[0].Paragraphs[0].Bold = true;
                 style.ApplyCellTone(table.Rows[index + 1].Cells[2], style.Muted);
             }
@@ -42,7 +42,7 @@ public static partial class AssessmentWordReport {
             ProfileFacet facet = profile.Facets[index];
             WordTableRow row = facets.Rows[index + 1];
             row.Cells[0].Paragraphs[0].Bold = true;
-            style.ApplyCellTone(row.Cells[1], !facet.Counted || facet.Coverage < 1 ? Neutral : Good);
+            style.ApplyCellTone(row.Cells[1], OfficeColor.Parse(!facet.Counted || facet.Coverage < 1 ? Neutral : Good));
             if (facet.Counted && facet.Coverage >= 1) { style.ApplyCellTone(row.Cells[2], style.Muted); }
         }
 
@@ -52,7 +52,7 @@ public static partial class AssessmentWordReport {
             WordTable known = style.AddKeyValueTable(document, facts.Select(f =>
                 new KeyValuePair<string, string>(f.Label, string.IsNullOrWhiteSpace(f.Note) ? f.Value : f.Value + " · " + f.Note)),
                 "Fact", "Value", allowRowSplit: true);
-            known.SetColumnWidthsPercentage(28, 72);
+            known.ColumnWidthsPercentage(28, 72);
             SizeTable(known);
             foreach (WordTableRow row in known.Rows.Skip(1)) { IdentifierValueCell(row.Cells[1]); }
         }
@@ -76,9 +76,9 @@ public static partial class AssessmentWordReport {
             }), 26, 14, 16, 10, 34);
         for (int index = 0; index < profiled.Count; index++) {
             MonoCell(table.Rows[index + 1].Cells[0]);
-            style.ApplyCellTone(table.Rows[index + 1].Cells[1], RiskTone(profiled[index].RiskProfile!));
+            style.ApplyCellTone(table.Rows[index + 1].Cells[1], OfficeColor.Parse(RiskTone(profiled[index].RiskProfile!)));
             table.Rows[index + 1].Cells[1].Paragraphs[0].Bold = true;
-            style.ApplyCellTone(table.Rows[index + 1].Cells[3], ScoreTone(profiled[index].Score));
+            style.ApplyCellTone(table.Rows[index + 1].Cells[3], OfficeColor.Parse(ScoreTone(profiled[index].Score)));
         }
         List<DomainAssessment> gapped = profiled.Where(d => Wording.TopGaps(d.RiskProfile!).Any()).ToList();
         if (gapped.Count > 0) {

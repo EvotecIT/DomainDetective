@@ -24,7 +24,7 @@ internal static class DomainDetectiveVisualProvider
             return null;
         }
 
-        if (!OfficeRasterImageDecoder.TryDecode(artifact.ImageBytes, out var image) || image == null)
+        if (!OfficeRasterImage.TryLoad(artifact.ImageBytes, out var image) || image == null)
         {
             return null;
         }

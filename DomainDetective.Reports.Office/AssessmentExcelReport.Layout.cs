@@ -64,45 +64,45 @@ public static partial class AssessmentExcelReport {
 
     private static ExcelCell WriteCell(ExcelSheet sheet, int row, int column, object value) {
         ExcelCell cell = sheet.Cell(row, column);
-        cell.SetValue(value);
-        cell.SetFontFamily("Aptos");
-        cell.SetFontSize(OfficeLength.Points(9));
-        cell.SetColor(OfficeColor.Parse(Ink));
-        cell.SetVerticalAlignment(ExcelVerticalAlignment.Top);
+        cell.Value(value);
+        cell.FontFamily("Aptos");
+        cell.FontSize(OfficeLength.Points(9));
+        cell.Color(OfficeColor.Parse(Ink));
+        cell.VerticalAlignment(ExcelVerticalAlignment.Top);
         return cell;
     }
 
     private static void WriteHeader(ExcelSheet sheet, int row, params string[] headers) {
         WriteRow(sheet, row, headers);
         for (int column = 1; column <= headers.Length; column++) {
-            sheet.Cell(row, column).SetBold();
-            sheet.Cell(row, column).SetVerticalAlignment(ExcelVerticalAlignment.Bottom);
+            sheet.Cell(row, column).Bold();
+            sheet.Cell(row, column).VerticalAlignment(ExcelVerticalAlignment.Bottom);
         }
     }
 
     /// <summary>A status cell: tone text on a pale fill of the same tone, so the state survives filtering and sorting.</summary>
     private static void Tone(ExcelSheet sheet, int row, int column, string tone) {
-        sheet.Cell(row, column).SetColor(OfficeColor.Parse(tone));
-        sheet.Cell(row, column).SetFillColor(OfficeColor.Parse(FillFor(tone)));
-        sheet.Cell(row, column).SetBold();
+        sheet.Cell(row, column).Color(OfficeColor.Parse(tone));
+        sheet.Cell(row, column).FillColor(OfficeColor.Parse(FillFor(tone)));
+        sheet.Cell(row, column).Bold();
     }
 
     private static void Wrap(ExcelSheet sheet, int firstRow, int lastRow, params int[] columns) {
         foreach (int column in columns) {
-            for (int row = firstRow; row <= lastRow; row++) { sheet.Cell(row, column).SetWrapText(); }
+            for (int row = firstRow; row <= lastRow; row++) { sheet.Cell(row, column).WrapText(); }
         }
     }
 
     private static void MonoColumn(ExcelSheet sheet, int firstRow, int lastRow, int column) {
-        for (int row = firstRow; row <= lastRow; row++) { sheet.Cell(row, column).SetFontFamily(Mono); }
+        for (int row = firstRow; row <= lastRow; row++) { sheet.Cell(row, column).FontFamily(Mono); }
     }
 
     /// <summary>Sheet title band: a large title and one muted line under it. Text overflows; nothing is merged.</summary>
     private static void Title(ExcelSheet sheet, string title, string? subtitle) {
-        WriteCell(sheet, 1, 1, title).SetBold().SetFontSize(OfficeLength.Points(14));
-        sheet.Cell(1, 1).SetVerticalAlignment(ExcelVerticalAlignment.Center);
-        sheet.SetRowHeight(1, ExcelColumnWidth.Length(OfficeLength.Points(24)));
-        if (!string.IsNullOrEmpty(subtitle)) { WriteCell(sheet, 2, 1, subtitle!).SetColor(OfficeColor.Parse(Muted)); }
+        WriteCell(sheet, 1, 1, title).Bold().FontSize(OfficeLength.Points(14));
+        sheet.Cell(1, 1).VerticalAlignment(ExcelVerticalAlignment.Center);
+        sheet.RowHeight(1, OfficeLength.Points(24));
+        if (!string.IsNullOrEmpty(subtitle)) { WriteCell(sheet, 2, 1, subtitle!).Color(OfficeColor.Parse(Muted)); }
     }
 
     /// <summary>
@@ -114,19 +114,19 @@ public static partial class AssessmentExcelReport {
         string range = "A" + Text(headerRow) + ":" + ColumnName(columns) + Text(lastRow);
         sheet.AddTable(range, true, name, ExcelTableStyle.TableStyleMedium2, includeAutoFilter: true);
         // The table header repeats on every printed page.
-        sheet.PageSetup.SetPrintTitles(headerRow, headerRow, null, null);
+        sheet.PageSetup.PrintTitles(headerRow, headerRow, null, null);
         for (int column = 1; column <= columns; column++) {
             // The table style draws the teal header band; white text keeps it readable.
-            sheet.Cell(headerRow, column).SetColor(OfficeColor.Parse("FFFFFF"));
+            sheet.Cell(headerRow, column).Color(OfficeColor.Parse("FFFFFF"));
         }
         for (int index = 0; index < widths.Length && index < columns; index++) {
-            if (widths[index] > 0) { sheet.SetColumnWidth(index + 1, ExcelColumnWidth.Characters(widths[index])); }
+            if (widths[index] > 0) { sheet.ColumnWidth(index + 1, ExcelColumnWidth.Characters(widths[index])); }
         }
     }
 
     private static void Paper(ExcelSheet sheet, int frozenRows, int frozenColumns, string tab, bool fitWidth = true) {
         if (frozenRows > 0 || frozenColumns > 0) { sheet.View.Freeze(topRows: frozenRows, leftColumns: frozenColumns); }
-        sheet.SetTabColor(OfficeColor.Parse(tab));
+        sheet.TabColor(OfficeColor.Parse(tab));
         // Every sheet prints landscape and one page wide, however many rows it runs to.
         sheet.PageSetup.Orientation = OfficeIMO.OfficePageOrientation.Landscape;
         sheet.PageSetup.FitToWidth = 1;
@@ -146,31 +146,32 @@ public static partial class AssessmentExcelReport {
         }
     }
 
-    private static void Link(ExcelSheet sheet, int row, int column, string sheetName, int targetRow, string display) {
-        sheet.SetInternalLink(row, column, "'" + sheetName.Replace("'", "''") + "'!A" + Text(targetRow), display, style: true,
-            tooltip: "Evidence for " + display);
+    private static void Link(ExcelSheet sheet, int row, int column, ExcelSheet target, int targetRow, string display) {
+        sheet.AddHyperlink(row, column, target, "A" + Text(targetRow), new ExcelHyperlinkOptions {
+            Display = display, Tooltip = "Evidence for " + display
+        });
         ExcelCell cell = sheet.Cell(row, column);
-        cell.SetFontFamily("Aptos");
-        cell.SetFontSize(OfficeLength.Points(9));
-        cell.SetColor(OfficeColor.Parse(Accent));
-        cell.SetVerticalAlignment(ExcelVerticalAlignment.Top);
+        cell.FontFamily("Aptos");
+        cell.FontSize(OfficeLength.Points(9));
+        cell.Color(OfficeColor.Parse(Accent));
+        cell.VerticalAlignment(ExcelVerticalAlignment.Top);
     }
 
     /// <summary>Score bars on a fixed 0–100 scale, so a 50 reads as half a bar whatever else is on the sheet.</summary>
     private static void ScoreBars(ExcelSheet sheet, string column, int firstRow, int lastRow) {
         if (lastRow < firstRow) { return; }
-        ExcelConditionalFormattingInfo rule = sheet.Range(column + Text(firstRow) + ":" + column + Text(lastRow))
+        ExcelConditionalFormat rule = sheet.Range(column + Text(firstRow) + ":" + column + Text(lastRow))
             .ConditionalFormat().DataBar(OfficeColor.Parse("5EAAA8"));
         rule.DataBarThresholds = new[] {
-            new ExcelConditionalFormatThreshold { Type = "num", Value = "0" },
-            new ExcelConditionalFormatThreshold { Type = "num", Value = "100" }
+            new ExcelConditionalFormatThreshold { Type = ExcelConditionalFormatThresholdType.Number, Value = "0" },
+            new ExcelConditionalFormatThreshold { Type = ExcelConditionalFormatThresholdType.Number, Value = "100" }
         };
         sheet.UpdateConditionalFormattingRule(rule);
     }
 
     private static void Center(ExcelSheet sheet, int firstRow, int lastRow, params int[] columns) {
         foreach (int column in columns) {
-            for (int row = firstRow; row <= lastRow; row++) { sheet.Cell(row, column).SetHorizontalAlignment(ExcelHorizontalAlignment.Center); }
+            for (int row = firstRow; row <= lastRow; row++) { sheet.Cell(row, column).HorizontalAlignment(ExcelHorizontalAlignment.Center); }
         }
     }
 

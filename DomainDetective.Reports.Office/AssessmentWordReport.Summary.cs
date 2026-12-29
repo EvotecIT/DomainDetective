@@ -13,7 +13,7 @@ public static partial class AssessmentWordReport {
             + " in " + Wording.Plural(checks.Select(c => c.Area).Distinct().Count(), "area"));
         WordParagraph rule = document.Paragraphs.Last();
         rule.Borders.BottomStyle = WordBorderStyle.Single;
-        rule.Borders.BottomColor = OfficeColor.Parse(style.Accent);
+        rule.Borders.BottomColor = style.Accent;
         rule.Borders.BottomSize = OfficeLength.Points(3);
         int attention = checks.Count(Wording.NeedsAttention);
         int errors = checks.Count(c => c.Outcome == CheckOutcome.Error);
@@ -43,21 +43,21 @@ public static partial class AssessmentWordReport {
         paragraphs[0].FontSize = OfficeLength.Points(11.5);
         foreach (string line in lines) {
             WordParagraph paragraph = Body(document, style, line);
-            paragraph.Color = OfficeColor.Parse(style.Muted);
+            paragraph.Color = style.Muted;
             paragraphs.Add(paragraph);
         }
         for (int index = 0; index < paragraphs.Count; index++) {
             WordParagraph paragraph = paragraphs[index];
-            paragraph.ShadingFillColor = OfficeColor.Parse(Tint(tone));
+            paragraph.ParagraphFillColor = OfficeColor.Parse(Tint(tone));
             paragraph.Borders.LeftStyle = WordBorderStyle.Single;
             paragraph.Borders.LeftSize = OfficeLength.Points(4);
             paragraph.Borders.LeftColor = OfficeColor.Parse(tone);
             paragraph.Borders.LeftSpace = OfficeLength.Points(8);
-            paragraph.IndentationBefore = OfficeLength.Points(10);
-            paragraph.IndentationAfter = OfficeLength.Points(4);
+            paragraph.IndentStart = OfficeLength.Points(10);
+            paragraph.IndentEnd = OfficeLength.Points(4);
             // No spacing inside the panel, so its shading and rule run unbroken; the last line pads the bottom.
-            paragraph.LineSpacingBefore = OfficeLength.Points(index == 0 ? 10 : 0);
-            paragraph.LineSpacingAfter = OfficeLength.Points(index == paragraphs.Count - 1 ? 12 : 0);
+            paragraph.SpacingBefore = OfficeLength.Points(index == 0 ? 10 : 0);
+            paragraph.SpacingAfter = OfficeLength.Points(index == paragraphs.Count - 1 ? 12 : 0);
             paragraph.KeepWithNext = index < paragraphs.Count - 1;
         }
     }
@@ -66,20 +66,20 @@ public static partial class AssessmentWordReport {
         var cards = values.ToArray();
         if (cards.Length == 0) { return; }
         WordTable table = document.AddTable(1, cards.Length, WordTableStyle.TableNormal);
-        style.ApplyTable(table, hasHeader: false);
-        table.SetColumnWidthsPercentage(cards.Select(c => 1).ToArray());
+        style.ApplyTable(table, hasHeaderRow: false);
+        table.ColumnWidthsPercentage(cards.Select(c => 1).ToArray());
         for (int index = 0; index < cards.Length; index++) {
             var card = cards[index];
             WordTableCell cell = table.Rows[0].Cells[index];
-            style.ApplyValueCard(cell, card.Label, card.Value, card.Tone, style.Surface);
+            style.ApplyValueCard(cell, card.Label, card.Value, card.Tone, style.Surface.ToRgbHex());
             cell.Paragraphs.Last().Color = OfficeColor.Parse(card.Tone);
             if (card.Note != null) {
                 WordParagraph note = cell.AddParagraph(card.Note);
                 note.FontFamily = style.FontFamily;
                 note.FontSize = OfficeLength.Points(8);
-                note.Color = OfficeColor.Parse(style.Muted);
-                note.LineSpacingBefore = OfficeLength.Points(1);
-                note.LineSpacingAfter = OfficeLength.Points(0);
+                note.Color = style.Muted;
+                note.SpacingBefore = OfficeLength.Points(1);
+                note.SpacingAfter = OfficeLength.Points(0);
             }
         }
     }
@@ -104,16 +104,16 @@ public static partial class AssessmentWordReport {
             cell.AddParagraph(report.Domains.Count > 1 ? Identifier(action.AffectedDomains) : string.Empty);
             cell.AddParagraph(Wording.DoFirstMessage(action.Check));
         }
-        style.ApplyTable(table, hasHeader: false, allowRowSplit: false, alignNumericColumns: false);
-        table.SetColumnWidthsPercentage(14, 86);
+        style.ApplyTable(table, hasHeaderRow: false, allowRowSplit: false, alignNumericColumns: false);
+        table.ColumnWidthsPercentage(14, 86);
         for (int index = 0; index < actions.Count; index++) {
             string tone = OutcomeTone(actions[index].Check.Outcome);
             WordTableCell status = table.Rows[index].Cells[0];
             WordTableCell text = table.Rows[index].Cells[1];
             // Each action reads as a callout: a toned rule and pale tone behind the status, a quiet surface behind the
             // text, and white space between items instead of hairlines.
-            status.ShadingFillColor = OfficeColor.Parse(Tint(tone));
-            text.ShadingFillColor = OfficeColor.Parse(style.Surface);
+            status.FillColor = OfficeColor.Parse(Tint(tone));
+            text.FillColor = style.Surface;
             status.Borders.LeftStyle = WordBorderStyle.Single;
             status.Borders.LeftSize = OfficeLength.Points(4);
             status.Borders.LeftColor = OfficeColor.Parse(tone);
@@ -121,23 +121,23 @@ public static partial class AssessmentWordReport {
                 cell.Borders.BottomStyle = WordBorderStyle.Single;
                 cell.Borders.BottomSize = OfficeLength.Points(6);
                 cell.Borders.BottomColor = OfficeColor.Parse("FFFFFF");
-                cell.MarginTop = OfficeLength.Points(4);
-                cell.MarginLeft = OfficeLength.Points(7);
+                cell.PaddingTop = OfficeLength.Points(4);
+                cell.PaddingLeft = OfficeLength.Points(7);
             }
             text.Paragraphs[0].Bold = true;
             foreach (WordParagraph paragraph in text.Paragraphs) { paragraph.FontSize = OfficeLength.Points(10.5); }
             WordParagraph meta = text.Paragraphs[1];
             WordParagraph message = text.Paragraphs[2];
             meta.FontFamily = style.FontFamily;
-            meta.Color = OfficeColor.Parse(style.Muted);
+            meta.Color = style.Muted;
             WordParagraph source = meta.AddText((report.Domains.Count > 1 ? " · " : string.Empty) + Wording.DoFirstSource(actions[index].Check));
             source.FontFamily = style.FontFamily;
             source.FontSize = OfficeLength.Points(10.5);
-            source.Color = OfficeColor.Parse(style.Muted);
+            source.Color = style.Muted;
             text.Paragraphs[0].KeepWithNext = true;
             meta.KeepWithNext = true;
-            message.LineSpacingAfter = OfficeLength.Points(6);
-            style.ApplyCellTone(status, tone);
+            message.SpacingAfter = OfficeLength.Points(6);
+            style.ApplyCellTone(status, OfficeColor.Parse(tone));
             status.Paragraphs[0].FontSize = OfficeLength.Points(10.5);
             status.Paragraphs[0].Bold = true;
         }
@@ -167,8 +167,8 @@ public static partial class AssessmentWordReport {
             List<CheckAssessment> checks = groups[index].ToList();
             WordTableRow main = table.Rows[index * 2 + 1];
             main.Cells[0].Paragraphs[0].Bold = true;
-            style.ApplyCellTone(main.Cells[1], AreaTone(checks));
-            style.ApplyCellTone(main.Cells[2], ScoreTone(DomainAssessmentCatalog.AreaScore(report, groups[index].Key).Score));
+            style.ApplyCellTone(main.Cells[1], OfficeColor.Parse(AreaTone(checks)));
+            style.ApplyCellTone(main.Cells[2], OfficeColor.Parse(ScoreTone(DomainAssessmentCatalog.AreaScore(report, groups[index].Key).Score)));
             // A full-width quiet note retains the shared sentence without squeezing it into the Area column.
             WordTableRow note = table.Rows[index * 2 + 2];
             table.MergeCells(index * 2 + 2, 0, 1, 6);
@@ -209,18 +209,18 @@ public static partial class AssessmentWordReport {
             if (offset > 0) {
                 // A little air, so the next group's header does not read as a row of the previous table.
                 WordParagraph gap = document.AddParagraph(string.Empty);
-                gap.LineSpacingBefore = OfficeLength.Points(0);
-                gap.LineSpacingAfter = OfficeLength.Points(0);
+                gap.SpacingBefore = OfficeLength.Points(0);
+                gap.SpacingAfter = OfficeLength.Points(0);
                 gap.FontSize = OfficeLength.Points(6);
             }
             WordTable table = Table(document, style, labels, rows, widths);
-            table.SetColumnWidthsPercentage(widths);
+            table.ColumnWidthsPercentage(widths);
             for (int index = 0; index < report.Domains.Count; index++) {
                 WordTableRow row = table.Rows[index + 1];
                 MonoCell(row.Cells[0]);
                 for (int column = 0; column < columns.Count; column++) {
                     CheckAssessment? check = report.Domains[index].Checks.FirstOrDefault(c => c.Key == columns[column].Key);
-                    style.ApplyCellTone(row.Cells[column + 1], check == null ? Neutral : OutcomeTone(check.Outcome));
+                    style.ApplyCellTone(row.Cells[column + 1], OfficeColor.Parse(check == null ? Neutral : OutcomeTone(check.Outcome)));
                 }
             }
         }

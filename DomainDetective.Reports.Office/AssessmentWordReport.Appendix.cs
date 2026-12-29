@@ -28,10 +28,10 @@ public static partial class AssessmentWordReport {
             for (int index = 0; index < checks.Count; index++) {
                 WordTableRow row = table.Rows[index + 1];
                 MonoCell(row.Cells[0]);
-                style.ApplyCellTone(row.Cells[3], OutcomeTone(checks[index].Check.Outcome));
-                if (!checks[index].Check.Scored || !checks[index].Check.Score.HasValue) { style.ApplyCellTone(row.Cells[5], Neutral); }
-                if (checks[index].Check.ErrorCount == 0) { style.ApplyCellTone(row.Cells[6], Neutral); }
-                if (checks[index].Check.WarningCount == 0) { style.ApplyCellTone(row.Cells[7], Neutral); }
+                style.ApplyCellTone(row.Cells[3], OfficeColor.Parse(OutcomeTone(checks[index].Check.Outcome)));
+                if (!checks[index].Check.Scored || !checks[index].Check.Score.HasValue) { style.ApplyCellTone(row.Cells[5], OfficeColor.Parse(Neutral)); }
+                if (checks[index].Check.ErrorCount == 0) { style.ApplyCellTone(row.Cells[6], OfficeColor.Parse(Neutral)); }
+                if (checks[index].Check.WarningCount == 0) { style.ApplyCellTone(row.Cells[7], OfficeColor.Parse(Neutral)); }
             }
         }
         Heading(document, style, "How scoring works", 2);
@@ -39,7 +39,7 @@ public static partial class AssessmentWordReport {
             new KeyValuePair<string, string>("This run", Wording.ScoreNote(report)),
             new KeyValuePair<string, string>("Generated", Wording.FormatTime(report.GeneratedAtUtc))
         }), allowRowSplit: true);
-        scoring.SetColumnWidthsPercentage(22, 78);
+        scoring.ColumnWidthsPercentage(22, 78);
         SizeTable(scoring);
         if (report.UnassignedInputs.Count > 0) {
             Heading(document, style, "Inputs without a domain", 2);
@@ -63,7 +63,7 @@ public static partial class AssessmentWordReport {
             WordTable table = style.AddKeyValueTable(document, group.Select(record =>
                 new KeyValuePair<string, string>(Identifier(record.Domain.Domain), record.Evidence.Text ?? string.Empty)),
                 "Domain", "Published record", allowRowSplit: true);
-            table.SetColumnWidthsPercentage(28, 72);
+            table.ColumnWidthsPercentage(28, 72);
             SizeTable(table);
             foreach (WordTableRow row in table.Rows.Skip(1)) {
                 MonoCell(row.Cells[0]);

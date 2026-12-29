@@ -20,26 +20,26 @@ public static partial class MessageHeaderOfficeReport {
         composer.AddTable(data, style: ExcelTableStyle.TableStyleMedium2, freezeHeaderRow: true);
         var widths = columns.Select(ColumnWidth).ToArray();
         for (var column = 0; column < columns.Length; column++) {
-            sheet.SetColumnWidth(column + 1, ExcelColumnWidth.Characters(widths[column]));
+            sheet.ColumnWidth(column + 1, ExcelColumnWidth.Characters(widths[column]));
             for (var row = headerRow; row <= headerRow + rows.Length; row++) {
-                sheet.Cell(row, column + 1).SetWrapText();
-                sheet.Cell(row, column + 1).SetVerticalAlignment(ExcelVerticalAlignment.Top);
-                sheet.Cell(row, column + 1).SetFontSize(OfficeLength.Points(11));
+                sheet.Cell(row, column + 1).WrapText();
+                sheet.Cell(row, column + 1).VerticalAlignment(ExcelVerticalAlignment.Top);
+                sheet.Cell(row, column + 1).FontSize(OfficeLength.Points(11));
             }
         }
         sheet.Range("A1:" + ColumnName(columns.Length) + "1").Merge();
         sheet.Range("A3:" + ColumnName(columns.Length) + "3").Merge();
-        sheet.Cell(1, 1).SetFontSize(OfficeLength.Points(20));
-        sheet.Cell(1, 1).SetColor(OfficeColor.Parse("FFFFFF"));
-        for (var column = 1; column <= columns.Length; column++) { sheet.Cell(1, column).SetFillColor(OfficeColor.Parse("152B45")); }
-        sheet.Cell(3, 1).SetColor(OfficeColor.Parse("526579"));
-        sheet.Cell(3, 1).SetWrapText();
-        sheet.SetRowHeight(1, ExcelColumnWidth.Length(OfficeLength.Points(36)));
-        sheet.SetRowHeight(3, ExcelColumnWidth.Length(OfficeLength.Points(32)));
-        sheet.SetRowHeight(headerRow, ExcelColumnWidth.Length(OfficeLength.Points(32)));
+        sheet.Cell(1, 1).FontSize(OfficeLength.Points(20));
+        sheet.Cell(1, 1).Color(OfficeColor.Parse("FFFFFF"));
+        for (var column = 1; column <= columns.Length; column++) { sheet.Cell(1, column).FillColor(OfficeColor.Parse("152B45")); }
+        sheet.Cell(3, 1).Color(OfficeColor.Parse("526579"));
+        sheet.Cell(3, 1).WrapText();
+        sheet.RowHeight(1, OfficeLength.Points(36));
+        sheet.RowHeight(3, OfficeLength.Points(32));
+        sheet.RowHeight(headerRow, OfficeLength.Points(32));
         for (var row = 0; row < rows.Length; row++) {
             var lines = rows[row].Select((value, column) => Math.Max(1, (int)Math.Ceiling(value.Length / Math.Max(1, widths[column] - 4)))).Max();
-            sheet.SetRowHeight(headerRow + row + 1, ExcelColumnWidth.Length(OfficeLength.Points(Math.Min(409, Math.Max(26, lines * 16 + 10)))));
+            sheet.RowHeight(headerRow + row + 1, OfficeLength.Points(Math.Min(409, Math.Max(26, lines * 16 + 10))));
         }
         sheet.View.Freeze(topRows: headerRow, leftColumns: 1);
         sheet.View.ShowGridlines = false;
