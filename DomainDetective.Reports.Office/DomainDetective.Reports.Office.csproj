@@ -13,9 +13,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="OfficeIMO.Word" Version="4.0.0" />
-        <PackageReference Include="OfficeIMO.Word.Pdf" Version="4.0.0" />
-        <PackageReference Include="OfficeIMO.Excel" Version="4.0.0" />
+        <PackageReference Include="OfficeIMO.Word" Version="4.0.1" />
+        <PackageReference Include="OfficeIMO.Word.Pdf" Version="4.0.1" />
+        <PackageReference Include="OfficeIMO.Excel" Version="4.0.1" />
     </ItemGroup>
 
   <ItemGroup>

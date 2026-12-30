@@ -18,7 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="OfficeIMO.Core" Version="4.0.0" Condition="'$(OfficeImoCoreProjectPath)' == ''" />
+        <PackageReference Include="OfficeIMO.Core" Version="4.0.1" Condition="'$(OfficeImoCoreProjectPath)' == ''" />
         <ProjectReference Include="$(OfficeImoCoreProjectPath)" Condition="'$(OfficeImoCoreProjectPath)' != ''" />
     </ItemGroup>
 
