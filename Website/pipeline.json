@@ -115,6 +115,7 @@
       "assembly": "../DomainDetective.PowerShell/bin/Release/net10.0/DomainDetective.PowerShell.dll",
       "out": "./_site/api/powershell",
       "title": "DomainDetective PowerShell API Reference",
+      "docsHome": "/docs/powershell-cmdlets/",
       "baseUrl": "/api/powershell",
       "format": "both",
       "legacyAliasMode": "omit",
